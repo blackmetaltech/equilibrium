@@ -718,10 +718,12 @@ func _place(force := false) -> void:
 			var o0 = plates[k0]
 			if o0 == self or not is_instance_valid(o0) or (o0 as Faceplate)._order > _order: continue
 			if rc0.intersects(Rect2((o0 as Faceplate).position, (o0 as Faceplate).size)): hit = true
+		var ec0: float = float(app.plant_world.end_cover) if app.plant_world != null else 0.0
+		if ec0 > 0.0 and rc0.end.x > vr.x - ec0: hit = true   # bug 55: the docked result card came over the plate
 		if not hit:
 			if not position.is_equal_approx(_dock_pos): position = _dock_pos; queue_redraw()
 			return
-	var x := vr.x - 12.0
+	var x := vr.x - 12.0 - (float(app.plant_world.end_cover) if app.plant_world != null else 0.0)   # bug 55: plates stand left of the docked result card
 	for k in plates:
 		var o = plates[k]
 		if o == self or not is_instance_valid(o) or (o as Faceplate)._order > _order: continue

@@ -73,10 +73,10 @@ static func open(app) -> bool:
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
 	if GlassSkin.on(): GlassSkin.apply(pn)   # pass 2: the result card is lab glass
 	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
-	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 50); mg.add_theme_constant_override("margin_right", 50); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
+	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 30); mg.add_theme_constant_override("margin_right", 26); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
 	vb0.reparent(mg); pn.add_child(mg)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb0.add_child(sc)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 3); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.custom_minimum_size.x = dock_w(vs) - 100.0; sc.add_child(vb)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 3); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.custom_minimum_size.x = dock_w(vs) - 64.0; sc.add_child(vb)
 	var max_h := vs.y - 150.0
 	dock(app, pn, host)
 	var lid := str(ed.get("level_id", ""))
@@ -115,23 +115,30 @@ static func open(app) -> bool:
 	var rule3 := str(rc.get("starRule3", ""))   # the slip says what the third flask asks, whether or not it is filled
 	if rule3 != "" and not rule3.begins_with("lv."):
 		_line(vb, "FLASK 3: %s" % rule3, INKC if (earned.size() > 2 and bool(earned[2])) else EqTheme.RED.darkened(0.15), 18, "FlaskRule3")
-	# metrics
+	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
-	_line(vb, PaperStrings.t("PR_METRICS"), INKC, 22)
+	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open
+	var dk := EqTheme.key_button(("Numbers ▴" if _detail_open else "Numbers ▾"), false, 16); dk.name = "DetailKey"; dk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	dk.tooltip_text = "The run's numbers, and how other runs did."
+	dk.pressed.connect(func():
+		_detail_open = not _detail_open; dv.visible = _detail_open; dk.text = "Numbers ▴" if _detail_open else "Numbers ▾"
+		if is_instance_valid(sc) and is_instance_valid(vb): _fit.call_deferred(app, pn, sc, vb, max_h))
+	vb.add_child(dk); vb.add_child(dv)
+	_line(dv, PaperStrings.t("PR_METRICS"), INKC, 22)
 	for m in rc.get("metrics", []):
 		var vtxt := metric_text(float(m.value), str(m.unit))
-		_line(vb, _pad(str(m.label), 22) + vtxt, INKC, 21, "Metric_" + str(m.key))
+		_line(dv, _pad(str(m.label), 22) + vtxt, INKC, 21, "Metric_" + str(m.key))
 	# F33: an incident level prints the three answers side by side (your fix, the contractor, ignore it)
 	var lvw = PaperStrings.q(app, "levelView")
 	if lvw is Dictionary and (lvw as Dictionary).get("slip") is Dictionary:
-		_line(vb, "", INKC, 8)
-		var sl := CompareSlip.make(lvw.slip); sl.name = "PrintSlip"; vb.add_child(sl)
+		_line(dv, "", INKC, 8)
+		var sl := CompareSlip.make(lvw.slip); sl.name = "PrintSlip"; dv.add_child(sl)
 	# histogram: only on a finished plant
 	var hg = rc.get("histogram")
 	if won and hg is Dictionary:
-		_line(vb, "", INKC, 8)
-		_line(vb, PaperStrings.t("PR_HIST") + " · " + str(hg.get("title", hg.metric)) + ((" (" + str(hg.unit) + ")") if str(hg.get("unit", "")) != "" else ""), INKC, 22, "HistHead")
-		_line(vb, "%s|%s" % [_pad(str(hg.get("unit", "")) if str(hg.get("unit", "")) != "" else str(hg.get("title", "")), 15), PaperStrings.t("PR_HIST_AXIS")], INKC.lerp(Color.WHITE, 0.3), 16, "HistAxis")   # the axes: left the value of the metric, bars the number of other runs
+		_line(dv, "", INKC, 8)
+		_line(dv, PaperStrings.t("PR_HIST") + " · " + str(hg.get("title", hg.metric)) + ((" (" + str(hg.unit) + ")") if str(hg.get("unit", "")) != "" else ""), INKC, 22, "HistHead")
+		_line(dv, "%s|%s" % [_pad(str(hg.get("unit", "")) if str(hg.get("unit", "")) != "" else str(hg.get("title", "")), 15), PaperStrings.t("PR_HIST_AXIS")], INKC.lerp(Color.WHITE, 0.3), 16, "HistAxis")   # the axes: left the value of the metric, bars the number of other runs
 		var bins: Array = hg.bins; var edges: Array = hg.edges; var mx := 1.0
 		for b in bins: mx = maxf(mx, float(b))
 		var you := float(hg.you)
@@ -143,7 +150,7 @@ static func open(app) -> bool:
 			var edge_t := str(lbls[i]) if i < lbls.size() else CbKit.num(lo, 0)   # the engine's labels carry the decimals that keep neighbours apart
 			var hi_t := str(lbls[i + 1]) if i + 1 < lbls.size() else CbKit.num(hi, 0)
 			var range_t := "%s–%s" % [edge_t, hi_t]   # a bucket is a range: the YOU marker's value always falls inside the label it sits on (round 7: 22,260 beside a "22,043" bar)
-			_line(vb, "%s|%s %d%s" % [_pad(range_t, 15), bar, int(bins[i]), "  " + PaperStrings.t("PR_YOU") + " " + PaperStrings.num(you) if mine else ""], EqTheme.PEN_BLUE if mine else INKC, 20, "Hist_%d" % i)
+			_line(dv, "%s|%s %d%s" % [_pad(range_t, 15), bar, int(bins[i]), "  " + PaperStrings.t("PR_YOU") + " " + PaperStrings.num(you) if mine else ""], EqTheme.PEN_BLUE if mine else INKC, 20, "Hist_%d" % i)
 	# call it
 	var ci = rc.get("callIt")
 	if ci is Dictionary:
@@ -190,8 +197,10 @@ static func open(app) -> bool:
 	app.focus_dialog()
 	return true
 
-## Round 3: the card is a strip on the right side (about 35 % of the window, wider on a narrow one), so the plant stays in view on the left.
-static func dock_w(vs: Vector2) -> float: return minf(maxf(vs.x * 0.35, 560.0), vs.x - 24.0)
+## Round 3: the card is a strip on the right side, so the plant stays in view on the left.
+## Pass 3: narrower (the numbers fold under one key): about 28 % of the window, 460 px at the least, 620 at the most.
+static var _detail_open := false   ## the Numbers fold, remembered for the session
+static func dock_w(vs: Vector2) -> float: return minf(clampf(vs.x * 0.28, 460.0, 620.0), vs.x - 24.0)
 
 static func dock(app, pn: Control, host: Control) -> void:
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
