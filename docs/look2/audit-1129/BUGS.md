@@ -48,7 +48,7 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 41 | medium | Relief ghosts on the holo-table | A blueprint ghost of a relief kept ticking and set light_energy on a freed light (hall56, fix9b, layout flows) | build/flows2/hall56_flow.log | fixed df55e1d |
 | 42 | medium | Career board 660 px | Calendar legend clipped (660 > 644 px), layout_flow | build/flows2/layout_flow.log | fixed df55e1d (two lines) |
 | 43 | low | fix13_flow | Failed once in the full suite (JOBS=2) on 'the stop is named on the board'; passes alone: load-sensitive, like #11 | build/flows3/fix13_flow.log | open (watch) |
-| 44 | low | Glass skin | Dark header chips (CARD RACK, PUMP CURVE) turn light with dark text under the glass shader; readable but not the lab's dark-chip style; ALL CAPS chip labels remain on ch8-10 boards | s2/l35-g2.png | open |
+| 44 | low | Glass skin | Dark header chips (CARD RACK, PUMP CURVE) turn light with dark text under the glass shader; readable but not the lab's dark-chip style; ALL CAPS chip labels remain on ch8-10 boards | s2/l35-g2.png | fixed (pass 3): label tapes are marked no_glass and keep their dark face and light text; ALL CAPS tape texts on ch8-10 remain |
 | 45 | medium | fix11_flow | Career at month 11: the "Open warning" banner is sometimes missing from the board text right after two advances; reproduced 4 of 9 runs alone on this branch (flows 1-4 passed); the engine view has needsAck and stoppedNotes at that moment, so it is the board, not the engine. Not found yet | build/f11/fix11_flow.log | fixed (pass 3): cause found, not timing: the open-warning line was de-duplicated as a whole against the banners above, so when the emissions warning was lit (it depends on the Career seed, which fix11 does not fix) one repeated note hid every inspection note with it (StoppedDup). Each note is now checked on its own. fix11 and fix13 now print the state on failure; fix13 also varied with how many months its un-awaited +3 presses ran |
 | 46 | medium | Holo units (flows4) | The holo material as material_override blanked the unit models' own live-state writes: 41 flows logged a nil albedo | build/flows4 | fixed c40f8ed (overlay) |
 | 47 | high | Owner data (process) | Early GPU shots in this pass ran without a throwaway XDG_DATA_HOME and wrote the owner's settings.cfg and logs folder (17:43-17:44) | the game's user data folder | fixed: sweep-shot.sh refuses to run without a throwaway data folder |
@@ -62,3 +62,31 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 55 | medium | Popovers (playtest) | Unit popovers carry into the hall and are clipped by the result card; port labels overlap pipes on the table | scratchpad lena2/d11, l22, p05 | partly fixed (pass 3): open unit plates now stand left of the docked result card (faceplate _place reads end_cover), so none is clipped; port labels over pipes on the table not fixed |
 | 56 | low | Text (playtest) | "1 beds"; coach tip cut mid-sentence; L35 alarm says thermal shock where the card says hot spots; SAFE/UNSAFE chip wraps | scratchpad lena2 | "1 beds" fixed; rest open |
 | 57 | medium | Library result header | Result card header showed the internal id (LIB_STYRENE) | sweep2 sheet-library-a | fixed (chemical name) |
+| 58 | low | Hand-play harness (pass 3 playtest) | Chapters 9, 10 and the Career are locked behind chapter 5 on a playtest slot (progression by design); a hand-play pass needs CB_UNLOCK_ALL=1 (make run SAVE=tour does this) | Mateo map1, car4 | not a game bug; part 2 played unlocked |
+| 59 | medium | Library pressure knob (Isobutene) | The pressure knob steps 0.1 then 5 bar per click or notch; the 0.3-2 bar vacuum window is reachable only by the keypad (click the number), and nothing says so | Mateo iso10-iso14 | open |
+| 60 | medium | Library cards (playtest) | Cards listed blocks the table does not offer (hall equipment) | Mateo cyc1, iso2 | fixed 0e23f83: hall blocks have a dashed edge and say "stands in the hall" |
+| 61 | medium | Holo-table camera | The table re-frames after Commission and Retry, so ports move under the cursor | Mateo pl3, retry1 | open |
+| 62 | medium | Title | A stream card left open in a job floated over the title screen | Mateo q2 | fixed 0e23f83 |
+| 63 | medium | Result card | Mara's paragraph sat under the Retry buttons with no scroll hint | Mateo com1, com5 | fixed 0e23f83 (the scroll leaves room for the buttons) |
+| 64 | medium | Faceplates on the table | Heater and stream cards open over the plant being edited | Mateo h3a, add4 | open |
+| 65 | medium | Propylene blueprint | Ghost beds of the plant still to build hide a heater just placed | Mateo pl1, pl2 | open |
+| 66 | low | Esc | With a tool in hand the pause menu takes three Esc presses (drop tool, drop selection, then the menu) | Mateo esc2-esc5 | open (by design: one layer per Esc) |
+| 67 | low | Text | Tip "Esc or" cut; sketch labels struck by dashed lines; Equilibrium window tags touch; a lost digit on fast typing | Mateo pipe4, prop2, cyc12, prop3 | open |
+| 68 | low | Works map | A click on a locked job changes the HUD speaker; row 2 runs right to left with cards clipped; the title map changes chapter on the wheel | Mateo nav1, map1, car2 | open |
+| 69 | low | Desk harness | After Quit the Xvfb keeps the GPU lock until stop | Mateo | open (harness, core/qa) |
+| 70 | high | Briefing card over a worksheet (pass 3 playtest part 2) | The Career and L36 briefs were see-through glass, so the worksheet text behind ghosted through the card (text over text) | Mateo k1, j1, j2 | fixed (pass 3): briefing, result and year-review cards use the same glass nearly opaque (GlassSkin.apply(host, true)); checked by shot on L36 |
+| 71 | medium | Career text (playtest) | Text cut without an ellipsis: "SIGNED: Ammonia ... (now under ACTIVE CONTRAC", "TURNAROUND CREWS (", "(6" in the heat recovery line | Mateo k9-k13 | open |
+| 72 | medium | Career pinned strip (playtest) | The expanded strike/stop text and the body's first line meet at the pin edge (the body line is half clipped under the "less" key) | Mateo k35, k15 | open |
+| 73 | medium | Career decision cards | Yearly decision cards do not name their plant; after YOU CHOSE B the card prints option A's line | Mateo k33 | open |
+| 74 | medium | Career catalyst (domain check) | Ammonia catalyst 96 % to 70 % in four months right after a turnaround while the stop line called the wear ordinary (poisoning event?) | Mateo k56-k63 | open: domain engineer to check the wear model and the wording |
+| 75 | medium | Hall camera on board levels | The camera moves on every stop and after Retry; it sat on a blurred shelf for a while; the title Works map slides | Mateo | open |
+| 76 | medium | Career panel reflow (rest of 53) | A Press-again key changes width; after each Inspect the panel jumps about 110 px | Mateo k24-k27 | open |
+| 77 | medium | L39 result | One flask of three with the call passed and every goal met; flask 2 empty with no line saying why | Mateo h9 | open |
+| 78 | medium | Career after Continue | Mara shows the build-grid tutorial line; the brief shows "Budget $60,000,000, spent $0" against cash 115.5 MUSD; an old incident card is back on top | Mateo r2, r3 | open |
+| 79 | medium | Career BOOK key | BOOK becomes a 300 px teal slab with faint text and the plant card goes blank after booking | Mateo k19-k73 | open |
+| 80 | low | Pause menu | No Quit on the pause menu; Title leaves without a confirmation | Mateo | open |
+| 81 | low | Career decisions | The year 1 decision took one click, later ones two | Mateo | open |
+| 82 | low | Career Inspect keys | Formulas lower case in the key text ("(h2so4)") | Mateo | open |
+| 83 | low | Career incident | The same ammonia incident repeated four times | Mateo | open |
+| 84 | low | Works map | The in-game map puts L38 in chapter 9 and chapter 10 holds only L39 | Mateo | open (check the chapter table) |
+| 85 | low | Career balance | After a 54 % gas spike with no rate cut the year went to -10.2 MUSD and the course flipped to SOLD; the rate dial is deep in the plant card | Mateo | open (design note) |

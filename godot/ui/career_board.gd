@@ -287,7 +287,7 @@ func _year_popup(before: int) -> void:
 	var vh: float = app_ref.get_viewport().get_visible_rect().size.y
 	var d: Dictionary = app_ref.dialog("career_year_review", 760.0, minf(vh - 48.0, 780.0), EqTheme.PEN_GREEN, 0.6)   # pass 2 (playtest): a fixed height inside the window; the memo scrolls, Continue stays in view
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
-	if GlassSkin.on(): GlassSkin.apply(d.panel)
+	if GlassSkin.on(): GlassSkin.apply(d.panel, true)   # opaque: it opens over the board
 	app_ref.set_meta("career_year_popup", host)
 	var sc := ScrollContainer.new(); sc.name = "YearReviewScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.custom_minimum_size = Vector2(0, minf(320.0, vh * 0.4)); vb.add_child(sc)
 	var memo := _memo(y, "YEAR %d REVIEW" % int(y.year), ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "YearReview"; memo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(memo)

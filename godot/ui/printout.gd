@@ -71,7 +71,7 @@ static func open(app) -> bool:
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
-	if GlassSkin.on(): GlassSkin.apply(pn)   # pass 2: the result card is lab glass
+	if GlassSkin.on(): GlassSkin.apply(pn, true)   # pass 2: the result card is lab glass (opaque: on a board level it docks over the worksheet)
 	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
 	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 30); mg.add_theme_constant_override("margin_right", 26); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
 	vb0.reparent(mg); pn.add_child(mg)

@@ -173,7 +173,7 @@ static func dymo_sb(pad := 6.0) -> StyleBoxFlat:
 
 static func dymo(text: String, size := 13) -> PanelContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", dymo_sb())
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.set_meta("no_glass", true)   # bug 44: the tape keeps its dark face under the lab glass
 	p.add_child(label(text, size, DYMO_TEXT, "dymo"))   # round 3: tape is sentence case (no all-caps chips)
 	return p
 

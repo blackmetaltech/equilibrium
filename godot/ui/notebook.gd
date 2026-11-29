@@ -82,7 +82,7 @@ static func open(app) -> Control:
 	var d: Dictionary = app.dialog("notebook", 780.0, 0.0, EqTheme.TEAL, 0.55)
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb: VBoxContainer = d.vb
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(3, 0.0)); pn.clip_contents = false
-	if GlassSkin.on(): GlassSkin.apply(pn)   # pass 2: the briefing card is lab glass, not cream paper
+	if GlassSkin.on(): GlassSkin.apply(pn, true)   # pass 2: the briefing card is lab glass, not cream paper (opaque: it opens over the worksheet)
 	var grid := Grid.new(); pn.add_child(grid); pn.move_child(grid, 0)
 	var mg := MarginContainer.new(); for s in ["left", "right"]: mg.add_theme_constant_override("margin_" + s, 28)
 	mg.add_theme_constant_override("margin_left", 70); mg.add_theme_constant_override("margin_top", 22); mg.add_theme_constant_override("margin_bottom", 24)

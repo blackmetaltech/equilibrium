@@ -48,6 +48,14 @@ void fragment() {
 """
 
 static var _mat: ShaderMaterial
+static var _mat_opaque: ShaderMaterial
+
+## The same glass, nearly opaque: for cards that open over another panel's text (the briefing card, the result card, the year review): text must
+## never show through text (pass 3 playtest, bug 70).
+static func material_opaque() -> ShaderMaterial:
+	if _mat_opaque == null:
+		_mat_opaque = material().duplicate() as ShaderMaterial; _mat_opaque.set_shader_parameter("glass_alpha", 0.97)
+	return _mat_opaque
 
 static func material() -> ShaderMaterial:
 	if _mat == null:
@@ -56,10 +64,10 @@ static func material() -> ShaderMaterial:
 	return _mat
 
 ## Skin `host` and everything under it, now and later. Safe to call twice.
-static func apply(host: CanvasItem) -> void:
+static func apply(host: CanvasItem, opaque := false) -> void:
 	if host == null or host.has_meta("glass_skin"): return
 	host.set_meta("glass_skin", true)
-	host.material = material()
+	host.material = material_opaque() if opaque else material()
 	_mark(host)
 	if host.is_inside_tree(): _hook(host)
 	else: host.tree_entered.connect(func(): _hook(host), CONNECT_ONE_SHOT)
@@ -69,13 +77,23 @@ static func _hook(host: CanvasItem) -> void:
 	var id := host.get_instance_id()
 	var cb := func(n: Node) -> void:
 		var h = instance_from_id(id)
-		if h != null and n is CanvasItem and (h as Node).is_ancestor_of(n): (n as CanvasItem).use_parent_material = true
+		if h != null and n is CanvasItem and (h as Node).is_ancestor_of(n) and not _kept(n): (n as CanvasItem).use_parent_material = true
 	tree.node_added.connect(cb)
 	host.tree_exiting.connect(func(): if tree.node_added.is_connected(cb): tree.node_added.disconnect(cb), CONNECT_ONE_SHOT)
 
 static func _mark(n: Node) -> void:
 	for c in n.get_children():
+		if _kept(c): continue
 		if c is CanvasItem: (c as CanvasItem).use_parent_material = true
 		_mark(c)
+
+## A node marked "no_glass" (and what is under it) keeps its own colours: the dark label tapes stay dark with light text (bug 44: the shader turned them light).
+static func _kept(n: Node) -> bool:
+	var p := n
+	for i in 3:
+		if p == null: return false
+		if p.has_meta("no_glass"): return true
+		p = p.get_parent()
+	return false
 
 static func on() -> bool: return OS.get_environment("CB_LOOK2") != "0"

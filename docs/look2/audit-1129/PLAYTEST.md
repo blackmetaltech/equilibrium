@@ -153,3 +153,78 @@ Low
 Chapter 9 job, chapter 10 job, the Career (year 1 to 3, inspections, incidents, year review against end card, "..." text in the Career), the "no free outlet" message exactly, B flip with a plant on the table, Cute mode off, any size but 1600x900, pad and touch.
 
 Would I open it again tomorrow? For the library, yes: three beds and a vacuum are fun to find. I would not know about the Career at all from the title. Mateo, playtester.
+
+
+## Pass 3 hand play, part 2: Career, chapter 9, chapter 10 (Mateo, mouse, 1600x900, GPU)
+
+Setup: desk slot g, data folder deleted first, started with CB_UNLOCK_ALL=1 through the GPU wrapper at 1600x900; the log said "Using Device #0: NVIDIA GeForce RTX 4090". Real xdotool mouse, one shot per call. Branch v0.14, 2026-11-29. Shots are in the slot's shots folder under the names quoted below. Honest note: I forgot to do the Quit and Continue check after year 1, so I did it at month 37 (after the year 3 review), which is a better test anyway.
+
+### Minute-by-minute log (wall clock, IST)
+
+- 20:37 Start, splash, title. Title has no Continue on a fresh slot. Works map (shot m1), clicked chapter 11 label, Career card "The Works: Five Years" (c11). The map board slid about 12 px between m1 and c11, so a label moved under the cursor.
+- 20:37 Start. Brief card (k1) is see-through: the Career panel text shows through it. Start work.
+- 20:37 Before answering the year 1 decision I pressed Advance 1 month on purpose. It did not run and said: "Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." (k3). Good, it warns before the lapse.
+- 20:37 Year 1 decision, economy catalyst grade (A -0.07 MUSD) or standard (B 0.00). Chose B, one click (k4). Three contract offers: ammonia 4000 t/mo +12 % over spot, signed; methanol 7000 t/mo +12 %, signed; a second methanol offer at 5 % under spot, declined. Each accept needs two presses. Bought heat recovery level 1 for 8.0 MUSD (pays back in 12 months by its own card). 
+- 20:39 Next decision stopped at month 7: ethanol catalyst 67 %, and "INCIDENT AHEAD, ammonia inerts" (k15). Called the contractor (0.30 MUSD, 2.61 MUSD over 3 months against 8.16 if ignored). Bought ethanol catalyst (0.5 MUSD) and booked the ethanol turnaround for month 10 (k19 to k21).
+- 20:40 Stop at month 11: ammonia, sulfuric acid and methanol inspections due within two months. The stop line carries three Inspect keys (k23). Pressed each twice (150k each). The alert line then said none (k28).
+- 20:41 Year 1 review (k29, k30): operating margin 39.8 MUSD, investments 8.9, net 30.8, cash 90.8. The ledger behind it said 39.8 total. Match. Course FLAGSHIP.
+- 20:41 Year 2 decision (turnaround contractors or own crew). Chose B, needed two presses (k32). The line under "YOU CHOSE B" reads "OWN CREW: book it for month 15 ..." which is the other option (k33).
+- 20:41 Month 15 stop: gas up 54 %, advice "take the rates down on the gas-hungry plants". I did not touch the rate dials (they are deep inside the plant cards). That was my mistake as a manager, and it cost me. Month 15 to 20: another ammonia inerts incident, called the contractor. Month 20 stop: ethanol inspection, pressed Inspect (k40). Ledger then showed this year -11.5 MUSD and gas at 8.26 per GJ (k41).
+- 20:43 Opened the ammonia card (catalyst 74 %, wear 15 %). Bought catalyst (3.0 MUSD), booked the turnaround for month 22 (k44 to k47). The sulfuric acid card said "inspected month 15", so the month-15 turnaround that decision B booked went to sulfuric acid, not ammonia (see bug 72).
+- 20:44 Month 21 stop: methanol inspection, pressed Inspect. Year 2 review (k49, k50): margin -10.2 MUSD (revenue -15.9, operating cost +34.0), Victor 0/100, Mara 67/100, course SOLD. Total on ledger 29.6, matches 39.8 - 10.2.
+- 20:44 Year 3: STRIKE AHEAD line for month 36 on sulfuric acid, with an Inspect key inside the sentence (k51). Pressed it twice; the line disappeared (k53). Decision "lock in a long contract, or stay on spot": chose A (+7.74 MUSD, 1800 t/mo ethanol at 1008 USD/t), two presses.
+- 20:45 Bought methanol catalyst and booked its turnaround for month 27 (k59). Month 29 stop: ammonia catalyst "70 %, worn under 70 %" and ethanol exchanger fouled (k60). Jump to plant worked (k63). Ammonia catalyst had fallen from 96 % at month 25 to 70 % (bug 73). Bought ammonia catalyst, booked turnaround for month 31 (k67). Offers: declined ethanol +1 % over spot; accepted methanol 3300 t/mo +13 %; declined ammonia 11900 t/mo (its own card warned that the month-31 turnaround would cost 1.02 MUSD in penalty, k69). Bought ethanol catalyst and booked its turnaround for month 32 (k73).
+- 20:47 Months 29 to 34: third ammonia inerts incident (contractor again). Month 35 stop: sulfuric acid inspection, pressed Inspect (k75, k76). Pressed Continue anyway on the fouled sulfuric exchanger.
+- 20:48 Year 3 review (k77): margin 47.7 MUSD, investments 6.0, net 41.7, cash 117.8, Victor 100, Noor 98, Mara 88. Ledger then: total 77.3 = 29.6 + 47.7, cash 115.5 after the 2.2 MUSD catalyst I bought for the year 4 decision (A, +5.73). "Months run: 36 of 60" so the 36-month mark is reached. Flagship ON COURSE at 173 pace. No strike in 36 months and no critical alarm.
+- 20:49 Quit check. Esc gives a pause menu with Resume, Restart job, Notebook, Settings, Works map, Title, Cute mode; there is no Quit there. Title, then Quit on the title, then stop, then start with the same command and no rm. Title now offers "Continue shift" (q2). Pressed it: brief shows "36 so far" (r2), Start work, and the Career is back at month 37, year 4, cash 115.5, total 77.3, pace 173.4, decision A shown as chosen, scaffolds standing at ammonia (r3, r4). Everything I left was there.
+- 20:50 In-game Works map (m2): chapter 9 holds L34 to L38, chapter 10 holds only L39. Opened L36 Permit to Work.
+- 20:51 L36 first try: built blocks, bleeds, depressure, drain, purge, gas test, lock and tag, break containment without the blind. Steps 11 and 12 came back BLOCKED and HAZARD: "Refused: a side is not proved isolated", with the PASSING lamp red (j5, j6). That was my way to fail.
+- 20:52 Cleared and rebuilt with the outlet blind in front of the gas test: 15 steps, all DONE (j9). Called the loss 22,260 USD in the notebook (j11). Commissioned.
+- 20:52 L36 result: three flasks, "The permit worked", CALL IT 22,260 vs engine 22,020 within 5 %, PASS (j12, j13). Numbers fold opened fine and has the works histogram. Retry kept my build and said so (j14).
+- 20:53 Works map, chapter 10, L39 Size the Line. Worked the head on the old 62.7 mm line by hand: about 94 m (lift 14, 3.7 from 0.35 bar g, 76 friction). Typed 94 (h2).
+- 20:54 Played the dials: pump P3 gave 37 m3/h; P4 with 4 inch on both legs gave 88 m3/h off the curve with NPSH margin -2.09; suction 5 inch and trim 80 % gave 61.9 m3/h at 24.8 m, NPSH margin 1.93 m. Commissioned.
+- 20:55 L39 result: one flask of three (h9, h10). CALL IT 94.00 vs engine 93.78 PASS. Stopped slot g at 20:55.
+
+### Table
+
+| job | result | notes |
+|---|---|---|
+| Career, months 1 to 37 | played to month 37, no strike, no critical alarm; margins 39.8, -10.2, 47.7 MUSD; cash 115.5 | year reviews match the ledger every time; Advance warns before a lapse; Continue restores month, cash, decisions |
+| L36 Permit to Work (ch 9) | 3 flasks, call 22,260 vs 22,020 passes | first try failed on purpose (BLOCKED / HAZARD, trace says why); Retry keeps the build |
+| L39 Size the Line (ch 10) | 1 of 3 flasks; goals pass, call 94.00 vs 93.78 passes | the empty second flask has no line explaining it; third flask failed (pump at 111 % of best-efficiency flow, wants 70 to 110 %) |
+
+Result cards: L36 covers the right third and leaves the exchanger visible. L39 covers the plot but the pump and dials stay visible. The Numbers fold is closed by default on L36 and open by default on L39. CALL IT sits at the bottom of the Numbers fold on both, so on L39 I had to scroll to find it.
+
+### Bugs
+
+High
+- 69. Brief cards are see-through. The Career brief (k1) and the L36 brief (j1, j2) let the panel behind show through the card: the year 1 decision text "economy grade, or the standard one" ghosts across the top of the Career brief, and the permit panel labels ghost across the L36 brief. The front text stays readable but it is text over text, so high by the rule.
+
+Medium
+- 70. Cut text with no "...": the signed-contract lines read "SIGNED: Ammonia 4000 t/mo @ $538/t (now under ACTIVE CONTRAC" and end at the card edge (k9, k10, k70); the crews header reads "TURNAROUND CREWS (" with nothing after it (k13); the heat recovery line ends at "(6" (k11). Each signed card is also about 160 px tall for one line.
+- 71. Text over text in the stop lines: when the "Stopped" text is expanded the next block slides under it and "date is a strike (three strikes close the site)" is half hidden (k35); the turnaround advice ("Book waits for a catalyst charge") runs under the incident card (k15).
+- 72. The yearly decision cards do not say which plant they act on. Year 2 B "Buys catalyst 1.2 MUSD + Books month 15" went to sulfuric acid (its card says inspected month 15, catalyst 96 %), while the year 1 review had told me to book the ammonia turnaround for month 15 (catalyst 81 %). Ammonia stayed worn and cost me (see 73). I infer the plant from the orange marker and the 1.2 MUSD price, I did not see a name. If it is ammonia and I misread, the ammonia card is wrong instead. Also, after "YOU CHOSE B" the card prints "OWN CREW: book it for month 15 with one crane and the Works' own people: out 10 days", which describes A (k33).
+- 73. Ammonia catalyst fell from 96 % at month 25 (just after its turnaround, wear 2 %) to 70 % at month 29 (wear 6 %), against 81 % to 74 % over the eight months before. The stop line said "the wear is otherwise ordinary" (k56, k60, k63). Either the cause is hidden or the decay is too fast right after a change-out.
+- 74. The board camera: every stop moves it. At month 11 it jumped to the ammonia vessel (k23); from month 15 to month 37 it sat on a depth-of-field-blurred shelf with no plant in it (k37 to k79, about 25 shots). In L36 the zoom changed after each click (j4, j7, j9), and after Retry. The title Works map also slid between m1 and c11. Ports and buttons moved under the cursor.
+- 75. The Career panel reflows under the cursor. Pressing a first-press key turns it into "Press again..." and changes its width, and after each Inspect the whole panel moves up by about 110 px (k24 to k27), so the second click lands on another button. Inspect keys in the stop line also shift when one clears. I needed a shot between every click.
+- 76. L39 result card: flask 2 is empty although the call passed and all four goals passed, and only flask 3 gets a red line (h9). I could not tell what flask 2 wants. The flask text in the card should list all three.
+- 77. After Continue shift in the Career, Mara shows the build-grid lesson ("The fenced square is the build grid: every cell is 2 m. Units will snap to it.", r3), the brief shows "Budget $60,000,000, spent $0" while cash is 115.5 (r2), and an old ammonia incident card is back on top of the panel with "until month 37".
+- 78. Booking layout: the Book button becomes a 300 px tall teal slab the height of the advice text with faint white "Book" on it (k19, k20, k59), and after booking the plant card is a screen of empty teal until scrolled (k21, k47, k73).
+
+Low
+- 79. Pause menu has no Quit and Title leaves without a question (q1). It saved fine here.
+- 80. The year 1 decision took one click, years 2 to 4 took two (confirm). Contract accept, decline and buy all need two presses except decline, which is one; that is consistent enough but nothing says which.
+- 81. Formulas in the Inspect keys are lower case: "(nh3)", "(h2so4)", "(ch3oh)", "(c2h5oh)" (k23, k51).
+- 82. The same ammonia inerts incident came four times (months 7, 15, 33, 37 area) with identical text; I only ever called the contractor. "Go to the plant" not tried.
+- 83. Chapter 10 has only L39 on the in-game map; L38 is in chapter 9 (m2, m3). Not a bug, but the brief from the manager assumed otherwise.
+- 84. Balance, for the manager: after a gas spike of 54 % and no rate cut the year 2 margin fell from 39.8 to -10.2 MUSD and the course flipped to SOLD. The advice was on the stop line but the rate dial is three scrolls inside the ammonia card. Fair, but easy to miss.
+
+### Year review against ledger
+
+Year 1 review 39.8 against ledger 39.8; year 2 review -10.2, ledger total 29.6 (39.8 - 10.2); year 3 review 47.7, ledger total 77.3 (29.6 + 47.7). Investments, net and cash at year end were consistent with the cash line each time (90.8, 76.1, 117.8).
+
+### Not reached
+
+Year 4 and 5, any strike or critical alarm (none happened), "Go to the plant" on an incident, rate dials on a gas spike, the gas hedge card, heat recovery levels 2 and 3, own-crew option A, any chapter 10 failure and Retry, the Career at any size but 1600x900, pad and touch, the Cute mode off. Quit after year 1 was done at month 37 instead.
+
+Would I open it again tomorrow? The Career, yes: the stop line with a key beside the warning is the first time it felt like running a plant. I would be angry once about the see-through brief and the camera sitting on a shelf. Mateo, playtester.
