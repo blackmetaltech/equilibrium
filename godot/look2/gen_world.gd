@@ -1850,6 +1850,8 @@ func _ext(ty: String) -> Array:
 	return [-1.3, 1.3, -1.0, 1.0, _height(ty)]
 
 ## Which units the level's hero view frames, and from which side. Each level gets its own: the story unit, not the first unit in the list.
+## Pass 2 (manager review): chapter 1 and the loop-tuning jobs are framed closer (the hero up to 70 % of the frame height): the red columns and shelving took the frame.
+const CLOSE_JOBS := ["L01", "L02", "L03", "L04", "L05", "L06", "L29", "L30", "L31", "L32", "L33"]
 func _pick_hero() -> Dictionary:
 	if _fail_id != "" and _at.has(_fail_id) and _types.has(_fail_id):   # pass 2 (AUDIT step 4): a failed run frames the unit that failed, left of the docked result card
 		return {"ids": [_fail_id], "yaw": 0.2 * PI, "front": false, "frac": 0.55, "extra_ids": [], "third": true, "pitch": -0.4}
@@ -1872,6 +1874,7 @@ func _pick_hero() -> Dictionary:
 		if not lh.is_empty(): return lh
 	var pitch := -0.46   # 11-29 (Sigrid round 2): every hall hero is seen from 25-30 degrees down (_frame_hero clamps the rest)
 	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := true; var tside := -1.0; var lift := 0.0   # the hero stands on the right third (the notebook card and the chart take the left)
+	if _lid in ["L29", "L30", "L31", "L32", "L33"]: frac = 0.68   # the controlled unit large, left of the loop panel
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
 	elif by.has("gauze_burner"): ids = [by.gauze_burner[0]]; yaw = -0.25 * PI; frac = 0.6; pitch = -0.42                 # L26: the ammonia burner and its glowing gauze
@@ -1986,7 +1989,7 @@ func _frame_hero() -> void:
 	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
 	for i in cands.size():
 		var yw: float = cands[i][0]
-		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.58), _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86))), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
+		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.7 if _lid in CLOSE_JOBS else 0.58), _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86))), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
 		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
 		for si in sides.size():
 			var sd: float = sides[si]
