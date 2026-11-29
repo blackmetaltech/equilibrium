@@ -5,7 +5,12 @@
 # labelled 640x360 JPEG for the contact sheet. LEVEL: L00..L39, C (Career), LIB_* (library stages), LIBRARY (the library screen, on styrene).
 here=${0:A:h:h}; O=${1:?out}; L=${2:?level}; P=${3:?phase}; mkdir -p $O; O=${O:A}
 cd $here
-env=(CB_NOCOACH=1 CB_AUTOSTART=learner)
+# Throwaway data folder for every run (the owner's ~/.local/share is never touched): settings, saves and the sidecar's files go here.
+SHOT_DATA=${SHOT_DATA:-${TMPDIR:-/tmp}/eq-sweep-data-$$}
+case $SHOT_DATA in ""|$HOME/.local/share|$HOME/.local/share/*) echo "sweep-shot: refusing: SHOT_DATA must be a throwaway folder, not '$SHOT_DATA'"; exit 4 ;; esac
+rm -rf $SHOT_DATA; mkdir -p $SHOT_DATA
+env=(XDG_DATA_HOME=$SHOT_DATA CB_NOCOACH=1 CB_AUTOSTART=learner)
+[[ ${env[1]} == XDG_DATA_HOME=$SHOT_DATA && -d $SHOT_DATA ]] || { echo "sweep-shot: refusing: no throwaway XDG_DATA_HOME"; exit 4; }
 case $L in
   LIBRARY) env+=(CB_LEVEL=L01 CB_HOME=library:styrene) ;;
   *) env+=(CB_LEVEL=$L) ;;
@@ -25,3 +30,4 @@ if [[ -f $f ]]; then
   magick $f -resize 640x360 -font DejaVu-Sans -gravity northwest -fill white -undercolor '#000000b0' -pointsize 20 -annotate +6+6 " $lab $P " -quality 85 $O/$L-$P.jpg
   echo "ok $f"; grep -E "SCRIPT ERROR" $O/$L-$P.log | head -3
 else echo "no shot for $L $P (see $O/$L-$P.log)"; fi
+rm -rf $SHOT_DATA
