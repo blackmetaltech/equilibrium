@@ -85,7 +85,7 @@ func _draw_body() -> void:
 		draw_line(Vector2(ox, oy), Vector2(ox, pl.end.y), Color(EqTheme.INK, 0.35), 1.0); draw_line(Vector2(pl.position.x, oy), Vector2(ox, oy), Color(EqTheme.INK, 0.35), 1.0)
 		draw_circle(Vector2(ox, oy), 7.0, EqTheme.PORCELAIN); draw_circle(Vector2(ox, oy), 5.0, EqTheme.PEN_RED); draw_arc(Vector2(ox, oy), 7.0, 0.0, TAU, 20, EqTheme.INK, 1.5, true)
 		var est := bool(data.get("estimate", false))
-		var label := "%s %.0f °C  %.1f %%" % [T_("INS_ESTIMATE") if est else T_("INS_NOW"), kelvin_c(num(pt.T)), num(pt.X) * 100.0] if pl.size.x >= 190.0 else "%.0f °C %.0f %%" % [kelvin_c(num(pt.T)), num(pt.X) * 100.0]
+		var label := "%s %.0f °C  %.1f %%" % [T_("INS_ESTIMATE") if est else T_("INS_NOW"), kelvin_c(num(pt.T)), num(pt.X) * 100.0] if pl.size.x >= 190.0 else "%.0f °C %.1f %%" % [kelvin_c(num(pt.T)), num(pt.X) * 100.0]
 		var lx := clampf(ox - 10.0, pl.position.x + 2.0, maxf(pl.end.x - 150.0, pl.position.x + 2.0))
 		var ly := oy + 12.0 if oy < pl.position.y + 40.0 else oy - 28.0
 		if ly < cap_bottom and lx < pl.position.x + 4.0 + 230.0: ly = maxf(ly, minf(cap_bottom + 1.0, pl.end.y - 22.0))   # never on top of the ceiling tape
