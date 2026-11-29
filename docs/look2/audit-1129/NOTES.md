@@ -1,19 +1,17 @@
 # Working notes and remaining list (Ingrid, 11-29)
 
 Done:
-- layout_flow floor traced (LAYOUT-FLOOR.md); floor 67150 kept with evidence.
-- CC0 kit pass 1 (hall store, extinguishers, switch boxes, strip lights; dusk HDRI; brushed steel; lower pitch; L22 port; lab bench kit).
+- layout_flow floor traced (LAYOUT-FLOOR.md); later raised to 71800 after the library pages joined the audit (green suite 71855).
+- CC0 kit pass (hall store, floor dressing, dusk HDRI, brushed steel, lab genius corner); L22 + lab benchmark: Sigrid 6.5 each (target 7 missed).
+- Chemical library: engine (2 new organic stages, 9 chemicals, oracles in docs/research/library_oracles.py), screen in the lab, library stages in the hall, library_flow.
 - make run SAVE=fresh / SAVE=continue; default window 1600x900.
+- Per-job audit (AUDIT.md): mean 4.9, none at 7.
+- Gate run at 36b9034: make test 162 files / 2492 passed / 2 skipped; make flows 59/59 PASS. make run SAVE=fresh starts clean (30 s, Forward+ on the 4090, no script error).
 
-Also done:
-- Chemical library engine (2 new stages, 9 chemicals) and the screen in the lab; library_flow; library stages in the hall.
-- Benchmark rounds: Sigrid 6.0/5.5/5.0/6.0 -> 6.5 on all four (L22 plant, wide, open; lab). Round 2 + roll-out with Kofi in progress.
-- Audit shots taken so far are stale for hall jobs once round 2 lands: reshoot everything (bin/shot.sh in the session scratchpad: one shot per call).
+In progress: Kofi round 3 (bug 15 4K classic-world leak, result card docked right, sentence case, L15-17 tags).
 
 Remaining, in order:
-1. Art-director read of the benchmark (L22 plant view + lab title) at 1920x1080; fix to 7.
-2. Library screen in the lab (Godot): title entry replaces TITLE_NEWLOOK; cards; pick opens LIB stage; flow test.
-3. Roll-out: board-level cameras (hall_boards.gd _frame), worksheet cover, per chapter.
-4. Audit shots from a fresh save (open/mid/result per job), contact sheets, art-director table -> AUDIT.md.
-5. Bug hunt at 1280x800, 1920x1080, 2560x1440, 3840x2160; hand play one job per chapter + library flow.
-6. Gate: make test, make flows, make run SAVE=fresh; PLAY-THIS; factory board.
+1. After round 3: re-run make test + make flows; re-shoot the jobs round 3 touched (result frames) at 1920x1080 and one at 3840x2160.
+2. Playtester: real mouse hand play of one job per chapter + the library flow on the desk harness; bug hunt at 1280x800 / 1920x1080 / 2560x1440 / 3840x2160 (orbit, resize); ledger in BUGS.md; zero high open.
+3. PLAY-THIS final; factory board line + BOARD row; push.
+4. Next pass (from AUDIT.md): lab corner over the hall, worksheets as objects, empty-slab openings with a placed first unit, drawer diet.
