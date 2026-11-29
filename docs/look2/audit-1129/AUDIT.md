@@ -2,7 +2,7 @@
 
 Method: every job shot from a fresh throwaway save on the RTX 4090 at 1920x1080 (open = as the job opens; mid = played by the expert persona, end card put away; result = the end card or printout), 128 shots, tiled into one contact sheet per chapter, scored by the art director against shipped commercial factory and sim games. Shots and sheets were kept in the session scratchpad (not committed: 128 full-size PNGs).
 
-**Verdict: the target (every job 7 or better) is not met. Mean 4.9 over 43 jobs; none at 7.** Benchmark job L22 and the lab reached 6.5 in their own reads. The hand-over goes ahead with this written down, as the owner asked to play rather than wait.
+**Verdict: the target (every job 7 or better) is not met. Mean 4.9 over 43 jobs; none at 7.** Benchmark job L22 and the lab reached 6.5 in their own reads. The five fixes at the end are the next pass; nothing here is hidden from the hand-over note.
 
 ---
 
