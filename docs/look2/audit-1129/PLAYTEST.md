@@ -2,7 +2,7 @@
 
 Verdict: I got every job to a result by mouse except the Career (stopped after the Year 1 review) and L24 (lost, my own misplay), and nothing crashed. What bothered me most is text on text in three places (Career confirm strip, the "more below" chip, the L28 heat exchanger tags) and failed runs that end without any verdict card.
 
-Setup: desk slot f, 1280x800 for everything, then 1920x1080 for the library flow, L01 and L10; GPU shots at 2560x1440 and 3840x2160 for the title, L22, L35. All shots in /tmp/claude-1000/-run-media-user-src-code-src-ORGS-cobanana/758c6b34-e328-45a8-9a79-f4c864a0a1c9/scratchpad/lena/. Clock times are wall clock, 14:13 to 15:27 (about 75 min). I never read code.
+Setup: desk slot f, 1280x800 for everything, then 1920x1080 for the library flow, L01 and L10; GPU shots at 2560x1440 and 3840x2160 for the title, L22, L35. All shots in scratchpad lena/. Clock times are wall clock, 14:13 to 15:27 (about 75 min). I never read code.
 
 ## Minute by minute
 
