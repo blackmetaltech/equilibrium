@@ -8,30 +8,28 @@ This plays from the beginning on a new, separate save (`build/fresh-data`, wiped
 The game opens on the RTX 4090 in a 1600x900 window (`WIN=1920x1080` for more).
 
 Other ways to start:
-- `make run SAVE=tour`: a separate save with every chapter and the Career open.
-- `make run LEVEL=L28`: straight into one job; it does not write any save. `LEVEL=C` opens the Career, `LEVEL=LIB_STYRENE` a library stage.
+- `make run SAVE=tour`: a separate save with every chapter and the Career open (chapters 9, 10 and the Career are locked behind chapter 5 on a fresh save).
+- `make run LEVEL=L28`: straight into one job; it does not write any save. `LEVEL=C` opens the Career, `LEVEL=LIB_PROPYLENE` a library stage.
 - `make run LOW=1`: the low tier on the integrated GPU. `make run CLASSIC=1`: the classic look.
 
-## New since the last hand-over
-- **Build jobs open on the holo-table.** The drafting table is the lab's glass table: the plot, the parts and pipes as before, drawn as a blueprint. The plant still to build shows as faint ghosts where the solution puts it. B still flips to the hall.
-- **The kid's control lab** stands on a mezzanine along the glass wall of the hall: monitors, a holo-table with a turning molecule, neon flask and ring. It steps out of the way when it would block the camera.
-- **Worksheets in glass.** Chapters 8 to 10 and the Career: the worksheet is a smoked-glass panel at the right (about a third of the screen), with the hall beside it. The notebook, result card, strip chart and instruments use the same glass. No classic view on these jobs.
-- **Failed runs** frame the unit that failed and show it (glow, frost light, plume or beacon); the result card stays on the right.
-- **Chemical library**: a full-window holo wall in the lab. 15 chemicals, each with its molecule; the page shows how it is made as large block tiles (feeds, reactor, separation, product, with heat and safety under the reactor) and a large Make it. Eight organic stages you can pick and build: ethyl acetate, styrene, dimethyl ether, cyclohexane, ethylbenzene, propylene, ethylene, isobutene. Each stands in the hall as its own plant (styrene's steam superheater and separator, cyclohexane's hydrogen bullets, ethylene's furnace, isobutene's vacuum skid) with its own camera.
-- Lab corners for the bench jobs (L09, L18). Vessels show weld seams and nameplates.
-- Fixed: L35 no longer calls a heating mistake a hydrogen release; L05's printout and heat ledger agree (8.25 MW); a part picked on the drafting table no longer leaves its name floating in the hall.
+## What to play first (about 15 minutes)
+1. **Chemical library** (5 min). Title, Chemical library. Pick Propylene, read the blocks (dashed blocks stand in the hall; the others you place), Make it. One bed stops at 16 %; put a fired heater before each bed and add beds until you pass 33 % (three beds did it in our play, 34 %). Press B to see the plant in the hall.
+2. **L02** (2 min). The holo-table with the ghost plant; build it; B for the hall.
+3. **L35 Start-up** (3 min, `SAVE=tour`). The worksheet beside the hall. Put the cards in order and run.
+4. **Career** (5 min, `SAVE=tour`). Advance a few months. When an inspection comes due the stop line has an Inspect key; a STRIKE AHEAD line has one per plant. A waiting yearly decision is never skipped silently: Advance asks once.
 
-## Ten minutes
-1. **Chemical library** (3 min). Title, Chemical library. Pick propylene, read the blocks, Make it. One bed stops at 16 %; heat between beds to pass 33 %.
-2. **L02** (2 min). See the holo-table and the ghost plant; build it; press B for the hall.
-3. **L35 Start-up** (2 min). The worksheet beside the hall. Put the cards in order and run.
-4. **Career** (3 min). Advance a few months; the decision text opens under Details.
+## New since the last hand-over
+- **High bugs fixed.** A unit standing behind a bigger one (propylene's heaters behind their beds) is opened by a click on it. In the Career, inspections are booked from the warning itself; the run no longer ends because the key could not be found. Briefing and result cards no longer let the worksheet text show through.
+- **Library cards match their stage**: heat, pressure and separation equipment of each stage (styrene's superheater, condenser and three-phase separator; cyclohexane's thick wall and relief valve; isobutene's vacuum skid ...) shows on the card, dashed, "stands in the hall". The wall fits at 1280x800.
+- **Result card** is narrower (about 28 % of the window); the numbers and histogram fold under "Numbers"; CALL IT shows without scrolling. A failed run frames the unit that failed.
+- Loop-tuning jobs (L29-L33) open on their vessel, close, beside the worksheet.
+- Career: the review and the end card say which period their margin covers; one repeated warning no longer hides the others.
 
 ## Known to be rough
-- Art target (7 or better per job): see the pass 2 scores in `docs/look2/audit-1129/AUDIT.md`.
-- Open bugs: `docs/look2/audit-1129/BUGS.md`. High: in the Career a playtester did not find how to book an inspection, and the strikes ended the run at month 24 (#49); propylene's third heater could not be opened in one playtest (#48, played before a fix; not re-tested). Most visible: some hall cameras leave much empty floor or wall (L08); tags over pipes on L28 (#36); dark header chips on the glass panels turn light (#44).
-- Ethyl acetate has no separation step; the ethylene stage is an equilibrium upper bound (a real cracker never reaches it, the stage text says so).
-- Pad play and the low tier were not hand played this round.
+- Art target (7 or better per job) is not met: see the sweep 3 scores in `docs/look2/audit-1129/AUDIT.md`.
+- Open bugs: `docs/look2/audit-1129/BUGS.md` (no high open). Most visible: the Career board still moves under the cursor in places (after Inspect, after a Press-again key), some Career lines are cut without "..." (#71), the holo-table re-frames after Commission and Retry (#60), the isobutene pressure knob jumps 0.1 to 5 bar (use the number keypad for the vacuum window, #58), tags over pipes on L28 (#36).
+- Ethyl acetate has no separation step in the engine (its column stands in the hall); the ethylene stage is an equilibrium upper bound (the stage text says so).
+- Not hand played this round: pad, touch, Cute mode off, Career years 4-5.
 - Sound: nobody has listened to it.
 
 ## Classic look
