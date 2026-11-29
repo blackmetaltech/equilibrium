@@ -149,7 +149,7 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	sheet.content_margin_left = 34; sheet.content_margin_right = 34; sheet.content_margin_top = 26; sheet.content_margin_bottom = 26
 	(d.panel as PanelContainer).add_theme_stylebox_override("panel", sheet)
 	vb.add_theme_constant_override("separation", 10)
-	var title := EqTheme.label("%s · %s" % [WorksMap.number(id), str(li.get("title", id))], 30, INK, "title"); title.name = "CardTitle"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)
+	var title := EqTheme.label(("%s · %s" % [WorksMap.number(id), str(li.get("title", id))]) if not id.begins_with("LIB_") else str(li.get("title", id)), 30, INK, "title")   # a library stage has no job number; title.name = "CardTitle"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)
 	var rule := ColorRect.new(); rule.color = Color(0.3, 0.38, 0.5, 0.35); rule.custom_minimum_size = Vector2(0, 2); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(rule)
 	var plant = app.b.q("plant")
 	var sketch := PlantSketch.make(li, plant)   # 0.13: the plant of the job in pencil

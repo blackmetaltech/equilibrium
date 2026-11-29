@@ -359,7 +359,7 @@ class Tab extends PanelContainer:
 		var li := Notebook.info(app)
 		visible = app != null and app.started and not li.is_empty() and (app.modal() == null)
 		position = Vector2.ZERO
-		if visible: btn.text = fit_text("%s  %02d · " % [PaperStrings.t("NB_TAB"), int(li.get("index", 0))], str(li.get("title", "")), "  ▸")
+		if visible: btn.text = fit_text(("%s  %02d · " % [PaperStrings.t("NB_TAB"), int(li.get("index", 0))]) if not str(li.get("id", "")).begins_with("LIB_") else ("%s · " % PaperStrings.t("NB_TAB")), str(li.get("title", "")), "  ▸")   # a library stage has no job number
 	## The tab keeps its fixed width: a long title is shortened with an ellipsis so the arrow at the end is never clipped.
 	func fit_text(head: String, title: String, tail: String) -> String:
 		var f := btn.get_theme_font("font"); var fs := btn.get_theme_font_size("font_size")
