@@ -91,6 +91,7 @@ func line_w(c: Control, t: String, px: int) -> float:
 	return w
 
 func audit(tag: String) -> void:
+	var c0 := checks
 	var all: Array = []; walk(root, all)
 	EqTheme.drawn.clear(); EqTheme.audit = true
 	for n in all: if n is CanvasItem: (n as CanvasItem).queue_redraw()
@@ -171,6 +172,7 @@ func audit(tag: String) -> void:
 				if x.size.x > 3.0 and x.size.y > 3.0:
 					fail(tag, "overlap %s '%s' x '%s' (%s)" % [str(x.size), text_of(arr[i]).left(20).replace("\n", " "), text_of(arr[j]).left(20).replace("\n", " "), str(p.get_path()).right(60)])
 	if verbose: print("  %s: %d text controls" % [tag, nodes])
+	if verbose: print("  CHECKS %s = %d" % [tag, checks - c0])
 
 # ---- the screens ----------------------------------------------------------------------------------------------------------------------------------
 func set_size(res: Vector2i, kind: String) -> void:
