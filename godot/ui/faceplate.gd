@@ -1048,7 +1048,7 @@ class Hub extends Node:
 		if from_unit == "":
 			from_unit = unit; from_port = port; from_inlet = inlet
 			_light_targets()
-			if legal.is_empty(): app.toast(PaperStrings.t("PIPE_NONE") % [unit, port], "warn"); clear_pipe(); show_free_ports(unit); return
+			if legal.is_empty(): app.toast(PaperStrings.t("PIPE_NONE_IN" if inlet else "PIPE_NONE") % [unit, port], "warn"); clear_pipe(); show_free_ports(unit); return
 			app.world.set_pipe_ghost(unit, port, inlet)
 			app.toast((PaperStrings.t("PIPE_FROM") if not inlet else PaperStrings.t("PIPE_FROM_IN")) % unit, "info"); return
 		if unit == from_unit and port == from_port:

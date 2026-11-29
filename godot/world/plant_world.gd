@@ -782,12 +782,14 @@ func _tag_small(m: UnitModel, id: String, type: String) -> void:
 	lb.pixel_size = 0.0010; lb.font_size = 32; lb.outline_size = 10; lb.outline_modulate = Color(0, 0, 0, 0.9); lb.modulate = Color("#FFD27A"); lb.font = EqTheme.font("semi")
 	lb.render_priority = 6; lb.outline_render_priority = 5; lb.position = Vector3(0, m.height + 1.0, 0); Tag3D.setup(lb); m.add_child(lb)
 
-## The unit under a screen point. A tall model (stack, converter) would otherwise hide its neighbours behind its whole height: a unit whose body (the lowest
-## PICK_LOW metres) is hit wins over one that is only hit high up, then the nearest entry wins.
+## The unit under a screen point. Every unit whose body box the ray crosses is a candidate; the one the click is most central in wins (screen distance from
+## the middle of its body over its screen radius), so a unit standing behind a bigger one (propylene's heaters behind their beds, bug 48) is opened by a
+## click on any part of it that shows, and a bigger unit is still opened by a click on its own middle. A tall model (stack, converter) is only a
+## candidate by its body (the lowest PICK_LOW metres) unless nothing else is hit, so its height never hides its neighbours.
 const PICK_LOW := 3.2
 func _pick_unit(p: Vector2) -> String:
 	var o := cam.project_ray_origin(p); var n := cam.project_ray_normal(p)
-	var best_low := ""; var bt_low := INF; var best_hi := ""; var bt_hi := INF
+	var best_low := ""; var sc_low := INF; var best_hi := ""; var bt_hi := INF
 	for id in _units:
 		var m: UnitModel = _units[id]; var st: Array = _unit_state[id]
 		var fp := footprint_of(st[0], st[3]); var c := m.position
@@ -806,10 +808,22 @@ func _pick_unit(p: Vector2) -> String:
 					var ta := (lo[a] - oa) / na; var tb := (hi[a] - oa) / na
 					t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
 			if ok and t0 <= t1 and t1 > 0.0:
-				if tier == 0 and t0 < bt_low: bt_low = t0; best_low = id
-				if tier == 1 and t0 < bt_hi: bt_hi = t0; best_hi = id
-				if tier == 0: break
+				if tier == 0:
+					var sc := _pick_score(p, lo, Vector3(hi.x, minf(top, PICK_LOW), hi.z)) + t0 * 1e-6   # equal scores: the nearer one
+					if sc < sc_low: sc_low = sc; best_low = id
+					break
+				if t0 < bt_hi: bt_hi = t0; best_hi = id
 	return best_low if best_low != "" else best_hi
+
+## How central a screen point is in a box's screen image: distance to the box centre's projection over the farthest projected corner (0 = dead centre).
+func _pick_score(p: Vector2, lo: Vector3, hi: Vector3) -> float:
+	var mid := (lo + hi) * 0.5
+	if cam.is_position_behind(mid): return INF
+	var cs := cam.unproject_position(mid); var r := 8.0
+	for k in range(8):
+		var q := Vector3(hi.x if k & 1 else lo.x, hi.y if k & 2 else lo.y, hi.z if k & 4 else lo.z)
+		if not cam.is_position_behind(q): r = maxf(r, cam.unproject_position(q).distance_to(cs))
+	return cs.distance_to(p) / r
 
 ## A finger is not a mouse: the nearest unit within a generous radius (about 48 dp) wins, the exact hit first; tapping the same spot again steps to the next one.
 const TOUCH_RADIUS := 62.0
