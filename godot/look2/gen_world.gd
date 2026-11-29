@@ -1769,9 +1769,13 @@ func _pick_hero() -> Dictionary:
 		(by[_types[id]] as Array).append(id)
 	if _lid == "L22" and not by.has("tubular") and by.has("heater"):   # L22 open: the empty pad, the reactor to be built on the right third, the heater and its pipe run on the left
 		var pp := _pad_at()
-		return {"ids": [], "yaw": 0.18 * PI, "front": false, "frac": 0.7, "extra_ids": [], "third": true, "pitch": -0.2, "tside": 0.0, "lift": 0.0, "box": [pp + Vector3(-1.9, 0, -1.3), pp + Vector3(1.9, 10.9, 1.3)]}
-	var pitch := -0.36   # 11-29: lower (was -0.52; GRID's lesson: a high camera shows floor, not the plant and the hall behind it)
-	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false; var tside := 1.0; var lift := 0.0
+		return {"ids": [], "yaw": 0.18 * PI, "front": false, "frac": 0.7, "extra_ids": [], "third": true, "pitch": -0.46, "tside": 0.0, "lift": 0.0, "box": [pp + Vector3(-1.9, 0, -1.3), pp + Vector3(1.9, 10.9, 1.3)]}
+	if _lid.begins_with("LIB_") and by.size() == 1 and by.has("feed"):   # a library stage before anything is built: frame the feeds and the floor where the plant goes, not one feed rack in an empty hall
+		var fl := Vector3(1e9, 0, 1e9); var fh := Vector3(-1e9, 0, -1e9)
+		for fid in by.feed: var fp: Vector3 = _at[fid]; fl = Vector3(minf(fl.x, fp.x), 0, minf(fl.z, fp.z)); fh = Vector3(maxf(fh.x, fp.x), 0, maxf(fh.z, fp.z))
+		return {"ids": [], "yaw": 0.12 * PI, "front": false, "frac": 0.5, "extra_ids": [], "third": false, "pitch": -0.46, "box": [fl + Vector3(-1.5, 0, -2.0), fh + Vector3(9.0, 3.0, 2.0)]}
+	var pitch := -0.46   # 11-29 (Sigrid round 2): every hall hero is seen from 25-30 degrees down (_frame_hero clamps the rest)
+	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := true; var tside := -1.0; var lift := 0.0   # the hero stands on the right third (the notebook card and the chart take the left)
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
 	elif by.has("gauze_burner"): ids = [by.gauze_burner[0]]; yaw = -0.25 * PI; frac = 0.6; pitch = -0.42                 # L26: the ammonia burner and its glowing gauze
@@ -1845,8 +1849,8 @@ func _spoil(eye: Vector3, target: Vector3, hero_ids: Array) -> float:
 		var v := q - eye; var z := v.dot(f)
 		if z < 0.5 or z > zt: continue
 		var nx := v.dot(r) / (z * t * 1.6); var hf := minf(maxf(float(e[4]), (float(e[1]) - float(e[0])) * 0.5) / (z * t * 2.0), 1.5)
-		if absf(nx) < 0.6: pen += 3.0 * hf + 0.5
-		elif absf(nx) < 1.15: pen += 1.2 * hf
+		if absf(nx) < 0.6: pen += 6.0 * hf + 1.0   # 11-29: nothing taller than the plinth stands between the lens and the hero, and a tall unit near the edge is not free either
+		elif absf(nx) < 1.3: pen += 3.5 * hf
 	return pen
 
 func _frame_hero() -> void:
@@ -1874,23 +1878,34 @@ func _frame_hero() -> void:
 		lo = Vector3(b0.x, 0, b0.z); hi = Vector3(b1.x, 0, b1.z); top = b1.y; corners = []
 		for x in [b0.x, b1.x]: for y in [b0.y, b1.y]: for z in [b0.z, b1.z]: corners.append(Vector3(x, y, z))
 	var target := Vector3((lo.x + hi.x) * 0.5, top * 0.5, (lo.z + hi.z) * 0.5)
-	var pitch := float(h.get("pitch", -0.52))   # 30 degrees down (0.14: a squat unit among the racks is seen from lower)
+	var pitch := clampf(float(h.get("pitch", -0.46)), -0.52, -0.44) if _board == null else float(h.get("pitch", -0.4))   # 25-30 degrees down for a build level (11-29 rule); a board level keeps its own, shallower pitch: a steeper lens climbs into the crane and the roof
 	var sg := signf(float(h.yaw)); var best := 1e9; var by := float(h.yaw); var bd := 10.0
 	var cands: Array = []   # the level's own side first, then the others; the burner keeps its front-plate side unless nothing else is clear
 	for k in [1.0, 1.5, 0.5, 2.0, 2.5]: cands.append([float(h.yaw) * k / 1.0 if absf(float(h.yaw) * k) < PI * 0.55 else sg * PI * 0.5, 0.0])
 	for k in [1.0, 1.5, 0.5, 2.0]: cands.append([-float(h.yaw) * k, 3.0 if bool(h.get("front", false)) else 0.6])
+	for q in [0.05, 0.12, 0.2, 0.28, 0.36, 0.44]: for sgn in [-1.0, 1.0]: cands.append([sgn * q * PI, 0.8 if bool(h.get("front", false)) else 0.3])   # 11-29: a finer sweep, so a tall unit near the lens can be walked round
+	var tside0 := float(h.get("tside", 1.0)); var bside := tside0
+	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
 	for i in cands.size():
 		var yw: float = cands[i][0]
-		var d := _fit(target, corners, yw, pitch, float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), float(h.get("hfrac", 0.86)), 1.6, extra)   # a long burner is fitted a little looser: its box overstates it most
+		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.58), float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86)), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
 		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
-		var foc := target - Vector3(0, 0.06 * d, 0); var eye := foc + dir * d
-		var pen := float(cands[i][1]) + 0.05 * float(i) + _spoil(eye, foc, h.ids) + maxf(0.0, absf(yw) / PI - 0.3) * 20.0   # from the side the runs to the rack cross the whole frame
-		if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3: pen += 50.0   # the hall's walls and roof clamp the camera
-		if pen < best: best = pen; by = yw; bd = d
+		for si in sides.size():
+			var sd: float = sides[si]
+			var foc := target - Vector3(0, 0.06 * d, 0)
+			if bool(h.get("third", false)): foc = target + Vector3(0, 0.03 * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd
+			var eye := foc + dir * d
+			var sp := _spoil(eye, foc, h.ids)
+			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + sp + maxf(0.0, absf(yw) / PI - 0.3) * 10.0   # from the side the runs to the rack cross the whole frame
+			if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3: pen += 50.0   # the hall's walls and roof clamp the camera
+			if eye.y > 12.4 and absf(eye.x + 9.0) < 5.0: pen += 12.0   # the overhead crane's bridge (x = -9, 13-14.5 m) must not fill the top of the frame
+			if OS.get_environment("CB_CAMDBG") == "1": print("CANDDBG yaw=%.2f side=%.0f d=%.1f eye=%s pen=%.2f spoil=%.2f" % [yw / PI, sd, d, str(eye), pen, sp])
+			if pen < best: best = pen; by = yw; bd = d; bside = sd
+	if _board == null: bd = minf(bd, maxf(8.0, (13.4 - target.y) / sin(-pitch)))   # 11-29: the lens stays under the crane bridge and clear of the roof; a wide scene is cropped at its edges before the eye climbs into the girders
 	t_yaw = by; t_pitch = pitch; t_dist = bd
 	t_focus = target - Vector3(0, 0.06 * bd, 0)   # the unit sits a little above the middle: the instrument bar takes the bottom of the frame
 	if bool(h.get("third", false)):   # the vessel on the left third and lower, the rack behind it, not half a frame of floor
-		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.13 * bd * float(h.get("tside", 1.0))
+		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.17 * bd * bside
 	t_focus.y += float(h.get("lift", 0.0))
 	if _board != null: _board.shift(self)   # 0.14: a board level's subject stands left of its worksheet
 	if OS.get_environment("CB_CAMDBG") == "1":
