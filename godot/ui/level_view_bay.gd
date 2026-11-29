@@ -27,7 +27,7 @@ func layout() -> void:
 	var top := 10.0 + tap + 8.0
 	var board := kind != "" and kind != "control"
 	var w := minf(vw - 20.0, 620.0 if k == "desktop" else (560.0 if k == "handheld" else (640.0 if not portrait else vw - 20.0)))
-	if board: w = minf(vw - 20.0, (660.0 if GlassSkin.on() else 800.0) if not portrait else vw - 20.0)   # pass 2: a narrower glass panel keeps the hall in view
+	if board: w = minf(vw - 20.0, ((660.0 if kind != "gantt" else 800.0) if GlassSkin.on() else 800.0) if not portrait else vw - 20.0)   # pass 2: a narrower glass panel keeps the hall in view
 	var pumps := kind == "pumps"
 	if pumps: w = minf(vw - 20.0, (700.0 if k == "desktop" else 500.0) if not portrait else vw - 20.0)   # F33: the pump-curve plotter; the pump house keeps the rest of the window
 	var bottom_gap := (250.0 if not portrait else 230.0) - (90.0 if board else 0.0)

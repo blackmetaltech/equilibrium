@@ -215,7 +215,7 @@ func jump_to(pid: String) -> void:
 
 # ---- calendar -------------------------------------------------------------------------------------------------------------------------------
 func _calendar(d: Dictionary) -> Control:
-	var c := Cal.new(); c.view = view; c.custom_minimum_size = Vector2(300, 64); return c
+	var c := Cal.new(); c.view = view; c.custom_minimum_size = Vector2(300, 84); return c   # pass 2: room for a two-line legend
 
 var _busy := false            ## a month advance is running: input is ignored (never queued and replayed later)
 func emit_act(name: String, args: Array = []) -> void:
@@ -863,7 +863,12 @@ class Cal extends Control:
 				var k := ["nh3", "acid", "meoh", "etoh"].find(str(c.plant))
 				if int(c.turnaroundMonth) == mo: draw_rect(Rect2(r.position.x + w - 14, r.position.y + 2 + k * 8, 10, 7), pc); EqTheme.ds(self, f, Vector2(r.position.x + w - 12, r.position.y + 9 + k * 8), "T", HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(8), Color.WHITE)
 				if int(c.inspectionDueMonth) == mo: draw_circle(Vector2(r.position.x + w - 20, r.position.y + 6 + k * 8), 3.0, pc)
-		EqTheme.ds(self, EqTheme.font("sans"), Vector2(2, 54), "dot = inspection due   T = turnaround booked   (colours: ammonia blue, sulfuric acid orange, methanol green, ethanol purple)", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
+		var lg := "dot = inspection due   T = turnaround booked   (colours: ammonia blue, sulfuric acid orange, methanol green, ethanol purple)"
+		var lf := EqTheme.font("sans")
+		if lf.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(10)).x <= size.x: EqTheme.ds(self, lf, Vector2(2, 54), lg, HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
+		else:   # pass 2: the narrower glass board: the legend on two lines (it was clipped at 660 px)
+			EqTheme.ds(self, lf, Vector2(2, 54), "dot = inspection due   T = turnaround booked", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
+			EqTheme.ds(self, lf, Vector2(2, 74), "ammonia blue, sulfuric acid orange, methanol green, ethanol purple", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
 
 class Bar extends Control:
 	var cap := ""

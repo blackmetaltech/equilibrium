@@ -123,6 +123,10 @@ func rebuild() -> void:
 	var minz := 1e9
 	for id3 in at: minz = minf(minz, (at[id3] as Vector3).z)
 	_rack_z = clampf(minz - 3.1, HALL_MIN.z + 1.1, HALL_MAX.z - 8.0) if not at.is_empty() else -11.0   # behind the plant (a converter's platform reaches 2 m back)
+	if _lid == "L18":   # pass 2: the catalyst-screening rigs are bench work: they stand in a lab corner
+		var kc := Vector3.ZERO; var kn := 0; var kz := 1e9
+		for idk in at: if str(_types[idk]) == "cstr" or _kettles.has(idk): kc += at[idk]; kn += 1; kz = minf(kz, (at[idk] as Vector3).z)
+		if kn > 0: kc /= float(kn); _lab_corner(Vector3(kc.x - 0.6, 0.0, kz - 0.4), 12.0)
 	if _lid == "L04":   # the exam bridge: an inspector's stand and a sample bomb by the reactor
 		for id4 in at: if str(_types[id4]) == "stoich_reactor": _exam_props(at[id4])
 	_ctr = Vector3.ZERO; _span = 4.0

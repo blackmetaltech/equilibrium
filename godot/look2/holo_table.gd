@@ -131,6 +131,7 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 		var m: UnitModel = UnitModels.create(ty, "blueprint")
 		if m == null: continue
 		m.name = str(k); m.make_ghost(Color(0.35, 0.85, 1.0)); host.add_child(m)
+		m.set_process(false); m.set_physics_process(false)   # a ghost has no lights or jets to tick (make_ghost freed them; entering the tree turned processing back on)
 		pw._fit(m, ty)
 		m.position = pw.tile_to_world(at, pw.footprint_of(ty, rot)); m.rotation_degrees.y = -90.0 * rot
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
