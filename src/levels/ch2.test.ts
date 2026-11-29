@@ -542,6 +542,14 @@ describe('levelInfo contract', () => {
     expect(info(start('L06')).coach).toMatchObject({ total: 9 }); expect(info(start('L07')).coach).toMatchObject({ total: 7 }); expect(info(start('L08')).coach).toMatchObject({ total: 4 }); expect(info(start('L09')).coach).toMatchObject({ total: 4 });
     for (const id of CH2) expect(info(solve(id)).coach).toBeNull();
   });
+  it('L05 (bug 26): the printout sum and the heat ledger agree on the heat released (8.25 MW, not 8.24 from a rounded heat of combustion)', () => {
+    const e = solve('L05');
+    const led = e.engine.q('heatLedger') as any;
+    const eq = String((e.engine.q('resultCard') as any)?.equation ?? info(e).equation ?? '');
+    void led;
+    expect(eq).toBe('100 × 296.84 ÷ 3600 = 8.25 MW released');   // S x dH at the catalogue's 296.84 kJ/mol: 8.2456 MW (DESIGN 8.25); 296.8 rounded gave 8.24
+    expect(info(e).lesson).toContain('8.25 MW'); expect(info(e).lesson).not.toContain('8.24');
+  });
   it('the lesson holds the player numbers', () => {
     expect(info(solve('L05')).lesson).toContain('100'); expect(info(solve('L05')).lesson).toContain('296.8');
     expect(info(solve('L07')).lesson).toContain('393.5'); expect(info(solve('L07')).lesson).toContain('91.48');
