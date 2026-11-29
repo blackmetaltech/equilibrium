@@ -90,3 +90,7 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 83 | low | Career incident | The same ammonia incident repeated four times | Mateo | open |
 | 84 | low | Works map | The in-game map puts L38 in chapter 9 and chapter 10 holds only L39 | Mateo | open (check the chapter table) |
 | 85 | low | Career balance | After a 54 % gas spike with no rate cut the year went to -10.2 MUSD and the course flipped to SOLD; the rate dial is deep in the plant card | Mateo | open (design note) |
+| 86 | medium | Sizes, Career at 1280x800 | The coach card (bottom left) cuts its sentence ("... a penalty on") with no ellipsis | sizes C-mid-1280x800 | open |
+| 87 | low | Bottom strip chart | "No runs yet" is drawn over a dashed grid line; the docked result card covers the right end of the strip (legend, last value) | sizes C-mid-1280x800, L02-result-1280x800, low-L22 | open |
+| 88 | low | Result card at 1280x800 | The last paragraph line is cut by the scroll edge right above the button row (it scrolls; the card now always fits the window) | sizes L02-result-1280x800, pass 3 recheck | open (polish: a fade or gap at the scroll edge) |
+| 89 | low | Shots at 3840x2160 | The 3840 window comes out 3840x2054 (the desktop caps the window height), so 4K is checked at 3840x2054 | sizes runner | open (harness) |
