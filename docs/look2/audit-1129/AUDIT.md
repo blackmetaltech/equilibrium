@@ -151,3 +151,73 @@ Blockers she listed as old look: classic models on the holo-table (L28, L20, L21
 - Not done: fixes 3, 4, 5; the library backdrop; per-stage dressing for the library stages.
 
 Ingrid Solheim, Game Lead: the target (every job 7) is missed by a wide margin. The panels and the first screen no longer read as the old game after the holo-unit fix, but the 3D under them is still a 5.
+
+# Sweep 3, pass 3 (2026-11-29 night, Sigrid Halvorsen)
+
+Method: 150 shots from fresh throwaway saves at 1920x1080 on the RTX 4090 (scripts/sweep-shot.sh, one shot per call): open, mid and result for every job, fail shots for L01, L30 and LIB_PROPYLENE. Judged on the contact sheets in `sweep3/` and the single frames, on the same scale as sweep 2. Nothing was run or changed by me.
+
+**Verdict: 0 of 50 jobs at 7 or better. Mean 5.2 (262 / 50), up from 4.95 on the same 50 jobs in sweep 2 (sweep 2 printed 4.9 because it divided 247.5 by 51; there are 50 rows).** Best: L14 6.5; L00, L22, L39 and the library wall 6.
+
+| Job | Open | Mid | Result | Job score | Change vs sweep 2 | Worst problem (one line) | Fix (one line) |
+|---|---|---|---|---|---|---|---|
+| L00 | 6 | 6.5 | 6 | 6 | 0 | Result frame is still the mid frame: the end of the shift is never shown | Show the end state on the cooler with the card docked |
+| L01 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Holograms fixed the old models, but the table is a void: five ghosts in one corner of a huge grid | Table in the cabin with the hall behind; plant fills 60 % |
+| L02 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Burner glow is good; right half of mid is still empty floor | Frame burner and blower together |
+| L03 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Open is L02's layout and angle again | Own opening angle and layout per job |
+| L04 | 5 | 5.5 | 5 | 5 | 0 | Open is L01's frame again | Same as L03 |
+| L05 | 5 | 6 | 5.5 | 5.5 | 0 | Heat ledger is still a web bar chart in a corner | Gauge pair on the boiler house wall |
+| L06 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | High, far camera; mid equals result | Camera at 1.7 m, burner at 40 % of height |
+| L07 | 5 | 5.5 | 5 | 5 | 0 | Gasifier small in a wide frame; eye wanders | Gasifier as hero, low camera |
+| L08 | 5 | 5 | 5 | 5 | 0 | Dark, far, high mid; the exchanger is lost | Push in on the exchanger |
+| L09 | 5 | 4.5 | 4.5 | 4.5 | 0 | Bench still stands against a flat grey wall | Dress the lab corner: shelves, window, the kid's things |
+| L10 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Converter reads, but the chart is the loudest thing | Chart smaller; converter lit as hero |
+| L11 | 5 | 5 | 5.5 | 5 | 0 | Toy-orange pipes on a toy compressor | Dull lagged pipe, nameplates, weathering |
+| L12 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | The cabin still glows brighter than the converter | Cabin glow at half |
+| L13 | 5 | 5 | 5 | 5 | 0 | Red- and orange-banded vessels read as toys | Weathered paint, seams, lagging |
+| L14 | 7 | 6 | 6 | 6.5 | 0 | Two text panels cover a third of the lab | One drawer, at most 35 % |
+| L15 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Bed glow good; half the frame is bare pipe rack | Push in; rack out of focus |
+| L16 | 5 | 6 | 5.5 | 5.5 | 0 | Same frame as L15 and L17 | Own angle per job |
+| L17 | 5 | 6 | 5.5 | 5.5 | +0.5 | Same frame as L15 and L16 | Same |
+| L18 | 4.5 | 5 | 4.5 | 4.5 | 0 | Three tiny rigs on an empty grid; bench before a black board | Zoom the table to the rigs; dress the corner |
+| L19 | 5 | 5 | 5 | 5 | 0 | Toy compressor and toy-orange pipe fill the mid | Material pass |
+| L20 | 5.5 | 6 | 5.5 | 5.5 | +0.5 | Blueprint with pipes reads well; still floats in a void | Same as L01 |
+| L21 | 5.5 | 6 | 5.5 | 5.5 | +0.5 | Same void; orange pipe in the mid | Same as L01; material pass |
+| L22 | 5 | 6.5 | 6 | 6 | +0.5 | Green checkerboard of free cells shouts louder than the plant | One soft outline for the valid area |
+| L23 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Checklist now glass, but its text is about 10 px | Larger type, fewer rows |
+| L24 | 5 | 5 | 5 | 5 | +0.5 | Glass checklist still covers the left third on mid | One step at a time, docked small |
+| L25 | 4.5 | 5.5 | 5.5 | 5 | 0 | 30-row checklist plus green checkerboard on open | Paged checklist; no checkerboard |
+| L26 | 5.5 | 5.5 | 5.5 | 5.5 | +0.5 | Blueprint good; mid is a far shot of a pot and pipes | Push in on the gauze burner |
+| L27 | 5 | 4.5 | 4.5 | 4.5 | 0 | High, far camera: the relief valve is still invisible | Close on drum and valve; plume on lift |
+| L28 | 5.5 | 5 | 5 | 5 | +0.5 | Floating port labels on open, a floating X-118 on mid | No text on 3D; dots or a hover tag |
+| L29 | 5 | 5.5 | 5.5 | 5.5 | 0 | Loop panel still a form over a third of the screen | Chart recorder on the cabin desk |
+| L30 | 5 | 5.5 | 5.5 | 5 | 0 | Fail frame shows nothing on the heater | Fail camera on the heater, lamp or plume |
+| L31 | 4.5 | 5 | 5 | 4.5 | 0 | Bare pipe on an empty floor; no focal point | Hero ratio station in front |
+| L32 | 5 | 5.5 | 5.5 | 5.5 | 0 | Glowing bed good but small | Push in on the bed |
+| L33 | 5 | 5 | 5.5 | 5 | 0 | Trip still never shows in the hall | Trip box lamps in the hall |
+| L34 | 4.5 | 4.5 | 4.5 | 4.5 | 0 | HAZOP still a spreadsheet, in glass | Whiteboard grid in the cabin |
+| L35 | 4.5 | 4.5 | 4.5 | 4.5 | 0 | SOP cards are an ALL-CAPS mono form at about 10 px | Physical cards on a board |
+| L36 | 4.5 | 4.5 | 4.5 | 4.5 | 0 | Permit form; lock tags too small to read | Close on the exchanger; clipboard |
+| L37 | 4.5 | 4.5 | 4.5 | 4.5 | 0 | Reconciliation sheet; the meters in the hall say nothing | Meter dots coloured by error |
+| L38 | 4.5 | 4.5 | 4.5 | 4.5 | 0 | Gantry board is a web chart over a dark hall (the card no longer cuts it) | Board on the cabin wall |
+| L39 | 6 | 6 | 5.5 | 6 | 0 | Plotter and dial cluster cramped | Keep; more room for dials |
+| C | 4.5 | 4.5 | n/a | 4.5 | 0 | Ledger grid in red mono over half the screen | A letter or desk scene |
+| LIBRARY | 6 | n/a | n/a | 6 | +2 | Clean and readable, but a full-window panel: no world | Keep; let the lab show at the edges |
+| LIB_ETHYL_ACETATE | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Open is the same ghost layout as four other stages | Own blueprint per chemical |
+| LIB_STYRENE | 5 | 6 | 5.5 | 5.5 | +0.5 | Superheater glow gives it a look; open is shared | Same |
+| LIB_DME | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Cabin still dominates the mid | Cabin glow at half |
+| LIB_CYCLOHEXANE | 5 | 5.5 | 5.5 | 5.5 | +1 | Red cylinders help; open is shared | Own blueprint |
+| LIB_ETHYLBENZENE | 5 | 5.5 | 5 | 5 | +0.5 | The least dressed of the eight | One hero unit of its own |
+| LIB_PROPYLENE | 5.5 | 6 | 5.5 | 5.5 | +0.5 | Fired heaters read; fail frame shows nothing on the beds | Fail camera on the cold bed |
+| LIB_ETHYLENE | 5 | 6 | 5.5 | 5.5 | +1 | Cracking furnace reads; open is shared | Own blueprint |
+| LIB_ISOBUTENE | 5 | 5.5 | 5.5 | 5.5 | 0 | Sparse open; dark empty left of the mid | Push in; fill the left |
+
+What lifted: holograms on the table killed every "reads old" open, and the blueprints with pipes (L20-L28) read as a plan. Per-stage dressing gave styrene, propylene, ethylene and cyclohexane a face. The library wall is the best new screen.
+What did not: the table still floats in a void at one angle; mid frames are the sweep 2 frames; toy orange, red bands and red I-beams stay; L29-L38 and Career are still forms; no fail frame shows the failure on a unit.
+Smallest text: result card mono, checklist rows and the bottom strip are about 10-11 px at 1080p. Under 16 px.
+
+Three fixes that would lift the most jobs:
+1. Put the holo-table in a place (cabin desk, hall behind the glass), plant at 60 % of the frame, own angle per job, drop the green checkerboard: lifts every build open, about 30 jobs.
+2. Mid camera and material pass: 1.7 m, hero at 40 % of height, matte lagged pipe instead of toy orange, weathered vessels, grey steel instead of red I-beams, fail cameras on the failed unit: lifts every mid and result.
+3. Worksheets into the world (L29-L38 and Career): recorder, whiteboard, card board, clipboard; body text at 16 px or more. These 11 jobs are the floor of the table.
+
+Sigrid Halvorsen, Art Director

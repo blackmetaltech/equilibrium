@@ -43,3 +43,14 @@ Done (pushed on v0.14):
 - Library cards carry each stage's hall equipment (heat, pressure, separation) under the reactor; fit at 1280x800.
 - Result card about 28 % of the window, numbers fold under one key.
 - Board levels open on their hero view (L29 drum close).
+- Hand play by mouse on the GPU (Mateo, two parts, PLAYTEST.md): propylene passed (3 beds, 34.03 %), cyclohexane and isobutene passed; Career to month 37 (no strike, reviews match the ledger, quit/continue held), L36 and L39 to results. One high found (briefing card see-through, #70) and fixed.
+- Sizes: title, library wall, L22, L30, Career, L02 result at 1280x800, 1920x1080, 2560x1440, 3840x2160 and the low tier (runner, scratch sizes sheet). Findings went to BUGS (none high after the result-card fit fix).
+- Sweep 3 (sweep3/, 150 shots, 15 sheets) scored by Sigrid: mean 5.2 over 50 jobs (sweep 2: 4.95 on the same jobs), 0 at 7. Target missed; no art round started after the score (as instructed).
+- Gate at the final tree: make test 163 files / 2584 passed / 2 skipped; make flows 65/65 PASS; make run SAVE=fresh 40 s on the 4090, 0 script errors.
+
+Remaining, in order (next pass):
+1. Art (AUDIT sweep 3): holo-table in a place (cabin desk, the plant at 60 %), mid camera and materials, worksheets into the world for L29-L38 and the Career. Text under 16 px in the result card, checklist and bottom strip.
+2. Career board stability: #76 (reflow after Inspect and Press-again), #71 (cut text), #72 (pin edge), #78 (stale lines after Continue), #79 (BOOK slab), #73 (decision cards name the plant).
+3. #60 holo-table re-frames after Commission/Retry; #58 isobutene pressure knob steps; #36 tags over pipes on L28; #63, #64.
+4. #74 catalyst wear right after a turnaround: domain engineer.
+5. Not checked: pad, touch, Cute mode off, Career years 4-5, resize while playing, 3840 shots came out 3840x2054 (window height capped by the desktop), fix29_flow failed once under suite load (passed alone 4 of 4 and in the final suite).
