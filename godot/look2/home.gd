@@ -150,7 +150,9 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	sheet.content_margin_left = 34; sheet.content_margin_right = 34; sheet.content_margin_top = 26; sheet.content_margin_bottom = 26
 	(d.panel as PanelContainer).add_theme_stylebox_override("panel", sheet)
 	vb.add_theme_constant_override("separation", 10)
-	var title := EqTheme.label(("%s · %s" % [WorksMap.number(id), str(li.get("title", id))]) if not id.begins_with("LIB_") else str(li.get("title", id)), 30, INK, "title")   # a library stage has no job number; title.name = "CardTitle"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)
+	# a library stage has no job number
+	var title := EqTheme.label(("%s · %s" % [WorksMap.number(id), str(li.get("title", id))]) if not id.begins_with("LIB_") else str(li.get("title", id)), 30, INK, "title")
+	title.name = "CardTitle"; title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(title)   # round 4 (BUG 28): the old trailing comment swallowed these two statements, so the card had no title at all
 	var rule := ColorRect.new(); rule.color = Color(0.3, 0.38, 0.5, 0.35); rule.custom_minimum_size = Vector2(0, 2); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(rule)
 	var plant = app.b.q("plant")
 	var sketch := PlantSketch.make(li, plant)   # 0.13: the plant of the job in pencil
@@ -161,6 +163,7 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	var ci = li.get("callIt")
 	if ci is Dictionary and str((ci as Dictionary).get("prompt", "")) != "":
 		var cl := EqTheme.label(EqVerb.adapt(str(ci.prompt)), 18, INK_BLUE, "semi"); cl.name = "CardCallIt"; cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
+		_call_box(app, vb, ci as Dictionary)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
 	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 18); go.name = "CardStart"; row.add_child(go)
 	var back := EqTheme.key_button(WorksMap.T("CARD_BACK"), false, 18); back.name = "CardBack"; row.add_child(back)
@@ -175,6 +178,29 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 			var nb = map_host.find_child("Level_" + id, true, false)   # the map's own first focus
 			if nb is Control: (nb as Control).grab_focus.call_deferred())
 	if CbKit.pad_mode: go.call_deferred("grab_focus")
+
+## BUG 28: the Call it line has its answer box on the card itself (the notebook is not opened by Start work, so a card without it left the first job unanswerable and Start work
+## then said "You haven't predicted yet"). Tap the line, type on the keypad; the engine locks the answer like the notebook's.
+func _call_box(app, vb: VBoxContainer, ci: Dictionary) -> void:
+	var row := HBoxContainer.new(); row.name = "CardCallRow"; row.add_theme_constant_override("separation", 10); vb.add_child(row)
+	var an := Notebook.Answer.new(); an.name = "CardAnswer"; an.unit = str(ci.get("unit", "")); row.add_child(an)
+	row.add_child(EqTheme.label(str(ci.get("unit", "")), 18, INK, "mono"))
+	var note := EqTheme.label(" ", 15, EqTheme.RED, "semi"); note.name = "CardCallNote"; note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(note)
+	var ckey := str(ci.get("key", ""))
+	var opts: Array = ci.get("options", []) if ci.get("options") is Array else []
+	if bool(ci.get("answered", false)) and ci.get("value") != null:
+		an.text = PaperStrings.num(float(ci.value)); an.locked = true; note.text = PaperStrings.t("NB_PREDICTED") % [PaperStrings.num(float(ci.value)), str(ci.unit)]; return
+	if not opts.is_empty():   # a named part (the limiting reagent) is picked in the notebook, where its chips are: say so
+		an.locked = true; note.text = "Name the part and call it in the notebook."; return
+	var lo_b := float(ci.get("min", 0.0)); var hi_b := float(ci.get("max", 1e9))
+	an.tapped.connect(func():
+		if an.locked: return
+		Knob.keypad(app, str(ci.prompt), str(ci.unit), an.text, lo_b, hi_b, func(v: float) -> void:
+			var r: Dictionary = app.b.act("callIt", [v] if ckey == "" else [v, ckey])
+			an.text = PaperStrings.num(v)
+			if bool(r.get("ok", false)): an.locked = true; an.refused = false; note.add_theme_color_override("font_color", INK_BLUE); note.text = PaperStrings.t("NB_PREDICTED") % [PaperStrings.num(v), str(ci.unit)]
+			else: an.refused = true; note.text = PaperStrings.t("NB_REFUSED") % str(r.get("message", ""))
+			an.queue_redraw()))
 
 func _begin(app, map_host: Control, id: String, li: Dictionary) -> void:
 	Notebook._seen[str(app.get_instance_id())] = str(li.get("id", id)) + ":" + str(app.b.g.get("seed", ""))   # the card was the briefing: the notebook does not open by itself
