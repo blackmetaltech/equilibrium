@@ -201,7 +201,7 @@ func rebuild() -> void:
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
 	if _lid != _cam_lid:   # pass 3: a board level opens on its hero (its subject left of the worksheet), not on the wide hall where it stood small and far (L29-L33)
 		_cam_lid = _lid
-		if _board != null and _preset == "wide": _preset = "plant"
+		if _board != null and _preset == "wide" and _lid in ["L29", "L30", "L31", "L32", "L33"]: _preset = "plant"   # the loop-tuning jobs (their subject is one small vessel); the other board levels keep the wide hall
 	set_camera(_preset)   # re-frame the new plant
 
 ## 11-29 (Sigrid, L22 wide): the empty floor in front of the plant is a working hall's floor: pallets and totes along the walkways, a spill pallet of drums, a pallet jack,
@@ -2047,7 +2047,8 @@ func _cover_watch() -> void:
 	var c := _cover_px() if _board == null else float(app.plant_world.end_cover)
 	if absf(c - _cov_seen) < 4.0: return
 	_cov_seen = c
-	if (_board != null and _preset == "plant") or _fr_seen.size() < 3: return   # a board level's hero re-frames in hall_boards.gd
+	if _board != null and _preset == "plant": _board._reframe(); return   # a board level's hero re-frames in hall_boards.gd (pass 3: board levels now open on it, so the card's dock and close reach it here)
+	if _fr_seen.size() < 3: return
 	var untouched: bool = t_focus.distance_to(_fr_seen[0]) < 0.05 and absf(t_yaw - float(_fr_seen[1])) < 0.01 and absf(t_dist - float(_fr_seen[2])) < 0.05
 	if untouched: set_camera(_preset)
 

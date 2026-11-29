@@ -222,7 +222,9 @@ class LibBlocks extends Control:
 					for k in n: if k % 2 == 0: draw_line(a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n), col, 2.5)
 			else: draw_rect(r, col, false, 2.5)
 			draw_rect(Rect2(r.position, Vector2(r.size.x, 34)), col.darkened(0.15))
-			EqTheme.ds(self, fb, r.position + Vector2(12, 25), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, 19, Color("#0B1416"))
+			var rfs := 19
+			while rfs > 13 and fb.get_string_size(str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x > r.size.x - 24: rfs -= 1   # a narrow tile (1280x800) takes the role in a smaller size, never clipped
+			EqTheme.ds(self, fb, r.position + Vector2(12, 25), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, rfs, Color("#0B1416"))
 			var hall := bool(t.get("hall", false))
 			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(26, 62 if hall else 46), Vector2(r.size.x - 52, 90 if hall else 104)), ink, col.lightened(0.2))
 			var words := str(t.unitText)

@@ -481,7 +481,11 @@ func _advance_row(d: Dictionary) -> Control:
 	var wn := str(d.get("whyNote", ""))
 	var icv: Variant = d.get("incident", null); var inc_up := icv is Dictionary and bool((icv as Dictionary).get("pending", false))
 	if wn != "" and not over:
-		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12))
+		var wcore := wn.trim_prefix("Stopped: ").strip_edges(); var wdup := false
+		for prev in _shown_warn: if str(prev).contains(wcore.left(60)) or wcore.contains(str(prev).left(60)): wdup = true
+		if wdup: wn = "Stopped: " + wcore.get_slice(":", 0).to_lower() + " (see above)."   # the stop is always named, short when a banner above already says it (the em stop hid it: fix14)
+		if not wdup: _shown_warn.append(wcore)   # the open-warning line below names this one short
+		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12, false))
 	var sn: Array = d.get("stoppedNotes", [])
 	var sn_noinc: Array = d.get("stoppedNotesNoInc", sn)
 	if ack and not over and not sn.is_empty():

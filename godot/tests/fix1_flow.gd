@@ -86,6 +86,13 @@ func _l00() -> void:
 		seen.append(want)
 	check(seen.size() > 10 and seen.max() / maxf(seen.min(), 1e-9) > 100.0, "the trip really cuts the flow by orders of magnitude in the engine (%f -> %f)" % [seen.max(), seen.min()])
 	fr.close()
+	# pass 3 (bug 55): the trip above ends the run and docks the result card; open plates must stand clear of it (they used to sit under it, clipped)
+	var pa := Faceplate.open(app, "R-106"); var pb := Faceplate.open(app, "C-105"); await frames(3)
+	if app.end_ui != null and is_instance_valid(app.end_ui):
+		var edge: float = root.get_visible_rect().size.x - float(app.plant_world.end_cover)
+		for pl in [pa, pb]: check(pl.position.x + pl.size.x <= edge + 0.5, "with the result card docked, plate %s stands left of it (%.0f <= %.0f)" % [pl.unit_id, pl.position.x + pl.size.x, edge])
+		app.end_ui.queue_free(); app.end_ui = null; await frames(4)   # the docking checks below are about the plates alone
+	Faceplate.close_all(); await frames(2)
 	await _docking()
 
 # 11: plates dock to the right edge above the console, off the unit
