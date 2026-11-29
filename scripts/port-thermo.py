@@ -36,7 +36,8 @@ DESIGN_T = [300.0, 500.0, 700.0, 1000.0, 1500.0]
 
 # ---------------------------------------------------------------------------------------------- id mapping
 # research key -> game id
-IDMAP = {'H2Ol': 'H2O(l)', 'H2SO4l': 'H2SO4(l)', 'HNO3l': 'HNO3(l)', 'CH3OHl': 'CH3OH(l)', 'C2H5OHl': 'C2H5OH(l)'}
+IDMAP = {'H2Ol': 'H2O(l)', 'H2SO4l': 'H2SO4(l)', 'HNO3l': 'HNO3(l)', 'CH3OHl': 'CH3OH(l)', 'C2H5OHl': 'C2H5OH(l)',
+         'CH3COOHl': 'CH3COOH(l)', 'EtOAcl': 'CH3COOC2H5(l)'}
 gid = lambda k: IDMAP.get(k, k)
 
 MUST = {'N2', 'H2', 'O2', 'Ar', 'CH4', 'NH3', 'NH3(l)', 'H2O', 'H2O(l)', 'CO', 'CO2', 'SO2', 'SO3', 'S', 'H2SO4(l)', 'NO2',
@@ -50,7 +51,8 @@ COLOUR_56 = {'H2': '#E8F1FF', 'N2': '#5B7DB1', 'NH3': '#9D4EDD', 'O2': '#4CC9F0'
 COLOUR_ALIAS = {'NH3(l)': 'NH3', 'H2O(l)': 'H2O', 'CH3OH(l)': 'CH3OH', 'C2H5OH(l)': 'C2H5OH', 'broth': 'C6H12O6'}
 COLOUR_GAME = {'C3H8': '#E76F51', 'C': '#212529', 'HCl': '#CAFFBF', 'N2O': '#A8DADC', 'HNO3': '#BC6C25', 'HNO3(l)': '#BC6C25',
                'NaCl': '#DEE2E6', 'NaOH': '#ADB5BD', 'C2H4': '#90BE6D', 'S': '#F9C74F', 'N2O4': '#6F2C0D',
-               'H2O2(aq)': '#9AD1D4', 'C3H6O': '#F28482', 'C3H8O2': '#F5CAC3', 'biomass': '#84A98C'}
+               'H2O2(aq)': '#9AD1D4', 'C3H6O': '#F28482', 'C3H8O2': '#F5CAC3', 'biomass': '#84A98C',
+               'C8H10': '#A3B18A', 'C8H8': '#E07A5F', 'CH3COOH(l)': '#DDA15E', 'CH3COOC2H5(l)': '#81B29A'}
 
 # display names: subscript the digits of the formula
 def r3(x):
@@ -164,11 +166,16 @@ CONF = {
     'C6H12O6': ('F2', 'alpha-D-glucose, NIST C492626 (S, Cp: Boerio-Goates 1991); dHf -1273.3 is CRC-like inside the fetched NIST range -1271..-1276', 'constant Cp; thermo.md flags dHf UNVERIFIED, DESIGN table says FETCHED'),
     'NaCl': ('FETCHED', NIST_SH + ' (solid)', 'sandbox only'), 'NaOH': ('FETCHED', NIST_SH + ' (solid)', 'sandbox only'),
     'C3H8': ('FETCHED', 'NASA TM-4513 L 6/90 (Cantera nasa_gas.yaml)', ''),
+    'C8H10': ('FETCHED', 'NASA X10/86 (Cantera nasa_gas.yaml, fetched 2026-11-29), a6 anchored to NIST WebBook dfH(g) 29.8 kJ/mol; Cp within 0.4 % of TRC 1997 (NIST)', 'ethylbenzene; Library stage LIB_STYRENE'),
+    'C8H8': ('FETCHED', 'NASA X 4/89 (Cantera nasa_gas.yaml, fetched 2026-11-29), a6 anchored to NIST WebBook dfH(g) 146.9 kJ/mol; Cp within 0.4 % of TRC 1997 (NIST)', 'styrene; Library stage LIB_STYRENE'),
+    'CH3COOHl': ('FETCHED', 'NIST WebBook condensed phase C64197 (dfH Steele 1997; S, Cp Martin & Andon 1982)', 'constant Cp, 250-360 K; Library stage LIB_ETHYL_ACETATE'),
+    'EtOAcl': ('FETCHED', 'NIST WebBook condensed phase C141786 (dfH Wiberg & Waldron 1991; S Parks 1933; Cp Costas & Patterson 1985)', 'constant Cp, 250-360 K; Library stage LIB_ETHYL_ACETATE'),
 }
 # critical constants / Tb confidence: FETCHED (CoolProp reference EOS via NIST) unless thermo.py flags them
 CRIT_CONF = {'SO3': 'UNVERIFIED', 'NO': 'UNVERIFIED', 'NO2': 'UNVERIFIED', 'N2O4': 'UNVERIFIED', 'HNO3l': 'UNVERIFIED', 'HNO3': 'UNVERIFIED'}
 TB_CONF = {'CO2': 'UNVERIFIED', 'SO3': 'UNVERIFIED', 'S': 'UNVERIFIED', 'H2SO4l': 'UNVERIFIED', 'NO': 'UNVERIFIED',
-           'N2O4': 'UNVERIFIED', 'HNO3l': 'UNVERIFIED', 'NaCl': 'UNVERIFIED', 'NaOH': 'UNVERIFIED'}
+           'N2O4': 'UNVERIFIED', 'HNO3l': 'UNVERIFIED', 'NaCl': 'UNVERIFIED', 'NaOH': 'UNVERIFIED',
+           'C8H10': 'UNVERIFIED', 'C8H8': 'UNVERIFIED', 'CH3COOHl': 'UNVERIFIED', 'EtOAcl': 'UNVERIFIED'}
 LIQ_OF = {'H2O(l)': 'H2O', 'CH3OH(l)': 'CH3OH', 'C2H5OH(l)': 'C2H5OH'}      # inherit Tc/Tb/dHvap/Antoine from the gas
 PHASE_TAG = {'g': '', 'l': '(l)', 's': '', 's/l': '', 'aq': '(aq)'}
 
@@ -221,7 +228,8 @@ def base_from_research(k):
     return rec
 
 # gas / condensed species of thermo.py, in research order
-RESEARCH_KEYS = [m[0] for m in th.M]
+LIBRARY_KEYS = ['C8H10', 'C8H8', 'CH3COOHl', 'EtOAcl']      # Chemical Library species: appended after every older species (order kept)
+RESEARCH_KEYS = [m[0] for m in th.M if m[0] not in LIBRARY_KEYS]
 for k in RESEARCH_KEYS:
     if k == 'HNO3l':
         continue                         # added after HNO3(g)
@@ -279,6 +287,8 @@ _b.update(name='broth', hasThermo=True, dHf298=r3(th.H('H2Ol', T0)), S298=r3(th.
           segments=[{'kind': 'constcp', 'Tlo': 250.0, 'Thi': 400.0, 'coef': [th.H('H2Ol', T0), th.S('H2Ol', T0), _cpw]}])
 add('broth', _b)
 add('biomass', pseudo('biomass', 'CH1.8O0.5N0.2', {'C': 1, 'H': 1.8, 'O': 0.5, 'N': 0.2}, 's', 'biomass CH1.8O0.5N0.2 per C-mole, M 24.6 g/mol (GAME), molar mass only; stretch'))
+for k in LIBRARY_KEYS:
+    add(gid(k), base_from_research(k))
 
 # JANAF ids and Antoine / dHvap attachments, colours
 JANAF = {gid(k): v for k, v in th.JANAF_IDS.items()}

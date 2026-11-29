@@ -48,6 +48,10 @@ H(298.15), S(298.15) evaluated from the polynomial actually used in the code (so
 | NaOH | NaOH | s | 39.997 | -425.93 | -425.93 (Chase98) | 64.46 | 64.46 | -379.79 [c] | 1661.0 | - | Tb UNVERIFIED; mp 596 K (NIST-JANAF) |
 | C2H4 | C2H4 | g | 28.054 | 52.46 | 52.47 (Chase98); 52.4+-0.5 (Manion02) | 219.32 | 219.32 | 68.42 [J 68.421] | 169.4 | 282.4 / 50.4 / 0.087 | CP |
 | C3H8 | C3H8 | g | 44.097 | -104.68 | -104.7+-0.5 (Pittam&Pilcher72); -103.8 (Prosen&Rossini45) | 270.32 | n/a at NIST | -24.29 [c] | 231.0 | 369.9 / 42.5 / 0.152 | CP; NASA TM-4513 L6/90 |
+| C8H10 | C8H10 | g | 106.168 | 29.80 | 29.8+-0.84 (Prosen,Gilmont et al.45, NIST) | 360.63 | 360.6+-0.5 (NIST) | 130.78 [c] | 409.3 | - | ethylbenzene; NASA X10/86 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal) |
+| C8H8 | C8H8 | g | 104.152 | 146.90 | 146.9+-1.0 (Prosen&Rossini45, NIST) | 344.77 | 345.1+-2.1 (Pitzer46, NIST) | 213.65 [c] | 418.3 | - | styrene; NASA X 4/89 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal) |
+| CH3COOHl | CH3COOH | l | 60.052 | -483.52 | -483.52+-0.36 (Steele97, NIST) | 158.00 | 158.0 (Martin&Andon82, NIST) | -388.11 [c] | 391.1 | - | Cp=123.1 (Martin&Andon82, NIST); Tb UNVERIFIED (recalled, not used by a goal) |
+| EtOAcl | CH3COOC2H5 | l | 88.106 | -479.86 | -479.86+-0.46 (Wiberg&Waldron91, NIST) | 259.40 | 259.4 (Parks33, NIST) | -333.34 [c] | 350.2 | - | ethyl acetate; Cp=169.6 (Costas&Patterson85, NIST); Tb UNVERIFIED (recalled, not used by a goal) |
 
 ## 2. Heat-capacity polynomials
 

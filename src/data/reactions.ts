@@ -21,6 +21,10 @@ export interface ReactionRec {
   thermo: boolean;
   /** dH298 in kJ/mol, only for lab rows whose species carry molar mass only. */
   dH298book?: number;
+  /** A liquid-phase equilibrium whose K is a measured mole-fraction constant of the mixture (activity coefficients lumped in): every species of
+   *  the reaction is one ideal liquid solution (activity = mole fraction over those species) and K is this book value at every detail level,
+   *  ln K = ln K - dH/R (1/T - 1/Tmid). dH in J/mol. The species thermo is used for the energy balance only. Valid Tlo-Thi (K). */
+  Kx?: { K: number; dH: number; Tlo: number; Thi: number };
   src: string;
   conf: Conf;
   used: string;

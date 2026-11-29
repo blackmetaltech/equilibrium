@@ -1,6 +1,7 @@
 // Chemical equilibrium by the stoichiometric-extent formulation (DESIGN 3.4, lane M1.4). SI: mol (or mol/s), K, Pa, J, m3.
 //   n_i(xi) = n0_i + sum_j nu_ij xi_j        f_j = sum_gas nu_ij ln a_j - ln K_j = 0
 //   a_i = y_i P / P0 (gas, isobaric)   a_i = n_i R T / (V P0) (gas, constant V)   a = 1 (pure condensed phases)
+//   a_i = x_i (the liquid species of a reaction with a measured mole-fraction K, `Kx`: one ideal liquid solution over those species)
 // R = 1: f is strictly increasing on the feasible bracket, so Brent in t = ln(alpha/beta) (alpha = xi - xi_min,
 //   beta = xi_max - xi): the amounts are evaluated from the nearer bound, which keeps a nearly depleted species exact
 //   for K from 1e-30 to 1e30.
@@ -67,6 +68,10 @@ interface Prep {
   gas: boolean[];
   /** nu summed over gas species per reaction. */
   nug: number[];
+  /** Species of the ideal liquid solution (the liquid species of a reaction with `Kx`): activity = n_i / sum of them. */
+  sol: boolean[];
+  /** nu summed over solution species per reaction. */
+  nus_: number[];
   iso: boolean;
   recs: (ReactionRec | undefined)[];
   nus: Nu[];
@@ -96,7 +101,9 @@ function prepare(spec: EqSpec, iso: boolean): Prep | null {
   const nu = nus.map((m) => spec.species.map((id) => m[id] ?? 0));
   const gas = phaseGas(spec, recs);
   const nug = nu.map((row) => row.reduce((a, v, i) => a + (gas[i]! ? v : 0), 0));
-  return { S, R: nus.length, nu, gas, nug, iso, recs, nus };
+  const sol = spec.species.map((id, i) => !gas[i]! && recs.some((r) => r !== undefined && r.Kx !== undefined && r.phase[id] === 'l'));
+  const nus_ = nu.map((row) => row.reduce((a, v, i) => a + (sol[i]! ? v : 0), 0));
+  return { S, R: nus.length, nu, gas, nug, sol, nus_, iso, recs, nus };
 }
 
 function bookOf(spec: EqSpec, j: number): BookData | undefined {
@@ -121,20 +128,22 @@ function offsetC(spec: EqSpec, iso: boolean, T: number): number {
 
 /** f_j(n) for every reaction. */
 function residuals(p: Prep, n: readonly number[], c: number, lnK: readonly number[], only?: number): number[] {
-  let Ng = 0;
+  let Ng = 0, Nl = 0;
   const ln: number[] = new Array<number>(p.S);
   for (let i = 0; i < p.S; i++) {
     const v = n[i]! > TINY ? n[i]! : TINY;
     ln[i] = dmath.log(v);
     if (p.gas[i]!) Ng += v;
+    if (p.sol[i]!) Nl += v;
   }
-  const lnNg = p.iso ? dmath.log(Ng) : 0;
+  const lnNg = p.iso && Ng > 0 ? dmath.log(Ng) : 0;   // no gas species (an all-liquid reaction): the term is absent, never 0 x -Infinity
+  const lnNl = Nl > 0 ? dmath.log(Nl) : 0;
   const rows = only === undefined ? p.nu.map((_, j) => j) : [only];
   return rows.map((j, k) => {
     const row = p.nu[j]!;
     let s = 0;
-    for (let i = 0; i < p.S; i++) if (p.gas[i]! && row[i]! !== 0) s += row[i]! * ln[i]!;
-    return s - (p.iso ? p.nug[j]! * lnNg : 0) + p.nug[j]! * c - lnK[only === undefined ? j : k]!;
+    for (let i = 0; i < p.S; i++) if ((p.gas[i]! || p.sol[i]!) && row[i]! !== 0) s += row[i]! * ln[i]!;
+    return s - (p.iso ? p.nug[j]! * lnNg : 0) + p.nug[j]! * c - p.nus_[j]! * lnNl - lnK[only === undefined ? j : k]!;
   });
 }
 
@@ -222,15 +231,16 @@ function solveAtT(spec: EqSpec, p: Prep, T: number, n0: readonly number[], xi0?:
   const F = (x: number[]): number[] => residuals(p, applyXi(p, n0, x), c, lnK);
   const jac = (x: number[]): number[][] => {
     const n = applyXi(p, n0, x);
-    let Ng = 0;
-    for (let i = 0; i < p.S; i++) if (p.gas[i]!) Ng += Math.max(n[i]!, TINY);
+    let Ng = 0, Nl = 0;
+    for (let i = 0; i < p.S; i++) { if (p.gas[i]!) Ng += Math.max(n[i]!, TINY); if (p.sol[i]!) Nl += Math.max(n[i]!, TINY); }
     const J: number[][] = [];
     for (let j = 0; j < p.R; j++) {
       const rowJ: number[] = [];
       for (let k = 0; k < p.R; k++) {
         let s = 0;
-        for (let i = 0; i < p.S; i++) if (p.gas[i]!) s += (p.nu[j]![i]! * p.nu[k]![i]!) / Math.max(n[i]!, TINY);
-        if (p.iso) s -= (p.nug[j]! * p.nug[k]!) / Ng;
+        for (let i = 0; i < p.S; i++) if (p.gas[i]! || p.sol[i]!) s += (p.nu[j]![i]! * p.nu[k]![i]!) / Math.max(n[i]!, TINY);
+        if (p.iso && Ng > 0) s -= (p.nug[j]! * p.nug[k]!) / Ng;
+        if (Nl > 0) s -= (p.nus_[j]! * p.nus_[k]!) / Nl;
         rowJ.push(s);
       }
       J.push(rowJ);
@@ -352,7 +362,7 @@ export function qOverK(spec: Omit<EqSpec, 'mode'> & { mode?: EqMode }): SimResul
     return okResult(f.map((v, j) => {
       let zr = false, zp = false;
       for (let i = 0; i < p.S; i++) {
-        if (!p.gas[i]! || !(spec.n0[i]! <= 0)) continue;
+        if (!(p.gas[i]! || p.sol[i]!) || !(spec.n0[i]! <= 0)) continue;
         if (p.nu[j]![i]! < 0) zr = true; else if (p.nu[j]![i]! > 0) zp = true;
       }
       if (zr && zp) return Number.NaN;

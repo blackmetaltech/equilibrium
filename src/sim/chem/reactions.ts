@@ -64,8 +64,12 @@ export function lnKeq(nu: Nu, T: number, detail: ThermoDetail, book?: BookData):
 /** K(T). */
 export function Keq(nu: Nu, T: number, detail: ThermoDetail, book?: BookData): number { return dmath.exp(lnKeq(nu, T, detail, book)); }
 
+/** The book constants of a reaction's measured mole-fraction K (reference temperature: the middle of its range). */
+export const kxBook = (kx: NonNullable<ReactionRec['Kx']>): BookData => ({ K: kx.K, dH: kx.dH, T: 0.5 * (kx.Tlo + kx.Thi) });
+
 /** ln K of a catalogue reaction; NaN for rigorous / textbook on a lab row whose species carry no thermo. */
 export function lnKOfReaction(r: ReactionRec, T: number, detail: ThermoDetail, book?: BookData): number {
+  if (r.Kx !== undefined) return lnKeq(r.nu, T, 'book', kxBook(r.Kx));   // a measured mole-fraction K: the pure-liquid data would give the ideal-solution K instead
   if (detail !== 'book' && !r.thermo) return Number.NaN;
   return lnKeq(r.nu, T, detail, book);
 }

@@ -29,7 +29,7 @@ _spec = importlib.util.spec_from_file_location('thermo_research', os.path.join(R
 th = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(th)
 
-IDMAP = {'H2Ol': 'H2O(l)', 'H2SO4l': 'H2SO4(l)', 'C2H5OHl': 'C2H5OH(l)'}
+IDMAP = {'H2Ol': 'H2O(l)', 'H2SO4l': 'H2SO4(l)', 'C2H5OHl': 'C2H5OH(l)', 'CH3COOHl': 'CH3COOH(l)', 'EtOAcl': 'CH3COOC2H5(l)'}
 gid = lambda k: IDMAP.get(k, k)
 
 # ------------------------------------------------------------------------------------------ species catalogue
@@ -74,7 +74,21 @@ ROWS = [
     # Partial oxidation (rich burns make CO, DESIGN 2.6 L03): step 1 of the sequential burner, then R15 burns the CO with the O2 left.
     ('R19', {'CH4': -1, 'O2': -1.5, 'CO': 1, 'H2O': 2}, False, 'must', [], 'L03 rich burn', None),
     ('R20', {'C3H8': -1, 'O2': -3.5, 'CO': 3, 'H2O': 4}, False, 'must', [], 'L03 rich burn', None),
+    # Chemical Library (2026-11-29; numbers and checks in docs/research/library_oracles.py / .md).
+    ('R21', {'CH3COOH(l)': -1, 'C2H5OH(l)': -1, 'CH3COOC2H5(l)': 1, 'H2O(l)': 1}, True, 'stretch', [], 'LIB_ETHYL_ACETATE', None),
+    ('R22', {'C8H10': -1, 'C8H8': 1, 'H2': 1}, True, 'stretch', [], 'LIB_STYRENE', None),
 ]
+
+# Liquid-phase equilibria whose K is a MEASURED mole-fraction constant of the mixture (activity coefficients lumped in): the pure-liquid
+# species data would give the ideal-solution K (about 33 for R21 from the NIST liquids), which the experiment does not show. The engine
+# reads Kx (mole fractions over the liquid species of the reaction) and keeps the species data for the energy balance only.
+KX = {
+    'R21': dict(K=4.0, dH=0.0, Tlo=313.15, Thi=363.15, conf='SNIP',
+                src=('Kx = 4.0 (2/3 of an equimolar acid + alcohol mix esterified), the classic limit of Berthelot & Pean de Saint-Gilles, Ann. Chim. '
+                     '(3) 65-68 (1862-63); their excerpt (Farber, Milestones of Modern Chemistry 1966, pp 143-145) says the limit is almost '
+                     'independent of temperature and pressure while the system stays liquid (dH taken as 0). The value 4 itself seen only in '
+                     'search snippets (a patent: "Kx of about 4"; another: "about 3.7 between 50 and 150 C"): uncertainty about 10 %')),
+}
 
 # Lab reactions whose species carry molar mass only: dH298 (kJ/mol) with its own provenance.
 kin = open(os.path.join(RES, 'kinetics_cstr.py'), encoding='utf-8').read()
@@ -108,6 +122,13 @@ for rid, nu, rev, tier, cats, used, rkey in ROWS:
     conf = max(confs, key=CONF_ORDER.index) if thermo else BOOK[rid]['conf']
     if rid in BOOK:
         src = BOOK[rid]['src']
+    elif rid in KX:
+        src = KX[rid]['src']
+        conf = KX[rid]['conf']
+    elif rid == 'R22':
+        src = ('ethylbenzene dehydrogenation; K(T) rigorous from the species polynomials (NASA, anchored to NIST dfH), checked against '
+               'ln K = 16.12 - 15350/T (atm; course-notes correlation, search snippet) and Kp = 0.415 atm at 630 C (Fogler, Elements of CRE '
+               'problem, search snippet of the book site): within 5 % over 550-650 C, see docs/research/library_oracles.py')
     elif rid in ('R19', 'R20'):
         src = ('partial oxidation to CO + H2O(g), textbook burner step 1 (Felder & Rousseau ch 4 incomplete combustion); dH298 from the species '
                'polynomials = -519.3 (CH4) / -1194.2 (C3H8) kJ/mol, checked against NIST webbook heats of formation in src/sim/chem/partial_ox.test.ts')
@@ -122,6 +143,9 @@ for rid, nu, rev, tier, cats, used, rkey in ROWS:
         src=src, conf=conf, used=used)
     if rid in BOOK:
         row['dH298book'] = BOOK[rid]['dH298book']
+    if rid in KX:
+        assert abs(sum(nu.values())) < 1e-12 and all(SP[k]['phase'] == 'l' for k in nu), rid   # the engine's Kx rule needs dn = 0 over one liquid
+        row['Kx'] = {k: KX[rid][k] for k in ('K', 'dH', 'Tlo', 'Thi')}
     out.append(row)
 
 SETS = {

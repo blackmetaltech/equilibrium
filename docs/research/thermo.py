@@ -224,6 +224,36 @@ SP['CH3OHl']  = [('cc',250,337,(-239.5, 127.19, 81.1))]          # NIST WebBook 
 SP['C2H5OHl'] = [('cc',250,351,(-276.9, 159.86, 112.4))]         # NIST WebBook (dHf derived from dcH)
 SP['C6H12O6'] = [('cc',250,400,(-1273.3, 209.19, 219.19))]       # alpha-D-glucose: NIST S, Cp; dHf CRC-like
 
+# ---- Chemical Library (2026-11-29): industrial organics. Sources and checks: docs/research/library_oracles.py / .md.
+# NASA 7-coef (McBride/Gordon/Reno TM-4513 lineage, Cantera data/nasa_gas.yaml fetched 2026-11-29): "C8H10,ethylbenz" (X10/86),
+# "C8H8,styrene" (X 4/89). Their Cp agrees with the TRC 1997 Cp tables on the NIST WebBook (C100414, C100425) to 0.4 % over
+# 298-1000 K; their H298 differs from the NIST dfH(g) (Prosen et al. 1945, Prosen & Rossini 1945: EB 29.8 +- 0.84, styrene
+# 146.9 +- 1.0 kJ/mol) by 0.12 and 1.4 kJ/mol, so a6 of both sets is shifted to put H298 on the NIST value (the same anchoring
+# as the N2O4 fit to JANAF above). S298 is left as fitted: EB 360.63 (NIST 360.6 +- 0.5), styrene 344.77 (NIST 345.1 +- 2.1).
+NASA['C8H10'] = {'T': [200.0, 1000.0, 6000.0],
+                 'c': [[3.51534963, 0.0178145681, 1.18934012e-04, -1.75639764e-07, 7.32061099e-11, 1020.38595, 14.1539629],
+                       [15.5760759, 0.0323064579, -1.19002723e-05, 1.96792542e-09, -1.19911164e-13, -4411.57516, -59.1043877]],
+                 'note': 'X10/86'}
+NASA['C8H8'] = {'T': [200.0, 1000.0, 6000.0],
+                'c': [[1.18175769, 0.0334876025, 6.92366253e-05, -1.24490419e-07, 5.49384735e-11, 1.56039062e+04, 22.662498],
+                      [15.8813334, 0.0268374055, -9.90244561e-06, 1.63759141e-09, -9.98448972e-14, 1.00847804e+04, -60.9419319]],
+                'note': 'X 4/89'}
+NIST_DFH_G = {'C8H10': 29.8, 'C8H8': 146.9}      # kJ/mol, NIST WebBook gas-phase thermochemistry (see above)
+def _anchored(key):
+    c0, c1 = NASA[key]['c']
+    h298 = nasa7(c0, T0)[1]
+    d = (NIST_DFH_G[key] - h298) * 1000.0 / R       # a6 is H/R in K: shift both sets by the same amount (keeps the 1000 K splice)
+    return [list(c0[:5]) + [c0[5] + d, c0[6]], list(c1[:5]) + [c1[5] + d, c1[6]]]
+for _k in ('C8H10', 'C8H8'):
+    _c = _anchored(_k)
+    SP[_k] = [('na', 200, 1000, _c[0]), ('na', 1000, 6000, _c[1])]
+# Liquid acetic acid and ethyl acetate, constant Cp (H298 kJ/mol, S298 J/mol/K, Cp J/mol/K), NIST WebBook condensed phase (Mask=2):
+#   acetic acid C64197: dfH -483.52 +- 0.36 (Steele, Chirico et al. 1997), S 158.0 (Martin & Andon 1982), Cp 123.1 at 298.15 K (Martin & Andon 1982)
+#   ethyl acetate C141786: dfH -479.86 +- 0.46 (Wiberg & Waldron 1991), S 259.4 (Parks, Huffman et al. 1933), Cp 169.6 at 298.15 K (Costas & Patterson 1985)
+# Range 250-360 K: the liquid at 1 bar (acetic acid boils at 391 K, ethyl acetate at 350 K); the Library stage holds 40-90 C.
+SP['CH3COOHl'] = [('cc',250,360,(-483.52, 158.0, 123.1))]
+SP['EtOAcl']   = [('cc',250,360,(-479.86, 259.4, 169.6))]
+
 def props(key, T, strict=False):
     segs = SP[key]
     for kind, lo, hi, c in segs:
@@ -466,6 +496,10 @@ M = [
  ('NaOH','NaOH',{'Na':1,'O':1,'H':1},'s','-425.93 (Chase98)','64.46',1661.0,None,'Tb UNVERIFIED; mp 596 K (NIST-JANAF)'),
  ('C2H4','C2H4',{'C':2,'H':4},'g','52.47 (Chase98); 52.4+-0.5 (Manion02)','219.32',169.379,(282.350,50.417,0.0866),'CP'),
  ('C3H8','C3H8',{'C':3,'H':8},'g','-104.7+-0.5 (Pittam&Pilcher72); -103.8 (Prosen&Rossini45)','n/a at NIST',231.036,(369.890,42.512,0.1521),'CP; NASA TM-4513 L6/90'),
+ ('C8H10','C8H10',{'C':8,'H':10},'g','29.8+-0.84 (Prosen,Gilmont et al.45, NIST)','360.6+-0.5 (NIST)',409.3,None,'ethylbenzene; NASA X10/86 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C8H8','C8H8',{'C':8,'H':8},'g','146.9+-1.0 (Prosen&Rossini45, NIST)','345.1+-2.1 (Pitzer46, NIST)',418.3,None,'styrene; NASA X 4/89 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('CH3COOHl','CH3COOH',{'C':2,'H':4,'O':2},'l','-483.52+-0.36 (Steele97, NIST)','158.0 (Martin&Andon82, NIST)',391.1,None,'Cp=123.1 (Martin&Andon82, NIST); Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('EtOAcl','CH3COOC2H5',{'C':4,'H':8,'O':2},'l','-479.86+-0.46 (Wiberg&Waldron91, NIST)','259.4 (Parks33, NIST)',350.2,None,'ethyl acetate; Cp=169.6 (Costas&Patterson85, NIST); Tb UNVERIFIED (recalled, not used by a goal)'),
 ]
 SPEC = {m[0]:m for m in M}
 
