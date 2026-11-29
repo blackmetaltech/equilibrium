@@ -182,13 +182,18 @@ func _banner_refresh() -> void:
 ## The plate sits top left on a desktop. On a phone it sits between the notebook chip and the gear, clear of the camera hole, and is only a label (it would sit over units
 ## the player taps); the flip is its own 48 dp key under the gear (there is no B key on a phone).
 var _flip_btn: Button
+static var _hint_until := -1   ## phone: when the one-time camera hint goes (msec); -1 = not shown yet this session
 func _banner_place() -> void:
 	if _banner_lbl == null: return
 	_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if CbLayout.phone:
-		_banner_lbl.position = Vector2(app.inset.x + 400.0, maxf(10.0, app.inset.y + 4.0))
-		_banner_lbl.custom_minimum_size.y = EqTheme.PHONE_TAP
+		# phone pass 3: the camera hint is shown once (the first few seconds of the first hall or table of the session), then it is gone; it sits under the top row, centred
 		_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_banner_lbl.custom_minimum_size.y = 0.0
+		_banner_lbl.reset_size()
+		_banner_lbl.position = Vector2(app.inset.x + (app.vw() - _banner_lbl.size.x) * 0.5, app.inset.y + 10.0 + EqTheme.PHONE_TAP + 12.0)
+		if _hint_until < 0 and _banner_lbl.text.contains("Drag"): _hint_until = Time.get_ticks_msec() + 5000
+		_banner_lbl.visible = _hint_until > 0 and Time.get_ticks_msec() < _hint_until and not OS.has_environment("CB_HINT_OFF")
 		if _flip_btn == null:
 			_flip_btn = EqTheme.key_button("", false, 19); _flip_btn.name = "HallKey"; _flip_btn.custom_minimum_size = Vector2(EqTheme.PHONE_TAP + 20.0, EqTheme.PHONE_TAP)
 			_flip_btn.pressed.connect(func(): if not (gen_level in BOARD_LEVELS): gen_flip = not gen_flip; sync())
@@ -196,7 +201,7 @@ func _banner_place() -> void:
 		_flip_btn.visible = not (gen_level in BOARD_LEVELS)
 		_flip_btn.text = "Table" if _hall_shown else "Hall"
 		_flip_btn.size = _flip_btn.get_combined_minimum_size().max(Vector2(EqTheme.PHONE_TAP + 20.0, EqTheme.PHONE_TAP))
-		_flip_btn.position = Vector2(app.inset.x + app.vw() - _flip_btn.size.x - 10.0, app.inset.y + 10.0 + EqTheme.PHONE_TAP + 8.0)
+		_flip_btn.position = Vector2(app.inset.x + app.vw() - EqTheme.PHONE_TAP - 10.0 - 8.0 - _flip_btn.size.x, app.inset.y + 10.0)   # phone pass 3: in the top row, left of the gear
 	else:
 		_banner_lbl.position = Vector2(400, 10)
 		if _flip_btn != null: _flip_btn.visible = false

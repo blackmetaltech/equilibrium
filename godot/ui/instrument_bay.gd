@@ -42,7 +42,7 @@ func layout() -> void:
 	if view != null: view.custom_minimum_size = Vector2(w - 8.0, h - (34.0 if k == "phone" else 24.0))   # the 16 px caption line is taller: the phone sheet keeps its old height
 	custom_minimum_size = Vector2(w, h)
 	set_anchors_preset(Control.PRESET_TOP_RIGHT); grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -10.0; offset_left = -10.0 - w; offset_top = 10.0 + tap + 8.0; offset_bottom = offset_top + h
+	offset_right = -10.0; offset_left = -10.0 - w; offset_top = (10.0 + tap + 8.0) if k != "phone" else (10.0 + EqTheme.PHONE_TAP + 10.0); offset_bottom = offset_top + h
 	size = Vector2(w, h)
 
 ## A level change: nothing of the last job's instrument stays on the paper (the curve, the point, the last unit).

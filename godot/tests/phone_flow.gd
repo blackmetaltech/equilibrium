@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98"]:
 		if not only.is_empty() and not only.has(step): continue
 		await call("_" + step)
 		await frames(2)
@@ -123,18 +123,19 @@ func _save() -> void:
 func _drawer() -> void:
 	await level("L01")
 	var ch: EqConsole = app.chrome
-	check(vis(ch.parts_btn), "the Parts button shows on the phone")
-	size_ok(ch.parts_btn, "the Parts button")
+	var pk: Button = ch.get("phone_hud").tool_key if ch.get("phone_hud") != null else ch.parts_btn   # phone pass 3: the Parts key stands beside the coach ticker (left thumb)
+	check(vis(pk) and pk.text.begins_with("Parts"), "the Parts key shows on the phone (%s)" % pk.text)
+	size_ok(pk, "the Parts key")
 	check(not ch._rack_float.visible, "the drawer starts shut")
-	await tap(ch.parts_btn.get_global_rect().get_center()); await frames(3)
+	await tap(pk.get_global_rect().get_center()); await frames(3)
 	var fl: Control = ch._rack_float
 	check(fl.visible, "tapping Parts opens the drawer")
-	var r := fl.get_global_rect(); var br := ch.parts_btn.get_global_rect()
+	var r := fl.get_global_rect(); var br := pk.get_global_rect()
 	check(r.size.x >= 400.0 and r.size.y >= 200.0, "the drawer is a real sheet, not a sliver (%s)" % str(r.size))
 	check(not r.intersects(br), "the drawer does not sit under its own button (drawer %s, button %s)" % [str(r), str(br)])
 	var vp := Rect2(Vector2.ZERO, app.get_viewport().get_visible_rect().size)
 	check(vp.encloses(r), "the drawer is on screen (%s)" % str(r))
-	check(r.end.y <= ch.panel.get_global_rect().position.y + 1.0, "the drawer is above the console")
+	check(r.end.y <= ch.get("phone_hud").primary_rect().position.y + app.inset.y + 1.0, "the drawer is above the thumb row (%.0f <= %.0f)" % [r.end.y, ch.get("phone_hud").primary_rect().position.y + app.inset.y])
 	var rack: PartsRack = ch.rack
 	check(rack != null and rack.tiles.size() >= 3, "the drawer has tiles (%d)" % (rack.tiles.size() if rack != null else -1))
 	var seen := 0
@@ -289,7 +290,7 @@ func _scroll() -> void:
 	Notebook.close(app); await frames(3)
 	# the parts tray
 	var ch: EqConsole = app.chrome
-	await tap(ch.parts_btn.get_global_rect().get_center()); await frames(3)
+	await tap((ch.get("phone_hud").tool_key if ch.get("phone_hud") != null else ch.parts_btn).get_global_rect().get_center()); await frames(3)
 	await _surface(ch.rack_scroll, "parts tray", false)
 	app.world.cancel_place()
 	# settings: the Layout dropdown is the one that opened under the finger on the phone
@@ -563,12 +564,11 @@ func _surfaces2() -> void:
 		# a rebuild (every engine change redraws the sheet) keeps the place
 		var bar := sc.get_v_scroll_bar()
 		if bar.max_value - bar.page > 120.0:
+			if app.touch_scroll is EqTouchScroll: (app.touch_scroll as EqTouchScroll)._stop_glide()   # the flick above may still glide (+10-18 px a frame): that motion was read as "the rebuild moved the page" (bug 109)
 			sc.scroll_vertical = 90; await frames(2)
 			var y := sc.scroll_vertical
 			(bay.panel as Ch9Board).set_view((bay.panel as Ch9Board).view.duplicate(true)); await create_timer(0.3).timeout
-			if lid == "CAREER":   # KNOWN OPEN (BUGS 109): the Career page jumps on a rebuild (the anchor card is measured while a focus grab / the pinned strip move the window); recorded, not hidden
-				print("PHONE-FLOW KNOWN OPEN bug 109: CAREER worksheet rebuild moved the page %d -> %d" % [y, sc.scroll_vertical])
-			else: check(absi(sc.scroll_vertical - y) <= 2, "%s worksheet: a rebuild keeps the scroll position (%d -> %d)" % [lid, y, sc.scroll_vertical])
+			check(absi(sc.scroll_vertical - y) <= 2, "%s worksheet: a rebuild keeps the scroll position (%d -> %d)" % [lid, y, sc.scroll_vertical])   # (the Career too since pass 3: bug 109 was the glide)
 	# the result card
 	app.new_game("sandbox"); await frames(4); Notebook.close(app); await frames(3)
 	Notebook.stub = Notebook.stub_info(); Printout.stub = Notebook.result_stub(false); Printout.open(app); await create_timer(0.8).timeout
@@ -616,30 +616,28 @@ func _camera() -> void:
 	await level("L01")
 	var cam: PlantCamera = app.plant_world.cam_rig
 	var bt: CamButtons = app.plant_world._btns
-	check(vis(bt), "the camera buttons show on the phone")
-	for k in CamButtons.KINDS: size_ok(bt.get_node(k) as Control, "camera button " + k)
-	# clear of the Equilibrium window, the gear, the Parts button and the console
+	var ph: PhoneHud = app.chrome.get("phone_hud")
+	# phone pass 3: no camera pad (it stood where the right thumb's keys are): gestures, and one Fit key in the top row
+	check(not vis(bt), "no camera pad on the phone (gestures and the Fit key)")
+	check(ph != null and vis(ph.fit_key), "the Fit key shows on the phone")
+	if ph == null: return
+	size_ok(ph.fit_key, "the Fit key")
 	app.bay.pin("ledger"); await frames(4); app.bay.visible = true; await frames(2)
-	var br := bt.get_global_rect()
-	check(not br.intersects(app.bay.get_global_rect()), "the camera buttons are clear of the Equilibrium window (%s vs %s)" % [str(br), str(app.bay.get_global_rect())])
+	var br := ph.fit_key.get_global_rect()
+	check(not br.intersects(app.bay.get_global_rect()), "the Fit key is clear of the Equilibrium window (%s vs %s)" % [str(br), str(app.bay.get_global_rect())])
 	check(not br.intersects(app.chrome.gear.get_global_rect()), "...and of the gear")
-	check(not br.intersects(app.chrome.panel.get_global_rect()), "...and of the console")
-	check(not br.intersects(app.chrome.parts_btn.get_global_rect()), "...and of the Parts button")
+	check(not br.intersects(ph.goal_chip.get_global_rect()), "...and of the goal lamp")
+	if app.look2 != null and app.look2._flip_btn != null and app.look2._flip_btn.visible: check(not br.intersects(app.look2._flip_btn.get_global_rect()), "...and of the Hall key")
 	check(Rect2(Vector2.ZERO, app.get_viewport().get_visible_rect().size).encloses(br), "...and on screen")
 	app.bay._forced_kind = ""; app.bay.reset(); await frames(2)
-	# +/- by tap
-	var z0 := cam._size_to
-	await tap(bt.get_node("zoom_in").get_global_rect().get_center()); await frames(2)
-	var z1 := cam._size_to
-	check(z1 < z0 - 1.0, "the + button zooms in (%.1f -> %.1f)" % [z0, z1])
-	await tap(bt.get_node("zoom_out").get_global_rect().get_center()); await tap(bt.get_node("zoom_out").get_global_rect().get_center()); await frames(2)
-	check(cam._size_to > z1 + 1.0, "the - button zooms out (%.1f)" % cam._size_to)
-	for i in 6: await tap(bt.get_node("zoom_in").get_global_rect().get_center())
-	check(cam._size_to <= PlantCamera.ZMIN + 0.01, "+ stops at the closest zoom (%.1f)" % cam._size_to)
-	var yaw0 := cam.yaw_step
-	await tap(bt.get_node("rot_r").get_global_rect().get_center()); await frames(2)
-	check(cam.yaw_step != yaw0, "the rotate button turns the view")
-	await tap(bt.get_node("rot_l").get_global_rect().get_center())
+	app.plant_world.fit_view(); await frames(2)
+	var pf := cam.pan_target()
+	cam.set_size(cam._size_to * 0.5); cam.look_at_ground(pf + Vector3(9, 0, 6)); await frames(2)
+	await tap(br.get_center()); await frames(3)
+	var z1 := cam._size_to; var p1 := cam.pan_target()
+	app.plant_world.frame_plot(); await frames(2)
+	check(absf(z1 - cam._size_to) < 0.5 and p1.distance_to(cam.pan_target()) < 0.5, "a tap on Fit frames the plant (zoom %.1f, pan %s; framed %.1f, %s)" % [z1, str(p1), cam._size_to, str(cam.pan_target())])
+	check(p1.distance_to(pf + Vector3(9, 0, 6)) > 2.0, "...and brings the view back over the plant")
 	# one finger on empty ground pans
 	cam.set_size(56.0); cam.look_at_ground(Vector3.ZERO); await frames(3)
 	var p0 := cam.pan_target(); var tapped := [0]
@@ -789,15 +787,23 @@ func _intercom() -> void:
 	await level("L01"); await frames(6)
 	var ic: Intercom = app.chrome.intercom
 	ic.say("TOMAS", "The mixer inlet is open: connect the hydrogen feed and the nitrogen feed to the mixer before you commission, then check the ratio on the intercom and on the notebook page.", "warn"); await create_timer(0.5).timeout
-	check(ic.fit_lines() >= 3, "the intercom shows at least 3 lines on the phone (%d)" % ic.fit_lines())
-	var lbl := ic.find_child("Line", true, false) as Label
-	check(lbl.max_lines_visible >= 3, "three lines are visible (%d)" % lbl.max_lines_visible)
-	await tap(ic.get_global_rect().get_center()); await frames(6)
-	check(app.root.get_node_or_null("intercomlog") != null, "a tap on the intercom expands to the whole log")
-	var dlg := app.root.get_node_or_null("intercomlog")
-	if dlg != null:
-		for b in dlg.find_children("*", "Button", true, false): size_ok(b as Control, "log button " + (b as Button).text)
-		dlg.queue_free()
+	# phone pass 3: the radio is a one-line ticker over the left thumb; a tap opens the coach sheet with the whole line, why? and the log
+	var ph: PhoneHud = app.chrome.get("phone_hud")
+	await frames(3)
+	check(ph != null and vis(ph.ticker), "the coach ticker shows on the phone")
+	if ph == null: return
+	var tkr := ph.ticker.get_global_rect()
+	check(tkr.size.y <= DP + 2.0, "the ticker is one row (%.0f px high)" % tkr.size.y)
+	check(ph._tick_lbl.text.begins_with("!!"), "a warning leads with !! on the ticker (%s)" % ph._tick_lbl.text.left(30))
+	check(ph._tick_lbl.label_settings.font_size >= 21, "ticker text is 16 sp (%d px)" % ph._tick_lbl.label_settings.font_size)
+	await tap(tkr.get_center()); await frames(6)
+	check(ph.coach_sheet.visible, "a tap on the ticker opens the coach sheet")
+	var sl := ph.coach_sheet.find_child("SheetLine", true, false) as Label
+	check(sl != null and sl.text.contains("check the ratio on the intercom"), "the sheet carries the whole line (%s)" % (sl.text.right(40) if sl != null else "-"))
+	for b in ph.coach_sheet.find_children("*", "Button", true, false): size_ok(b as Control, "sheet key " + (b as Button).text)
+	var cl := ph.coach_sheet.find_child("SheetClose", true, false) as Button
+	if cl != null: await tap(cl.get_global_rect().get_center()); await frames(3)
+	check(not ph.coach_sheet.visible, "Close puts the sheet away")
 	await frames(3)
 
 # ---- 10. engine fields wired into the UI --------------------------------------------------------------------------------------------------
@@ -868,3 +874,189 @@ func _engine() -> void:
 	check(lines.size() == 2 and str(lines[0]).begins_with("heat swapped in exchangers") and str(lines[1]).contains("85 %"), "the ledger prints the exchanger line and the heater efficiency %s" % str(lines))
 	check(hl._lab("total", "x") == "total released", "the ledger takes its words from the engine's labels")
 	hl.queue_free(); await frames(2)
+
+# ---- phone pass 3: the phone HUD (ui/phone_hud.gd). Every step here fails on the pass-2 layout (console band, no clusters) ---------------------------------
+## The chrome that stands over the world while playing: the phone HUD's keys, the notebook tab, the gear, the Hall key and (pass 2) the console band.
+func _chrome_rects() -> Array:
+	var ch: EqConsole = app.chrome
+	var out: Array = []
+	if ch.panel != null and ch.panel.is_visible_in_tree(): out.append(["console", ch.panel.get_global_rect()])
+	if ch.get("phone_hud") != null:
+		for c in ch.get("phone_hud").pieces(): out.append([str(c.name), (c as Control).get_global_rect()])
+	var nb := app.root.find_child("NotebookTab", true, false) as Control
+	if nb != null and nb.is_visible_in_tree(): out.append(["notebook tab", nb.get_global_rect()])
+	if ch.gear.is_visible_in_tree(): out.append(["gear", ch.gear.get_global_rect()])
+	if app.look2 != null and app.look2._flip_btn != null and app.look2._flip_btn.is_visible_in_tree(): out.append(["hall key", app.look2._flip_btn.get_global_rect()])
+	return out
+
+func _arrangement(tag: String) -> void:
+	var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+	var full := app.get_viewport().get_visible_rect().size
+	var ch: EqConsole = app.chrome
+	check(ch.panel == null or not ch.panel.is_visible_in_tree(), "%s: no console band across the bottom" % tag)
+	var rs := _chrome_rects()
+	var area := 0.0
+	for r in rs:
+		var rr: Rect2 = r[1]
+		area += rr.get_area()
+		check(vp.grow(-6.0).encloses(rr), "%s: %s is inside the safe area, clear of the cutout and the edge gestures (%s in %s)" % [tag, r[0], str(rr), str(vp)])
+		check(rr.size.x <= full.x * 0.5, "%s: %s is not a band (%.0f px wide)" % [tag, r[0], rr.size.x])
+	check(area <= full.x * full.y * 0.15, "%s: HUD chrome covers %.1f %% of the screen (at most 15 %%)" % [tag, 100.0 * area / (full.x * full.y)])
+	# height of the chrome bands: the rows of keys stand only at the top and the bottom edge, each one key high
+	var top_h := 0.0; var bot_h := 0.0
+	for r in rs:
+		var rr: Rect2 = r[1]
+		if rr.get_center().y < full.y * 0.5: top_h = maxf(top_h, rr.end.y - vp.position.y)
+		else: bot_h = maxf(bot_h, vp.end.y - rr.position.y)
+	check(top_h <= 0.15 * full.y and bot_h <= 0.15 * full.y, "%s: the top row (%.0f px) and the thumb row (%.0f px) are each at most 15 %% of the height" % [tag, top_h, bot_h])
+	for i in rs.size():
+		for j in range(i + 1, rs.size()):
+			check(not (rs[i][1] as Rect2).grow(-0.5).intersects(rs[j][1] as Rect2), "%s: %s and %s do not overlap" % [tag, rs[i][0], rs[j][0]])
+	var ph: PhoneHud = ch.get("phone_hud")
+	check(ph != null, "%s: the phone HUD exists" % tag)
+	if ph == null: return
+	var pr := ph.primary.get_global_rect()
+	check(vis(ph.primary) and pr.get_center().x > vp.position.x + vp.size.x * 0.75 and pr.get_center().y > vp.position.y + vp.size.y * 0.8, "%s: the primary key is in the right-thumb corner (%s)" % [tag, str(pr)])
+	size_ok(ph.primary, "%s: the primary key" % tag)
+	var tk := ph.ticker.get_global_rect()
+	check(vis(ph.ticker) and tk.get_center().x < vp.position.x + vp.size.x * 0.4 and tk.get_center().y > vp.position.y + vp.size.y * 0.8, "%s: the coach ticker is in the left-thumb corner (%s)" % [tag, str(tk)])
+	for c in ph.pieces(): size_ok(c as Control, "%s: %s" % [tag, (c as Control).name])
+
+func _hud() -> void:
+	OS.set_environment("CB_UNLOCK_ALL", "1")
+	for ins in ["76,6,14,8", "14,6,76,8"]:   # the camera hole on the left, then the phone turned over (the hole on the right)
+		OS.set_environment("CB_INSET", ins); app._apply_safe_area(); app._relayout(); await frames(3)
+		await level("L02"); await frames(6)
+		var ph: PhoneHud = app.chrome.get("phone_hud")
+		await _arrangement("L02 design, inset " + ins)
+		if ph == null: continue
+		check(ph.primary.text == "Commission", "design: the primary key says Commission (%s)" % ph.primary.text)
+		check(not vis(ph.speed_key) and not vis(ph.pause_key), "design: no speed or pause key before the plant runs")
+		# one drawer at a time: coach sheet, then Parts, then the coach again
+		await tap(ph.ticker.get_global_rect().get_center()); await frames(4)
+		check(ph.coach_sheet.visible and ph.open_count() == 1, "the coach sheet opens alone (%d open)" % ph.open_count())
+		var csr := ph.coach_sheet.get_global_rect()
+		check(not csr.intersects(ph.primary.get_global_rect()) and not csr.intersects(ph.ticker.get_global_rect()), "the coach sheet stays clear of the thumb row (%s / %s)" % [str(csr), str(ph.ticker.get_global_rect())])
+		await tap(ph.tool_key.get_global_rect().get_center()); await frames(4)
+		check(app.chrome._rack_float.visible and not ph.coach_sheet.visible and ph.open_count() == 1, "Parts replaces the coach sheet: one drawer open (%d)" % ph.open_count())
+		var dr: Rect2 = app.chrome._rack_float.get_global_rect()
+		check(not dr.intersects(ph.primary.get_global_rect()) and not dr.intersects(ph.ticker.get_global_rect()) and Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h())).encloses(dr), "the parts drawer stands above the thumb row, in the safe area (%s)" % str(dr))
+		await tap(ph.ticker.get_global_rect().get_center()); await frames(4)
+		check(ph.coach_sheet.visible and not app.chrome._rack_float.visible and ph.open_count() == 1, "the coach sheet replaces Parts (%d open)" % ph.open_count())
+		Faceplate.open(app, "F-101"); await frames(4)
+		await tap(ph.tool_key.get_global_rect().get_center()); await frames(4)
+		check(Faceplate.plates.is_empty(), "opening a drawer puts the unit plates away (%d)" % Faceplate.plates.size())
+		ph.open_drawer(""); await frames(2)
+	# the first run after a winning commission (L02): the primary key holds its place, speed and pause show, the tool key is the strip chart
+	OS.set_environment("CB_INSET", "76,6,14,8"); app._apply_safe_area(); app._relayout(); await frames(3)
+	await level("L02"); await frames(4)
+	await _build_l02()
+	app.chrome.turn_key(true); await frames(6)
+	var ph2: PhoneHud = app.chrome.get("phone_hud")
+	if ph2 == null: await _inset_off(); return
+	check(app.chrome.phase == "firstrun", "L02 commissioned into its first run (phase %s)" % app.chrome.phase)
+	if app.chrome.phase == "firstrun":
+		await _arrangement("L02 first run")
+		check(ph2.primary.text == "Running" and ph2.primary.disabled, "first run: the primary key says Running and takes no press (%s)" % ph2.primary.text)
+		check(vis(ph2.speed_key) and vis(ph2.pause_key), "running: the speed and pause keys show")
+		check(ph2.tool_key.text.begins_with("Chart"), "running: the tool key opens the strip chart (%s)" % ph2.tool_key.text)
+		var s0 := int(app.speed)
+		await tap(ph2.speed_key.get_global_rect().get_center()); await frames(3)
+		check(int(app.speed) != s0 and int(app.speed) > 0, "the speed key steps the clock (%d -> %d)" % [s0, int(app.speed)])
+		await tap(ph2.pause_key.get_global_rect().get_center()); await frames(3)
+		check(int(app.speed) == 0, "the pause key stops the clock (%d)" % int(app.speed))
+		await tap(ph2.pause_key.get_global_rect().get_center()); await frames(3)
+		check(int(app.speed) > 0, "and starts it again (%d)" % int(app.speed))
+		await tap(ph2.tool_key.get_global_rect().get_center()); await frames(3)
+		var cr := ph2.chart_drawer.get_global_rect()
+		check(ph2.chart_drawer.visible and ph2.open_count() == 1, "the strip chart opens as the one drawer (%d)" % ph2.open_count())
+		check(not cr.intersects(ph2.primary.get_global_rect()) and not cr.intersects(ph2.ticker.get_global_rect()), "the strip chart stands above the thumb row (%s)" % str(cr))
+		ph2.open_drawer("")
+	# a shift: Hold to stop. A shift level needs a built plant (L05-L08, L24) or is the L00 slice with its own HUD, so the key is driven with a canned state
+	ph2.qa_state = ["Hold to stop", "stop"]; await frames(3)
+	check(ph2.primary.text == "Hold to stop" and not ph2.primary.disabled, "a shift: the primary key says Hold to stop (%s)" % ph2.primary.text)
+	var n0 := ph2.qa_presses
+	await tap(ph2.primary.get_global_rect().get_center()); await frames(4)
+	check(ph2.qa_presses == n0, "a tap on Hold to stop does not stop the run")
+	var c := ph2.primary.get_global_rect().get_center()
+	ev_mouse(c, true, true); ev_touch(c, true); ev_mouse(c, true)
+	await create_timer(PhoneHud.HOLD_S + 0.3).timeout
+	ev_touch(c, false); ev_mouse(c, false); await frames(6)
+	check(ph2.qa_presses == n0 + 1, "holding it for %.1f s stops the run (%d)" % [PhoneHud.HOLD_S, ph2.qa_presses - n0])
+	ph2.qa_state = []
+	await _inset_off()
+
+## The goal lamp, the coach ticker, the annunciator's goal stamp and the result card agree (the s35 shot: "Goal not met yet" under "Run complete").
+func _state() -> void:
+	var vp := await _inset_on()
+	await level("L02"); await frames(4)
+	var ph: PhoneHud = app.chrome.get("phone_hud")
+	if ph != null: check(ph.goal_chip.text == "Goal: no run", "before a run the goal lamp says no run (%s)" % ph.goal_chip.text)
+	await _build_l02()
+	BuildKeeper.predict_done["L02"] = true
+	if ph != null and vis(ph.primary): await tap(ph.primary.get_global_rect().get_center())
+	else: app.chrome.turn_key(true)
+	await frames(6)
+	for i in 40:   # the first run plays out (client clock), then the win
+		if str(app.b.g.get("status", "")) != "playing": break
+		app.ticks(30); await frames(2)
+	await create_timer(1.0).timeout; await frames(6)
+	check(str(app.b.g.get("status", "")) == "won", "L02 is won by the primary key (status %s)" % str(app.b.g.get("status", "")))
+	var po := app.root.get_node_or_null("printout")
+	check(po != null and bool(po.get_meta("won", false)), "the result card is up and says won")
+	check(app.chrome.annunciator.goal_met(), "the annunciator's goal stamp says met (it read 'Goal not met yet' on the phone: its fifth window was cut)")
+	check(app.chrome.has_method("goal_state") and str(app.chrome.call("goal_state", app.chrome.level_info(), str(app.b.g.get("status", "")), app.chrome.annunciator)) == "met", "the goal state is met")
+	if ph != null:
+		check(ph.goal_chip.text == "Goal met", "the goal lamp says met under the card (%s)" % ph.goal_chip.text)
+		check(ph._tick_lbl.text.begins_with("Run complete"), "the ticker says the run is complete (%s)" % ph._tick_lbl.text)
+		check(not vis(ph.primary) and not vis(ph.speed_key), "the HUD's own primary and speed keys stand down under the card")
+	if po != null:
+		var nx := po.find_child("Next", true, false) as Button
+		check(nx != null and nx.is_visible_in_tree(), "the card's Next job key is shown")
+		if nx != null:
+			var want := PhoneHud.primary_rect_for(app.vw(), app.vs_h()); want.position += Vector2(app.inset.x, app.inset.y)
+			check(nx.get_global_rect().position.distance_to(want.position) < 2.0 and absf(nx.get_global_rect().size.x - want.size.x) < 2.0, "Next job stands where the primary key stands (%s vs %s)" % [str(nx.get_global_rect()), str(want)])
+		var pn: Control = null
+		for c in po.get_children(): if c is PanelContainer: pn = c
+		if pn != null and nx != null: check(not pn.get_global_rect().intersects(nx.get_global_rect()), "the card does not cover Next job (%s / %s)" % [str(pn.get_global_rect()), str(nx.get_global_rect())])
+		if pn != null and ph != null: check(not pn.get_global_rect().intersects(ph.ticker.get_global_rect()), "the card does not cover the ticker")
+		for l in app.root.find_children("*", "Label", true, false):
+			var lb := l as Label
+			if lb.is_visible_in_tree() and lb.text.to_lower().contains("not met"): check(false, "no visible text says 'not met' after the win (%s: %s)" % [lb.name, lb.text])
+		if nx != null: await tap(nx.get_global_rect().get_center()); await frames(6)
+		check(str(app.b.g.get("level", "")) == "L03", "Next job opens the next job (%s)" % str(app.b.g.get("level", "")))
+	await _inset_off()
+
+## Bug 98: on a board sheet the task cards come first; the status is a one-line strip that opens on a tap.
+func _board98() -> void:
+	var vp := await _inset_on()
+	var cards_s: Script = load("res://ui/ch9_cards.gd"); cards_s.set("status_open", false)
+	await level("L35"); await create_timer(0.6).timeout
+	var bay: LevelViewBay = app.lvbay
+	if bay.folded(): bay._set_sheet(1); await frames(4)
+	var bd := bay.panel as Ch9Board
+	check(bd != null and bd.is_visible_in_tree(), "L35: the sheet is open")
+	if bd == null: await _inset_off(); return
+	var strip := bd.find_child("StatusStrip", true, false) as Control
+	check(strip != null and strip.get_global_rect().size.y <= DP + 4.0, "L35: the status is one strip (%s)" % (str(strip.get_global_rect().size) if strip != null else "missing"))
+	var sr := bd.scroll.get_global_rect()
+	var cards := bd.find_children("*", "Button", true, false).filter(func(b): return b != strip and (b as Control).is_visible_in_tree() and (b as Button).text.contains("min)"))
+	var whole := cards.filter(func(b): return sr.encloses((b as Control).get_global_rect()))
+	check(whole.size() >= 3, "L35: at least three task cards show whole without scrolling (%d)" % whole.size())
+	if strip != null:
+		var y0 := bd.scroll.scroll_vertical
+		await tap(strip.get_global_rect().get_center()); await frames(6)
+		check(bool(cards_s.get("status_open")) and bd.find_child("StatusStrip", true, false) != null, "L35: a tap on the strip opens the gauges, the strip stays")
+		check(absi(bd.scroll.scroll_vertical - y0) <= 2, "L35: opening the status keeps the page where it was")
+		var s2 := bd.find_child("StatusStrip", true, false) as Control
+		if s2 != null: await tap(s2.get_global_rect().get_center()); await frames(6)
+		check(not bool(cards_s.get("status_open")), "L35: a second tap folds it again")
+	await _inset_off()
+
+func _build_l02() -> void:
+	var air := 1000.0
+	for a in [["placeUnit", ["compressor", 4, 4, 0]], ["placeUnit", ["mixer", 10, 2, 0]], ["placeUnit", ["burner", 14, 0, 0]], ["placeUnit", ["stack", 20, 2, 0]], ["setFeed", ["F-102", {"flow": air * 1000.0 / 3600.0}]],
+			["connect", ["F-102", "out", "K-103", "in"]], ["connect", ["K-103", "out", "M-104", "in2"]], ["connect", ["F-101", "out", "M-104", "in1"]], ["connect", ["M-104", "out", "R-105", "in"]], ["connect", ["R-105", "out", "Z-106", "in"]]]:
+		app.b.act(a[0], a[1])
+	app.game_on_changed(); await frames(4)
+	BuildKeeper.predict_done["L02"] = true

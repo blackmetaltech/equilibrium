@@ -21,6 +21,7 @@ var rack_wrap: PanelContainer
 var rack_scroll: ScrollContainer
 var rack_open := false            ## phone: the rack strip is up
 var parts_btn: Button
+var phone_hud: PhoneHud           ## phone pass 3: the phone's own HUD (ui/phone_hud.gd); the console panel is hidden on a phone
 var _vbox: VBoxContainer
 var _on := false
 var _level := ""
@@ -118,30 +119,33 @@ func layout() -> void:
 	annunciator.max_windows = 4 if phone else 8
 	annunciator.custom_minimum_size = Vector2(500.0 if _kind == "desktop" else (380.0 if hand else ph_an), row_h)   # F32: windows wide enough for 16 px legends
 	if annunciator.sentence: annunciator.custom_minimum_size.x = 280.0 if _kind == "desktop" else (300.0 if hand else ph_an)   # sentences need less than a grid of chips; the room goes to the recorder, and the key switch stays on screen at 1600x900
-	if phone and annunciator.wins.size() > 4: annunciator.wins = annunciator.wins.slice(0, 4)
+	if phone and annunciator.wins.size() > 4:   # (the goal window stays: see Annunciator.set_windows)
+		var gw: Array = annunciator.wins.filter(func(w): return str(w.key) == "goal")
+		annunciator.wins = annunciator.wins.filter(func(w): return str(w.key) != "goal").slice(0, 4 - gw.size()) + gw
 	recorder.custom_minimum_size = Vector2(220.0 if _kind == "desktop" else (230.0 if hand else ph_rc), row_h)   # F33: room for the pen legends at 1280x800
 	keys.set_compact(_kind != "desktop")
+	panel.visible = not phone   # phone pass 3: no console band on a phone; its widgets keep running hidden and the phone HUD shows them (ui/phone_hud.gd)
 	if phone:
-		# the parts drawer: a sheet above its own button holding the tiles in a wrapping, finger-scrolled grid
+		if phone_hud == null:
+			phone_hud = PhoneHud.new(); phone_hud.app = app; phone_hud.ch = self; add_child(phone_hud); phone_hud.build()
+		phone_hud.visible = _on
+		phone_hud.layout()
+		# the parts drawer: a band along the bottom above the thumb clusters (the Parts key beside the ticker opens it), the tiles in a wrapping, finger-scrolled grid
 		if rack_wrap.get_parent() != _rack_float: rack_wrap.reparent(_rack_float, false)
-		var dw := minf(vw * 0.62, 700.0); var dh := 262.0
-		var btn_h := maxf(tap, PHONE_TAP)
-		_rack_float.custom_minimum_size = Vector2(dw, dh)
-		rack_wrap.custom_minimum_size = Vector2(dw - 24.0, dh - 16.0); rack_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rack_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var dr := phone_hud.drawer_rect()
+		_rack_float.custom_minimum_size = dr.size
+		rack_wrap.custom_minimum_size = dr.size - Vector2(24.0, 16.0); rack_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rack_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rack_wrap.mouse_filter = Control.MOUSE_FILTER_PASS
 		rack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rack_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		rack_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_rack_flow(true)
-		parts_btn.visible = _on and _rack_any and not (rack_hold or hall_hold); parts_btn.custom_minimum_size = Vector2(150.0, btn_h)   # 0.12: a held rack (board levels, the hall) has no tab on a phone either
+		parts_btn.visible = false
 		_rack_float.visible = rack_open and _on and _rack_any and not (rack_hold or hall_hold)
-		for a in ["anchor_left", "anchor_right", "anchor_top", "anchor_bottom"]: _rack_float.set(a, 0.0 if a.begins_with("anchor_l") or a.begins_with("anchor_r") else 1.0)
-		var bt := -(row_h + 22.0 + btn_h + 6.0)
-		_rack_float.offset_left = 12.0; _rack_float.offset_right = 12.0 + dw; _rack_float.offset_bottom = bt; _rack_float.offset_top = bt - dh
-		_rack_float.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		parts_btn.anchor_left = 0.0; parts_btn.anchor_right = 0.0; parts_btn.anchor_top = 1.0; parts_btn.anchor_bottom = 1.0
-		parts_btn.offset_left = 12.0; parts_btn.offset_right = 12.0 + 150.0; parts_btn.offset_bottom = -(row_h + 22.0); parts_btn.offset_top = -(row_h + 22.0 + btn_h)
-		parts_btn.text = EqStrings.T("PARTS_TAB") + (" ▾" if rack_open else " ▴")
+		_rack_float.set_anchors_preset(Control.PRESET_TOP_LEFT); _rack_float.grow_vertical = Control.GROW_DIRECTION_END
+		_rack_float.position = dr.position; _rack_float.size = dr.size
+		_rack_float.add_theme_stylebox_override("panel", PhoneHud.glass_sb(12.0, 0.92))
 	else:
+		if phone_hud != null: phone_hud.visible = false
 		# F32: the tray is a small dock that hugs its tiles and floats at the bottom left of the plant, just above the console (a pre-built level with nothing to place has none),
 		# so the console is only the instrument row and the plant gets the rest of the window
 		if rack_wrap.get_parent() != self: rack_wrap.reparent(self, false)
@@ -192,6 +196,7 @@ func close_rack() -> void:
 
 func _notify_height() -> void:
 	_place_dock()
+	if app != null and app.world != null and "cover_top" in app.world: app.world.cover_top = (10.0 + PHONE_TAP + 8.0) if CbLayout.phone and _on else 0.0   # phone pass 3: the top row of keys
 	if app != null and app.world != null and app.world.has_method("set_cover_bottom"): app.world.call("set_cover_bottom", console_height() + dock_cover())
 
 ## The rack dock (desktop, handheld): as wide as its tiles (at most the window), standing on the console's top edge at the left; hidden when no tile can be picked.
@@ -222,7 +227,9 @@ func set_rack_state(n: int, any: bool) -> void:
 	layout()
 
 ## Pixels the console covers at the bottom (the world may centre itself above them).
-func console_height() -> float: return panel.size.y if panel != null and _on else 0.0
+func console_height() -> float:
+	if CbLayout.phone and phone_hud != null: return phone_hud.cluster_h() if _on else 0.0   # phone: only the thumb clusters stand at the bottom
+	return panel.size.y if panel != null and _on else 0.0
 
 func toggle_rack() -> void:
 	rack_open = not rack_open; layout()
@@ -504,6 +511,19 @@ func _poll_coach(li: Dictionary) -> void:
 		intercom.say(str(c.get("speaker", "MARA")), str(c.get("text", "")), "coach", cid, str(c.get("why", "")))
 
 # ---- the key ---------------------------------------------------------------------------------------------------------------------------------
+## The goal state every widget shows (phone goal lamp, annunciator stamp, result card): "met" once the level is won or every goal of a commissioned plant is met,
+## "missed" when a commissioned or running plant misses one, "open" before any commission, "" outside a level.
+static func goal_state(li: Dictionary, status: String, ann: Annunciator = null) -> String:
+	if li.is_empty(): return ""
+	if status == "won": return "met"
+	var ph := str(li.get("phase", "design"))
+	if ph == "design": return "open"
+	var goals: Array = li.get("goals", []) if li.get("goals") is Array else []
+	var all_met := not goals.is_empty()
+	for g in goals: if not (g is Dictionary) or not bool(g.get("met", false)): all_met = false
+	if goals.is_empty() and ann != null: all_met = ann.goal_met()
+	return "met" if all_met else "missed"
+
 ## One step of the key: DESIGN -> COMMISSION (the engine's commission action) -> RUN (start the shift). Returns the action result ({} when nothing ran).
 func turn_key(skip_predict := false) -> Dictionary:
 	if app != null and app.started and str(app.b.g.get("status", "playing")) == "lost" and not level_info().is_empty(): return stop_and_edit()   # a lost level always has a way back: the key goes to DESIGN with the build kept

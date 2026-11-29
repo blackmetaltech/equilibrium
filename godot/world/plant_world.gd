@@ -32,6 +32,7 @@ var app
 var cover := 0.0
 var cover_left := 0.0
 var cover_bottom := 0.0
+var cover_top := 0.0                ## phone pass 3: px the top row of keys covers (notebook tab, goal lamp, Fit, Hall, gear); 0 on desktop and handheld
 var end_cover := 0.0                # px of the right side the docked result card covers (the camera frames the subject in the rest)
 var board_cover := 0.0              # px of the right side a board level's worksheet covers (the display scene frames itself in the rest)
 var fp_table := {}                  # unit type -> Vector2i (engine footprint, rot 0): the grid follows the engine, models scale to fit
@@ -597,7 +598,7 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	if absf(det) > 1e-4: pan = Vector3((cc.x * up.z - right.z * cc.y) / det, 0.0, (right.x * cc.y - cc.x * up.x) / det)
 	var vr := get_viewport().get_visible_rect().size
 	var free_w := maxf(vr.x - board_cover - cover_left * 0.0, 1.0) / maxf(vr.y, 1.0)
-	var free_h := clampf((vr.y - cover_bottom) / maxf(vr.y, 1.0), 0.4, 1.0)
+	var free_h := clampf((vr.y - cover_bottom - cover_top) / maxf(vr.y, 1.0), 0.4, 1.0)
 	var need_w := (hi.x - lo.x) / (FIT_FILL * free_w)
 	var need_h := (hi.y - lo.y) / (FIT_FILL * free_h)
 	cam_rig.look_at_ground(pan)
@@ -1056,7 +1057,7 @@ func _process(dt: float) -> void:
 	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport())
 	_coach_tick(); _tick_ghost(); _hover_caps()
 	if _btn_layer != null:
-		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started
+		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started and not CbLayout.phone   # phone pass 3: gestures only, plus the Fit key in the top row (the pad sat where the right thumb's keys are)
 		_btn_layer.visible = show_btn
 		if show_btn:
 			_btns.size_px = maxf(CbLayout.tap(), 62.4 if CbLayout.phone else 48.0); _btns.cols = 3 if (CbLayout.phone and get_viewport().get_visible_rect().size.x > get_viewport().get_visible_rect().size.y) else 1; _btns.relayout()
@@ -1074,7 +1075,7 @@ func _apply() -> void:
 	if cam_rig == null: return
 	var vr := get_viewport().get_visible_rect().size
 	cam_rig.h_shift_px = -vr.x * 0.2 if title_mode else (cover + board_cover + end_cover - cover_left) * 0.5   # the title menu sits on the left; a drawer covers the right
-	cam_rig.v_shift_px = 0.0 if title_mode else cover_bottom
+	cam_rig.v_shift_px = 0.0 if title_mode else cover_bottom - cover_top
 	cam_rig.apply()
 
 # ---- scene construction -------------------------------------------------------------------------------------------------

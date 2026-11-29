@@ -69,7 +69,7 @@ static func open(app) -> bool:
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
 	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.16)   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
-	app.end_ui = host
+	app.end_ui = host; host.set_meta("won", won)
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
 	if GlassSkin.on(): GlassSkin.apply(pn, true)   # pass 2: the result card is lab glass (opaque: on a board level it docks over the worksheet)
 	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
@@ -211,6 +211,7 @@ static func dock(app, pn: Control, host: Control) -> void:
 		pn.set_anchors_preset(Control.PRESET_TOP_RIGHT); pn.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pn.grow_vertical = Control.GROW_DIRECTION_END
 		pn.offset_right = -12.0; pn.offset_left = pn.offset_right - w
 		pn.offset_top = PHONE_TOP; pn.offset_bottom = PHONE_TOP
+		_phone_primary(app, pn, host)
 	else:
 		pn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
@@ -228,6 +229,21 @@ static func dock(app, pn: Control, host: Control) -> void:
 			(p as Node).remove_meta("redock"); dock(a, p, h)
 		pn.set_meta("redock", true)
 		vp.size_changed.connect(again, CONNECT_ONE_SHOT)
+
+## Phone pass 3: the card's primary action (Next job, or Retry when the run was lost) leaves the card and stands where the phone's primary key always stands
+## (bottom right, the right thumb), so the same thumb ends a job the way it started it.
+static func _phone_primary(app, pn: Control, host: Control) -> void:
+	var k := pn.find_child("Next", true, false) as Button
+	if k == null:
+		var r := pn.find_child("Retry", true, false) as Button
+		if r != null and not bool(host.get_meta("won", false)): k = r
+	if k == null: k = host.get_node_or_null("Next") as Button
+	if k == null: k = host.get_node_or_null("Retry") as Button
+	if k == null: return
+	if k.get_parent() != host: k.reparent(host, false)
+	var pr := PhoneHud.primary_rect_for(app.vw(), app.vs_h())
+	k.custom_minimum_size = pr.size; k.position = pr.position; k.size = pr.size
+	k.add_theme_font_size_override("font_size", EqTheme.fs(20))
 
 static func _undock(app) -> void:
 	if app != null and is_instance_valid(app) and app.plant_world != null: app.plant_world.end_cover = 0.0; app.plant_world._apply()
@@ -262,5 +278,5 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 	if not is_instance_valid(pn) or not is_instance_valid(sc): return
 	var vh: float = app.vs_h()   # the safe area (the viewport is taller by the notch and corner insets)
 	var rest := pn.get_combined_minimum_size().y - sc.custom_minimum_size.y
-	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 if CbLayout.phone else 48.0) - rest))
+	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 + PhoneHud.TAP + PhoneHud.GAP * 2.0 if CbLayout.phone else 48.0) - rest))   # phone: the card stops above the thumb row (its primary key stands there)
 	pn.reset_size(); dock(app, pn, pn.get_parent())

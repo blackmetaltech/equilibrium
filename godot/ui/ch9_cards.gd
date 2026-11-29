@@ -20,9 +20,15 @@ func _is_sop() -> bool: return str(view.get("kind", "")) == "sop"
 
 func _build() -> void:
 	var sop := _is_sop()
-	body.add_child(head("START-UP SOP CARDS" if sop else "PERMIT TO WORK", ""))
-	body.add_child(_gauges())
-	body.add_child(_summary())
+	if CbLayout.phone:   # phone pass 3 (bug 98): the task cards come first; the status block (gauges, lamps, figures, missing steps: about 310 px) folds into one line that opens on a tap
+		body.add_child(_status_strip(sop))
+		if status_open:
+			body.add_child(_gauges())
+			body.add_child(_summary())
+	else:
+		body.add_child(head("START-UP SOP CARDS" if sop else "PERMIT TO WORK", ""))
+		body.add_child(_gauges())
+		body.add_child(_summary())
 	var split: BoxContainer = (VBoxContainer.new() if narrow else HBoxContainer.new()); split.add_theme_constant_override("separation", 10); body.add_child(split)
 	# rack
 	var rack := VBoxContainer.new(); rack.add_theme_constant_override("separation", 2); rack.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rack.size_flags_stretch_ratio = 0.9; split.add_child(rack)
@@ -41,6 +47,25 @@ func _build() -> void:
 		var ev := {}
 		for e in trace: if int(e.i) == i: ev = e
 		seq.add_child(_seq_card(order[i], i, order.size(), ev))
+
+## Phone: the status of the sheet in one line (ready or not, safe or not, minutes against the reference); a tap shows or hides the gauges and the figures. Kept for the session.
+static var status_open := false
+func status_line(sop: bool) -> String:
+	var parts: Array = []
+	if sop: parts.append("Ready" if bool(view.get("ready", false)) else "Not ready (%d missing)" % (view.get("missing", []) as Array).size())
+	else: parts.append("Back in service" if bool(view.get("done", false)) else "Out of service")
+	parts.append("safe" if bool(view.get("safe", false)) else "unsafe")
+	if bool(view.get("halted", false)): parts.append("halted")
+	parts.append("%s min" % fnum(float(view.get("mins", 0.0))) + (" of %s" % fnum(view.get("refMins", 0)) if sop else ""))
+	return " · ".join(PackedStringArray(parts))
+func _refold() -> void: set_view(view)   ## a rebuild that keeps the page where it was
+func _status_strip(sop: bool) -> Control:
+	var b := key(("Start-up cards" if sop else "Permit to work") + ": " + status_line(sop) + ("  ▴" if status_open else "  ▾"), func(): status_open = not status_open; _refold.call_deferred(), false, 13)
+	b.name = "StatusStrip"; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.clip_text = true; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.tooltip_text = "Show or hide the gauges and the figures"
+	var bad := not bool(view.get("safe", false)) or bool(view.get("halted", false))
+	b.add_theme_color_override("font_color", STAMP_RED if bad else EqTheme.INK)
+	return b
 
 func _card_sb(col: Color, edge: Color) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.border_color = edge; sb.set_border_width_all(1); sb.border_width_left = 3; sb.set_corner_radius_all(3)

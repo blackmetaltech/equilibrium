@@ -369,7 +369,8 @@ class Tab extends PanelContainer:
 	func _process(_dt: float) -> void:
 		var li := Notebook.info(app)
 		visible = app != null and app.started and not li.is_empty() and (app.modal() == null)
-		position = Vector2.ZERO
+		if CbLayout.phone and custom_minimum_size.x != PhoneHud.TAB_W: custom_minimum_size.x = PhoneHud.TAB_W; size.x = PhoneHud.TAB_W
+		position = PhoneHud.TAB_POS if CbLayout.phone else Vector2.ZERO   # phone pass 3: off the screen edge (the edge-swipe gesture), in the top row
 		if visible: btn.text = fit_text(("%s  %02d · " % [PaperStrings.t("NB_TAB"), int(li.get("index", 0))]) if not str(li.get("id", "")).begins_with("LIB_") else ("%s · " % PaperStrings.t("NB_TAB")), str(li.get("title", "")), "  ▸")   # a library stage has no job number
 	## The tab keeps its fixed width: a long title is shortened with an ellipsis so the arrow at the end is never clipped.
 	func fit_text(head: String, title: String, tail: String) -> String:

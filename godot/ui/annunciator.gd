@@ -35,7 +35,12 @@ func set_windows(list: Array) -> void:
 		for w in wins: old[w.key] = w
 		var nw: Array = []
 		var alarmed := false
-		for a in list.slice(0, max_windows):
+		var keep: Array = list.slice(0, max_windows)
+		if list.size() > max_windows:   # phone pass 3: the goal window is never cut by the window cap (L02 has five windows, the phone kept four: "Goal not met yet" stayed under "Run complete")
+			var goal_i := -1
+			for i in list.size(): if str(list[i].get("key", "")) == "goal": goal_i = i
+			if goal_i >= max_windows: keep = list.slice(0, max_windows - 1); keep.append(list[goal_i])
+		for a in keep:
 			var key := str(a.get("key", "")); var st := str(a.get("state", "off"))
 			if a.has("lit") and not bool(a.lit) and (st == "high" or st == "critical"): st = "normal"   # the engine says this window is not lit: it never draws lit
 			var prev: Dictionary = old.get(key, {})
