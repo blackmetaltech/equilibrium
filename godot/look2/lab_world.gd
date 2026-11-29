@@ -871,7 +871,18 @@ func set_snapshot(g: Dictionary) -> void:
 	var cu = us.get(str(ids.get("compressor", "")), null)
 	if cu is Dictionary and float(cu.get("P", 0.0)) > 0.0 and gauge_mats.size() > 0: (gauge_mats[0] as ShaderMaterial).set_shader_parameter("value", clampf(float(cu.P) / 2.0e7, 0.0, 1.0))
 
+## Pass 2: the kid's cabin stands along the glass wall; when a camera looks at the plant through it (or from behind it) the cabin steps out of the view.
+var _kid: Node3D
+const KID_BOX := AABB(Vector3(4.3, 3.9, -15.2), Vector3(12.6, 5.0, 4.6))
+func _kid_lab_sight() -> void:
+	if _kid == null: _kid = get_node_or_null("KidLab")
+	if _kid == null or cam == null: return
+	var eye := cam.global_position
+	var hide: bool = KID_BOX.grow(1.5).has_point(eye) or KID_BOX.intersects_segment(eye, focus) != null or eye.z < KID_BOX.position.z + KID_BOX.size.z + 1.0
+	if _kid.visible == hide: _kid.visible = not hide
+
 func _process(dt: float) -> void:
+	_kid_lab_sight()
 	_t += dt
 	if cam != null and not cam.current and visible: cam.make_current()
 	var k := clampf(dt * 1.6, 0.0, 1.0)
