@@ -83,7 +83,8 @@ static func open(app) -> bool:
 	if lid == "": lid = str(li.get("id", ""))
 	var runs = PaperStrings.q(app, "runs")
 	var run_n: int = ((runs as Array).size() if runs is Array else 1) + int(BuildKeeper.run_prior.get(lid, 0))   # counts on across a Retry / Keep improving
-	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, lid], INKC, 26, "Header")
+	var shown_id := str(li.get("title", lid)) if lid.begins_with("LIB_") and str(li.get("title", "")) != "" else lid   # a library stage is named by its chemical, not its internal id
+	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC, 26, "Header")
 	var not_met := not won and bool(rc.get("notMet", false))   # a test burn / first try that missed: the job is still open, not an abort
 	_line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30, "Banner")
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""

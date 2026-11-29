@@ -98,7 +98,7 @@ describe('the library query', () => {
     expect(ea.routes[0].reactions[0].equation).toBe('CH₃COOH(l) + C₂H₅OH(l) ⇌ CH₃COOC₂H₅(l) + H₂O(l)');
     // the second shelf (library_oracles.py section 3): each card opens its stage and shows its reaction
     const shelf2: [string, string, string, string][] = [
-      ['dimethyl_ether', 'LIB_DME', 'Dimethyl Ether', '2 CH₃OH ⇌ CH₃OCH₃ + H₂O'], ['cyclohexane', 'LIB_CYCLOHEXANE', 'Cyclohexane', 'C₆H₆ + 3 H₂ ⇌ C₆H₁₂'],
+      ['dimethyl_ether', 'LIB_DME', 'Dimethyl ether', '2 CH₃OH ⇌ CH₃OCH₃ + H₂O'], ['cyclohexane', 'LIB_CYCLOHEXANE', 'Cyclohexane', 'C₆H₆ + 3 H₂ ⇌ C₆H₁₂'],
       ['ethylbenzene', 'LIB_ETHYLBENZENE', 'Ethylbenzene', 'C₆H₆ + C₂H₄ ⇌ C₈H₁₀'], ['propylene', 'LIB_PROPYLENE', 'Propylene', 'C₃H₈ ⇌ C₃H₆ + H₂'],
       ['ethylene', 'LIB_ETHYLENE', 'Ethylene', 'C₂H₆ ⇌ C₂H₄ + H₂'], ['isobutene', 'LIB_ISOBUTENE', 'Isobutene', 'C₄H₁₀ ⇌ C₄H₈ + H₂'],
     ];

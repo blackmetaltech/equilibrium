@@ -1,7 +1,7 @@
 // Strings of the Chemical Library stages (LIB_*): one stage per chemical, opened from the Library, not from the Works Map.
 export const levelsLib: Record<string, string> = {
   // ---------------------------------------------------------------------------------------------- LIB_ETHYL_ACETATE
-  'lv.LIB_ETHYL_ACETATE.title': 'Ethyl Acetate', 'lv.LIB_ETHYL_ACETATE.place': 'The ester plant, Chemical Library',
+  'lv.LIB_ETHYL_ACETATE.title': 'Ethyl acetate', 'lv.LIB_ETHYL_ACETATE.place': 'The ester plant, Chemical Library',
   'lv.LIB_ETHYL_ACETATE.legend': 'ACID CONV', 'lv.LIB_ETHYL_ACETATE.legend2': 'ETOH/ACID',
   'lv.LIB_ETHYL_ACETATE.note.1': 'Make 85 kmol/h of ethyl acetate, a solvent for paints, inks and glues. Acetic acid and ethanol react in the liquid over an acid catalyst and give the ester and water.',
   'lv.LIB_ETHYL_ACETATE.note.2': 'The reaction runs both ways and stops when (ester × water) ÷ (acid × ethanol) = 4, in mole fractions. That number hardly moves with temperature, so heat does not help. The acid feed is fixed at 100 kmol/h and at least 85 % of it must react. The ethanol feed is yours to set.',
@@ -76,7 +76,7 @@ export const levelsLib: Record<string, string> = {
   'lv.LIB_STYRENE.metric.conv': 'Ethylbenzene converted', 'lv.LIB_STYRENE.metric.s_ratio': 'Steam per mol of ethylbenzene', 'lv.LIB_STYRENE.metric.duty_mw': 'Reactor heat input',
 
   // ---------------------------------------------------------------------------------------------- LIB_DME
-  'lv.LIB_DME.title': 'Dimethyl Ether', 'lv.LIB_DME.place': 'The ether reactor, Chemical Library',
+  'lv.LIB_DME.title': 'Dimethyl ether', 'lv.LIB_DME.place': 'The ether reactor, Chemical Library',
   'lv.LIB_DME.legend': 'MEOH CONV', 'lv.LIB_DME.legend2': 'RX TEMP',
   'lv.LIB_DME.note.1': 'Dimethyl ether is an aerosol propellant and a clean diesel fuel. Two methanol molecules lose a water over an acid catalyst: 2 CH₃OH ⇌ CH₃OCH₃ + H₂O.',
   'lv.LIB_DME.note.2': 'The reaction gives off heat, so it goes further when cooler. Two moles of gas give two, so pressure does nothing. The catalyst does nothing below 250 °C. Convert at least 87.5 % of the 100 kmol/h of methanol. The reactor temperature is yours to set.',
