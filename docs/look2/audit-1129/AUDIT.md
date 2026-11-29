@@ -77,3 +77,77 @@ Problems that show up in every job, so they are not repeated in each row:
 Next fix after these: replace the cream web worksheets in L29-L38, L39 and Career with in-world objects, and retire "B: classic view" (12 jobs).
 
 Sigrid Halvorsen, Art Director
+
+---
+
+# Sweep 2, pass 2 (2026-11-29 evening, Sigrid Halvorsen)
+
+Method: every job shot from a throwaway run on the RTX 4090 at 1920x1080 (scripts/sweep-shot.sh, one shot per call): open = what the job shows first (build jobs: the holo-table), mid = played by the expert persona with the card put away, result = the expert run's card; fail shots (naive persona) for L10, L16, L24, L27, L35. 152 shots; contact sheets committed in `sweep2/` (sheet-ch0 ... sheet-ch10, sheet-career, sheet-library-a/b). Scored on the tree at the sweep (commit 6fb2af6), before the fixes listed at the end.
+
+**Verdict: 0 of 51 jobs at 7. Mean 4.9 (247.5 / 51); 5.0 on the 43 jobs of pass 1 (+0.1).** Best: L14 6.5, L00 6, L39 6.
+
+| Job | Open | Mid | Result | Job score | Reads old? | Worst problem (one line) | Fix (one line) |
+|---|---|---|---|---|---|---|---|
+| L00 | 6 | 6.5 | 6 | 6 | no | Result frame is identical to mid: the end of the shift is never shown | Show the end state on the cooler with the card docked right |
+| L01 | 4.5 | 5.5 | 5.5 | 5 | no | Holo-table is a void: small ghosts in a corner of a huge grid | Put the table in the cabin with the hall behind; plant fills 60 % |
+| L02 | 4.5 | 5.5 | 5.5 | 5 | no | Right half of the mid frame is empty floor | Frame burner and blower together |
+| L03 | 4.5 | 5.5 | 5.5 | 5 | no | Open is the same ghost layout and angle as L02 | Own opening angle and layout per job |
+| L04 | 4.5 | 5.5 | 5 | 5 | no | Open is the same as L01's | Same as L03 |
+| L05 | 4.5 | 6 | 5.5 | 5.5 | no | Heat ledger is a web bar chart in a corner | Gauge pair on the boiler house wall |
+| L06 | 4.5 | 5.5 | 5.5 | 5 | no | High, far camera; mid equals result | Camera at 1.7 m, burner at 40 % of height |
+| L07 | 4.5 | 5.5 | 5 | 5 | no | Gasifier small, eye wanders | Gasifier as hero, low camera |
+| L08 | 4.5 | 5 | 5 | 5 | no | Dark, far, high mid; exchanger lost | Push in on the exchanger |
+| L09 | 4 | 4.5 | 4.5 | 4.5 | yes | Classic model on open; lab corner is flat grey walls | Kit models on the table; dress the corner |
+| L10 | 4.5 | 5.5 | 5.5 | 5 | no | Fail camera finds the converter but nothing says failed | Beacon or tint on the converter |
+| L11 | 4.5 | 5.5 | 5.5 | 5 | no | Toy-orange pipes on a toy compressor | Dull lagged pipe, nameplates |
+| L12 | 4.5 | 5.5 | 5.5 | 5 | no | The cabin is brighter than the converter | Converter as hero; cabin glow at half |
+| L13 | 4.5 | 5.5 | 5 | 5 | no | Red-banded vessels read as toys | Weathered paint, seams, lagging |
+| L14 | 7 | 6 | 6 | 6.5 | no | Two text panels cover a third of the lab | One drawer at most 35 % |
+| L15 | 4 | 5.5 | 5.5 | 5 | yes | Classic cream reactor on the holo-table | Kit models with the cyan pass |
+| L16 | 4 | 6 | 5.5 | 5.5 | yes | Classic reactor on open | Same as L15 |
+| L17 | 4 | 6 | 5.5 | 5 | yes | Classic reactor on open | Same as L15 |
+| L18 | 4 | 5 | 4.5 | 4.5 | yes | Tiny classic rigs on open; bench against a grey board | Kit models; dressed corner |
+| L19 | 4.5 | 5.5 | 5.5 | 5 | no | Toy-orange pipe, toy compressor | Material pass |
+| L20 | 3.5 | 6 | 5.5 | 5 | yes | Open is the classic island with cyan outlines | Replace the classic models on the table |
+| L21 | 3.5 | 6 | 5.5 | 5 | yes | Same on open | Same as L20 |
+| L22 | 4 | 6.5 | 6 | 5.5 | yes | Classic models and the cream Build order panel on open | Kit models; dark drawer |
+| L23 | 4 | 5.5 | 5.5 | 5 | yes | Cream checklist, classic stack on open | Dark checklist; lower camera |
+| L24 | 4 | 5.5 | 5 | 4.5 | yes | Cream checklist over the left third | Dark drawer, one step at a time |
+| L25 | 4 | 5.5 | 5.5 | 5 | yes | 30-row cream checklist on open | Paged dark checklist |
+| L26 | 3.5 | 5.5 | 5.5 | 5 | yes | Classic island plus cream checklist | Same as L20 and L24 |
+| L27 | 4 | 4.5 | 4.5 | 4.5 | yes | High, far camera: the relief valve is invisible | Close camera on drum and valve, plume on fail |
+| L28 | 3 | 5.5 | 5 | 4.5 | yes | Full classic plant with floating port labels on open | Kit models, no text on 3D |
+| L29 | 5 | 5.5 | 5.5 | 5.5 | no | Loop panel is still a form over a third of the screen | Recorder on the cabin desk |
+| L30 | 5 | 5.5 | 5.5 | 5 | no | Half the open frame is empty floor | Frame the heater |
+| L31 | 4.5 | 5 | 5 | 4.5 | no | Bare pipe racks, no focal point | Hero ratio station in front |
+| L32 | 5 | 5.5 | 5.5 | 5.5 | no | Glowing bed good but small | Push in on the bed |
+| L33 | 5 | 5 | 5.5 | 5 | no | Trip never shows in 3D | Trip box lamps in the hall |
+| L34 | 4.5 | 4.5 | 5 | 4.5 | no | HAZOP still a spreadsheet, in glass | Whiteboard grid in the cabin |
+| L35 | 4.5 | 4.5 | 5 | 4.5 | no | SOP cards an ALL-CAPS mono form; fail shows no unit | Physical cards; fail camera on the unit |
+| L36 | 4.5 | 4.5 | 5 | 4.5 | no | Permit form; lock tags too small | Close on the exchanger; clipboard |
+| L37 | 4.5 | 4.5 | 5 | 4.5 | no | Reconciliation sheet; no meters in the hall | Meter dots coloured by error |
+| L38 | 4.5 | 4.5 | 4 | 4.5 | no | Result card overlapped the board and cut its labels | Hide the board under the card |
+| L39 | 6 | 6 | 5.5 | 6 | no | Plotter and dial cluster cramped | Keep; more room for dials |
+| Career | 4.5 | 4.5 | n/a | 4.5 | no | Smoked dashboard with red mono and a ledger grid over half the screen | A letter or desk scene |
+| LIBRARY | 4 | n/a | n/a | 4 | yes | Half-empty panel over the paper drafting table with a ruler | Library on the cabin shelf or holo; fill or shrink |
+| LIB_ETHYL_ACETATE | 4.5 | 5.5 | 5.5 | 5 | no | Same frame as five other stages | A dressing per chemical |
+| LIB_STYRENE | 4.5 | 5.5 | 5.5 | 5 | no | Same frame | Same |
+| LIB_DME | 4.5 | 5.5 | 5.5 | 5 | no | Same frame; cabin dominates | Same; cabin glow at half |
+| LIB_CYCLOHEXANE | 4.5 | 5 | 5 | 4.5 | no | Identical to ethyl acetate | Same |
+| LIB_ETHYLBENZENE | 4.5 | 5 | 5 | 4.5 | no | Identical | Same |
+| LIB_PROPYLENE | 4.5 | 5.5 | 5.5 | 5 | no | The one library stage with its own plant | Keep; push in |
+| LIB_ETHYLENE | 4.5 | 5 | 5 | 4.5 | no | Identical | Same |
+| LIB_ISOBUTENE | 4.5 | 5.5 | 5.5 | 5 | no | Identical apart from the angle | Same |
+
+Shared by every job: the bottom dashboard strip; red I-beams, red shelving and blue drums in the hall; the cabin's neon reads as UI glyphs, no kid, no readable interior.
+
+Sigrid's five fixes, ranked: (1) placed units on the holo-table as kit models or holograms, table in a place, camera lower; (2) finish the UI skin: cream build-order checklist L22-L26, cream chart chips, white Parts key, sentence case on the cards, slimmer bottom strip; (3) camera and materials pass on mid frames (1.7 m, hero 40 %, no toy orange; fail cameras show the failure on the unit, L27 and L35 do not); (4) worksheets into the world (L29-L38, Career); (5) the cabin and lab corner as a place, and a look per library stage.
+
+Blockers she listed as old look: classic models on the holo-table (L28, L20, L21-L24, L26, L27, L09, L15-L18 open), cream checklist (L22-L26), the paper drafting table behind the library.
+
+## Done after the score (not re-scored)
+- Placed units on the holo-table are holograms (one material for every mesh of a placed unit; flames and lights off on the table). Checked: L28 open (scratchpad s3/L28-open.png) shows no classic model. This answers fix 1 in part (no kit models, no new place for the table).
+- Build-order checklist and Parts key in glass (L24 open checked, s3/L24-open.png); the board hides under the docked result card (L38, bug 35).
+- Not done: fixes 3, 4, 5; the library backdrop; per-stage dressing for the library stages.
+
+Ingrid Solheim, Game Lead: the target (every job 7) is missed by a wide margin. The panels and the first screen no longer read as the old game after the holo-unit fix, but the 3D under them is still a 5.

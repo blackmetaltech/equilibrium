@@ -13,29 +13,26 @@ Other ways to start:
 - `make run LOW=1`: the low tier on the integrated GPU. `make run CLASSIC=1`: the classic look.
 
 ## New since the last hand-over
-- **Chemical library** (title menu). Each chemical shows what it is used for, how it is made (the reaction and the blocks: feeds, reactor, separation, product) and **Make it**, which opens the stage that makes it.
-  - Campaign chemicals: ammonia, sulfuric acid, nitric acid, hydrogen, methanol, ethanol, propylene glycol. Make it opens the job that makes it.
-  - Two new organic stages: **ethyl acetate** (an equilibrium you push with excess alcohol) and **styrene** (an equilibrium you push with steam and low pressure).
-- The plant hall at dusk, with a store along the glass wall and scanned props (shelving, drums, gas bottles, carts, extinguishers, switch boxes). Vessels in scanned brushed steel. Lower cameras.
-- The lab: glassware, microscopes and carts at the benches.
-- The result card sits on the right; the hall stays lit and the camera keeps the plant in the free left part.
-- Keys and chips in sentence case (Design, Commission, Run, Advance 1 month, Next decision).
-- Fixed: after a window resize (seen at 3840x2160) the classic plant world and its big name tags showed through the hall.
+- **Build jobs open on the holo-table.** The drafting table is the lab's glass table: the plot, the parts and pipes as before, drawn as a blueprint. The plant still to build shows as faint ghosts where the solution puts it. B still flips to the hall.
+- **The kid's control lab** stands on a mezzanine along the glass wall of the hall: monitors, a holo-table with a turning molecule, neon flask and ring. It steps out of the way when it would block the camera.
+- **Worksheets in glass.** Chapters 8 to 10 and the Career: the worksheet is a smoked-glass panel at the right (about a third of the screen), with the hall beside it. The notebook, result card, strip chart and instruments use the same glass. No classic view on these jobs.
+- **Failed runs** frame the unit that failed and show it (glow, frost light, plume or beacon); the result card stays on the right.
+- **Chemical library**: 15 chemicals. The card shows how each is made as blocks (feeds, reactor, separation, product) with arrows. Eight organic stages you can pick and build: ethyl acetate, styrene, dimethyl ether, cyclohexane, ethylbenzene, propylene, ethylene, isobutene.
+- Lab corners for the bench jobs (L09, L18). Vessels show weld seams and nameplates.
+- Fixed: L35 no longer calls a heating mistake a hydrogen release; L05's printout and heat ledger agree (8.25 MW); a part picked on the drafting table no longer leaves its name floating in the hall.
 
 ## Ten minutes
-1. **Chemical library** (3 min). Title, Chemical library. Read ethyl acetate, then Make it. With equal acid and alcohol you stop at two thirds. Raise the alcohol until you pass 85 %.
-2. **Styrene** (2 min). From the library. Add steam until the conversion passes the goal.
-3. **L22 The Methanol Loop** (2 min). Look at the converter's inspection port and the store behind the rack.
-4. **L01** from the start (3 min). The bench as a new player sees it.
+1. **Chemical library** (3 min). Title, Chemical library. Pick propylene, read the blocks, Make it. One bed stops at 16 %; heat between beds to pass 33 %.
+2. **L02** (2 min). See the holo-table and the ghost plant; build it; press B for the hall.
+3. **L35 Start-up** (2 min). The worksheet beside the hall. Put the cards in order and run.
+4. **Career** (3 min). Advance a few months; the decision text opens under Details.
 
 ## Known to be rough
-- Art target (7 or better per job) is not met yet; see `docs/look2/audit-1129/AUDIT.md` for the score of every job.
-- On chapters 8 to 10 and the Career, the worksheet still covers about 40 % of the screen at 1920x1080 and more at 1280x800.
-- Only two new organic chemicals; six more were cut because their data could not be backed (the reasons are in `docs/research/library_oracles.md`).
-- Ethyl acetate has no separation step yet (the ester-water azeotropes have no honest model in the game).
-- Open bugs (none high): `docs/look2/audit-1129/BUGS.md`. Most visible: hall name tags float without hover (#27), tags drawn over pipes on L28 (#36), the L08 stack in front of the camera (#13), L35 names a hydrogen hazard with no hydrogen step (#25).
-- Styrene, pad play and the low tier were not hand played this round.
+- Art target (7 or better per job): see the pass 2 scores in `docs/look2/audit-1129/AUDIT.md`.
+- Open bugs (none high): `docs/look2/audit-1129/BUGS.md`. Most visible: some hall cameras leave much empty floor or wall (L08); tags over pipes on L28 (#36); dark header chips on the glass panels turn light (#44).
+- Ethyl acetate has no separation step; the ethylene stage is an equilibrium upper bound (a real cracker never reaches it, the stage text says so).
+- Pad play and the low tier were not hand played this round.
 - Sound: nobody has listened to it.
 
 ## Classic look
-`make run CLASSIC=1` draws every job in the old look. Inside the game, B flips one job.
+`make run CLASSIC=1` draws every job in the old look (developer switch). Inside the game, B flips a build job between the holo-table and the hall.
