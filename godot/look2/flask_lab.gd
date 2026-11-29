@@ -162,8 +162,8 @@ func _build_room() -> void:
 	_box(Vector3(0.1, 6.0, 9.0), Vector3(31.75, 16.0, -1.0), wmat)
 	for wz in [-4.5, -1.5, 1.5, 4.5]: _box(Vector3(0.14, 6.1, 0.14), Vector3(31.7, 16.0, -1.0 + wz), mats.anod)
 	for wy in [13.0, 16.0, 19.0]: _box(Vector3(0.14, 0.14, 9.2), Vector3(31.7, wy, -1.0), mats.anod)
-	_spot(Vector3(-22.0, 9.0, 11.0), DAIS + Vector3(0, 2.4, 0), Color(0.55, 0.72, 1.0), 16.0, 45.0, 32.0, 0.8)   # cool fill from the left, low
-	_spot(DAIS + Vector3(-5.0, 7.0, -6.0), DAIS + Vector3(0, 2.5, 0), Color(0.5, 0.75, 1.0), 6.0, 16.0, 28.0, 1.0)
+	_spot(Vector3(-22.0, 9.0, 11.0), DAIS + Vector3(0, 2.4, 0), Color(0.55, 0.72, 1.0), 4.0, 45.0, 32.0, 0.8)   # cool fill from the left, low (11-29: the warm window spot is the one key; this only lifts the shadow side)
+	_spot(DAIS + Vector3(-5.0, 7.0, -6.0), DAIS + Vector3(0, 2.5, 0), Color(0.5, 0.75, 1.0), 1.5, 16.0, 28.0, 1.0)
 	# one strong cool rim from behind the apparatus (the glass side): the tower separates from the wall
 	var rim := _spot(Vector3(DAIS.x - 1.2, 9.0, -9.4), DAIS + Vector3(0, 2.8, 0), Color(0.55, 0.8, 1.0), 45.0, 16.0, 20.0, 3.0); rim.name = "RimLight"   # 0.12: 160 bloomed white over the apparatus
 	for f in [Vector3(-16, 6, 4), Vector3(16, 6, 4), Vector3(0, 7, 12), Vector3(0, 7, -9)]:
@@ -233,7 +233,7 @@ func _build_rig() -> void:
 	var d := DAIS
 	# the dais: two stepped discs with an LED ring
 	# Sigrid 0.11: a pale grey epoxy plinth with a stainless kick plate and a yellow hazard edge, not a black disc
-	var epx := _flat(Color(0.74, 0.76, 0.78), 0.0, 0.22); dais_mat = epx   # the home shots darken it (look2/home.gd)
+	var epx := _flat(Color(0.42, 0.40, 0.37), 0.0, 0.3); dais_mat = epx   # 11-29 (Sigrid round 2): warm grey, not a white disc   # the home shots darken it (look2/home.gd)
 	_cyl(4.2, 0.3, Vector3(d.x, 0.15, d.z), mats.stainless_dull, self, -1.0, 64)
 	_cyl(4.18, 0.02, Vector3(d.x, 0.305, d.z), epx, self, -1.0, 64)
 	_cyl(3.2, 0.3, Vector3(d.x, 0.45, d.z), epx, self, -1.0, 64)
@@ -260,9 +260,9 @@ func _build_rig() -> void:
 	for i in 6: _torus(CR + 0.05, 0.018, Vector3(d.x, by + 1.95 + i * 0.05, d.z), m_glass_frost)
 	coil_light = OmniLight3D.new(); coil_light.light_color = Color(1.0, 0.45, 0.12); coil_light.light_energy = 0.0; coil_light.omni_range = 3.0; coil_light.position = Vector3(d.x, by + 0.2, d.z + CR + 0.5); add_child(coil_light)
 	# a lit white diffuser behind the cylinder: brown reads against white (a photometer's light box)
-	var dif := _box(Vector3(1.3, 2.5, 0.04), Vector3(d.x, by + 1.6, d.z - CR - 0.35), _flat(Color(0.9, 0.9, 0.87), 0, 0.5, Color(1.0, 0.97, 0.9), 0.35)); dif.name = "diffuser"
+	var dif := _box(Vector3(1.3, 2.5, 0.04), Vector3(d.x, by + 1.6, d.z - CR - 0.35), _flat(Color(0.5, 0.5, 0.48), 0, 0.5, Color(1.0, 0.97, 0.9), 0.14)); dif.name = "diffuser"   # 11-29 (Sigrid round 2): ~40 % of the old brightness, a window and not a light box
 	_box(Vector3(1.4, 2.6, 0.06), Vector3(d.x, by + 1.6, d.z - CR - 0.38), M.steel_dull)
-	var dl := OmniLight3D.new(); dl.light_color = Color(1.0, 0.96, 0.9); dl.light_energy = 0.5; dl.omni_range = 3.0; dl.position = Vector3(d.x, by + 1.6, d.z - CR - 0.2); add_child(dl)
+	var dl := OmniLight3D.new(); dl.light_color = Color(1.0, 0.96, 0.9); dl.light_energy = 0.2; dl.omni_range = 3.0; dl.position = Vector3(d.x, by + 1.6, d.z - CR - 0.2); add_child(dl)
 	# the glass cylinder (thick borosilicate), the brown gas inside, the steel piston on a screw
 	var gl := _cyl(CR, 2.4, Vector3(d.x, by + 0.35 + 1.2, d.z), M.glass, self, -1.0, 64); gl.name = "cylinder"
 	m_gas = StandardMaterial3D.new(); m_gas.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m_gas.albedo_color = Color(0.55, 0.24, 0.05, 0.5)
@@ -279,8 +279,8 @@ func _build_rig() -> void:
 	piston = Node3D.new(); add_child(piston)
 	_cyl(CR - 0.015, 0.12, Vector3.ZERO, M.steel, piston, -1.0, 48)
 	_torus(CR - 0.02, 0.012, Vector3(0, -0.06, 0), M.black, piston)
-	_cyl(0.045, 2.6, Vector3(0, 1.36, 0), M.steel, piston)   # the screw
-	for i in 30: _torus(0.05, 0.006, Vector3(0, 0.15 + i * 0.08, 0), M.steel_dull, piston)
+	_cyl(0.045, 1.84, Vector3(0, 0.98, 0), M.steel, piston)   # the screw: 11-29 it ends just above the handwheel (it ran to the top of the frame, through the title)
+	for i in 22: _torus(0.05, 0.006, Vector3(0, 0.15 + i * 0.08, 0), M.steel_dull, piston)
 	# frame: four tie rods, top crosshead with the V handwheel
 	for a in 4:
 		var ang := TAU * a / 4.0 + PI / 4.0
@@ -498,12 +498,35 @@ func _desk_panel(pan: MeshInstance3D) -> void:   # the slab is 1.5 x 0.05 x 0.5;
 var _dm_t: ShaderMaterial; var _dm_p: ShaderMaterial
 var _board_vp: SubViewport; var _board_n := 0
 class ChalkText extends Node2D:
+	## 11-29 (Sigrid round 2): chalk by hand, not a typeset line. Each glyph is drawn on its own: a little off the baseline, turned, a touch bigger or smaller, the whole
+	## line slanted like a right hand's, with a dusty edge (two faint offset passes) and a few gaps where the chalk skipped. The strokes are procedural (no handwriting font).
 	var items: Array = []
 	var font: Font
+	var bg := Color(0.07, 0.12, 0.11)
 	func _draw() -> void:
+		var rng := RandomNumberGenerator.new(); rng.seed = 77
 		for it in items:
-			draw_set_transform(it[0], float(it[4]), Vector2.ONE)
-			draw_string(font, Vector2(0, float(it[2]) * 0.9), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(it[2]), it[3])
+			var sz := float(it[2]); var col: Color = it[3]
+			var pen := Vector2(it[0]); var base := float(it[4])
+			var slant := rng.randf_range(0.1, 0.2)
+			var txt := str(it[1])
+			for i in txt.length():
+				var ch := txt.substr(i, 1)
+				var w := font.get_char_size(ch.unicode_at(0), int(sz)).x
+				if ch == " ": pen.x += w * 1.05; continue
+				var k := rng.randf_range(0.9, 1.1)
+				var rot := base + rng.randf_range(-0.07, 0.07)
+				var off := Vector2(0.0, rng.randf_range(-sz * 0.05, sz * 0.05) + float(i) * base * sz * 0.1)
+				for pass_i in 3:
+					var d := Vector2(rng.randf_range(-1.4, 1.4), rng.randf_range(-1.4, 1.4)) * (0.0 if pass_i == 0 else 1.0)
+					var c2 := Color(col.r, col.g, col.b, col.a * (1.0 if pass_i == 0 else 0.35))
+					draw_set_transform(pen + off + d + Vector2(0, sz * 0.9), rot, Vector2(k, k))
+					draw_string(font, Vector2(-slant * sz * 0.3, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, int(sz), c2)
+				pen.x += w * k * rng.randf_range(0.97, 1.06)
+			for gap in int(txt.length() * 4):   # skipped chalk: tiny gaps in the board's colour
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				var gp := Vector2(it[0]) + Vector2(rng.randf_range(0.0, maxf(pen.x - float(it[0].x), 1.0)), rng.randf_range(0.1, 1.0) * sz)
+				draw_rect(Rect2(gp, Vector2(rng.randf_range(1.0, 3.5), rng.randf_range(1.0, 2.5))), Color(bg, 0.7))
 var _vig: CanvasLayer
 
 ## The chalkboard's picture: equations, a van 't Hoff style line, a sketched flask, smudges where it was wiped. Drawn once in a 2D viewport and used as the board's texture.
@@ -520,7 +543,7 @@ func _board_texture() -> Texture2D:
 	var lines := [
 		[Vector2(40, 22), "PV = nRT", 74, chalk, -0.02], [Vector2(40, 120), "K = [N2O4] / [NO2]^2", 62, chalk, 0.01],
 		[Vector2(40, 214), "dG = -RT ln K", 62, chalk2, -0.015], [Vector2(40, 304), "d(ln K)/dT = dH / (R T^2)", 50, chalk, 0.012],
-		[Vector2(40, 384), "fewer moles  <-  push V down", 46, chalk3, -0.01], [Vector2(40, 454), "K up with T:  dH > 0", 46, chalk3, 0.01],
+		[Vector2(40, 384), "fewer moles  <-  push V down", 46, chalk3, -0.01], [Vector2(40, 454), "K up with T:  dH > 0", 46, chalk3, 0.01], [Vector2(40, 536), "K up with T:  dH < 0", 44, chalk, -0.012],
 		[Vector2(700, 40), "2 NO2", 54, chalk, 0.02], [Vector2(980, 40), "N2O4", 54, chalk, -0.01], [Vector2(700, 250), "ln K", 44, chalk2, 0.0], [Vector2(1090, 560), "1/T", 40, chalk2, 0.0]]
 	var ct := ChalkText.new(); ct.font = font; ct.items = lines; vp.add_child(ct)   # drawn text, not Label nodes: it is a picture on a board, not UI text
 	var arrow := Line2D.new(); arrow.points = PackedVector2Array([Vector2(845, 78), Vector2(965, 78)]); arrow.width = 4; arrow.default_color = chalk; vp.add_child(arrow)
@@ -535,6 +558,7 @@ func _board_texture() -> Texture2D:
 	var fl := Line2D.new(); fl.width = 4; fl.default_color = chalk   # a sketched flask on the right
 	fl.points = PackedVector2Array([Vector2(1120, 150), Vector2(1120, 200), Vector2(1070, 262), Vector2(1075, 280), Vector2(1190, 280), Vector2(1195, 262), Vector2(1145, 200), Vector2(1145, 150), Vector2(1120, 150)]); vp.add_child(fl)
 	var lv := Line2D.new(); lv.width = 3; lv.default_color = chalk3; lv.points = PackedVector2Array([Vector2(1090, 240), Vector2(1170, 244)]); vp.add_child(lv)
+	var st := Line2D.new(); st.width = 5; st.default_color = Color(0.95, 0.5, 0.42, 0.95); st.points = PackedVector2Array([Vector2(30, 566), Vector2(150, 556), Vector2(280, 562), Vector2(420, 552), Vector2(560, 558)]); vp.add_child(st)   # the wrong line, struck out
 	var ul := Line2D.new(); ul.width = 3; ul.default_color = chalk; ul.points = PackedVector2Array([Vector2(40, 192), Vector2(560, 196)]); vp.add_child(ul)   # an underline
 	return vp.get_texture()
 
@@ -593,13 +617,14 @@ func _build_genius() -> void:
 	# the chalkboard: a big slate on a steel stand with wheels, a chalk tray with chalk and a duster
 	var cb := Node3D.new(); cb.position = Vector3(8.6, 0, -2.9); cb.rotation.y = -0.5; g.add_child(cb)
 	var bm := StandardMaterial3D.new(); bm.albedo_texture = _board_texture(); bm.roughness = 0.92; bm.metallic = 0.0
-	_box(Vector3(4.6, 2.3, 0.05), Vector3(0, 1.85, -0.001), _flat(Color(0.07, 0.12, 0.11), 0.0, 0.9), cb); _quad(Vector2(4.6, 2.3), Vector3(0, 1.85, 0.0255), bm, cb)
+	var sl := Node3D.new(); sl.name = "Slate"; var piv := Vector3(0, 1.85, 0); var rb := Basis(Vector3.BACK, 0.032); sl.transform = Transform3D(rb, piv - rb * piv); cb.add_child(sl)   # 11-29 (Sigrid): the slate hangs a little crooked (1.8 degrees)
+	_box(Vector3(4.6, 2.3, 0.05), Vector3(0, 1.85, -0.001), _flat(Color(0.07, 0.12, 0.11), 0.0, 0.9), sl); _quad(Vector2(4.6, 2.3), Vector3(0, 1.85, 0.0255), bm, sl)
 	var frm := _flat(Color(0.32, 0.2, 0.12), 0.0, 0.5)
-	_box(Vector3(4.78, 0.09, 0.1), Vector3(0, 3.04, 0), frm, cb); _box(Vector3(4.78, 0.09, 0.1), Vector3(0, 0.66, 0), frm, cb)
-	for sx in [-1.0, 1.0]: _box(Vector3(0.09, 2.5, 0.1), Vector3(sx * 2.34, 1.85, 0), frm, cb)
-	_box(Vector3(4.6, 0.06, 0.16), Vector3(0, 0.6, 0.1), frm, cb)   # the chalk tray
-	for k in 4: _cyl(0.008, 0.08, Vector3(-0.6 + k * 0.09, 0.66, 0.12), _flat(Color(0.95, 0.95, 0.92), 0.0, 0.9), cb).rotation_degrees.z = 90
-	_box(Vector3(0.14, 0.05, 0.06), Vector3(1.2, 0.66, 0.12), _flat(Color(0.2, 0.2, 0.22), 0.0, 0.9), cb)   # a duster
+	_box(Vector3(4.78, 0.09, 0.1), Vector3(0, 3.04, 0), frm, sl); _box(Vector3(4.78, 0.09, 0.1), Vector3(0, 0.66, 0), frm, sl)
+	for sx in [-1.0, 1.0]: _box(Vector3(0.09, 2.5, 0.1), Vector3(sx * 2.34, 1.85, 0), frm, sl)
+	_box(Vector3(4.6, 0.06, 0.16), Vector3(0, 0.6, 0.1), frm, sl)   # the chalk tray
+	for k in 4: _cyl(0.008, 0.08, Vector3(-0.6 + k * 0.09, 0.66, 0.12), _flat(Color(0.95, 0.95, 0.92), 0.0, 0.9), sl).rotation_degrees.z = 90
+	_box(Vector3(0.14, 0.05, 0.06), Vector3(1.2, 0.66, 0.12), _flat(Color(0.2, 0.2, 0.22), 0.0, 0.9), sl)   # a duster
 	for sx in [-2.2, 2.2]:
 		_box(Vector3(0.08, 0.7, 0.08), Vector3(sx, 0.35, -0.2), mats.anod, cb); _box(Vector3(0.08, 0.08, 0.6), Vector3(sx, 0.08, -0.05), mats.anod, cb)
 		_cyl(0.05, 0.04, Vector3(sx, 0.03, 0.2), M.black, cb).rotation_degrees.x = 90

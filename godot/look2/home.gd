@@ -98,8 +98,9 @@ func _tame_key(dt: float) -> void:
 	if _rim != null: _rim.light_energy = lerpf(_rim.light_energy, _rim_e * (0.3 if view == "title" else 1.0), clampf(dt * 5.0, 0.0, 1.0))
 	if lab.dais_mat != null:   # the pale gloss epoxy of the dais top: a grey matt one while the table is the subject
 		var m := lab.dais_mat
-		m.albedo_color = m.albedo_color.lerp(Color(0.40, 0.42, 0.45) if near else Color(0.74, 0.76, 0.78), clampf(dt * 5.0, 0.0, 1.0))
-		m.roughness = lerpf(m.roughness, 0.55 if near else 0.22, clampf(dt * 5.0, 0.0, 1.0))
+		# 11-29 (Sigrid round 2): warm grey in both states, never a white disc
+		m.albedo_color = m.albedo_color.lerp(Color(0.34, 0.33, 0.32) if near else Color(0.44, 0.42, 0.39), clampf(dt * 5.0, 0.0, 1.0))
+		m.roughness = lerpf(m.roughness, 0.55 if near else 0.3, clampf(dt * 5.0, 0.0, 1.0))
 
 # ---- the title screen shows over the lab; the map over the table --------------------------------------------------------------------------------
 ## The title UI root (hidden while the table is shown so the plan has the lab to itself).

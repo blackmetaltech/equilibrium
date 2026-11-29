@@ -24,6 +24,11 @@ var _at := {}                 ## unit id -> floor position (m)
 var _lid := ""                ## the level id (the hero camera and the exam props follow it)
 var _hov: Label3D            ## the one screen-space label: only the hovered or selected unit gets it
 var _board: HallBoards = null   ## 0.14: the board level's subject props and their live state (null on build levels)
+var _port_at := Vector3.ZERO   ## L22: the inspection port's centre (QA camera 'port')
+var _y_lo := 2.38             ## the two pipe levels on the rack and the rack's height (a board level keeps these; a build level lifts them to an overhead rack, 11-29 round 2)
+var _y_hi := 3.28
+var _rack_h := 2.2
+var _sight := {}              ## the hero's line of sight {eye: Vector2, c: Vector2, r: float} (plan view): a pipe run must not cross it
 var _rack_z := -11.0          ## the pipe rack's z: BEHIND the plant, so the front cameras never look through its beams
 const LADDER := {"ladder": true, "ladder_ang": PI * 0.17, "manway_ang": PI * 0.5 + 0.12}   ## ladders and manways face the front cameras (+z, a little +x)
 
@@ -125,6 +130,10 @@ func rebuild() -> void:
 		var lo := Vector3(1e9, 0, 1e9); var hi := Vector3(-1e9, 0, -1e9)
 		for id2 in at: var v: Vector3 = at[id2]; lo = Vector3(minf(lo.x, v.x), 0, minf(lo.z, v.z)); hi = Vector3(maxf(hi.x, v.x), 0, maxf(hi.z, v.z))
 		_ctr = (lo + hi) * 0.5; _span = maxf(hi.x - lo.x, hi.z - lo.z) + 4.0
+	var is_board := DisplayScene.UNITS.has(_lid)
+	_y_lo = 2.38 if is_board else 3.18; _y_hi = 3.28 if is_board else 4.08; _rack_h = 2.2 if is_board else 3.0   # 11-29 (Sigrid): a build level's pipes ride an overhead rack at 3-4 m
+	if not is_board: _board = null   # a stale board from the last level must not pick this level's hero
+	_sight = {} if is_board or at.is_empty() else _hero_sight()
 	var rk := {}   # 0.14 (L28): the recycle compressor is the one fed from the purge splitter or the separator; the syngas compressor of the Works is not
 	for s0 in p.get("streams", []):
 		var f0 := str(s0.get("from", {}).get("unit", "")); var t0 := str(s0.get("to", {}).get("unit", ""))
@@ -136,7 +145,7 @@ func rebuild() -> void:
 		if not _out.has(fu): _out[fu] = str(s.id)
 		if _lid == "L09" and (str(_types[fu]) in ["stoich_reactor", "stack"] or str(_types[tu]) in ["stoich_reactor", "stack"]): continue   # 0.13: the bench has its own tubing; a rack pipe rose out of the bomb cabinet
 		var a: Vector3 = at[fu]; var b: Vector3 = at[tu]
-		var y := 2.38 if k % 2 == 0 else 3.28   # phase C: every run lies on one of the rack's two levels
+		var y := _y_lo if k % 2 == 0 else _y_hi   # phase C: every run lies on one of the rack's two levels
 		var zr := _rack_z
 		var xa := _corridor(a.x + 0.6, a.z, zr, y, [fu, tu]); var xb := _corridor(b.x - 0.6, b.z, zr, y, [fu, tu])   # 0.14: a run to the rack goes round the units in its way, never through them
 		var pts := [a + Vector3(0.6, 0.9, 0), a + Vector3(0.6, y, 0)]
@@ -144,18 +153,22 @@ func rebuild() -> void:
 		pts.append_array([Vector3(xa, y, zr), Vector3(xb, y, zr)])
 		if absf(xb - (b.x - 0.6)) > 0.01: pts.append(Vector3(xb, y, b.z))
 		pts.append_array([Vector3(b.x - 0.6, y, b.z), b + Vector3(-0.6, 0.9, 0)])
+		if OS.get_environment("CB_CAMDBG") == "1": print("PIPEDBG %s>%s %s" % [fu, tu, str(pts)])
 		var recyc: bool = _loop and ((rk.has(fu) or rk.has(tu)) if not rk.is_empty() else (str(_types.get(fu, "")) == "compressor" or str(_types.get(tu, "")) == "compressor"))
 		_pipe(pts, 0.09 if not recyc else 0.13, (M.clad if k % 2 == 0 else M.steel_dull) if not recyc else _loop_paint(), plant, true)
 		if recyc:   # chapter 5: the recycle line is the loop's own colour, with flow arrows stencilled along its rack run
 			var a0: Vector3 = pts[2]; var a1: Vector3 = pts[3]; var dd := (a1 - a0)
 			for q in 3: if dd.length() > 1.0: var cone := _cyl(0.0, 0.28, a0 + dd * (0.25 + 0.25 * q) + Vector3(0, 0.2, 0), _flat(Color(0.78, 0.74, 0.66), 0.0, 0.5), plant, 0.12, 12); cone.look_at(cone.position + dd.normalized(), Vector3.UP); cone.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+		for qi in pts.size() - 1:   # a run longer than 3 m that is not on the rack is carried on T-posts every 4 m, never left hanging in the air
+			var q0: Vector3 = pts[qi]; var q1: Vector3 = pts[qi + 1]
+			if absf(q0.y - y) < 0.01 and absf(q1.y - y) < 0.01 and q0.distance_to(q1) > 3.0 and absf(q0.z - zr) > 0.5 and absf(q1.z - zr) > 0.5: _tposts(q0, q1, y)
 		if absf(b.x - a.x) > 2.2: _valve(Vector3((a.x + b.x) * 0.5, y, zr), Vector3(signf(b.x - a.x), 0, 0), 0.09, plant)   # a block valve on each line
 		k += 1
 	# pipe rack posts along the main run
 	if at.size() > 1:   # phase C: a two-level pipe rack under the pipe runs, spanning the plant only
 		var x0 := 1e9; var x1 := -1e9
 		for id2 in at: x0 = minf(x0, (at[id2] as Vector3).x); x1 = maxf(x1, (at[id2] as Vector3).x)
-		_rack(Vector3(x0 + 0.6, 0, _rack_z), Vector3(x1 - 0.6, 0, _rack_z), 2.2, plant, 4.0)
+		_rack(Vector3(x0 + 0.6, 0, _rack_z), Vector3(x1 - 0.6, 0, _rack_z), _rack_h, plant, 4.0)
 	if not at.is_empty():   # phase C: high-bay downlights over the player's plant (shafts in the hall's fog), rebuilt with it
 		var n := clampi(int(_span / 7.0) + 1, 2, 5)
 		for i in n:
@@ -181,6 +194,19 @@ func rebuild() -> void:
 
 ## 11-29 (Sigrid, L22 wide): the empty floor in front of the plant is a working hall's floor: pallets and totes along the walkways, a spill pallet of drums, a pallet jack,
 ## bollards at the rack corners, a trench drain, oil stains. A prop that would stand in a unit's footprint (or a walkway pipe's corridor) is skipped.
+const ROOF_Y := 18.05   ## the build hall's roof underside (lab_world.gd: the cladding box at 18.2, 0.3 thick)
+## 11-29 (Sigrid round 2: "no smoke or plume inside the hall"): a vent or stack leaves the hall through the roof. A duct runs from `from` up to the roof with clamp rings every
+## 3 m and a flashing collar where it goes through; the rain cap and the plume are above the roof. Returns where the plume starts (just above the roof).
+func _roof_vent(from: Vector3, r: float) -> Vector3:
+	var h := ROOF_Y + 0.25 - from.y
+	if h < 0.5: return Vector3(from.x, ROOF_Y + 0.6, from.z)
+	_cyl(r, h, Vector3(from.x, from.y + h * 0.5, from.z), M.steel_dull, plant, -1.0, 20)
+	var y := from.y + 2.0
+	while y < ROOF_Y - 1.0: _torus(r + 0.012, 0.016, Vector3(from.x, y, from.z), M.galv, plant); y += 3.0
+	_cyl(r * 1.9, 0.28, Vector3(from.x, ROOF_Y - 0.1, from.z), M.paint_grey, plant, r * 1.15, 20)   # the roof flashing collar
+	_cyl(r * 1.55, 0.05, Vector3(from.x, ROOF_Y + 0.3, from.z), M.steel_dull, plant, -1.0, 20)   # the rain cap, on the roof's outside
+	return Vector3(from.x, ROOF_Y + 0.6, from.z)
+
 func _free(p: Vector3, pad: float) -> bool:
 	for id in _at:
 		var e := _ext(str(_types[id])); var c: Vector3 = _at[id]
@@ -307,17 +333,49 @@ func _reactor_pad(c: Vector3) -> void:
 		_seg(p + Vector3(0, 0.0, 0), p + Vector3(0, 0.95, 0), 0.09, M.steel_dull, plant); _flange(p + Vector3(0, 0.95, 0), Vector3.UP, 0.09, plant)
 		_cyl(0.17, 0.04, p + Vector3(0, 1.0, 0), M.steel_dull, plant, -1.0, 20)
 		_cyl(0.2, 0.04, p + Vector3(0, 0.02, 0), M.steel_dull, plant, -1.0, 20)
-	var hm := _holo_mat()
-	_cyl(1.0, 5.0, c + Vector3(0, 3.5, 0), hm, plant, -1.0, 40)
-	_dished(1.0, c + Vector3(0, 6.0, 0), hm, plant, true); _dished(1.0, c + Vector3(0, 1.0, 0), hm, plant, false)
-	_cyl(0.98, 1.0, c + Vector3(0, 0.5, 0), hm, plant, -1.0, 40)   # the skirt
-	_torus(2.0, 0.025, c + Vector3(0, 6.1, 0), hm, plant); _torus(2.0, 0.02, c + Vector3(0, 7.15, 0), hm, plant)
-	var dn := _cyl(0.55, 3.2, c + Vector3(0, 8.4, 0), hm, plant, -1.0, 36); dn.rotation_degrees.z = 90
+	# 11-29 (Sigrid round 2): the ghost is a drafting-table drawing, not a sci-fi hologram: a faint wash for the fill, ink outlines (an inverted hull), chain-dotted centre lines
+	# and dimension lines drawn on the plinth. No halo, no rings, no stripes.
+	var ink := ShaderMaterial.new(); var ish := Shader.new()
+	ish.code = "shader_type spatial;\nrender_mode unshaded, blend_mix, cull_front, depth_draw_never;\nuniform vec4 ink : source_color = vec4(0.14, 0.24, 0.62, 1.0);\nvoid vertex() { VERTEX += NORMAL * 0.03; }\nvoid fragment() { ALBEDO = ink.rgb; ALPHA = ink.a; }\n"
+	ink.shader = ish; ink.render_priority = 1   # drawn after the wash: the wash's depth hides the hull's back faces inside the silhouette, leaving only the outline
+	var fill := StandardMaterial3D.new(); fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fill.albedo_color = Color(0.62, 0.72, 0.9, 0.09); fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fill.cull_mode = BaseMaterial3D.CULL_DISABLED; fill.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS; fill.render_priority = 0
+	var line := StandardMaterial3D.new(); line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; line.albedo_color = Color(0.82, 0.88, 1.0)
+	var gh := Node3D.new(); gh.name = "Ghost"; plant.add_child(gh)
+	_cyl(1.0, 5.0, c + Vector3(0, 3.5, 0), fill, gh, -1.0, 40)
+	_dished(1.0, c + Vector3(0, 6.0, 0), fill, gh, true); _dished(1.0, c + Vector3(0, 1.0, 0), fill, gh, false)
+	_cyl(0.98, 1.0, c + Vector3(0, 0.5, 0), fill, gh, -1.0, 40)   # the skirt
+	var dn := _cyl(0.55, 3.2, c + Vector3(0, 8.4, 0), fill, gh, -1.0, 36); dn.rotation_degrees.z = 90
 	for sg in [-1.0, 1.0]:
-		var hd := Node3D.new(); hd.position = c + Vector3(sg * 1.6, 8.4, 0); hd.rotation_degrees.z = -90.0 * sg; plant.add_child(hd); _dished(0.55, Vector3.ZERO, hm, hd, true)
-	for rp in [Vector2(-0.8, 0.3), Vector2(-0.3, -0.3), Vector2(0.3, 0.3), Vector2(0.8, -0.3)]: _seg(c + Vector3(rp.x, 6.3, rp.y), c + Vector3(rp.x, 7.9, rp.y), 0.08, hm, plant, 10)
-	for sx in [-1.0, 1.0]: _seg(c + Vector3(sx * 1.45, 7.9, -0.4), c + Vector3(sx * 1.45, 2.7, -0.4), 0.1, hm, plant, 10)
-	_cyl(0.1, 0.1, c + Vector3(0, 0.05, 0), hm, plant, -1.0, 12)
+		var hd := Node3D.new(); hd.position = c + Vector3(sg * 1.6, 8.4, 0); hd.rotation_degrees.z = -90.0 * sg; gh.add_child(hd); _dished(0.55, Vector3.ZERO, fill, hd, true)
+	for rp in [Vector2(-0.8, 0.3), Vector2(-0.3, -0.3), Vector2(0.3, 0.3), Vector2(0.8, -0.3)]: _seg(c + Vector3(rp.x, 6.3, rp.y), c + Vector3(rp.x, 7.9, rp.y), 0.08, fill, gh, 10)
+	for sx in [-1.0, 1.0]: _seg(c + Vector3(sx * 1.45, 7.9, -0.4), c + Vector3(sx * 1.45, 2.7, -0.4), 0.1, fill, gh, 10)
+	for mi in gh.find_children("*", "MeshInstance3D", true, false):   # the ink outline: the same mesh, inflated, back faces only
+		var m0 := mi as MeshInstance3D; var o := MeshInstance3D.new(); o.mesh = m0.mesh; o.material_override = ink; o.transform = m0.transform; m0.get_parent().add_child(o)
+	var dash := func(a2: Vector3, b2: Vector3, t: float) -> void:   # a chain-dotted line (long dash, gap, dot, gap) of rods t m thick, along one axis
+		var L := a2.distance_to(b2); var dd := (b2 - a2) / L; var pos := 0.0; var long := true
+		while pos < L:
+			var seglen := minf(0.5 if long else 0.1, L - pos)
+			var mid := a2 + dd * (pos + seglen * 0.5)
+			var sz := Vector3(t + absf(dd.x) * seglen, t + absf(dd.y) * seglen, t + absf(dd.z) * seglen)
+			_box(sz, mid, line, gh)
+			pos += seglen + 0.1; long = not long
+	var solid := func(a2: Vector3, b2: Vector3, t: float) -> void:
+		var mid := (a2 + b2) * 0.5; var dd := (b2 - a2)
+		_box(Vector3(t + absf(dd.x), t + absf(dd.y), t + absf(dd.z)), mid, line, gh)
+	var arrow := func(tip: Vector3, dir: Vector3, side: Vector3) -> void:   # an arrowhead: two short strokes back from the tip
+		for sg2 in [-1.0, 1.0]:
+			var back: Vector3 = (-dir * 0.16 + side * sg2 * 0.045)
+			_seg(tip, tip + back, 0.008, line, gh, 4)
+	dash.call(c + Vector3(0, 0.3, 0), c + Vector3(0, 9.4, 0), 0.012)          # the vessel's axis, past the drum
+	dash.call(c + Vector3(-1.6, 8.4, 0), c + Vector3(1.6, 8.4, 0), 0.012)        # the drum's axis
+	dash.call(c + Vector3(-1.7, 0.31, 0), c + Vector3(1.7, 0.31, 0), 0.012)      # the centre lines on the plinth
+	dash.call(c + Vector3(0, 0.31, -1.7), c + Vector3(0, 0.31, 1.7), 0.012)
+	solid.call(c + Vector3(-1.0, 0.31, 1.3), c + Vector3(1.0, 0.31, 1.3), 0.012)   # the diameter dimension on the plinth, with its extension lines and arrowheads
+	solid.call(c + Vector3(-1.0, 0.31, 0.5), c + Vector3(-1.0, 0.31, 1.45), 0.008); solid.call(c + Vector3(1.0, 0.31, 0.5), c + Vector3(1.0, 0.31, 1.45), 0.008)
+	arrow.call(c + Vector3(-1.0, 0.31, 1.3), Vector3(-1, 0, 0), Vector3(0, 0, 1)); arrow.call(c + Vector3(1.0, 0.31, 1.3), Vector3(1, 0, 0), Vector3(0, 0, 1))
+	solid.call(c + Vector3(2.7, 0.3, 0), c + Vector3(2.7, 9.0, 0), 0.012)             # the height dimension beside the vessel
+	solid.call(c + Vector3(1.2, 0.3, 0), c + Vector3(2.85, 0.3, 0), 0.008); solid.call(c + Vector3(1.7, 9.0, 0), c + Vector3(2.85, 9.0, 0), 0.008)
+	arrow.call(c + Vector3(2.7, 0.3, 0), Vector3(0, -1, 0), Vector3(1, 0, 0)); arrow.call(c + Vector3(2.7, 9.0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0))
 
 ## Phase D (art pass): a unit's name is a small stamped plate on its skirt, leg or saddle (a plate and a Label3D that is part of the world, facing front), not a
 ## billboard floating over it; the screen-space label is _hov, for the hovered or selected unit only.
@@ -407,15 +465,60 @@ func _height(ty: String) -> float:
 ## (a unit lower than the run does not block it). Falls back to x when nothing within 5 m is clear.
 func _corridor(x: float, z0: float, z1: float, y: float, skip: Array) -> float:
 	var lo := minf(z0, z1); var hi := maxf(z0, z1)
-	for off in [0.0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 2.8, -2.8, 3.6, -3.6, 4.5, -4.5]:
+	var fallback := NAN
+	for off in [0.0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1, 2.8, -2.8, 3.6, -3.6, 4.5, -4.5, 5.4, -5.4, 6.5, -6.5, 8.0, -8.0]:
 		var xc := x + float(off); var clear := true
 		for id in _at:
 			if skip.has(id): continue
 			var e := _ext(str(_types[id])); var u: Vector3 = _at[id]
 			if float(e[4]) < y - 0.3: continue
 			if xc > u.x + float(e[0]) - 0.35 and xc < u.x + float(e[1]) + 0.35 and hi > u.z + float(e[2]) - 0.2 and lo < u.z + float(e[3]) + 0.2: clear = false; break
+		if clear and _crosses_sight(xc, lo, hi):   # clear of the units but in front of the hero: take it only if nothing better turns up
+			if is_nan(fallback): fallback = xc
+			continue
 		if clear: return xc
-	return x
+	return x if is_nan(fallback) else fallback
+
+## The hero's line of sight in plan: where the hero view's lens stands and the footprint it looks at (hero ids or the board box), from the same framing the camera uses.
+func _hero_sight() -> Dictionary:
+	var h := _pick_hero(); var lo := Vector3(1e9, 0, 1e9); var hi := Vector3(-1e9, 0, -1e9)
+	if h.has("box"):
+		var bx: Array = h.box; lo = Vector3(bx[0].x, 0, bx[0].z); hi = Vector3(bx[1].x, 0, bx[1].z)
+	else:
+		for id in h.ids:
+			if not _at.has(id): continue
+			var c: Vector3 = _at[id]; var e := _ext(str(_types[id]))
+			lo = Vector3(minf(lo.x, c.x + e[0]), 0, minf(lo.z, c.z + e[2])); hi = Vector3(maxf(hi.x, c.x + e[1]), 0, maxf(hi.z, c.z + e[3]))
+	if lo.x > hi.x: return {}
+	_frame_hero()
+	var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
+	var eye := t_focus + dir * t_dist
+	return {"eye": Vector2(eye.x, eye.z), "c": Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5), "r": maxf(hi.x - lo.x, hi.z - lo.z) * 0.5 + 0.8}
+
+## Does a run along z at x = xc (from z0 to z1) stand between the hero view's lens and the hero?
+func _crosses_sight(xc: float, z0: float, z1: float) -> bool:
+	if _sight.is_empty(): return false
+	var eye: Vector2 = _sight.eye; var c: Vector2 = _sight.c; var r: float = _sight.r
+	var d := c - eye; var L2 := d.length_squared()
+	if L2 < 1e-4: return false
+	var n := maxi(2, int(absf(z1 - z0) / 0.5))
+	for i in n + 1:
+		var q := Vector2(xc, z0 + (z1 - z0) * float(i) / float(n)) - eye
+		var t := q.dot(d) / L2
+		if t > 0.0 and t < 1.0 and absf(q.cross(d)) / sqrt(L2) < r + 1.0: return true
+	return false
+
+## T-posts under a long pipe run a to b at height y: a column with a base plate and a cross arm under the pipe, one every ~4 m.
+func _tposts(a: Vector3, b: Vector3, y: float) -> void:
+	var L := a.distance_to(b); var d := (b - a) / L
+	var n := maxi(1, int(round(L / 4.0)))
+	for i in n:
+		var q := a + d * (L * (float(i) + 0.5) / float(n))
+		_ibeam(Vector3(q.x, 0.03, q.z), Vector3(q.x, y - 0.2, q.z), 0.2, 0.2, 0.018, M.oxide, plant, Vector3(0, 0, 1))
+		_box(Vector3(0.4, 0.03, 0.4), Vector3(q.x, 0.015, q.z), M.oxide, plant)
+		for bx in [-0.15, 0.15]: for bz in [-0.15, 0.15]: _cyl(0.02, 0.025, Vector3(q.x + bx, 0.043, q.z + bz), M.black, plant, -1.0, 8)
+		var side := Vector3(-d.z, 0, d.x)
+		_ibeam(q - side * 0.5 + Vector3(0, y - 0.19, 0), q + side * 0.5 + Vector3(0, y - 0.19, 0), 0.16, 0.1, 0.012, M.galv, plant)
 
 ## 0.14 (D-14-1): the display plant of a board level, in the engine's plant format, from DisplayScene.UNITS: the classic scene's types mapped to the hall's
 ## models; consecutive units joined by a pipe (the Career joins only the units of one plant).
@@ -542,7 +645,7 @@ func _boiler(id: String, c: Vector3) -> void:
 	for gy in [2.28, 2.62]: _seg(c + Vector3(0.55, gy, 0.27), c + Vector3(0.55, gy, 0.38), 0.02, brass, plant); _cyl(0.04, 0.06, c + Vector3(0.55, gy, 0.38), brass, plant)
 	_seg(c + Vector3(0.55, 2.28, 0.38), c + Vector3(0.55, 2.62, 0.38), 0.018, glass, plant); _seg(c + Vector3(0.55, 2.28, 0.38), c + Vector3(0.55, 2.5, 0.38), 0.012, _flat(Color(0.2, 0.45, 0.65), 0.0, 0.2), plant)
 	_kind[id] = "boiler"
-	_steam[id] = _particles(c + Vector3(0.6, 3.35, 0), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
+	_steam[id] = _particles(_roof_vent(c + Vector3(0.6, 3.4, 0), 0.1), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
 
 func _separator(c: Vector3) -> void:
 	_vessel(c, 0.6, 3.0, _shader("steel", {"rough_base": 0.4, "frost": 0.5, "frost_h": 1.2, "metallic": 0.6}), plant, {"base": 0.8})
@@ -554,7 +657,7 @@ func _vent(id: String, c: Vector3) -> void:
 	_cyl(0.25, 6.0, c + Vector3(0, 3.0, 0), M.rust, plant)
 	_cyl(0.45, 0.3, c + Vector3(0, 0.15, 0), M.paint_grey, plant)
 	for k in 3: _seg(c + Vector3(0, 6.0, 0), c + Vector3(cos(k * TAU / 3.0) * 2.0, 0.05, sin(k * TAU / 3.0) * 2.0), 0.01, M.steel_dull, plant, 4)   # guy wires
-	_steam[id] = _particles(c + Vector3(0, 6.2, 0), 20, 4.0, Vector3(0, 1.2, 0), 10.0, 0.8, Color(0.7, 0.7, 0.72, 0.3), plant, 3.0)
+	_steam[id] = _particles(_roof_vent(c + Vector3(0, 6.0, 0), 0.25), 20, 4.0, Vector3(0, 1.2, 0), 10.0, 0.8, Color(0.7, 0.7, 0.72, 0.3), plant, 3.0)
 
 ## Phase C (chapter 1): the stack with its flue analyser. A tapered brick-red stack with a sampling platform; at the base, the analyser cabinet
 ## whose screen reads the engine's stack composition (y_O2, y_CO2, y_SO2, y_CO, y_H2O) in mol %.
@@ -615,7 +718,7 @@ func _heater(id: String, c: Vector3) -> void:
 	_cyl(0.42, 0.8, c + Vector3(0, 6.7, 0), st0, plant, 0.37, 32)
 	_cyl(0.37, 0.8, c + Vector3(0, 7.5, 0), st1, plant, 0.32, 32)
 	_cyl(0.32, 0.8, c + Vector3(0, 8.3, 0), st2, plant, 0.29, 32)
-	_torus(0.29, 0.02, c + Vector3(0, 8.7, 0), M.steel_dull, plant)   # the open rim
+	_roof_vent(c + Vector3(0, 8.7, 0), 0.29)   # 11-29: the flue goes through the roof (it ended in an open rim, inside the hall)
 	for ry in [6.9, 7.7]: _torus(0.4 - (ry - 6.9) * 0.1, 0.012, c + Vector3(0, ry, 0), M.steel_dull, plant)   # stiffening rings
 	_lathe(PackedVector2Array([Vector2(0.36, 0), Vector2(1.0, 0), Vector2(1.0, 0.04), Vector2(0.36, 0.04)]), 24, M.plate, c + Vector3(0, 7.3, 0), plant, false)   # the sampling platform
 	_torus(1.0, 0.016, c + Vector3(0, 8.35, 0), M.steel_dull, plant); _torus(1.0, 0.014, c + Vector3(0, 7.85, 0), M.steel_dull, plant)
@@ -637,16 +740,17 @@ func _heater(id: String, c: Vector3) -> void:
 		for hy in [-0.2, 0.2]: _cyl(0.022, 0.09, dc + Vector3(-signf(dx) * 0.3, hy, 0.05), zn, plant, -1.0, 8)
 		_box(Vector3(0.05, 0.18, 0.04), dc + Vector3(signf(dx) * 0.24, 0.0, 0.07), M.black, plant)   # the latch handle
 		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: _bolt(dc + Vector3(q.x * 0.23, q.y * 0.24, 0.045), Vector3.BACK, 0.016, plant, zn)
-		_peep(dc + Vector3(0, 0.05, 0.045), Vector3(0, 0, 1), 0.09, 0.12, gm)
+		_peep(dc + Vector3(0, 0.05, 0.045), Vector3(0, 0, 1), 0.05, 0.08, gm)   # 11-29: a small flame peephole, the only glow on the front (the burners' flame-eyes are dark)
 	for sg in [-1.0]: _peep(c + Vector3(0, 1.6, sg * 1.1), Vector3(0, 0, sg), 0.12, 0.2, gm)   # one at the back, for the operator on the far side
 	for bx in [-0.75, 0.0, 0.75]:   # three burner fronts low on the front face: a plate, an air register with louvres, a gas gun and a flame-eye
 		var bc := c + Vector3(bx, 1.8, 1.1)
 		_box(Vector3(0.5, 0.5, 0.035), bc + Vector3(0, 0, 0.02), door, plant)
-		var reg := _cyl(0.18, 0.1, bc + Vector3(0, 0, 0.1), M.steel_dull, plant, -1.0, 24); reg.rotation_degrees.x = 90
-		for k in 8: var va := k * TAU / 8.0; var vb := _box(Vector3(0.025, 0.16, 0.012), bc + Vector3(cos(va) * 0.1, sin(va) * 0.1, 0.152), M.black, plant); vb.rotation.z = va + PI * 0.5
+		_box(Vector3(0.36, 0.3, 0.2), bc + Vector3(0, -0.04, 0.13), M.steel_dull, plant)   # 11-29 (Sigrid round 2: the round louvred register read as a fan grille): a square windbox with a hinged lid and a slotted damper arm
+		_box(Vector3(0.38, 0.03, 0.22), bc + Vector3(0, 0.125, 0.13), M.paint_grey, plant)
+		_box(Vector3(0.05, 0.16, 0.03), bc + Vector3(0.12, -0.04, 0.24), M.black, plant)
 		var gun := _cyl(0.025, 0.28, bc + Vector3(0, 0, 0.22), zn, plant, -1.0, 10); gun.rotation_degrees.x = 90
 		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: _bolt(bc + Vector3(q.x * 0.21, q.y * 0.21, 0.04), Vector3.BACK, 0.014, plant, zn)
-		_peep(bc + Vector3(0.0, 0.2, 0.04), Vector3(0, 0, 1), 0.035, 0.05, gm)   # the flame-eye
+		_peep(bc + Vector3(0.0, 0.2, 0.04), Vector3(0, 0, 1), 0.035, 0.05, _flat(Color(0.03, 0.03, 0.03), 0.0, 0.2))   # the flame-eye (dark glass: it does not glow; the peep doors show the fire)
 	var ring := _flat(Color(0.2, 0.08, 0.04), 0.3, 0.5, Color(1.0, 0.4, 0.1), 0.0)
 	for bx in [-0.7, 0.0, 0.7]:   # floor burner throats under the box
 		_cyl(0.2, 0.4, c + Vector3(bx, 0.2, 0.0), M.steel_dull, plant, 0.17, 20)
@@ -727,7 +831,7 @@ func _stack(id: String, c: Vector3) -> void:
 	var t := Label3D.new(); t.name = "analyser"; t.text = "FLUE ANALYSER\n--"; t.font_size = 40; t.pixel_size = 0.0016; t.modulate = Color(0.62, 1.0, 0.72)
 	t.outline_size = 0; t.position = cab + Vector3(0, 1.25, 0.33); t.width = 180.0; t.autowrap_mode = TextServer.AUTOWRAP_OFF; plant.add_child(t)
 	_analyser[id] = t; _stack_at = cab   # 0.13 (Sigrid): the first line was too long for the screen (the cabinet side cut "FLUE"); it is shorter now, at full size
-	_steam[id] = _particles(c + Vector3(0, 9.5, 0), 24, 5.0, Vector3(0, 1.4, 0), 10.0, 1.0, Color(0.75, 0.74, 0.72, 0.28), plant, 3.5)
+	_steam[id] = _particles(_roof_vent(c + Vector3(0, 9.4, 0), 0.45), 24, 5.0, Vector3(0, 1.4, 0), 10.0, 1.0, Color(0.75, 0.74, 0.72, 0.28), plant, 3.5)
 
 ## Phase C (chapter 1), rebuilt for the art pass: a fired sulfur burner as a plant has it. A horizontal refractory-lined drum on two saddles (aluminium heat paint,
 ## circumferential seams every 1.2 m, a brown-blue temper tint toward the flame end), a flanged burner front plate at the -x end with a sulfur gun (a thin pipe and a
@@ -1205,10 +1309,10 @@ func _tubular(id: String, c: Vector3, u := {}) -> void:
 	# ---- the inspection port: a thick bolted frame, a 30-tube bundle, a lamp, tinted rough glass, boiling coolant
 	var pang := 1.25   # polar angle of the port: clear of the ladder (0.53), the manway (2.05) and the thermowells (2.8)
 	var fz := Vector3(cos(pang), 0, sin(pang))
-	var port := Node3D.new(); port.position = c + fz * 0.97 + Vector3(0, 3.4, 0); port.rotation.y = atan2(fz.x, fz.z); plant.add_child(port)
+	var port := Node3D.new(); port.position = c + fz * 0.97 + Vector3(0, 3.4, 0); _port_at = port.position; port.rotation.y = atan2(fz.x, fz.z); plant.add_child(port)
 	var W := 0.86; var PH := 2.8
-	_box(Vector3(W, PH, 0.02), Vector3(0, 0, -0.1), _flat(Color(0.5, 0.53, 0.56), 0.6, 0.45), port)   # the plate behind the bundle, so the tubes read against it
-	var tube_m: Material = M.ss
+	_box(Vector3(W, PH, 0.02), Vector3(0, 0, -0.1), _flat(Color(0.025, 0.026, 0.03), 0.1, 0.85), port)   # 11-29 (Sigrid round 2): a near-black back plate, so the tubes read as shiny stripes with dark gaps
+	var tube_m: Material = _flat(Color(0.82, 0.84, 0.88), 1.0, 0.16)   # polished stainless: the spot's highlight runs down each tube
 	for row in 3:   # 3 x 10 staggered tubes
 		for i in 10:
 			var tx := -0.369 + float(i) * 0.082 + (0.041 if row == 1 else 0.0)
@@ -1221,14 +1325,32 @@ func _tubular(id: String, c: Vector3, u := {}) -> void:
 	for sx in [-1.0, 1.0]:   # 22 bolt heads on the frame's face
 		for k in 7: _bolt(Vector3(sx * (W * 0.5 + 0.08), -PH * 0.5 + 0.1 + float(k) * (PH - 0.2) / 6.0, 0.11), Vector3.BACK, 0.032, port, zn)
 	for sy in [-1.0, 1.0]: for k in 4: _bolt(Vector3(-0.3 + float(k) * 0.2, sy * (PH * 0.5 + 0.08), 0.11), Vector3.BACK, 0.032, port, zn)
-	var gl := StandardMaterial3D.new(); gl.albedo_color = Color(0.55, 0.74, 0.78, 0.13); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gl.roughness = 0.22; gl.metallic = 0.0; gl.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var gl := StandardMaterial3D.new(); gl.albedo_color = Color(0.5, 0.58, 0.6, 0.07); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gl.roughness = 0.4; gl.specular = 0.25; gl.metallic = 0.0; gl.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_box(Vector3(W, PH, 0.012), Vector3(0, 0, 0.1), gl, port)   # glass, tinted and a little rough
-	var lamp := StandardMaterial3D.new(); lamp.albedo_color = Color(0.9, 0.95, 1.0); lamp.emission_enabled = true; lamp.emission = Color(0.92, 0.96, 1.0); lamp.emission_energy_multiplier = 4.5
-	_box(Vector3(W - 0.14, 0.05, 0.05), Vector3(0, PH * 0.5 - 0.16, 0.05), lamp, port)   # the inspection lamp: the brightest thing in the view
-	var lamp2 := lamp.duplicate() as StandardMaterial3D; lamp2.emission_energy_multiplier = 3.0
-	_box(Vector3(W - 0.14, 0.04, 0.04), Vector3(0, -PH * 0.5 + 0.2, 0.05), lamp2, port)
-	for ly in [[0.95, 1.7, 2.4], [-0.75, 1.0, 1.8]]:
-		var pl := OmniLight3D.new(); pl.light_color = Color(0.88, 0.94, 1.0); pl.light_energy = float(ly[1]); pl.omni_range = float(ly[2]); pl.light_specular = 0.6; pl.position = Vector3(0, float(ly[0]), 0.14); port.add_child(pl)   # spills on the frame and the cladding round it
+	# 11-29 (Sigrid round 2: "the port glass reads as an emissive fridge light"): the glass emits nothing. A small caged lamp sits on the top flange bar and hangs a bulb in front
+	# of the glass; ONE warm (3200 K) spot from the top inside edge lights the tubes and falls to dark in the lower third. Only the bulb blooms. A cable runs to a junction box.
+	var lamp_y := PH * 0.5 + 0.2
+	var cage := _flat(Color(0.2, 0.21, 0.23), 0.8, 0.45)
+	_box(Vector3(0.2, 0.03, 0.2), Vector3(0, lamp_y - 0.09, 0.12), M.steel_dull, port)    # the lamp's bracket plate on the top flange bar
+	_cyl(0.05, 0.03, Vector3(0, lamp_y - 0.07, 0.2), cage, port, -1.0, 16)               # the lamp holder
+	for k in 6:   # the guard cage: ring bars round the bulb
+		var ca := k * TAU / 6.0
+		_seg(Vector3(cos(ca) * 0.06, lamp_y - 0.06, 0.2 + sin(ca) * 0.06), Vector3(cos(ca) * 0.045, lamp_y + 0.16, 0.2 + sin(ca) * 0.045), 0.005, cage, port, 6)
+	_torus(0.05, 0.005, Vector3(0, lamp_y + 0.02, 0.2), cage, port); _torus(0.045, 0.005, Vector3(0, lamp_y + 0.15, 0.2), cage, port)
+	var bulb := StandardMaterial3D.new(); bulb.albedo_color = Color(1.0, 0.8, 0.55); bulb.emission_enabled = true; bulb.emission = Color(1.0, 0.76, 0.5); bulb.emission_energy_multiplier = 7.0
+	_sph(0.03, Vector3(0, lamp_y + 0.04, 0.2), bulb, port)   # the bulb: the only emissive thing here
+	var jb := Node3D.new(); jb.position = Vector3(-(W * 0.5 + 0.62), PH * 0.5 - 0.35, -0.14); port.add_child(jb)   # junction box on a bracket arm off the frame
+	_seg(Vector3(-(W * 0.5 + 0.16), PH * 0.5 - 0.35, 0.0), Vector3(-(W * 0.5 + 0.55), PH * 0.5 - 0.35, -0.1), 0.014, M.steel_dull, port, 8)
+	_seg(Vector3(-(W * 0.5 + 0.16), PH * 0.5 - 0.55, 0.0), Vector3(-(W * 0.5 + 0.55), PH * 0.5 - 0.55, -0.1), 0.014, M.steel_dull, port, 8)
+	_box(Vector3(0.2, 0.26, 0.11), Vector3.ZERO, _enamel(Color(0.3, 0.32, 0.36)), jb)
+	_box(Vector3(0.22, 0.03, 0.13), Vector3(0, 0.145, 0), M.paint_grey, jb)
+	for gx in [-0.05, 0.05]: _cyl(0.014, 0.05, Vector3(gx, 0.16 - 0.3, 0.0), cage, jb, -1.0, 8)   # two cable glands underneath
+	var wire := _flat(Color(0.03, 0.03, 0.035), 0.0, 0.7)
+	var cab := [Vector3(0, lamp_y - 0.07, 0.2), Vector3(0, lamp_y - 0.1, 0.28), Vector3(-0.12, PH * 0.5 + 0.05, 0.27), Vector3(-(W * 0.5 + 0.18), PH * 0.5 + 0.0, 0.22), Vector3(-(W * 0.5 + 0.42), PH * 0.5 - 0.1, 0.12), Vector3(-(W * 0.5 + 0.62), PH * 0.5 - 0.2, -0.08), jb.position + Vector3(0, -0.13, 0.04)]
+	for ci in cab.size() - 1: _seg(cab[ci], cab[ci + 1], 0.011, wire, port, 6)
+	for ci in [2, 4]: _box(Vector3(0.025, 0.012, 0.04), cab[ci], M.black, port)   # cable ties
+	var sp := SpotLight3D.new(); sp.light_color = Color(1.0, 0.76, 0.5); sp.light_energy = 9.0 if tier != "compat" else 2.0; sp.spot_range = 2.2; sp.spot_angle = 24.0; sp.spot_attenuation = 1.6; sp.light_specular = 1.0
+	sp.position = Vector3(0, PH * 0.5 - 0.02, 0.16); port.add_child(sp); sp.rotation_degrees = Vector3(-90.0 + 6.0, 0, 0)   # from the top inside edge, straight down the glass, a hair toward the tubes
 	if _rich():
 		var bub := _particles(Vector3(0, -PH * 0.5 + 0.2, 0.0), 70, 4.4, Vector3(0, 0.55, 0), 3.0, 0.035, Color(0.95, 0.98, 1.0, 0.9), port, 1.0)   # the coolant boils round the tubes
 		var bpm := bub.process_material as ParticleProcessMaterial
@@ -1270,7 +1392,7 @@ func _tubular(id: String, c: Vector3, u := {}) -> void:
 	var gm := _glowmat(); _cyl(1.03, 0.6, c + Vector3(0, 4.9, 0), gm, plant, -1.0, 40)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 3.0; l.position = c + Vector3(0, 4.9, 1.4); plant.add_child(l)
 	_glow[id] = {"mat": gm, "light": l, "kind": "converter", "lampk": 0.6}
-	_steam[id] = _particles(c + Vector3(1.2, 9.2, 0), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
+	_steam[id] = _particles(_roof_vent(c + Vector3(1.2, 9.2, 0), 0.1), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
 
 ## 0.14 (L23): the fermenter. A tall stainless tank with a cone bottom on legs, a manway, an agitator drive on the roof, a CO2 vent, and a wide sight glass with
 ## the beer inside at the engine's level, frothing with CO2 (gas) and turning (spin).
@@ -1321,7 +1443,7 @@ func _column(id: String, c: Vector3, u: Dictionary) -> void:
 	# the reboiler: a kettle on saddles by the foot, with the steam supply and its plume at the trap
 	_drum(c + Vector3(-2.2, 1.0, 0.4), 0.55, 2.2, M.clad, plant, true)
 	_pipe([c + Vector3(-1.4, 1.5, 0.4), c + Vector3(-0.6, 1.5, 0.4), c + Vector3(-0.6, 1.8, 0.2)], 0.1, M.clad, plant, false)
-	_kind[id] = "boiler"; _steam[id] = _particles(c + Vector3(-3.4, 0.4, 0.9), 26, 2.5, Vector3(0, 1.4, 0), 14.0, 0.5, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
+	_kind[id] = "boiler"; _steam[id] = _particles(_roof_vent(c + Vector3(-3.4, 0.5, 0.9), 0.1), 26, 2.5, Vector3(0, 1.4, 0), 14.0, 0.5, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
 	# tray windows: a column of small round sight glasses, each showing a lit froth layer
 	var froth := _flat(Color(0.78, 0.73, 0.56), 0.0, 0.6, Color(1.0, 0.9, 0.6), 0.5)
 	var tags: Array = []
@@ -1647,13 +1769,13 @@ func _pick_hero() -> Dictionary:
 		(by[_types[id]] as Array).append(id)
 	if _lid == "L22" and not by.has("tubular") and by.has("heater"):   # L22 open: the empty pad, the reactor to be built on the right third, the heater and its pipe run on the left
 		var pp := _pad_at()
-		return {"ids": [], "yaw": 0.18 * PI, "front": false, "frac": 0.7, "extra_ids": [], "third": true, "pitch": -0.2, "tside": -1.0, "lift": 0.0, "box": [pp + Vector3(-1.9, 0, -1.3), pp + Vector3(1.9, 10.9, 1.3)]}
+		return {"ids": [], "yaw": 0.18 * PI, "front": false, "frac": 0.7, "extra_ids": [], "third": true, "pitch": -0.2, "tside": 0.0, "lift": 0.0, "box": [pp + Vector3(-1.9, 0, -1.3), pp + Vector3(1.9, 10.9, 1.3)]}
 	var pitch := -0.36   # 11-29: lower (was -0.52; GRID's lesson: a high camera shows floor, not the plant and the hall behind it)
 	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false; var tside := 1.0; var lift := 0.0
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
 	elif by.has("gauze_burner"): ids = [by.gauze_burner[0]]; yaw = -0.25 * PI; frac = 0.6; pitch = -0.42                 # L26: the ammonia burner and its glowing gauze
-	elif by.has("tubular"): ids = [by.tubular[0]]; yaw = 0.18 * PI; frac = 0.72; pitch = -0.2; third = true; tside = -1.0; lift = 0.0   # L22 (Sigrid 11-29): low, the drum against the glass wall, the reactor on the right third with the heater and the pipe run to it on the left
+	elif by.has("tubular"): ids = [by.tubular[0]]; yaw = 0.18 * PI; frac = 0.64; pitch = -0.2; third = true; tside = 0.0; lift = 0.0   # L22 (Sigrid 11-29, round 2: the heater on the left third, the reactor centre-right): low, the drum against the glass wall, the reactor on the right third with the heater and the pipe run to it on the left
 	elif by.has("fermenter"): ids = [by.fermenter[0]]; yaw = 0.12 * PI; frac = 0.62   # L23: the fermenter close (its beer in the sight glass); the still shows in the wide view
 	elif _lid == "L27" and by.has("relief"): ids = [by.relief[0]]; extra_ids = [by.flash[0]] if by.has("flash") else []; yaw = 0.22 * PI; frac = 0.5; pitch = -0.38   # L27 (Sigrid 0.14): the relief and its tailpipe in front, the drum behind
 	elif _lid == "L20" and by.has("splitter"): ids = [by.splitter[0]]; extra_ids = by.get("vent", []) + by.get("flare", []); yaw = 0.2 * PI; frac = 0.5   # L20 (Sigrid 0.14): the purge: the splitter and its vent
@@ -1785,6 +1907,8 @@ func set_camera(spec: String) -> void:
 		var p := part.strip_edges()
 		if p == "plant" and not _at.is_empty():   # the hero view: the unit that tells the level's story, whole, 45-55 % of the frame high, three-quarter, ~30 degrees down
 			_preset = p; _frame_hero(); continue
+		if p == "port" and _port_at != Vector3.ZERO:   # QA only: the L22 inspection port close up
+			_preset = p; t_focus = _port_at; t_yaw = 1.25; t_pitch = -0.1; t_dist = 3.2; continue
 		if p == "stack" and not _analyser.is_empty():   # the flue analyser close up
 			_preset = p; t_focus = _stack_at + Vector3(-0.7, 1.9, -0.5); t_yaw = -0.42; t_pitch = -0.14; t_dist = 5.0; continue   # 0.13 (Sigrid): back far enough to see the probe, the sample line down the stack and the cabinet
 		if not GEN_PRESETS.has(p): continue
@@ -1792,7 +1916,15 @@ func set_camera(spec: String) -> void:
 		var v: Array = GEN_PRESETS[p]; t_focus = _ctr + Vector3(0, (v[0] as Vector3).y, 0); t_yaw = v[1]; t_pitch = v[2]
 		t_dist = clampf(_span * float(v[3]) / 22.0, 7.0, float(v[3]) * 1.4)   # phase C: distance scales with the plant, not a fixed spot in the hall
 	if _lid == "L22" and _preset == "wide" and not _at.is_empty():   # 11-29 (Sigrid): lower three-quarter framing, the plant against the glass wall and the dressed floor in front
-		t_yaw = -0.16 * PI; t_pitch = -0.17; t_dist *= 0.85; t_focus = _ctr + Vector3(0, 3.4, 0)
+		var rp := _pad_at()
+		for idr in _types: if str(_types[idr]) == "tubular": rp = _at[idr]
+		var hr := 10.9   # 11-29 (Sigrid round 2): orbited ~25 degrees round from the heater's side, the reactor clear of the heater, on the left third at ~45 % of the frame height; the pump is off the bottom centre
+		t_yaw = -0.02 * PI; t_pitch = -0.22
+		var cs: Array = []
+		for k in 12: for yv in [0.0, hr]: cs.append(rp + Vector3(cos(k * TAU / 12.0) * 1.75, yv, sin(k * TAU / 12.0) * 1.75))
+		t_dist = _fit(rp + Vector3(0, hr * 0.5, 0), cs, t_yaw, t_pitch, 0.45, 0.9, 1.6)
+		var tf := tan(deg_to_rad((cam.fov if cam != null else 50.0) * 0.5))
+		t_focus = rp + Vector3(0, hr * 0.5 + 0.03 * t_dist, 0) + Vector3(cos(t_yaw), 0, -sin(t_yaw)) * 0.34 * t_dist * tf * 1.6
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")

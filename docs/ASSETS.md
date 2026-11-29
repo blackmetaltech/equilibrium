@@ -55,3 +55,6 @@ All Poly Haven, CC0 (https://polyhaven.com/license); 1k glTF downloads, unmodifi
 | `tex/concrete_floor_worn_02_*` (already listed) | Concrete | https://polyhaven.com/a/concrete_floor_worn_02 | Poly Haven | CC0 | the reactor plinth |
 
 Not CC0 files, made in code for this repo: the pallets, IBC totes, pallet jack, bollards, trench grates, oil-stain decal (L22), the hologram outline (L22 open view), the chalkboard picture, the monitor pictures, the cork board and the cable bundles (lab title). The chalkboard text is plain equations; there are no brand names.
+
+## 11-29 (Sigrid round 2)
+No new files. Made in code for this repo, not CC0 downloads: the L22 open-view ghost is now a drafting-table drawing (an ink outline shader, centre lines and dimension lines; it replaces the hologram outline named above); the L22 port lamp (caged bulb, junction box, cable); roof ducts with flashing collars for hall vents and stacks; T-posts under long pipe runs; the lab chalkboard picture is drawn glyph by glyph with the Archivo font (OFL, already in `ui/fonts/`) jittered like a hand, so no handwriting font is added.
