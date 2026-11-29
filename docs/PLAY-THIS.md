@@ -32,5 +32,19 @@ Other ways to start:
 - Not hand played this round: pad, touch, Cute mode off, Career years 4-5.
 - Sound: nobody has listened to it.
 
+## On the phone (debug build, landscape only)
+Install and start (Pixel 9a tested; your own save is kept):
+```
+adb install -r EQUILIBRIUM-debug.apk          # same signature: data stays; never "adb uninstall"
+```
+then tap the icon. Android shows an "Android App Compatibility" box at every start of this debug build (one native library is not 16 KB aligned yet): tap OK.
+To open a job without touching your save (debug build only): write a one-shot launch file, then start the app:
+```
+adb shell "run-as tech.blackmetal.equilibrium sh -c 'printf \"--cb-level=L35\n--cb-unlock-all\n\" > cache/cb_session.args'"
+```
+`--cb-level=` takes `L28`, `L35`, `C` (the Career), `LIB_PROPYLENE` ...; leave it out for the title with everything unlocked. That session writes nothing to your save, settings or Career, and the next start is normal again.
+What works: the chemical library, building a plant by touch (tile, then tap the ghost; a pipe is three taps: the unit, its port, the inlet), the number keypad, the hall (one finger orbits, two fingers zoom), the board jobs of chapters 8-10 and the Career (the sheet has two keys on its left edge: fold it away to see the plant, or take it tall), result cards, pause, settings, switching away and back. 60 frames a second on the title, the table, the hall, the board halls and the Career.
+What does not: the pad and rotation were not tried; the board sheets' top block is still tall (swipe it away); the Career page can jump when it redraws; after a few seconds without touching, Android lowers the screen to 30 Hz until you touch it; the codex was only tested headless. Details and numbers: `docs/look2/audit-1129/PHONE.md`.
+
 ## Classic look
 `make run CLASSIC=1` draws every job in the old look (developer switch). Inside the game, B flips a build job between the holo-table and the hall.

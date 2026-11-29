@@ -4,6 +4,81 @@ Test phone: Pixel 9a, 1080x2424 px, 420 dpi (2.625 px per dp), 60 / 120 Hz panel
 
 Bao Tran, QA. Verdict: the game starts and plays the build loop on the phone, but the first touch pass found a real touch-versus-scroll bug, a console that ran off the screen, no way to reach the hall without a key, and text under 14 sp; those are fixed and guarded. Chapters 8-10 and the Career were not played on the phone (locked on its save); they were checked in the phone layout on a virtual display and in headless flows. Open: frame rate below 60 on the title, the briefing and the hall; the 16 KB page-size warning; the board worksheets' phone arrangement (spec below).
 
+## Pass 2 (2026-11-30): the jobs pass 1 could not play, the board drawer, 60 fps, 16 KB
+
+Bao Tran, QA. Verdict: the phone now plays a chapter 1 job end to end by touch, the board sheets of chapters 8-10 and the Career are a drawer you can fold or take tall, and the frame rate holds 60 where it held 31-41; nine new bugs (two of them high: a keypad taller than the screen, plates running off the right edge) were found; seven are fixed in code and five of those have a flow step that fails on the old code; the status block of the board sheets is still too tall for the open detent, the Career page jumps on a rebuild, and `libnode.so` is still not 16 KB aligned.
+
+### How the owner's save was kept out of it (debug builds only)
+`godot/ui/eq_debug_session.gd`. A debug APK reads a one-shot launch file from the app's own cache dir (the launcher activity does not pass intent extras on, so the intent route does not work; the file is written with `run-as`, which only a debuggable build allows, and the game deletes it when it reads it):
+```
+adb shell "run-as <package> sh -c 'printf \"--cb-level=L35\n--cb-unlock-all\n\" > cache/cb_session.args'"     # then start the app
+```
+Arguments: `--cb-session`, `--cb-level=<id>` (`C` is the Career, `LIB_...` a library stage), `--cb-unlock-all`, `--env=CB_NAME=value` (any desktop switch; the phone-tier knobs use it). A session sets `CB_NOAUTOSAVE`, `CB_AUTOSTART`, `CB_LEVEL`, `CB_UNLOCK_ALL`; turns settings writing off; points the campaign stars, Cute mode, Career resume and incident marker at `cache/cb_session/` (wiped at each session start); and refuses the Career's "go to the plant" key (it writes the engine's slot). The owner's settings are still read. A release build ignores all of it (`OS.is_debug_build()`). Test: `session_flow` (19 checks).
+Proof: SHA-256 of every file under the app's `files/` (the engine slot `saves/*`, `eq_campaign.cfg`, `engine/bridge.mjs`) before the first install and after the whole pass: identical. The only file that changed is `profileInstalled` (Android's own ART profile, rewritten by every `install -r`). Only `tech.blackmetal.equilibrium` was touched: `install -r` (same signature), `force-stop`, `run-as` reads and the launch file, HOME and a relaunch. No setting of the phone was changed.
+
+### Played on the device (phone/)
+| What | Result |
+|---|---|
+| Chapter 1, L02 "Air Is Mostly Nitrogen", end to end (s02-s35) | briefing, parts tray, five parts placed by tile pick + tap on the ghost, five pipes by touch (select unit, tap its port, tap the inlet: 3 taps a pipe; a drag from a port pans the table, it does not pipe), keypad, commission, two failed runs (600 and 800 kmol/h of air: the card says why, 476 kmol/h at the least), a pass at 1000: result card with two flasks. The Predict-first dialog works; Retry keeps the plant |
+| Chapter 8, L35 start-up SOP (c01-c04) | sheet open, tall, folded; a tap on a rack card adds it to the sequence; a swipe that starts on a card scrolls |
+| Chapter 9, L36 / L38 (d-L36-open, d-L38-open) | sheets open; the planning board's Gantt reads |
+| Career (d-C-open, e02, e05) | sheet at 764+ px, decision card, Choose B, four months by "+3 months", warnings with Inspect keys, a year review reached |
+| Pause (g01), Settings (g02), HOME and back (g05) | fit; the game resumed on the same table, no crash, no ANR, no script error in logcat |
+| Not played / not seen | the codex on the device (flow only), the pad, a rotation (the phone's auto-rotate would have to be changed: not allowed; a physical 180-degree turn was not done), portrait, a second phone size, a result card after the pass-2 layout (flow only), battery and heat |
+The game still runs as `tech.blackmetal.equilibrium` 0.13.0 debug (the preset's version is untouched).
+
+### Layout changes (phone, landscape only; desktop and handheld unchanged)
+- **Board sheet drawer** (`level_view_bay.gd`): chapters 8-10 and the Career. Two 63 px keys on the sheet's left edge: fold (only the keys stay, the plant has the whole window, `board_cover` goes to 0) and tall (the sheet runs from under the gear to the bottom edge, over the console). Open, it stands between the gear and the console. Width 600 px, or what the page asks for (the Career about 764, the planning board 700+) when the window has it. The state is kept for the session. SOP cards: the missing-steps text shows two items and "... and N more"; the sequence card puts its move keys on a row of its own.
+- **Number keypad** (`knob.gd`): two columns when the room is under 640 px.
+- **Result card** (`printout.gd`): hangs from under the gear, fitted to the safe area.
+- **Plates and stream tags** (`faceplate.gd`, `stream_tag.gd`): laid out in the safe area, not the viewport.
+- **Text floor** 21 logical px = 16 sp (`EqTheme.FLOOR`): intercom, annunciator, key captions, tags and everything else. Knob columns widen to their widest value. Desktop and handheld stay 16.
+- **Title** (`title_screen.gd`): a dark scrim plate under the strips (bug 101). It overruns the screen by a few px at the 21 px floor (bug 117).
+- **Primary keys** keep their own colours on glass sheets (bug 110).
+- Year review: the money table's name column wraps (bug 116).
+
+### Touch versus scroll, per surface (flow `phone_flow`: 433 checks, was 271)
+| Surface | Flow | Device |
+|---|---|---|
+| Board worksheets L35, L38, Career (step `surfaces2`) | drag from a button scrolls, no press; a tap presses; a rebuild keeps the position (L35, L38: yes; Career: no, bug 109, printed as KNOWN OPEN) | swipe on a rack card scrolled (c04) |
+| Result card | same (a stub card, scroller if it has room) | not seen after the change |
+| Codex | same (the longest scroller of the screen) | not seen |
+| Parts tray | five tiles, nothing to scroll: reported, not exercised | |
+| Camera under a panel | a probe node counts finger drags that reach the camera: 0 on every surface | |
+New steps and what failed before the fix: `sheets` (no keys on the old code), `keypad` (keys outside the safe area), `result` (card over the gear), `faceplate` (plate outside the safe area; knob columns overlapping), `text` (floor 19; no scrim). `memo` guards the inline memo only; it does not fail on the old code (the review dialog is not reproduced headless): the year-review fix is a device fix without a failing test.
+
+### Frame rate (Pixel 9a, Mali-G715, 60 Hz mode; `FpsLog` now also prints `gpu_ms`, `cpu_ms`, the worst frame of two seconds, objects and video memory)
+Cause: GPU bound (title: GPU 18.5 ms, CPU 5 ms). Switches `CB_P_*` in a debug session isolated it: all spot and omni lights off 8.7 ms (from 17.8), render scale 0.6 13.0, glow off 14.5, the glass wall panes off no gain, MSAA/FXAA and particles not the cost. On the Career (GPU 26.7 ms): 4 lights 22.6, scale 0.65 17.0, glow off 22.1, all three 14.8.
+Fix (`look2/phone_tier.gd`, runs only on Android/iOS): the 8 strongest lights stay (energy x reach, nearer counts more; re-ranked twice a second because the plant rebuilds its lights), and a governor steps level 0 (scale 0.8, glow on, 8 lights) to level 1 (0.65, glow off, 4 lights) when the measured GPU time averages over 12.5 ms, and to level 2 (level 1 at a locked 30) if that is not enough. Level 2 was never needed. The desktop tiers never reach the file.
+| Screen | before (fps / GPU ms) | after (fps / GPU ms) |
+|---|---|---|
+| Title | 40-43 / 18.5 | 60 / 8-10 (level 1) |
+| Holo-table (L02, Styrene) | 58-60 / 7.5-9 | 60 / 5.6 |
+| Hall, ghost plant (L02, Styrene; 437 draw calls) | 60 / 12.8-14.4 | 60 / 7.6-9.2 |
+| L35 board hall (2140 draw calls, 341k primitives) | 40-41 / 17-19 | 59-60 / 9.3-10.5 |
+| Career (2000 draw calls, 399k primitives) | 31-33 / 27-30 | 59-60 / 11.1 |
+| Briefing, resumed game, any static screen | 30 | 30 (see below) |
+The pass-1 hall figure (41 fps, 2000 draw calls) was a built plant in the hall: the ghost-plant halls above are lighter, and a fully built, running plant in the hall was NOT re-measured after the tier (the replay script lost its place; the board halls above are the comparable heavy scenes). The 30 on static screens is Android's, not the game's: after about five seconds without touch the panel drops to 30 Hz (GPU 10 ms at that moment); swipes bring 60 back at once (bug 118). Locked 30 / 60: 60 holds on every scene measured. Look: lights beyond the strongest eight are off and the scale is 0.65-0.8 on a phone; the screenshots (t02, c01-c03) read as before to the eye, nobody compared them against the old tier pixel by pixel.
+
+### 16 KB page alignment: what is needed (bug 119)
+Found out exactly, tried the cheap part:
+- `libcbnode.so` (ours): relinked with `-Wl,-z,max-page-size=16384` in `scripts/build-android-native.sh`: LOAD align 0x4000. Done.
+- `libgodot_android.so`, `libc++_shared.so`: ELF LOAD align is already 0x4000, and `zipalign -c -P 16` passes for all four libraries in the APK (stored, 16 KB aligned: AGP 8.6.1). The compatibility box still lists both with "Unknown error"; I could not explain that from here (the box text is Android's; a release build was not tried).
+- `libnode.so` (nodejs-mobile v18.20.4 prebuilt, 62 MB): LOAD align 0x1000 and the segment offsets are not congruent to their addresses modulo 16 KB, so `patchelf --page-size` does nothing. It has to be linked again. Upstream fixed it in November 2025 (nodejs-mobile PR 154: `LDFLAGS=-Wl,-z,max-page-size=16384` for `tools/android_build.sh`) but has published no release since v18.20.4 (issues 155 and 161 ask for one), and its CI artifacts have expired.
+Steps (not started; about 90-150 minutes of a 12-core machine, 15 GB of disk): clone `nodejs-mobile/nodejs-mobile` at v18.20.4 (or main) with submodules; install NDK r25-r27 and the Android SDK platform; `export LDFLAGS='-Wl,-z,max-page-size=16384'`; `./tools/android_build.sh $ANDROID_NDK_HOME 30 arm64` (add `x86_64` for emulators); take `out_android/arm64/libnode.so` and `include/node`; drop them into `~/.cache/cobanana/nodejs-mobile/bin/arm64-v8a` and `.../include`; run `scripts/build-android-native.sh`; check `readelf -lW libnode.so | grep LOAD` shows 0x4000; export, `zipalign -c -P 16`. Then one run on the phone to see the box go (or its remaining lines).
+A cheaper route to try before that: rewrite the ELF in place (pad the file so every LOAD offset is congruent to its address modulo 0x4000, then fix `e_shoff`, `sh_offset`s and the program headers): a short script, but it touches a 62 MB library and needs a device run to trust.
+
+### Tests (run at the end of pass 2, load 5-9)
+- `make flows` (JOBS=2): 65 of 66 flows passed; `fix29_flow` failed once under load ("a stopped engine answers with nothing and no error") and passed alone (57 checks, 10 s) and in the earlier gate runs: a timing flake in the engine start, not touched by this pass. `phone_flow` 433 checks (floor raised to 433 in `flow-min.txt`), `session_flow` 19, `layout_flow`, `console_flow`, `campaign_flow`, `look2_ui_flow` and the rest pass.
+- `make test`: `tsc --noEmit` clean, vitest (2 workers) 163 files, 2584 passed, 2 skipped.
+- Known noise in `phone_flow`: four `Lambda capture ... was freed` ERROR lines (the forced Career rebuild of bug 109); the runner counts them as "other ERROR lines", not as a failure.
+
+### Open after pass 2
+- Board sheets: the status block above the cards (about 310 px on L35) fills the open detent; compact headers per board (bug 98, open part).
+- Career page jumps on a rebuild (bug 109); year-review fix has no failing test (bug 116); title strips overrun a few px (bug 117); 30 Hz idle (bug 118); `libnode.so` 16 KB (bug 119).
+- Not checked: codex on the device, pad, rotation, portrait, a second phone size, the 120 Hz mode, battery and heat, sound, a built running plant in the hall after the tier, the result card and primary-key colours on the device after the change.
+- Core requests still pending (bug 104; EqTouchScroll into core).
+
 ## How the engine runs on Android
 The TypeScript engine is bundled, not a sidecar process: `core/android/build-native.sh` compiles `libcbnode.so` against nodejs-mobile, the Gradle template (`godot/android/build`, ignored by git) carries the Java `NodeRunner`, and `godot/sidecar/bridge.mjs` is exported inside the APK (`include_filter="sidecar/*"`). It worked: the Chemical library (an engine query), a library stage, a Methanol Loop job and the commission key all ran on the phone.
 Build: `scripts/build-android-native.sh`, then `godot --headless --path godot --export-debug Android ../build/android/EQUILIBRIUM-debug.apk` (throwaway `XDG_DATA_HOME` with the export templates and the debug keystore linked in), then `adb install -r`. The game is landscape only (`window/handheld/orientation=4`, sensor landscape); there is no portrait layout.
@@ -68,7 +143,7 @@ Camera: one finger pans (table) or orbits (hall); a two-finger twist over 38 deg
 ## Fixed in this pass (each with a flow that fails on the old code)
 Bugs 90-97, 105 and 106 (see `BUGS.md`): touch scroll, dropdown, console safe area, Hall key and touch plate, library sizes, title footer, build checklist, hall camera pinch, phone text floor with the key-switch captions, Career pinned strip. Flows: `phone_flow` steps `title`, `scroll`, `console`, `hall_switch`, `hall_cam`, `brief_lib`, `boards` (271 checks). `make test` 2584 passed; `layout_flow` 83580 (floor 71800), `library_flow`, `console_flow`, `campaign_flow`, `home_map_flow`, `look2_ui_flow`, `speed_label_flow`, `levelview_flow`, `instruments_flow`, `paper_flow` pass. The whole `make flows` suite was not run (the machine was at load 20-30 for most of the pass).
 
-## Open (see BUGS.md)
+## Open after pass 1 (superseded by "Open after pass 2" above)
 - 16 KB page size: the APK's native libraries (`libgodot_android.so`, `libc++_shared.so`, `libcbnode.so`, `libnode.so`) are not 16 KB aligned; Android shows "Android App Compatibility" at every launch of the debug build (11-16kb-warning.jpg). Play requires 16 KB for new targets. Needs a Godot template and a nodejs-mobile build with `-Wl,-z,max-page-size=16384`; not a layout fix (bug 99, open).
 - Frame rate: 40-43 on the title and the briefing, about 41 in the hall (bug 100).
 - Chapters 8-10 and the Career on the phone (bug 98); text read while playing at 16 sp (bug 102); result card, year review and codex not checked (bug 103); core `tap()` in dp (bug 104, core request).
