@@ -405,7 +405,7 @@ export const CAREER: LevelSpec = {
   equation: (s, m) => {
     // operating margin = revenue less operating cost (all cost but investments, fines included) and penalties: the same figure as the ledger, the strip and the histogram
     const r = M(m.v.revenue ?? 0), p = M(m.v.penalty ?? 0), op = M(m.v.margin ?? 0), co = r - p - op;
-    return `All ${f(s, m.v.months ?? 0)} months: ${f(s, r)} − ${f(s, co)} − ${f(s, p)} = ${f(s, op)} MUSD of operating margin`;
+    return `${f(s, r)} − ${f(s, co)} − ${f(s, p)} = ${f(s, op)} MUSD of operating margin`;   // over the whole run so far: the lesson line under it names the months
   },
   lessonVars: (s, m) => ({ margin: f(s, M(m.v.margin ?? 0)), criticals: f(s, m.v.criticals ?? 0), strikes: f(s, m.v.strikes ?? 0), months: f(s, m.v.months ?? 0), cash: f(s, M(m.v.cash ?? 0)), inspect: INSPECT_EVERY }),
   metrics: (_s, m) => [
