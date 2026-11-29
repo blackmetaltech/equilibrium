@@ -1,6 +1,7 @@
 extends SceneTree
 ## Round 4 (Lena's mouse playtest, BUGS 18-35). One flow, one section per bug:
 ##  #18 a key's tooltip wraps inside a narrow box (the Career's Choose A strip ran past both screen edges);
+##  #21 the notebook's "more below" tag has its own strip: it never overlaps the page scroll or its text;
 ##  #19 an armed Choose key says so, and Advance never lapses an armed choice without saying so first.
 ## Run: godot --headless --path godot --script res://tests/fix34_flow.gd
 var fails := 0
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	for sz in [Vector2i(1280, 800), Vector2i(1920, 1080)]:
 		root.size = sz; await frames(4)
 		await _career_choose(sz)
+		await _notebook_hint(sz)
 	print("FIX34-FLOW checks=%d" % checks)
 	print("FIX34-FLOW OK" if fails == 0 else "FIX34-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -68,3 +70,26 @@ func _career_choose(sz: Vector2i) -> void:
 	a1.pressed.emit(); await frames(14); b = board()
 	check(int(view().dashboard.month) == m0 + 1, "a second Advance goes through (month %d)%s" % [int(view().dashboard.month), tag])
 
+## #21: on every level whose page needs scrolling, the tag sits under the scroll area, not on it, and no label of the page is under it.
+func _notebook_hint(sz: Vector2i) -> void:
+	var seen := 0
+	for id in ["L15", "L28", "L39", "L33", "L01", "L24"]:
+		app.start_level(id, true); await frames(10)
+		Notebook.close(app); await frames(3); Notebook.open(app); await frames(12)
+		var nb := app.root.get_node_or_null("notebook"); var tag := " (%s %dx%d)" % [id, sz.x, sz.y]
+		check(nb != null, "the notebook opens" + tag)
+		if nb == null: continue
+		var sc := nb.find_child("PageScroll", true, false) as ScrollContainer
+		var hint := nb.find_child("ScrollHint", true, false) as Control
+		if hint == null or not hint.visible: continue
+		seen += 1
+		var hr := hint.get_global_rect(); var sr := sc.get_global_rect()
+		check(not hr.intersects(sr), "the more-below tag is outside the scroll area (%s vs %s)%s" % [str(hr), str(sr), tag])
+		var under := 0
+		for c in nb.find_children("*", "Label", true, false):
+			var lc := c as Label
+			if lc == hint.get_child(0) or not lc.is_visible_in_tree() or sc.is_ancestor_of(lc): continue   # (the page's own labels are clipped to the scroll area)
+			if lc.get_global_rect().intersects(hr): under += 1
+		check(under == 0, "no label is under the tag (%d)%s" % [under, tag])
+		check(hr.end.y <= float(sz.y) and hr.position.x >= 0.0 and hr.end.x <= float(sz.x), "the tag is on screen" + tag)
+	check(seen >= 1 or sz.y > 1000, "at least one of the levels needs the tag at %dx%d (%d)" % [sz.x, sz.y, seen])

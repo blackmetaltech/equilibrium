@@ -130,20 +130,29 @@ static func _settle(app, pn: Control, w: float) -> void:
 ## A page taller than the screen scrolls under the pinned footer: a row cut by the scroll edge looks clipped, so a "more below" tag sits on the edge while there is more to read.
 static func _scroll_hint(pn: Control, sc: ScrollContainer) -> void:
 	if pn.find_child("ScrollHint", true, false) != null: return
-	var ov := Control.new(); ov.name = "ScrollHintHost"; ov.mouse_filter = Control.MOUSE_FILTER_IGNORE; pn.add_child(ov)
+	var outer := sc.get_parent() as Control
+	if outer == null: return
+	if (sc.get_child(0) as Control).get_combined_minimum_size().y <= sc.size.y + 6.0: return   # the page fits: no tag, no strip
+	# round 4 (#21): the tag has a strip of its own between the page and the footer rule, so it never sits on the last line of text.
+	var ov := Control.new(); ov.name = "ScrollHintHost"; ov.mouse_filter = Control.MOUSE_FILTER_IGNORE; ov.custom_minimum_size = Vector2(0, HINT_H)
+	outer.add_child(ov); outer.move_child(ov, sc.get_index() + 1)
 	var pl := PanelContainer.new(); pl.name = "ScrollHint"; pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new(); sb.bg_color = Color(EqTheme.INK, 0.88); sb.set_corner_radius_all(10); sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 2; sb.content_margin_bottom = 2
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(EqTheme.INK, 0.88); sb.set_corner_radius_all(10); sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 0; sb.content_margin_bottom = 0
 	pl.add_theme_stylebox_override("panel", sb)
 	var lb := EqTheme.label("▼ more below: scroll", 13, Color("#F4EEDC"), "semi"); lb.mouse_filter = Control.MOUSE_FILTER_IGNORE; pl.add_child(lb); ov.add_child(pl)
 	var upd := func() -> void:
-		if not is_instance_valid(sc) or not is_instance_valid(pl): return
+		if not is_instance_valid(sc) or not is_instance_valid(pl) or not is_instance_valid(ov): return
 		var content := (sc.get_child(0) as Control).size.y
 		pl.visible = sc.scroll_vertical + sc.size.y < content - 6.0
 		pl.reset_size()
-		pl.position = (sc.global_position - pn.global_position) + Vector2(sc.size.x - pl.size.x - 36.0, sc.size.y - pl.size.y - 4.0)
+		pl.position = Vector2(ov.size.x - pl.size.x - 36.0, (ov.size.y - pl.size.y) * 0.5)
 	var vsb := sc.get_v_scroll_bar()
-	vsb.value_changed.connect(func(_v: float): upd.call()); vsb.changed.connect(func(): upd.call()); sc.resized.connect(func(): upd.call())
+	vsb.value_changed.connect(func(_v: float): upd.call()); vsb.changed.connect(func(): upd.call()); sc.resized.connect(func(): upd.call()); ov.resized.connect(func(): upd.call())
+	# the strip takes its height from the page, so the panel stays inside the screen
+	if sc.custom_minimum_size.y > 120.0 + HINT_H: sc.custom_minimum_size.y -= HINT_H
 	upd.call()
+
+const HINT_H := 24.0
 
 static func close(app) -> void:
 	var h = app.root.get_node_or_null("notebook")

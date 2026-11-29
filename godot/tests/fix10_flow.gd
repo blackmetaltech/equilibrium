@@ -207,7 +207,7 @@ func _l33() -> void:
 	check(content > sc.size.y + 10.0, "at 1280x800 the L33 page needs scrolling (%d > %d)" % [int(content), int(sc.size.y)])
 	check(hint != null and hint.visible, "the 'more below' hint is shown at the top of the page")
 	var pn := nb.find_child("FooterMargin", true, false)
-	check(hint != null and hint.get_global_rect().end.y <= (sc.get_global_rect().end.y + 1.0) and hint.get_global_rect().position.y >= sc.get_global_rect().position.y, "the hint sits on the scroll area's bottom edge")
+	check(hint != null and hint.get_global_rect().position.y >= sc.get_global_rect().end.y - 1.0, "the hint has its own strip under the scroll area (round 4: it no longer sits on the page's last line)")
 	sc.scroll_vertical = 100000; await frames(4)
 	check(hint != null and not hint.visible, "scrolled to the end, the hint goes")
 	var flasks: Control = null
