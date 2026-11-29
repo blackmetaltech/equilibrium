@@ -93,6 +93,9 @@ Not checked on the device: the phone turned over (needs a physical turn; flow `h
 On the pass-2 code these steps fail (19 failures: band, 29.9 % chrome, rows 143 / 146 px, no HUD, goal stamp, no strip, 0 whole cards; card107: card 617-675 px on 526).
 Replaced steps (their elements are gone on a phone; same commit as the change): the camera pad checks -> Fit key checks; the Parts tab -> the Parts key; the intercom box -> the ticker and the coach sheet; the tray "real sheet" check asks for one row of whole tiles (it hugs its rows now; the whole-tile checks stay).
 
+### Tests (end of pass 3, at 93abd80)
+`make test`: tsc clean, vitest (2 workers) 163 files, 2584 passed, 2 skipped. `make flows` (JOBS=2): 66 of 66 pass (phone_flow 676, floor raised from 433; fix29_flow 57, no flake in either run). A first full run at load 44-55 failed six flows: three were mine (the phone HUD, built during a phone layout, kept running after a switch to desktop and closed a desktop plate: fix1, fix5, fix23; layout_flow saw its ticker at 1920x1080): fixed, the HUD only lives on a phone layout. fix28_flow (16x across a stalled frame, 120 s under that load against 11 s at load 7) and one phone_flow drag (13 px instead of 20 on the settings page) passed on the rerun at normal load: timing under load, the drag one not traced further.
+
 ### Remaining (exact list)
 1. Career: decision Choose A / B in the short sheet (bug 125); A/B as two equal cards; red only for losses; no caps.
 2. Plates: a 300 px docked plate without Pin / close all on a phone; drop the empty PV bar.
