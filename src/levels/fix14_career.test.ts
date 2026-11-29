@@ -138,7 +138,7 @@ describe('the board view', () => {
     const e = start(1);
     act(e, 'answer', 0);
     let d = view(e).dashboard;
-    expect(d.decision.pending).toBe(false); expect(d.decision.options[0].chosen).toBe(true); expect(d.nextNote).toContain('NEXT DECISION runs up to 12 months');
+    expect(d.decision.pending).toBe(false); expect(d.decision.options[0].chosen).toBe(true); expect(d.nextNote).toContain('Next decision runs up to 12 months');
     act(e, 'advanceToDecision'); d = view(e).dashboard;
     expect(d.month).toBeGreaterThan(0); expect(d.whyNote).toMatch(/^Stopped:/);
     expect(Object.keys(L).filter((k) => k.startsWith('lv.CAREER.why.')).length).toBeGreaterThanOrEqual(10);

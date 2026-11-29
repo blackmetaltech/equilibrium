@@ -143,7 +143,7 @@ func _catalyst_and_book(sz: Vector2i) -> void:
 	kc.pressed.emit(); await frames(4); b = board()
 	check(int(view().plants[0].catalystStock) == 0 and float(view().dashboard.cashUSD) == cash0, "one press of BUY CATALYST buys nothing" + tag)
 	kc = b.find_child("Catalyst_nh3", true, false) as Button
-	check(kc != null and kc.text.begins_with("PRESS AGAIN"), "it says it waits for a second press: %s%s" % [kc.text if kc != null else "-", tag])
+	check(kc != null and kc.text.begins_with("Press again"), "it says it waits for a second press: %s%s" % [kc.text if kc != null else "-", tag])
 	kc.pressed.emit(); await frames(4); b = board()
 	check(int(view().plants[0].catalystStock) == 1 and float(view().dashboard.cashUSD) < cash0, "the second press pays and the charge is in stock" + tag)
 	kb = b.find_child("Book_nh3", true, false) as Button

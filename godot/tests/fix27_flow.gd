@@ -116,7 +116,7 @@ func _layout(sz: Vector2i) -> void:
 	var x_abate := gx("Invest_abate"); var x_safety := gx("Invest_safety"); var x_hire := gx("HireCrew")
 	var w_heat := (b.find_child("Invest_heat", true, false) as Control).size.x
 	await press("Invest_heat")
-	check(key_text("Invest_heat").begins_with("PRESS AGAIN TO BUY"), "Invest_heat is armed" + tag)
+	check(key_text("Invest_heat").begins_with("Press again to buy"), "Invest_heat is armed" + tag)
 	b = board()
 	check(absf(gx("Invest_abate") - x_abate) < 1.5 and absf(gx("Invest_safety") - x_safety) < 1.5 and absf(gx("HireCrew") - x_hire) < 1.5, "arming a programme moves no neighbour sideways (abate %.0f -> %.0f)%s" % [x_abate, gx("Invest_abate"), tag])
 	check(absf((b.find_child("Invest_heat", true, false) as Control).size.x - w_heat) < 1.5, "the armed key has the width of the idle one" + tag)

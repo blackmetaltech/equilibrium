@@ -79,20 +79,20 @@ func _catalyst_book(sz: Vector2i) -> void:
 	var kc := b.find_child("Catalyst_nh3", true, false) as Button
 	kc.pressed.emit(); await frames(4); b = board()
 	kc = b.find_child("Catalyst_nh3", true, false) as Button
-	check(kc != null and kc.text.begins_with("PRESS AGAIN"), "one press arms it" + tag)
+	check(kc != null and kc.text.begins_with("Press again"), "one press arms it" + tag)
 	await create_timer(4.6).timeout; await frames(3); b = board()
 	kc = b.find_child("Catalyst_nh3", true, false) as Button
-	check(kc != null and kc.text.begins_with("PRESS AGAIN") and float(view().dashboard.cashUSD) == cash0, "after the old four seconds it is still armed and nothing was bought" + tag)
+	check(kc != null and kc.text.begins_with("Press again") and float(view().dashboard.cashUSD) == cash0, "after the old four seconds it is still armed and nothing was bought" + tag)
 	var kx := b.find_child("CatalystCancel_nh3", true, false) as Button
 	check(kx != null, "a CANCEL key sits beside it" + tag)
 	if kx != null: kx.pressed.emit(); await frames(4); b = board()
 	kc = b.find_child("Catalyst_nh3", true, false) as Button
-	check(kc != null and kc.text.begins_with("BUY CATALYST") and b.find_child("CatalystCancel_nh3", true, false) == null, "CANCEL disarms it" + tag)
+	check(kc != null and kc.text.begins_with("Buy catalyst") and b.find_child("CatalystCancel_nh3", true, false) == null, "CANCEL disarms it" + tag)
 	# BOOK without a charge
 	var kb := b.find_child("Book_nh3", true, false) as Button
 	kb.pressed.emit(); await frames(4); b = board()
 	var bm := b.find_child("BookMsg_nh3", true, false) as Label
-	check(bm != null and bm.text.contains("press BUY CATALYST first") and int(view().plants[0].turnaroundMonth) == -1, "BOOK without a charge says why and books nothing: %s%s" % [bm.text.left(60) if bm != null else "-", tag])
+	check(bm != null and bm.text.contains("press Buy catalyst first") and int(view().plants[0].turnaroundMonth) == -1, "BOOK without a charge says why and books nothing: %s%s" % [bm.text.left(60) if bm != null else "-", tag])
 	var td := b.find_child("TaDays_nh3", true, false) as Label
 	check(td != null and td.text.contains("catalyst change-out"), "the BOOK row explains why the outage grows with the charge" + tag)
 	# arm and buy

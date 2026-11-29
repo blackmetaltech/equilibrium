@@ -223,12 +223,12 @@ func _career() -> void:
 	var books: Array = p.find_children("Book_*", "Button", true, false)
 	check(books.size() == 4, "four BOOK keys, one per plant (%d)" % books.size())
 	var tips := true   # BOOK stays pressable without a catalyst charge (F22: it says why when pressed, never silent); the key and a line beside it say what it waits for
-	for b in books: if not (b as Button).tooltip_text.contains("BUY CATALYST"): tips = false
+	for b in books: if not (b as Button).tooltip_text.contains("Buy catalyst"): tips = false
 	check(tips, "BOOK without a catalyst charge says on its key that it needs one")
 	var whys: Array = p.find_children("BookWhy_*", "Label", true, false)
-	check(whys.size() == 4 and (whys[0] as Label).text.contains("BUY CATALYST") and (whys[0] as Label).text.contains("waits"), "each waiting BOOK says why: %s" % (whys[0] as Label).text if not whys.is_empty() else "none")
+	check(whys.size() == 4 and (whys[0] as Label).text.contains("Buy catalyst") and (whys[0] as Label).text.contains("waits"), "each waiting BOOK says why: %s" % (whys[0] as Label).text if not whys.is_empty() else "none")
 	var t := all_text(p)
-	check(t.contains("HEAT RECOVERY") and t.contains("EMISSIONS ABATEMENT") and t.contains("SAFETY SYSTEMS") and t.contains("TURNAROUND CREWS") and t.contains("HIRE CREW"), "the four investment cards each carry a name and a key")
+	check(t.contains("HEAT RECOVERY") and t.contains("EMISSIONS ABATEMENT") and t.contains("SAFETY SYSTEMS") and t.contains("TURNAROUND CREWS") and t.contains("Hire crew"), "the four investment cards each carry a name and a key")
 	check(t.contains("Hired crews are the hands"), "the crew card says what it is for")
 	# with a catalyst bought, BOOK opens and the reason goes
 	var r: Dictionary = app.b.act("levelAct", ["buyCatalyst", "nh3"]); app.game_on_changed(); app.lvbay.refresh(true); await frames(5)

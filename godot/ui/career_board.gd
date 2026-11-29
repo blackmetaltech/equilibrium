@@ -6,7 +6,7 @@ extends Ch9Board
 const MON := ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"]
 const PLANT_COL := {"nh3": Color("#2D5DA8"), "acid": Color("#C8793C"), "meoh": Color("#2E8B57"), "etoh": Color("#8A5BA8")}
 const PLANT_TAG := {"nh3": "Ammonia", "acid": "Sulfuric acid", "meoh": "Methanol", "etoh": "Ethanol"}   ## one name per product; the formula appears once, on the plant card
-const END_NAME := {"chief": "FLAGSHIP", "steady": "STEADY", "sold": "SOLD", "shut": "SHUT DOWN"}
+const END_NAME := {"chief": "Flagship", "steady": "Steady", "sold": "Sold", "shut": "Shut down"}
 const INV_NAME := {"heat": "HEAT RECOVERY", "abate": "EMISSIONS ABATEMENT", "safety": "SAFETY SYSTEMS"}
 var app_ref = null
 var _ta := {}                 ## plant -> {m, crane, crew}: the turnaround being drafted
@@ -93,8 +93,8 @@ func _reserve(k: Button, texts: Array, size: int) -> void:
 ## The CANCEL key when armed, an empty slot of the same width otherwise.
 func _cancel_slot(armed_: bool, nm: String, cb: Callable, size: int) -> Control:
 	if armed_:
-		var kx := key("CANCEL", cb, false, size); kx.name = nm; _reserve(kx, ["CANCEL"], size); return kx
-	var sp := Control.new(); sp.name = nm + "Slot"; sp.custom_minimum_size = Vector2(_tw("CANCEL", size), 1); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; return sp
+		var kx := key("Cancel", cb, false, size); kx.name = nm; _reserve(kx, ["Cancel"], size); return kx
+	var sp := Control.new(); sp.name = nm + "Slot"; sp.custom_minimum_size = Vector2(_tw("Cancel", size), 1); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; return sp
 
 ## The board is a column of cards: below 900 px the grids reflow to one or two columns so the contents never ask for more width than the panel has.
 func fit(w: float, h: float, p_narrow: bool) -> void:
@@ -197,7 +197,7 @@ func _alerts(d: Dictionary) -> Control:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 		var nm: String = str(PLANT_TAG.get(pid, pid))
 		var t := lbl("%s: %s" % [nm, "; ".join(PackedStringArray(by[pid]))], 12, AMBER_INK, "sans"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(160, 0); h.add_child(t)
-		var kj := key("JUMP TO PLANT", func(): jump_to(pid), false, 11); kj.name = "Jump_%s" % pid; kj.custom_minimum_size = Vector2(0, 28); h.add_child(kj)
+		var kj := key("Jump to plant", func(): jump_to(pid), false, 11); kj.name = "Jump_%s" % pid; kj.custom_minimum_size = Vector2(0, 28); h.add_child(kj)
 		v.add_child(h)
 	var rl := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); rl.name = "StrikeRule"; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(200, 0); v.add_child(rl)
 	return _paper(v, Color("#F8EBD0"))
@@ -280,7 +280,7 @@ func _year_popup(before: int) -> void:
 	app_ref.set_meta("career_year_popup", host)
 	var sc := ScrollContainer.new(); sc.name = "YearReviewScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.custom_minimum_size = Vector2(0, minf(520.0, app_ref.get_viewport().get_visible_rect().size.y * 0.62)); vb.add_child(sc)
 	var memo := _memo(y, "YEAR %d REVIEW" % int(y.year), ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "YearReview"; memo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(memo)
-	var go := EqTheme.key_button("CONTINUE", true, 16); go.name = "YearReviewContinue"
+	var go := EqTheme.key_button("Continue", true, 16); go.name = "YearReviewContinue"
 	go.pressed.connect(func(): host.queue_free())
 	vb.add_child(go); go.grab_focus.call_deferred()
 
@@ -304,11 +304,11 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 		var ix := int(o.index)
 		if pending:
 			var cs := str(o.get("commitShort", "")); var ckey := "choose:%d" % ix; var carm := cs != "" and _armed.has(ckey)   # F31: an option that buys or books says so on the key and asks twice
-			var base := "CHOOSE %s  ·  %+.2f MUSD" % [str(o.label), float(o.effMusd)] + (("  ·  " + cs) if cs != "" else "")
-			var k := key(("PRESS AGAIN: " + base) if carm else base, func(): _choose_press(ix, cs != "", ckey), ix == int(dc.best) and bool(dc.get("learner", false)), 13); k.name = "Choose_%s" % str(o.label); k.disabled = over or _busy
+			var base := "Choose %s  ·  %+.2f MUSD" % [str(o.label), float(o.effMusd)] + (("  ·  " + cs) if cs != "" else "")
+			var k := key(("Press again: " + base) if carm else base, func(): _choose_press(ix, cs != "", ckey), ix == int(dc.best) and bool(dc.get("learner", false)), 13); k.name = "Choose_%s" % str(o.label); k.disabled = over or _busy
 			k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else ""); h.add_child(k)
 			if cs != "":
-				_reserve(k, [base, "PRESS AGAIN: " + base], 13)
+				_reserve(k, [base, "Press again: " + base], 13)
 				h.add_child(_cancel_slot(carm, "ChooseCancel_%s" % str(o.label), func(): _armed.erase(ckey); _refresh_keep(), 13))
 		else:
 			var tag := lbl("YOU CHOSE %s%s" % [str(o.label), "  (the decision lapsed)" if bool(dc.get("lapsed", false)) else ""], 12, OKGREEN if not bool(dc.get("lapsed", false)) else AMBER_INK, "mono_bold"); tag.name = "DecisionChosen"; h.add_child(tag)
@@ -343,7 +343,7 @@ func _incident_card(ic: Dictionary) -> Control:
 		if ic.get("slip") is Dictionary: v.add_child(CompareSlip.make(ic.slip, "", _compact()))   # F33: the three answers side by side while the incident's months run
 		return _paper(v)
 	var b := lbl(str(ic.get("body", "")), 12, PENCIL, "sans"); b.name = "IncidentBody"; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(220, 0); b.visible = not _compact() or _more.has("IncidentBody"); v.add_child(b)
-	var rows := [["IncidentPlant", str(ic.get("plantKey", "GO TO THE PLANT")), str(ic.get("plantText", "")), func(): _go_plant(ic), true]]
+	var rows := [["IncidentPlant", str(ic.get("plantKey", "Go to the plant")), str(ic.get("plantText", "")), func(): _go_plant(ic), true]]
 	for o in ic.get("options", []):
 		var kk := str(o.key)
 		rows.append(["Incident" + kk.capitalize(), str(o.label), str(o.text), func(): _confirm("incident:" + kk, "incident", [kk]), false, "incident:" + kk])
@@ -354,9 +354,9 @@ func _incident_card(ic: Dictionary) -> Control:
 		var h: HFlowContainer = kf
 		if not one_row: h = HFlowContainer.new(); h.add_theme_constant_override("h_separation", 8); v.add_child(h)
 		var ak := str(r[5]) if r.size() > 5 else ""; var iarm := ak != "" and _armed.has(ak)   # F31: the contractor's bill and "ignore it" commit the plant: they ask twice (GO TO THE PLANT costs nothing)
-		var k := key(("PRESS AGAIN: " + str(r[1])) if iarm else str(r[1]), r[3], bool(r[4]), 13); k.name = str(r[0]); k.disabled = _busy; k.tooltip_text = str(r[2]); k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(k)
+		var k := key(("Press again: " + str(r[1])) if iarm else str(r[1]), r[3], bool(r[4]), 13); k.name = str(r[0]); k.disabled = _busy; k.tooltip_text = str(r[2]); k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(k)
 		if ak != "":
-			_reserve(k, [str(r[1]), "PRESS AGAIN: " + str(r[1])], 13)
+			_reserve(k, [str(r[1]), "Press again: " + str(r[1])], 13)
 			h.add_child(_cancel_slot(iarm, str(r[0]) + "Cancel", func(): _armed.erase(ak); _refresh_keep(), 13))
 		if one_row: continue
 		var tx := lbl(str(r[2]), 12, PENCIL, "sans"); tx.name = str(r[0]) + "Text"; tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tx.custom_minimum_size = Vector2(220, 0); tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tx.visible = not _compact() or _more.has("IncidentBody"); h.add_child(tx)
@@ -424,18 +424,18 @@ func _advance_row(d: Dictionary) -> Control:
 	var v := VBoxContainer.new(); v.name = "ActionRow"; v.add_theme_constant_override("separation", 3)
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 8); v.add_child(h)
 	var over := bool(d.over)
-	var k1 := key("ADVANCE 1 MONTH", func(): advance_months(1), true, 15); k1.name = "Advance1"; k1.disabled = over or _busy; h.add_child(k1)
+	var k1 := key("Advance 1 month", func(): advance_months(1), true, 15); k1.name = "Advance1"; k1.disabled = over or _busy; h.add_child(k1)
 	k1.tooltip_text = "One month. A waiting yearly decision lapses to option B."
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(28, 1); h.add_child(gap)   # keeps the multi-month keys a thumb away from ADVANCE
 	var ack := bool(d.get("needsAck", false)); var locked := Time.get_ticks_msec() < _lock_until
 	var dcv: Variant = d.get("decision", null); var pend := dcv is Dictionary and bool((dcv as Dictionary).get("pending", false))
-	var kn := key("NEXT DECISION ▸", func(): advance_to_decision(), true, 15); kn.name = "NextDecision"; kn.disabled = over or _busy or ack or locked or pend
+	var kn := key("Next decision ▸", func(): advance_to_decision(), true, 15); kn.name = "NextDecision"; kn.disabled = over or _busy or ack or locked or pend
 	kn.tooltip_text = str(d.get("nextNote", "")); h.add_child(kn)
-	var k3 := key("+3 MONTHS", func(): advance_months(3), false, 13); k3.name = "Advance3"; k3.disabled = over or _busy or ack or locked or pend
-	k3.tooltip_text = "Stops early at an inspection coming due, a worn catalyst, a fouled exchanger and the annual review. A warning that is open (and not covered by a booked turnaround) must be acknowledged first: CONTINUE ANYWAY."; h.add_child(k3)
+	var k3 := key("+3 months", func(): advance_months(3), false, 13); k3.name = "Advance3"; k3.disabled = over or _busy or ack or locked or pend
+	k3.tooltip_text = "Stops early at an inspection coming due, a worn catalyst, a fouled exchanger and the annual review. A warning that is open (and not covered by a booked turnaround) must be acknowledged first: Continue anyway."; h.add_child(k3)
 	if ack and not over:
-		var kc := key("CONTINUE ANYWAY", func(): continue_anyway(), true, 12); kc.name = "ContinueAnyway"; kc.disabled = _busy or locked or pend
-		kc.tooltip_text = "Acknowledge the open warnings (each one, by plant and due date) and keep running, in one press. ADVANCE 1 MONTH always works."; h.add_child(kc)
+		var kc := key("Continue anyway", func(): continue_anyway(), true, 12); kc.name = "ContinueAnyway"; kc.disabled = _busy or locked or pend
+		kc.tooltip_text = "Acknowledge the open warnings (each one, by plant and due date) and keep running, in one press. Advance 1 month always works."; h.add_child(kc)
 	if _busy:
 		var w := lbl("WORKING... running the months, input is paused", 13, AMBER_INK, "mono_bold"); w.name = "Working"; h.add_child(w)
 	var wn := str(d.get("whyNote", ""))
@@ -443,7 +443,7 @@ func _advance_row(d: Dictionary) -> Control:
 		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12))
 	var sn: Array = d.get("stoppedNotes", [])
 	if ack and not over:
-		v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(sn)) + ". Deal with it (or book its turnaround), or press CONTINUE ANYWAY.", STAMP_RED, "mono_bold", 12))
+		v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(sn)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12))
 	return v
 
 ## The notes that go with the keys but need not stay in view: what NEXT DECISION will stop at, last month, the flags +3 MONTHS stops at.
@@ -457,7 +457,7 @@ func _advance_notes(d: Dictionary) -> Control:
 	st.name = "LastMonth"; st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; st.size_flags_horizontal = Control.SIZE_EXPAND_FILL; st.custom_minimum_size = Vector2(200, 0); v.add_child(st)   # a long event wraps here and never pushes the keys around
 	var an: Array = d.get("attentionNotes", [])
 	if not an.is_empty() and not over and not bool(d.get("needsAck", false)):
-		var al := lbl("+3 MONTHS stops here: " + "; ".join(PackedStringArray(an)), 11, AMBER_INK, "sans"); al.name = "Attention"; al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; al.custom_minimum_size = Vector2(200, 0); v.add_child(al)
+		var al := lbl("+3 months stops here: " + "; ".join(PackedStringArray(an)), 11, AMBER_INK, "sans"); al.name = "Attention"; al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; al.custom_minimum_size = Vector2(200, 0); v.add_child(al)
 	return v
 
 func _ending(d: Dictionary) -> Control:
@@ -490,7 +490,7 @@ func _ledger(d: Dictionary) -> Control:
 
 # ---- endings strip: Sold / Shut / Steady / Flagship, the state of each and what it needs ---------------------------------------------------------
 const END_STATE_COL := {"achieved": Color("#2E7D4F"), "course": Color("#2E7D4F"), "open": Color("#4A4A48"), "danger": Color("#C8323C"), "closed": Color("#9A9A94")}
-const END_STATE_TAG := {"achieved": "REACHED", "course": "ON COURSE", "open": "OPEN", "danger": "AT RISK", "closed": "CLOSED"}
+const END_STATE_TAG := {"achieved": "Reached", "course": "On course", "open": "Open", "danger": "At risk", "closed": "Closed"}
 func _endings() -> Control:
 	var e: Dictionary = view.get("endings", {})
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4)
@@ -547,15 +547,15 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	var ol := lbl("output %s t/mo of %s nominal%s · risk %s%%" % [fnum(float(p.outputT)), fnum(float(p.nominalT)), (" · contracted %s t" % fnum(float(p.contractedT))) if float(p.contractedT) > 0.0 else "", fnum(float(p.risk) * 100.0, 1)], 11, PENCIL, "sans"); ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(ol)
 	var keys := HFlowContainer.new(); keys.add_theme_constant_override("h_separation", 6); keys.add_theme_constant_override("v_separation", 4); v.add_child(keys)
 	var iarm := _armed.has("inspect:" + id)
-	var ki := key(("PRESS AGAIN: INSPECT $150k" if iarm else "INSPECT $150k"), func(): _confirm("inspect:" + id, "inspect", [id]), iarm, 11); ki.name = "Inspect_" + id; ki.disabled = over or ist == "locked"; ki.tooltip_text = "Needs six months since the last one. The plant is down a day. It pays $150k, so the key asks twice. " + str(p.get("inspectDoes", "")); keys.add_child(ki)
-	_reserve(ki, ["INSPECT $150k", "PRESS AGAIN: INSPECT $150k"], 11)
+	var ki := key(("Press again: inspect $150k" if iarm else "Inspect $150k"), func(): _confirm("inspect:" + id, "inspect", [id]), iarm, 11); ki.name = "Inspect_" + id; ki.disabled = over or ist == "locked"; ki.tooltip_text = "Needs six months since the last one. The plant is down a day. It pays $150k, so the key asks twice. " + str(p.get("inspectDoes", "")); keys.add_child(ki)
+	_reserve(ki, ["Inspect $150k", "Press again: inspect $150k"], 11)
 	if ist == "locked": ki.tooltip_text = str(p.get("inspectionNote", ""))
 	keys.add_child(_cancel_slot(iarm, "InspectCancel_" + id, func(): _armed.erase("inspect:" + id); _refresh_keep(), 11)); ki.get_parent().move_child(keys.get_child(keys.get_child_count() - 1), ki.get_index() + 1)
 	var price := "$" + fnum(float(p.catalystPriceUSD) / 1e6, 1) + "M"
 	var armed := _armed.has(id) and int(p.catalystStock) == 0
-	var kc := key(("CATALYST: 1 CHARGE IN STOCK" if int(p.catalystStock) > 0 else (("PRESS AGAIN TO BUY %s" % price) if armed else "BUY CATALYST " + price)), func(): _buy_catalyst(id), armed, 11); kc.disabled = over or int(p.catalystStock) > 0; kc.name = "Catalyst_" + id
-	kc.tooltip_text = "A charge in the warehouse is what a turnaround loads. Buy it before you BOOK. It cannot be taken back, so the key asks twice: press it again to pay %s, or CANCEL." % price; keys.add_child(kc)
-	_reserve(kc, ["CATALYST: 1 CHARGE IN STOCK", "PRESS AGAIN TO BUY %s" % price, "BUY CATALYST " + price], 11)
+	var kc := key(("Catalyst: 1 charge in stock" if int(p.catalystStock) > 0 else (("Press again to buy %s" % price) if armed else "Buy catalyst " + price)), func(): _buy_catalyst(id), armed, 11); kc.disabled = over or int(p.catalystStock) > 0; kc.name = "Catalyst_" + id
+	kc.tooltip_text = "A charge in the warehouse is what a turnaround loads. Buy it before you book. It cannot be taken back, so the key asks twice: press it again to pay %s, or Cancel." % price; keys.add_child(kc)
+	_reserve(kc, ["Catalyst: 1 charge in stock", "Press again to buy %s" % price, "Buy catalyst " + price], 11)
 	var kcx := _cancel_slot(armed, "CatalystCancel_" + id, func(): _armed.erase(id); _refresh_keep(), 11); keys.add_child(kcx)
 	if armed: (kcx as Button).tooltip_text = "Do not buy the catalyst."
 	var idn := str(p.get("inspectDoes", ""))
@@ -594,7 +594,7 @@ func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	var tam := int(p.turnaroundMonth)
 	if tam >= 0:
 		h.add_child(lbl("TURNAROUND booked: month %d · crane %d%s" % [tam + 1, int(p.turnaroundCrane), (" · +%d crew" % int(p.turnaroundCrew)) if int(p.turnaroundCrew) > 0 else ""], 12, OKGREEN, "mono_bold"))
-		var kx := key("CANCEL", func(): emit_act("cancelTurnaround", [id]), false, 11); kx.disabled = over; h.add_child(kx)
+		var kx := key("Cancel", func(): emit_act("cancelTurnaround", [id]), false, 11); kx.disabled = over; h.add_child(kx)
 		var bo := str(p.get("bookedOverlapNote", ""))
 		if bo != "": var bol := lbl(bo, 11, AMBER_INK, "sans"); bol.name = "BookedOverlap_" + id; bol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bol.custom_minimum_size = Vector2(220, 0); h.add_child(bol)
 		return h
@@ -605,12 +605,12 @@ func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	var dn := key("◀", func(): dr.m = maxi(m, int(dr.m) - 1); dr.touched = true; _refresh_keep(), false, 11); dn.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(26.0, Ch9Board.tmin())); h.add_child(dn)
 	h.add_child(lbl("month %d" % (int(dr.m) + 1), 12, EqTheme.INK, "mono_bold"))
 	var up := key("▶", func(): dr.m = mini(59, int(dr.m) + 1); dr.touched = true; _refresh_keep(), false, 11); up.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(26.0, Ch9Board.tmin())); h.add_child(up)
-	var kc := key("CRANE %d" % int(dr.crane), func(): dr.crane = 2 if int(dr.crane) == 1 else 1; _refresh_keep(), false, 11); kc.tooltip_text = "Second crane: faster, extra hire cost."; h.add_child(kc)
-	var kw := key("+4 CREW" if int(dr.crew) == 0 else "NO EXTRA CREW", func(): dr.crew = 4 if int(dr.crew) == 0 else 0; _refresh_keep(), false, 11); h.add_child(kw)
+	var kc := key("Crane %d" % int(dr.crane), func(): dr.crane = 2 if int(dr.crane) == 1 else 1; _refresh_keep(), false, 11); kc.tooltip_text = "Second crane: faster, extra hire cost."; h.add_child(kc)
+	var kw := key("+4 crew" if int(dr.crew) == 0 else "No extra crew", func(): dr.crew = 4 if int(dr.crew) == 0 else 0; _refresh_keep(), false, 11); h.add_child(kw)
 	var stock := int(p.catalystStock) > 0
 	var bkey := "book:%s:%d:%d:%d" % [id, int(dr.m), int(dr.crane), int(dr.crew)]; var barm := stock and _armed.has(bkey)   # F31: a booking commits the plant to an outage and its hire costs: it asks twice, like INSPECT and BUY
-	var kb := key(("PRESS AGAIN: BOOK MONTH %d" % (int(dr.m) + 1)) if barm else "BOOK", func(): _book_press(p, dr, bkey), stock and not over, 11); kb.name = "Book_" + id; kb.disabled = over; h.add_child(kb)
-	_reserve(kb, ["BOOK", "PRESS AGAIN: BOOK MONTH 60"], 11)
+	var kb := key(("Press again: book month %d" % (int(dr.m) + 1)) if barm else "Book", func(): _book_press(p, dr, bkey), stock and not over, 11); kb.name = "Book_" + id; kb.disabled = over; h.add_child(kb)
+	_reserve(kb, ["Book", "Press again: book month 60"], 11)
 	h.add_child(_cancel_slot(barm, "BookCancel_" + id, func(): _armed.erase(bkey); _refresh_keep(), 11))   # teal only when it can be booked; pressed without a catalyst charge it says why (it is never silent)
 	var days := float(p.taDaysWithCatalyst) if stock else float(p.taDaysWithout)
 	if stock: _book_msg.erase(id)
@@ -622,11 +622,11 @@ func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	var dn2 := str(p.get("taDaysNote", ""))   # the outage with and without the catalyst charge, and why they differ
 	if dn2 != "": var dl2 := lbl(dn2, 11, PENCIL, "sans"); dl2.name = "TaDays_" + id; dl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl2.custom_minimum_size = Vector2(220, 0); h.add_child(dl2)
 	if not stock:   # a turnaround without a catalyst charge changes nothing the plant needs: BOOK waits for the charge and says why, on the key and when it is pressed
-		kb.tooltip_text = str(p.get("bookLockedNote", "BOOK needs a catalyst charge in the warehouse: press BUY CATALYST first."))
-		var wl := lbl("BOOK waits for a catalyst charge: press BUY CATALYST first (the outage would take %s d)." % fnum(days), 11, AMBER_INK, "sans"); wl.name = "BookWhy_" + id; wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(180, 0); h.add_child(wl)
+		kb.tooltip_text = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first."))
+		var wl := lbl("Book waits for a catalyst charge: press Buy catalyst first (the outage would take %s d)." % fnum(days), 11, AMBER_INK, "sans"); wl.name = "BookWhy_" + id; wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(180, 0); h.add_child(wl)
 		if _book_msg.has(id): var wm := lbl(str(_book_msg[id]), 12, STAMP_RED, "mono_bold"); wm.name = "BookMsg_" + id; wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wm.custom_minimum_size = Vector2(220, 0); h.add_child(wm)
 	else:   # the same slot, filled: the charge is in stock, so BOOK is ready (the card keeps its shape when the catalyst is bought)
-		var rl := lbl("BOOK is ready: a catalyst charge is in stock (the outage would take %s d). Press BOOK to book month %d." % [fnum(days), int(dr.m) + 1], 11, OKGREEN, "sans"); rl.name = "BookReady_" + id; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(180, 0); h.add_child(rl)
+		var rl := lbl("Book is ready: a catalyst charge is in stock (the outage would take %s d). Press Book to book month %d." % [fnum(days), int(dr.m) + 1], 11, OKGREEN, "sans"); rl.name = "BookReady_" + id; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(180, 0); h.add_child(rl)
 	return h
 
 func _book_press(p: Dictionary, dr: Dictionary, bkey: String) -> void:
@@ -637,7 +637,7 @@ func _book_press(p: Dictionary, dr: Dictionary, bkey: String) -> void:
 func _book(p: Dictionary, dr: Dictionary) -> void:
 	var id := str(p.id)
 	if int(p.catalystStock) <= 0:
-		_book_msg[id] = str(p.get("bookLockedNote", "BOOK needs a catalyst charge in the warehouse: press BUY CATALYST first.")); _refresh_keep(); return
+		_book_msg[id] = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first.")); _refresh_keep(); return
 	emit_act("turnaround", [id, int(dr.m), int(dr.crane), int(dr.crew)])
 	for q in view.get("plants", []):   # BOOK is never silent: the stamp on the card, and one line on the intercom and a toast
 		if str(q.id) == id and int(q.turnaroundMonth) == int(dr.m):
@@ -702,10 +702,10 @@ func _offers() -> void:
 		var olock := Time.get_ticks_msec() < _offer_lock_until
 		var cant := bool(o.get("overCapacity", false)) or str(o.get("taNote", "")) != ""   # accept-time capacity check: the plant cannot fill it (nominal output, or a booked turnaround inside the term): the key asks twice
 		var akey := "accept:%d" % int(o.id); var aarm := _armed.has(akey)
-		var ka := key(("PRESS AGAIN: ACCEPT" if aarm else "ACCEPT"), func(): _accept_press(o, idx, holder, cant), true, 12); ka.disabled = over or olock; ka.name = "Accept_%d" % int(o.id); h.add_child(ka)
-		_reserve(ka, ["ACCEPT", "PRESS AGAIN: ACCEPT"], 12)
+		var ka := key(("Press again: accept" if aarm else "Accept"), func(): _accept_press(o, idx, holder, cant), true, 12); ka.disabled = over or olock; ka.name = "Accept_%d" % int(o.id); h.add_child(ka)
+		_reserve(ka, ["Accept", "Press again: accept"], 12)
 		var kax := _cancel_slot(aarm, "AcceptCancel_%d" % int(o.id), func(): _armed.erase(akey); _refresh_keep(), 12); h.add_child(kax)
-		var kd := key("DECLINE", func(): _settle(o, idx, holder, "decline"), false, 12); kd.disabled = olock; kd.name = "Decline_%d" % int(o.id); h.add_child(kd)
+		var kd := key("Decline", func(): _settle(o, idx, holder, "decline"), false, 12); kd.disabled = olock; kd.name = "Decline_%d" % int(o.id); h.add_child(kd)
 		v.add_child(lbl("%+.0f%% vs spot ($%s)  ·  %d months  ·  %s of this plant's nominal output (%s t/mo)  ·  penalty $%s/t short" % [prem * 100.0, fnum(float(o.spotUSD)), int(o.term), fnum(float(o.get("shareOfNominal", o.shareOfCap)) * 100.0) + "%", fnum(float(o.get("nominalT", 0))), fnum(float(o.penaltyUSDPerT))], 11, OKGREEN if prem > 0 else STAMP_RED, "sans"))
 		var ex := lbl(str(o.get("exposureNote", "")), 11, STAMP_RED if bool(o.get("overCapacity", false)) else PENCIL, "sans"); ex.name = "Exposure"; ex.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ex.custom_minimum_size = Vector2(220, 0); v.add_child(ex)
 		var tn := str(o.get("taNote", ""))
@@ -732,8 +732,8 @@ func _invest() -> void:
 		var nm := lbl(str(INV_NAME[k]), 12, EqTheme.INK, "mono_bold"); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(nm)
 		h.add_child(lbl("LEVEL %d/%d" % [lvl, mx], 12, OKGREEN, "mono_bold"))
 		var iarm := _armed.has("invest:" + str(k)) and lvl < mx; var ipr := _m(float(o.get("nextUSD", 0)))
-		var kb := key("MAXED" if lvl >= mx else (("PRESS AGAIN TO BUY " + ipr) if iarm else "BUY " + ipr), func(): _confirm("invest:" + str(k), "invest", [k]), iarm, 12); kb.name = "Invest_" + str(k); kb.disabled = over or lvl >= mx; kb.tooltip_text = "A programme costs the plant's cash and cannot be taken back, so the key asks twice: press it again to pay %s, or CANCEL." % ipr; h.add_child(kb)
-		_reserve(kb, ["MAXED", "BUY " + ipr, "PRESS AGAIN TO BUY " + ipr], 12)
+		var kb := key("Maxed" if lvl >= mx else (("Press again to buy " + ipr) if iarm else "Buy " + ipr), func(): _confirm("invest:" + str(k), "invest", [k]), iarm, 12); kb.name = "Invest_" + str(k); kb.disabled = over or lvl >= mx; kb.tooltip_text = "A programme costs the plant's cash and cannot be taken back, so the key asks twice: press it again to pay %s, or Cancel." % ipr; h.add_child(kb)
+		_reserve(kb, ["Maxed", "Buy " + ipr, "Press again to buy " + ipr], 12)
 		h.add_child(_cancel_slot(iarm, "InvestCancel_" + str(k), func(): _armed.erase("invest:" + str(k)); _refresh_keep(), 12))
 		var iv := VBoxContainer.new(); iv.add_theme_constant_override("separation", 1); iv.add_child(h)
 		var rl := str(o.get("realised", ""))
@@ -745,8 +745,8 @@ func _invest() -> void:
 	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 6)
 	var nm2 := lbl("TURNAROUND CREWS  %d of %d hired (limit %d people)" % [int(cr.get("hired", 0)), int(cr.get("max", 3)), int(cr.get("limit", 0))], 12, EqTheme.INK, "mono_bold"); nm2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm2.clip_text = true; h2.add_child(nm2)
 	var harm := _armed.has("crew") and int(cr.get("hired", 0)) < int(cr.get("max", 3)); var hpr := "$%s" % fnum(float(cr.get("nextMonthlyUSD", 3.2e5)) / 1e6, 2) + "M a month"
-	var kh := key(("PRESS AGAIN TO HIRE: %s" % hpr) if harm else "HIRE CREW", func(): _confirm("crew", "hireCrew", []), harm, 12); kh.name = "HireCrew"; kh.disabled = over or int(cr.get("hired", 0)) >= int(cr.get("max", 3)); kh.tooltip_text = "Four more hands cost %s for the rest of the game, so the key asks twice: press it again to hire, or CANCEL." % hpr; h2.add_child(kh)
-	_reserve(kh, ["HIRE CREW", "PRESS AGAIN TO HIRE: %s" % hpr], 12)
+	var kh := key(("Press again to hire: %s" % hpr) if harm else "Hire crew", func(): _confirm("crew", "hireCrew", []), harm, 12); kh.name = "HireCrew"; kh.disabled = over or int(cr.get("hired", 0)) >= int(cr.get("max", 3)); kh.tooltip_text = "Four more hands cost %s for the rest of the game, so the key asks twice: press it again to hire, or Cancel." % hpr; h2.add_child(kh)
+	_reserve(kh, ["Hire crew", "Press again to hire: %s" % hpr], 12)
 	h2.add_child(_cancel_slot(harm, "HireCancel", func(): _armed.erase("crew"); _refresh_keep(), 12))
 	var cv := VBoxContainer.new(); cv.add_theme_constant_override("separation", 1); cv.add_child(h2)
 	var cl := lbl("Hired crews are the hands a turnaround can draw on: the +4 CREW key on a plant card adds four of them to its outage.", 11, PENCIL, "sans"); cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cl.custom_minimum_size = Vector2(200, 0); cv.add_child(cl)
@@ -816,7 +816,7 @@ static func review_first(app) -> bool:
 	var ed := str((lv as Dictionary).get("dashboard", {}).get("ending", ""))
 	var title := "YEAR %d REVIEW · THE LAST ONE BEFORE THE RESULT" % int(y.year) if ed == "chief" or ed == "steady" else "LAST ANNUAL REVIEW · YEAR %d" % int(y.year)
 	var memo := tmp._memo(y, title, ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "Year5Review"; vb.add_child(memo)
-	var go := EqTheme.key_button("CONTINUE TO THE RESULT", true, 16); go.name = "ReviewContinue"
+	var go := EqTheme.key_button("Continue to the result", true, 16); go.name = "ReviewContinue"
 	go.pressed.connect(func(): host.queue_free(); app.end_ui = null; Printout.open(app))
 	vb.add_child(go); go.grab_focus.call_deferred()
 	return true

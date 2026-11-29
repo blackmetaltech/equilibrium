@@ -271,7 +271,7 @@ describe('F19: stops merge, small texts agree', () => {
   it('the BOOK line explains the outage change when the catalyst charge is bought', () => {
     const e = start(1), p = view(e).plants[0];
     expect(p.taDaysNote).toBe(`Outage ${p.taDaysWithCatalyst} d with the catalyst charge and ${p.taDaysWithout} d without: the catalyst change-out is one more crane job (6 d), which adds ${p.taDaysWithCatalyst - p.taDaysWithout} d.`);
-    expect(p.bookLockedNote).toContain('press BUY CATALYST first');
+    expect(p.bookLockedNote).toContain('press Buy catalyst first');
   });
 });
 

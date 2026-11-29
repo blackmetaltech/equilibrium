@@ -71,9 +71,9 @@ func _round_trip() -> void:
 	if b == null: return
 	for nm in ["IncidentCard", "IncidentPlant", "IncidentContractor", "IncidentIgnore"]: check(b.find_child(nm, true, false) != null, "the incident card has %s" % nm)
 	var kp := b.find_child("IncidentPlant", true, false) as Button
-	check(kp != null and kp.text == "GO TO THE PLANT", "the plant key reads GO TO THE PLANT")
+	check(kp != null and kp.text == "Go to the plant", "the plant key reads Go to the plant")
 	var kc := b.find_child("IncidentContractor", true, false) as Button
-	check(kc != null and kc.text.begins_with("CALL THE CONTRACTOR"), "the contractor key names the bill (%s)" % (kc.text if kc != null else "-"))
+	check(kc != null and kc.text.begins_with("Call the contractor"), "the contractor key names the bill (%s)" % (kc.text if kc != null else "-"))
 	check(b.pin.find_child("IncidentCard", true, false) != null, "the waiting incident is pinned above the scroll")
 	var opts: Array = ic.get("options", [])
 	var con_loss := float(opts[0].lossUSD) if opts.size() > 0 else 0.0

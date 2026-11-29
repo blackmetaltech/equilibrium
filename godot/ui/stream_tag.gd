@@ -96,7 +96,7 @@ func _cell(row: HBoxContainer, key: String, cap: String, si: float, unit: String
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); row.add_child(v)
 	var d := EqFmt.to_disp(si, unit) if unit != "kg/h" else si
 	var txt := PaperStrings.num(d)
-	v.add_child(EqTheme.label(cap.to_upper(), 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.45), "dymo")); v.add_child(EqTheme.label(txt, 16, EqTheme.INK, "mono_bold"))
+	v.add_child(EqTheme.label(cap, 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.45), "dymo")); v.add_child(EqTheme.label(txt, 16, EqTheme.INK, "mono_bold"))
 	readouts[key] = {"text": txt, "si": si, "unit": unit}
 
 func _place() -> void:

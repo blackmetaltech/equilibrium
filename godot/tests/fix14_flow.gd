@@ -47,7 +47,7 @@ func _card(sz: Vector2i) -> void:
 	var ka := b.find_child("Choose_A", true, false) as Button; var kb := b.find_child("Choose_B", true, false) as Button
 	check(ka != null and kb != null and ka.text.contains("MUSD") and kb.text.contains("MUSD"), "two option keys carry their expected MUSD: %s | %s" % [ka.text if ka != null else "-", kb.text if kb != null else "-"])
 	var nd := b.find_child("NextDecision", true, false) as Button; var k3 := b.find_child("Advance3", true, false) as Button; var k1 := b.find_child("Advance1", true, false) as Button
-	check(nd != null and nd.text.begins_with("NEXT DECISION"), "the NEXT DECISION key exists" + tag)
+	check(nd != null and nd.text.begins_with("Next decision"), "the NEXT DECISION key exists" + tag)
 	check(nd != null and nd.disabled and k3 != null and k3.disabled and k1 != null and not k1.disabled, "a pending decision darkens NEXT DECISION and +3 MONTHS; ADVANCE 1 MONTH stays")
 	check(b.find_child("OptionText_A", true, false) != null and b.find_child("Effect_A", true, false) != null, "each option has its text and its effect line")
 	if card != null:
@@ -72,7 +72,7 @@ func _skip(sz: Vector2i) -> void:
 	await level("CAREER"); await refresh()
 	act("answer", [0]); await refresh()
 	var b := board(); var tag := " (%dx%d)" % [sz.x, sz.y]
-	check(all_text(b).contains("NEXT DECISION runs up to 12 months"), "the note beside the key says what it will stop at" + tag)
+	check(all_text(b).contains("Next decision runs up to 12 months"), "the note beside the key says what it will stop at" + tag)
 	if bool(view().dashboard.get("needsAck", false)): act("ackWarning", [])   # F31: the supplier's heads-up can be lit at the start: it stops the run until it is acknowledged
 	b.advance_to_decision(); await frames(14); b = board()
 	var d: Dictionary = view().dashboard

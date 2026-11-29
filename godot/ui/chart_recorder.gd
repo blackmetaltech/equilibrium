@@ -351,9 +351,9 @@ func _dash(a: Vector2, b: Vector2, col: Color) -> void:
 func _legend(d: Dictionary, with_unit := true) -> String:
 	var u := str(d.get("unit", ""))
 	var lab := str(d.get("label", "")) if big else str(d.get("legend", d.get("label", "")))   # F33: the level's short pen legend ("NH₃", "COMP"); the long label is the full recorder's title
-	if not with_unit: return lab.to_upper()
-	if u == "" or lab.ends_with(" " + u) or lab.ends_with(", " + u) or lab.ends_with("(" + u + ")") or lab.ends_with("[" + u + "]"): return lab.to_upper()   # the label already says its unit
-	return lab.to_upper() + " " + u   # the unit keeps its case (m³/h, not M³/H)
+	if not with_unit: return lab
+	if u == "" or lab.ends_with(" " + u) or lab.ends_with(", " + u) or lab.ends_with("(" + u + ")") or lab.ends_with("[" + u + "]"): return lab   # the label already says its unit
+	return lab + " " + u   # the unit keeps its case (m³/h, not M³/H)
 
 ## One strip of Dymo tape no wider than `avail` px; returns the y for the next strip below it. F33: a legend is never cut with an ellipsis: one that does not fit on one line
 ## goes on two (split at the space nearest its middle), and only then is it squeezed (EqTheme.ds, at most to 78 %).

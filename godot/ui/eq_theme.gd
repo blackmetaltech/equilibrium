@@ -174,7 +174,7 @@ static func dymo_sb(pad := 6.0) -> StyleBoxFlat:
 static func dymo(text: String, size := 13) -> PanelContainer:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", dymo_sb())
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(label(text.to_upper(), size, DYMO_TEXT, "dymo"))
+	p.add_child(label(text, size, DYMO_TEXT, "dymo"))   # round 3: tape is sentence case (no all-caps chips)
 	return p
 
 ## Key-cap button styles (teal primary, porcelain secondary) for notebook/printout buttons.

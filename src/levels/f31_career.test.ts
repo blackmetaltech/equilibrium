@@ -218,10 +218,10 @@ describe('F31: a yearly card option that buys or books says so', () => {
         if (d !== null && d.pending) {
           const opts = d.options as { label: string; commitShort: string; commitText: string }[];
           seen.add(d.kind);
-          if (d.kind === 'crew') for (const o of opts) expect(o.commitShort).toMatch(/BOOKS MONTH \d+/);
-          if (d.kind === 'turnaround') { expect(opts[0]!.commitShort).toMatch(/BOOKS MONTH \d+/); expect(opts[0]!.commitText).toMatch(/^Choosing this: .*books the /); expect(opts[1]!.commitShort).toBe(''); }
-          if (d.kind === 'contract') { expect(opts[0]!.commitShort).toBe('SIGNS THE CONTRACT'); expect(opts[1]!.commitShort).toBe(''); }
-          if (d.kind === 'turnaround' || d.kind === 'crew') { const stock0 = c.plants[pendingDecision(c)!.plant as 'nh3'].stock === 0; expect(opts[0]!.commitShort.startsWith('BUYS CATALYST')).toBe(stock0); }
+          if (d.kind === 'crew') for (const o of opts) expect(o.commitShort).toMatch(/Books month \d+/);
+          if (d.kind === 'turnaround') { expect(opts[0]!.commitShort).toMatch(/Books month \d+/); expect(opts[0]!.commitText).toMatch(/^Choosing this: .*books the /); expect(opts[1]!.commitShort).toBe(''); }
+          if (d.kind === 'contract') { expect(opts[0]!.commitShort).toBe('Signs the contract'); expect(opts[1]!.commitShort).toBe(''); }
+          if (d.kind === 'turnaround' || d.kind === 'crew') { const stock0 = c.plants[pendingDecision(c)!.plant as 'nh3'].stock === 0; expect(opts[0]!.commitShort.startsWith('Buys catalyst')).toBe(stock0); }
         }
         tryDo(c, ['answer', 1]); advance(c, 1); while (c.ending === '' && c.m % 12 !== 0) advance(c, 1);
       }

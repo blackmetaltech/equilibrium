@@ -70,7 +70,7 @@ func _key_and_restart() -> void:
 	ch.turn_key(true); app.game_on_changed(); await frames(3)
 	check(ch.phase == "shift" and ch.keys.pos == 2, "commissioning a shift level starts the shift (phase %s, key %d)" % [ch.phase, ch.keys.pos])
 	check(lines_text().contains("RUNNING"), "the intercom says the plant is running")
-	check(ch.keys.key.next == 0 and ch.keys.key.next_text == "STOP + EDIT", "while running the key offers STOP + EDIT")
+	check(ch.keys.key.next == 0 and ch.keys.key.next_text == "Stop + edit", "while running the key offers STOP + EDIT")
 	var n_units: int = (app.b.q("plant") as Dictionary).units.size()
 	ch.turn_key(true); app.game_on_changed(); await frames(4)
 	check(ch.phase == "design" and ch.keys.pos == 0, "STOP + EDIT returns to design (phase %s)" % ch.phase)

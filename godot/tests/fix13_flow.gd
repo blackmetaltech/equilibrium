@@ -77,10 +77,10 @@ func _office() -> void:
 	var kinds := {}
 	for p in view().plants: kinds[str(p.inspectionState)] = true
 	check(kinds.has("due"), "the plants are in the due state: %s" % str(kinds.keys()))
-	check(t.contains("BUY CATALYST") and not t.contains("no catalyst in stock"), "catalyst vocabulary: BUY CATALYST, never 'no catalyst in stock'")
+	check(t.contains("Buy catalyst") and not t.contains("no catalyst in stock"), "catalyst vocabulary: BUY CATALYST, never 'no catalyst in stock'")
 	act("buyCatalyst", ["nh3"]); await refresh(); b = board()
 	t = all_text(b)
-	check(t.contains("CATALYST: 1 CHARGE IN STOCK"), "after buying: 'CATALYST: 1 CHARGE IN STOCK'")
+	check(t.contains("Catalyst: 1 charge in stock"), "after buying: 'Catalyst: 1 charge in stock'")
 	var ww: Array = b.find_children("BookWeigh_nh3", "Label", true, false)
 	check(ww.size() == 1 and (ww[0] as Label).text.contains("MUSD now") and (ww[0] as Label).text.contains("incidents over twelve months"), "BOOK weighs the cost of booking against the cost of not booking: %s" % ((ww[0] as Label).text.left(90) if not ww.is_empty() else "none"))
 	check(not t.contains("above nominal"), "no 'above nominal' noise")

@@ -64,7 +64,7 @@ class Tile extends Control:
 			queue_redraw()
 		var col := EqTheme.TEXT if available else EqTheme.DIM.darkened(0.2)
 		# Dymo name (16 px: a name too wide for the tape goes on two strips, never smaller type), price and pips along the foot
-		var lf := EqTheme.font("dymo"); var ls := EqTheme.fs(13); var lt := label.to_upper()
+		var lf := EqTheme.font("dymo"); var ls := EqTheme.fs(13); var lt := label
 		var lines: Array = [lt]
 		if lf.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 10.0 > size.x - 8.0 and lt.find(" ") >= 0:
 			var best := 1e9; var cut := 0
