@@ -57,3 +57,22 @@ Styrene stage; low tier; pad; the Career past Year 1; Retry on L15/L19/L28/L29/L
 ## Would I open it again tomorrow?
 
 Yes for the library: guess K on paper, see the same number. No for the Career until the confirm strip stops sitting on the text. Lena, playtester.
+
+---
+
+# Pass 2 hand-play gate (Lena, by mouse, 1600x900, NVIDIA GPU, throwaway save)
+
+Styrene and propylene were played before the holo-overlay fix (their log has a SCRIPT ERROR in um_feed.gd:45); every later job ran with 0 script errors.
+
+| Job | Result | Numbers |
+|---|---|---|
+| LIB_STYRENE | passed on the second run | 75.97 % converted (goal 75 %), steam 5.40 mol/mol, 3 of 3 flasks; first run 59.43 % and the card said to add steam |
+| LIB_PROPYLENE | not passed | 1 bed 16.01 %, 2 beds 26.58 % (goal 33 %); heater 3 could not be opened (bug 48) |
+| LIB_DME | passed | 87.90 % at 285 °C (goal 87.5 %), 3 of 3 flasks; 300 °C gave 87.25 % while the window read "87 %" (bug 52) |
+| L30 Tune it | passed | IAE 410.5 K·s (target 500), overshoot 5.42 %, 3 of 3 flasks |
+| L35 Start-up | passed | heat before the circulator: HAZARD, hot spots, goals not met, the card says start the circulator first; correct order 1,015 min, 3 of 3 flasks |
+| L39 Size the line | goals passed, 1 of 3 flasks | 62.26 m³/h, NPSH margin 2.1 m; no CALL IT line (bug 51) |
+| Career | stopped at month 24 | no way found to book an inspection; strikes ended the run (bug 49); year-2 review off-screen (bug 50, fixed) |
+| B flip | works | table and hall both ways; does nothing on L39 (a hall-only job) |
+
+Not reached: Career year 3, propylene with three beds, Cute mode, any size but 1600x900, pad and touch.
