@@ -124,6 +124,7 @@ func _gen_sync(lid: String) -> void:
 	var li = app.b.q("levelInfo")
 	var phase := str(li.get("phase", "design")) if li is Dictionary else "design"
 	var board: bool = lid in BOARD_LEVELS
+	if board: gen_flip = false
 	var show := (phase != "design") != gen_flip if not board else not gen_flip
 	var g: Dictionary = app.b.g.duplicate(); g["phase"] = phase
 	if show: gen.set_snapshot(g)   # 0.14: the hall is rebuilt only while it shows; every edit on the drafting table rebuilt the hidden hall (fix10_flow: 772 s, 768 placements on L26)
@@ -140,6 +141,9 @@ func _gen_sync(lid: String) -> void:
 		if not _parked.is_empty(): _park_env(false)
 		if app.plant_world.cam != null: app.plant_world.cam.make_current()
 		_b_state = "classic" if board else "table"
+		if not board:   # pass 2: the plant still to build, as a blueprint on the holo-table
+			var bp = app.b.q("blueprint")
+			HoloTable.blueprint(app.plant_world, bp if bp is Array else [])
 	_banner_refresh()
 	_banner_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); _banner_lbl.add_theme_constant_override("outline_size", 6)
 
@@ -151,7 +155,7 @@ static func banner_text(state: String, pad: bool) -> String:
 		"hall": return "Your plant in the hall  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
 		"ready": return "Your plant, not commissioned yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
 		"empty": return "The hall, nothing built yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
-		"board": return "The plant in the hall  ·  %s: classic view\n%s" % [flip, _orbit_hint(pad)]
+		"board": return _orbit_hint(pad)   # pass 2: no classic view on the player's path (CLASSIC=1 is the developer switch)
 		"classic": return "Classic view  ·  %s: the hall" % ("R3" if pad else "B")
 	return "Drafting table  ·  %s: the hall" % ("R3" if pad else "B")
 static func _orbit_hint(pad: bool) -> String:
@@ -186,7 +190,7 @@ func pad(e: InputEventJoypadButton) -> bool:
 	if gen != null: w = gen if gen.visible else null
 	elif on: w = lab
 	# D-C2: the drafting table uses X (turn a part), so the hall flip is R3; X also flips back while the hall hides the table
-	if gen != null and (e.button_index == JOY_BUTTON_RIGHT_STICK or (e.button_index == JOY_BUTTON_X and gen.visible)): gen_flip = not gen_flip; sync(); return true
+	if gen != null and not (gen_level in BOARD_LEVELS) and (e.button_index == JOY_BUTTON_RIGHT_STICK or (e.button_index == JOY_BUTTON_X and gen.visible)): gen_flip = not gen_flip; sync(); return true
 	if w == null: return false
 	var cams: Array = w.pad_cams()
 	match e.button_index:
@@ -303,7 +307,7 @@ func camera(spec: String) -> bool:
 
 func key(e: InputEventKey) -> bool:
 	if gen != null:
-		if e.keycode == KEY_B: gen_flip = not gen_flip; sync(); return true
+		if e.keycode == KEY_B and not (gen_level in BOARD_LEVELS): gen_flip = not gen_flip; sync(); return true   # pass 2: board levels have no classic view to flip to
 		if gen.visible: return gen.key(e)
 		return false
 	if not on: return false

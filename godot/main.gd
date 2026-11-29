@@ -191,6 +191,7 @@ func game_build_chrome(r: Control) -> void:
 	chrome.rack_slot.add_child(PartsRack.build(self))
 	bay = InstrumentBay.new(); bay.app = self; chrome.add_child(bay); bay.build()
 	lvbay = LevelViewBay.new(); lvbay.app = self; chrome.add_child(lvbay); lvbay.build()
+	if GlassSkin.on(): GlassSkin.apply(lvbay)   # pass 2: the worksheets are smoked glass over the hall, not cream paper
 	chrome.notebook_requested.connect(func(): Notebook.open(self))
 	look2 = Look2.new(); look2.app = self; look2.name = "Look2"; add_child(look2)
 func game_chrome_visible(v: bool) -> void:

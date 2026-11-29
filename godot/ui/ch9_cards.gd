@@ -14,7 +14,7 @@ func _draw() -> void:
 		for x in range(int(step * 0.5), int(size.x), int(step)): draw_circle(Vector2(x, y), 2.2, Color(0, 0, 0, 0.28))
 
 func board_sb() -> StyleBoxFlat:
-	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#C9B48C"); return sb
+	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#C9B48C") if not GlassSkin.on() else PAPER; return sb   # pass 2: the cork rack is glass in the new look
 
 func _is_sop() -> bool: return str(view.get("kind", "")) == "sop"
 

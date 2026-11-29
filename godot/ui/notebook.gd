@@ -82,6 +82,7 @@ static func open(app) -> Control:
 	var d: Dictionary = app.dialog("notebook", 780.0, 0.0, EqTheme.TEAL, 0.55)
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb: VBoxContainer = d.vb
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(3, 0.0)); pn.clip_contents = false
+	if GlassSkin.on(): GlassSkin.apply(pn)   # pass 2: the briefing card is lab glass, not cream paper
 	var grid := Grid.new(); pn.add_child(grid); pn.move_child(grid, 0)
 	var mg := MarginContainer.new(); for s in ["left", "right"]: mg.add_theme_constant_override("margin_" + s, 28)
 	mg.add_theme_constant_override("margin_left", 70); mg.add_theme_constant_override("margin_top", 22); mg.add_theme_constant_override("margin_bottom", 24)
@@ -364,6 +365,7 @@ class Tab extends PanelContainer:
 		btn = EqTheme.key_button("", false, 15); btn.custom_minimum_size = Vector2(0, 36); btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS; btn.pressed.connect(func(): Notebook.open(app)); add_child(btn)   # opens on the press: a click that drifts or loses focus before the release still counts
 		custom_minimum_size = Vector2(380, 36); btn.clip_text = true; btn.alignment = HORIZONTAL_ALIGNMENT_LEFT   # a fixed place and width: the title never moves the button
 		btn.add_theme_stylebox_override("normal", Notebook._tab_sb("normal")); btn.add_theme_stylebox_override("hover", Notebook._tab_sb("hover"))
+		if GlassSkin.on(): GlassSkin.apply(self)
 	func _process(_dt: float) -> void:
 		var li := Notebook.info(app)
 		visible = app != null and app.started and not li.is_empty() and (app.modal() == null)

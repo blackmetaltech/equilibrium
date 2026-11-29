@@ -73,6 +73,7 @@ func _ready() -> void:
 	scenery = Scenery.new(); add_child(scenery)   # salt pans, old Works, QC lab + cat, ship, gulls; owns the time-of-day light
 	critters = Critters.new(); add_child(critters)   # Cute mode molecule critters on the pipes
 	_apply()
+	if Look2.enabled(): HoloTable.dress(self)   # pass 2: in the new look the drafting table is the lab's holo-table, not the classic island
 
 func set_cover(px: float) -> void: cover = 0.0 if app != null and app.is_custom() else px; _apply()   # custom chrome has no side drawer (the blank home screen reports one)
 func set_cover_left(px: float) -> void: cover_left = px; _apply()

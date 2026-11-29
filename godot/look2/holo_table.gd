@@ -1,0 +1,119 @@
+class_name HoloTable
+extends RefCounted
+## 0.14 pass 2 (AUDIT step 1-2): the drafting table of the build jobs was the classic island (salt flats, sea, lamp posts, toy pastel models): the old look,
+## and the first thing a build job shows. In the new look the drafting table is the kid's holo-table: the same plot, grid, parts, pipes and picking
+## (nothing in the build logic changes), drawn as a blueprint hologram over a dark glass table in the lab. The island scenery is hidden, the
+## environment is the dark lab, and one full-screen pass (a camera quad) turns neutral surfaces into a cyan ramp with depth and colour edges while
+## saturated colours (ports, species, alarms, flame) keep their hue. Transparent overlays (grid, ghosts, anchors, marks) draw after the pass, unfiltered.
+## The classic look (CB_LOOK2=0) never calls this.
+
+const POST := """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D scr : hint_screen_texture, filter_linear;
+uniform sampler2D dep : hint_depth_texture, filter_nearest;
+uniform vec3 deep = vec3(0.0015, 0.006, 0.010);
+uniform vec3 lit = vec3(0.30, 0.86, 1.00);
+uniform vec3 edge_col = vec3(0.45, 0.95, 1.00);
+
+void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
+
+float vz(vec2 uv, mat4 ip) {
+	float d = texture(dep, uv).r;
+	vec4 v = ip * vec4(uv * 2.0 - 1.0, d, 1.0);
+	return v.z / v.w;
+}
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	vec2 px = 1.0 / VIEWPORT_SIZE;
+	vec3 c = texture(scr, uv).rgb;
+	float z = vz(uv, INV_PROJECTION_MATRIX);
+	float zl = vz(uv - vec2(px.x, 0.0), INV_PROJECTION_MATRIX), zr = vz(uv + vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
+	float zu = vz(uv - vec2(0.0, px.y), INV_PROJECTION_MATRIX), zd = vz(uv + vec2(0.0, px.y), INV_PROJECTION_MATRIX);
+	float lap = abs(zl + zr + zu + zd - 4.0 * z);                 // second difference: creases and silhouettes, not slopes
+	float de = smoothstep(0.04, 0.25, lap);
+	float yl = luma(texture(scr, uv - vec2(px.x, 0.0)).rgb), yr = luma(texture(scr, uv + vec2(px.x, 0.0)).rgb);
+	float yu = luma(texture(scr, uv - vec2(0.0, px.y)).rgb), yd = luma(texture(scr, uv + vec2(0.0, px.y)).rgb);
+	float ce = smoothstep(0.06, 0.22, length(vec2(yr - yl, yd - yu)));
+	float e = max(de, ce * 0.7);
+	float y = luma(c);
+	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+	float neutral = 1.0 - smoothstep(0.10, 0.26, sat);
+	vec3 holo = mix(deep, lit, clamp(pow(y, 1.15) * 0.55, 0.0, 1.0));
+	vec3 o = mix(c * 1.15, holo, neutral);
+	o += edge_col * e * 0.75;
+	o *= 0.95 + 0.05 * sin(FRAGCOORD.y * 1.6);                   // a faint scan
+	ALBEDO = o;
+}
+"""
+
+static func dress(pw: Node3D) -> void:
+	if pw == null or pw.has_meta("holo_table"): return
+	pw.set_meta("holo_table", true)
+	for c in pw.get_children():
+		if c is WorldEnvironment: (c as WorldEnvironment).environment = _env()
+		elif c is OmniLight3D: (c as OmniLight3D).visible = false
+		elif c is DirectionalLight3D:
+			var dl := c as DirectionalLight3D; dl.light_color = Color(0.75, 0.9, 1.0); dl.light_energy = 0.9
+		elif c is MultiMeshInstance3D: (c as Node3D).visible = false   # the fence posts
+		elif c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			var lines: bool = mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_surface_count() > 0 and (mi.mesh as ArrayMesh).surface_get_primitive_type(0) == Mesh.PRIMITIVE_LINES
+			if not lines: mi.visible = false   # land, pad, pier, sea, rails, lamp posts
+	for n in ["scenery", "critters"]:
+		var s = pw.get(n)
+		if s is Node3D: (s as Node3D).visible = false; (s as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
+	_table(pw)
+	var cam: Camera3D = pw.get("cam")
+	if cam != null:
+		var q := MeshInstance3D.new(); q.name = "HoloPass"; var qm := QuadMesh.new(); qm.size = Vector2(2, 2); qm.flip_faces = true; q.mesh = qm
+		var sh := Shader.new(); sh.code = POST; var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = -128   # first in the transparent pass: overlays draw after it
+		q.material_override = m; q.extra_cull_margin = 16384.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cam.add_child(q); q.position = Vector3(0, 0, -1.0)
+
+static func _env() -> Environment:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.008, 0.016, 0.024)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.55, 0.7, 0.85); env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.0
+	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.02; env.glow_hdr_threshold = 0.9
+	return env
+
+## The table: a dark glass top a little larger than the plot, a lit rim, and a soft cyan pool of light under the grid.
+static func _table(pw: Node3D) -> void:
+	var plot: Vector2 = PlantWorld.PLOT
+	var top := MeshInstance3D.new(); top.name = "HoloTableTop"; var bm := BoxMesh.new(); bm.size = Vector3(plot.x + 6.0, 0.4, plot.y + 6.0); top.mesh = bm
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.03, 0.07, 0.09); gm.metallic = 0.6; gm.roughness = 0.25
+	top.material_override = gm; top.position = Vector3(0, -0.2, 0); top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(top)
+	var rim := StandardMaterial3D.new(); rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rim.albedo_color = Color(0.3, 0.95, 1.0); rim.emission_enabled = true; rim.emission = Color(0.3, 0.95, 1.0); rim.emission_energy_multiplier = 1.2
+	var hx := plot.x * 0.5 + 3.0; var hz := plot.y * 0.5 + 3.0
+	for e in [[Vector3(plot.x + 6.0, 0.08, 0.12), Vector3(0, 0.02, -hz)], [Vector3(plot.x + 6.0, 0.08, 0.12), Vector3(0, 0.02, hz)], [Vector3(0.12, 0.08, plot.y + 6.0), Vector3(-hx, 0.02, 0)], [Vector3(0.12, 0.08, plot.y + 6.0), Vector3(hx, 0.02, 0)]]:
+		var r := MeshInstance3D.new(); var rb := BoxMesh.new(); rb.size = e[0]; r.mesh = rb; r.position = e[1]; r.material_override = rim; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(r)
+	var pool := OmniLight3D.new(); pool.light_color = Color(0.35, 0.85, 1.0); pool.light_energy = 1.2; pool.omni_range = 40.0; pool.position = Vector3(0, 9.0, 0); pw.add_child(pool)
+
+## The plant still to build, as a faint blueprint on the table: one translucent ghost per part of the level's own solution plant that is not placed yet,
+## where the solver puts it (engine query `blueprint`: [{type, x, y, rot}]). Ghosts take no clicks (picking reads the placed units only). Called while the table shows.
+static func blueprint(pw: Node3D, parts: Array) -> void:
+	if pw == null or not pw.has_meta("holo_table"): return
+	var want := {}
+	for p in parts:
+		if not (p is Dictionary) or str(p.get("type", "")) == "": continue
+		var ty := str(p.type); var at := Vector2i(int(p.get("x", 0)), int(p.get("y", 0))); var rot := int(p.get("rot", 0))
+		want["%s_%d_%d_%d" % [ty, at.x, at.y, rot]] = [ty, at, rot]
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host == null: host = Node3D.new(); host.name = "HoloBlueprint"; pw.add_child(host)
+	for c in host.get_children():
+		if not want.has(str(c.name)): c.queue_free()
+	for k in want:
+		if host.has_node(NodePath(str(k))): continue
+		var ty: String = want[k][0]; var at: Vector2i = want[k][1]; var rot: int = want[k][2]
+		var m: UnitModel = UnitModels.create(ty, "blueprint")
+		if m == null: continue
+		m.name = str(k); m.make_ghost(Color(0.35, 0.85, 1.0)); host.add_child(m)
+		pw._fit(m, ty)
+		m.position = pw.tile_to_world(at, pw.footprint_of(ty, rot)); m.rotation_degrees.y = -90.0 * rot
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			var gm = (mi as MeshInstance3D).material_override
+			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = 0.2

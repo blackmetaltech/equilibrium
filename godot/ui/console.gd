@@ -71,6 +71,7 @@ func build() -> void:
 	intercom = Intercom.new(); intercom.app = app; intercom.name = "Intercom"; top_row.add_child(intercom)
 	annunciator = Annunciator.new(); annunciator.app = app; annunciator.name = "Annunciator"; top_row.add_child(annunciator)
 	recorder = ChartRecorder.new(); recorder.name = "Recorder"; recorder.size_flags_horizontal = Control.SIZE_EXPAND_FILL; top_row.add_child(recorder)
+	if GlassSkin.on(): GlassSkin.apply(recorder)   # pass 2: the strip chart in the lab's glass
 	recorder.clicked.connect(open_recorder)
 	keys = KeySwitch.new(); keys.app = app; keys.name = "Keys"; top_row.add_child(keys)
 	keys.step_requested.connect(turn_key); keys.goto_requested.connect(goto_pos); keys.speed_chosen.connect(choose_speed)

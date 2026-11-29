@@ -20,6 +20,7 @@ import { unitQueries } from './engine/queries/unit';
 import { explainQueries } from './engine/queries/explain';
 import { levelActions, levelQueries, levelTickSystem } from './engine/queries/level';
 import { libraryQueries } from './engine/queries/library';
+import { blueprintQueries } from './engine/queries/blueprint';
 import { snapshotOf } from './engine/snapshot';
 import { ledgerOf } from './engine/solved';
 import { en } from './locales/en';
@@ -82,7 +83,7 @@ export const GAME: GameDef<EqState> = {
   actions: { ...designActions, ...runActions, ...shiftActions, ...metaActions, ...levelActions },
   /** The shift pipeline (DESIGN 8.5): a no-op outside a shift. */
   systems: [...shiftSystems, levelTickSystem],
-  queries: { ...plantQueries, ...unitQueries, ...streamQueries, ...plotQueries, ...instrumentQueries, ...explainQueries, ...levelQueries, ...libraryQueries },
+  queries: { ...plantQueries, ...unitQueries, ...streamQueries, ...plotQueries, ...instrumentQueries, ...explainQueries, ...levelQueries, ...libraryQueries, ...blueprintQueries },
   legalActions,
   snapshot: snapshotOf,
   concepts: [

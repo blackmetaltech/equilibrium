@@ -103,7 +103,7 @@ func fit(w: float, h: float, p_narrow: bool) -> void:
 	super(w, h, p_narrow or w < 900.0)
 
 func board_sb() -> StyleBoxFlat:
-	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#B79C78"); return sb
+	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#B79C78") if not GlassSkin.on() else Color("#EFE7D2"); return sb   # pass 2: the cork board is glass in the new look
 
 func _paper(inner: Control, col := Color("#F4EEDC")) -> PanelContainer:
 	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.border_color = Color("#8A7352"); sb.set_border_width_all(1); sb.set_corner_radius_all(2)
