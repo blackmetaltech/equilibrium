@@ -202,8 +202,15 @@ static func dock(app, pn: Control, host: Control) -> void:
 		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
 		if not host.tree_exiting.is_connected(_undock.bind(app)): host.tree_exiting.connect(_undock.bind(app))
 		var vp: Viewport = app.get_viewport()
-		var again := func(): if is_instance_valid(pn) and not pn.is_queued_for_deletion(): dock(app, pn, host)
-		if not vp.size_changed.is_connected(again): vp.size_changed.connect(again, CONNECT_ONE_SHOT)
+		if pn.has_meta("redock"): return   # one re-dock per resize is already waiting
+		# capture ids, not the nodes: the card is often freed before the next resize, and a lambda holding a freed node logs an error when it fires
+		var ids := [app.get_instance_id(), pn.get_instance_id(), host.get_instance_id()]
+		var again := func():
+			var a = instance_from_id(ids[0]); var p = instance_from_id(ids[1]); var h = instance_from_id(ids[2])
+			if a == null or p == null or h == null or (p as Node).is_queued_for_deletion(): return
+			(p as Node).remove_meta("redock"); dock(a, p, h)
+		pn.set_meta("redock", true)
+		vp.size_changed.connect(again, CONNECT_ONE_SHOT)
 
 static func _undock(app) -> void:
 	if app != null and is_instance_valid(app) and app.plant_world != null: app.plant_world.end_cover = 0.0; app.plant_world._apply()
