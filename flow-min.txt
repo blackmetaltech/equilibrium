@@ -1,6 +1,6 @@
 # minimum check count per flow (core/qa/run-flow.sh fails a flow that prints fewer). Raise only: RAISE=1 scripts/flows.sh after a green run.
 build_guide_flow 254
-campaign_flow 107
+campaign_flow 109
 console_flow 35
 fix10_flow 44
 fix11_flow 42
@@ -40,7 +40,7 @@ home_mouse_flow 132
 home_map_flow 57
 home_pad_flow 159
 instruments_flow 19
-layout_flow 67150
+layout_flow 71800
 levelview_flow 38
 look2_flow 55
 look2_ui_flow 118
