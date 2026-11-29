@@ -371,7 +371,7 @@ func _dress_hall() -> void:
 		Kit.prop("steel_frame_shelves_01", store, Vector3(x, 0, -14.35), 2.1)
 		Kit.prop("steel_frame_shelves_01", store, Vector3(x + 1.08, 0, -14.35), 2.1)
 		for sx in [0.0, 1.08]:   # stock on the shelves: drums low, bottles above
-			Kit.prop("Barrel_01", store, Vector3(x + sx, 0.05, -14.35), 0.6, sx * 2.0 + i)
+			Kit.prop("barrel_03", store, Vector3(x + sx, 0.05, -14.35), 0.6, sx * 2.0 + i)
 			Kit.prop("propane_tank", store, Vector3(x + sx - 0.22, 1.05, -14.35), 0.42, i * 0.7)
 			Kit.prop("propane_tank", store, Vector3(x + sx + 0.22, 1.05, -14.35), 0.42, i * 1.3)
 		var wash := SpotLight3D.new(); wash.light_color = Color(1.0, 0.86, 0.68); wash.light_energy = 6.0; wash.spot_range = 7.0; wash.spot_angle = 38.0
@@ -379,7 +379,7 @@ func _dress_hall() -> void:
 		# what stands on and by the shelves changes bay to bay, so no two bays read the same
 		match i % 3:
 			0:
-				for j in 3: Kit.prop("Barrel_01", store, Vector3(x + 2.3 + j * 0.62, 0, -14.2 + (j % 2) * 0.1), 0.88, j * 0.9)
+				for j in 3: Kit.prop("barrel_03", store, Vector3(x + 2.3 + j * 0.62, 0, -14.2 + (j % 2) * 0.1), 0.88, j * 0.9)
 			1:
 				for j in 4: Kit.prop("propane_tank", store, Vector3(x + 2.2 + j * 0.38, 0, -14.4), 0.55, j * 1.3)
 				Kit.prop("tool_cart", store, Vector3(x + 2.6, 0, -13.2), 0.96, 0.2)

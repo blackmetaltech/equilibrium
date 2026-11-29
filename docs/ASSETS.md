@@ -28,7 +28,7 @@ Licences checked on the sites: Poly Haven https://polyhaven.com/license (every a
 
 | File(s) | What | Source | Author | Licence | Used for |
 |---|---|---|---|---|---|
-| `models/Barrel_01/` | Steel drum | https://polyhaven.com/a/Barrel_01 | Poly Haven | CC0 | hall store, lab bench ends |
+| `models/barrel_03/` | Steel drum (blue, unmarked) | https://polyhaven.com/a/barrel_03 | Poly Haven | CC0 | hall store, lab bench ends |
 | `models/chemistry_set/` | Glassware stand | https://polyhaven.com/a/chemistry_set | Poly Haven | CC0 | lab benches, hall store bench |
 | `models/industrial_microscope/` | Microscope | https://polyhaven.com/a/industrial_microscope | Poly Haven | CC0 | lab benches, hall store bench |
 | `models/korean_fire_extinguisher_01/` | Fire extinguisher | https://polyhaven.com/a/korean_fire_extinguisher_01 | Poly Haven | CC0 | crane columns, lab bench ends |

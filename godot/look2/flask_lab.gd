@@ -447,7 +447,7 @@ func _build_racks() -> void:
 			0: Kit.prop("tool_cart", self, bp + Vector3(4.3, 0, 0.4), 0.96, PI * 0.5)
 			1:
 				for j in 3: Kit.prop("propane_tank", self, bp + Vector3(4.0 + j * 0.36, 0, -0.4), 0.55, j)
-			2: Kit.prop("Barrel_01", self, bp + Vector3(4.2, 0, 0.0), 0.88, bi)
+			2: Kit.prop("barrel_03", self, bp + Vector3(4.2, 0, 0.0), 0.88, bi)
 		Kit.prop("korean_fire_extinguisher_01", self, bp + Vector3(-3.9, 0, -0.5), 0.66, 0.0)
 		bi += 1
 
