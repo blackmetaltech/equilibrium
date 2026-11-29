@@ -15,3 +15,4 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 8 | low | Library | Two-digit subscripts (C8H10) show a gap in the equation line (font fallback for the subscript digits) | shot lib3 | open |
 | 9 | medium | Library stage card and notebook | The briefing card read "IB_ETHYL_ACETATE · Ethyl Acetate" (the job-number helper strips an L) and the notebook tab "NOTEBOOK 101" | desk hand play 1280x800, shot e/t5 | fixed (no number on library stages) |
 | 10 | low | Library stage briefing sketch | The plant sketch on the ethyl acetate card draws two reactors and two feeds side by side; the stage has one reactor | desk shot e/t5 | open |
+| 11 | low | fix29_flow | Failed once in the full suite (JOBS=2) on 'a stopped engine answers with nothing and no error'; passes alone twice: load-sensitive | build/flows/fix29_flow.log | open (watch) |

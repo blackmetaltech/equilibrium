@@ -98,6 +98,11 @@ func _map_nodes() -> void:
 	var n_lv := 0; var n_locked := 0; var n_board := 0
 	for l in app.b.levels():
 		if str(l.id).begins_with("CAREER_FIX"): n_board += 1; continue   # F29: an incident level is reached from the Career board, not the map
+		if str(l.id).begins_with("LIB_"):   # 11-29: a library stage is reached from the Chemical library, not the map (library_flow plays each one); it must be on the library
+			n_board += 1
+			var on_lib := false
+			for c in (app.b.q("library") as Dictionary).get("cards", []): on_lib = on_lib or str(c.get("stage", "")) == str(l.id)
+			check(on_lib, "%s is on the Chemical library" % l.id); continue
 		var nb := lm.find_child("Level_" + str(l.id), true, false) as WorksMap.NodeBtn
 		check(nb != null, "node for %s" % l.id)
 		if nb != null: n_lv += 1; if nb.state == "locked": n_locked += 1
