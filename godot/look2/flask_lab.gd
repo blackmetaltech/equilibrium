@@ -497,6 +497,13 @@ func _desk_panel(pan: MeshInstance3D) -> void:   # the slab is 1.5 x 0.05 x 0.5;
 
 var _dm_t: ShaderMaterial; var _dm_p: ShaderMaterial
 var _board_vp: SubViewport; var _board_n := 0
+class ChalkText extends Node2D:
+	var items: Array = []
+	var font: Font
+	func _draw() -> void:
+		for it in items:
+			draw_set_transform(it[0], float(it[4]), Vector2.ONE)
+			draw_string(font, Vector2(0, float(it[2]) * 0.9), str(it[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(it[2]), it[3])
 var _vig: CanvasLayer
 
 ## The chalkboard's picture: equations, a van 't Hoff style line, a sketched flask, smudges where it was wiped. Drawn once in a 2D viewport and used as the board's texture.
@@ -515,8 +522,7 @@ func _board_texture() -> Texture2D:
 		[Vector2(40, 214), "dG = -RT ln K", 62, chalk2, -0.015], [Vector2(40, 304), "d(ln K)/dT = dH / (R T^2)", 50, chalk, 0.012],
 		[Vector2(40, 384), "fewer moles  <-  push V down", 46, chalk3, -0.01], [Vector2(40, 454), "K up with T:  dH > 0", 46, chalk3, 0.01],
 		[Vector2(700, 40), "2 NO2", 54, chalk, 0.02], [Vector2(980, 40), "N2O4", 54, chalk, -0.01], [Vector2(700, 250), "ln K", 44, chalk2, 0.0], [Vector2(1090, 560), "1/T", 40, chalk2, 0.0]]
-	for ln in lines:
-		var lb := Label.new(); lb.text = str(ln[1]); lb.position = ln[0]; lb.rotation = float(ln[4]); lb.add_theme_font_override("font", font); lb.add_theme_font_size_override("font_size", int(ln[2])); lb.add_theme_color_override("font_color", ln[3]); vp.add_child(lb)
+	var ct := ChalkText.new(); ct.font = font; ct.items = lines; vp.add_child(ct)   # drawn text, not Label nodes: it is a picture on a board, not UI text
 	var arrow := Line2D.new(); arrow.points = PackedVector2Array([Vector2(845, 78), Vector2(965, 78)]); arrow.width = 4; arrow.default_color = chalk; vp.add_child(arrow)
 	var ah := Line2D.new(); ah.points = PackedVector2Array([Vector2(950, 66), Vector2(968, 78), Vector2(950, 90)]); ah.width = 4; ah.default_color = chalk; vp.add_child(ah)
 	var ah2 := Line2D.new(); ah2.points = PackedVector2Array([Vector2(860, 66), Vector2(842, 78), Vector2(860, 90)]); ah2.width = 4; ah2.default_color = chalk; vp.add_child(ah2)
