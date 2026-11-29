@@ -65,7 +65,7 @@ func sync() -> void:
 	if title_world != null and app != null and app.started: title_backdrop(false)
 	if get_parent() != null and get_index() != get_parent().get_child_count() - 1 and (on or gen != null): get_parent().move_child.call_deferred(self, -1)   # first to see a pad button (see _input)
 	var lid := str(app.b.g.get("level", "")) if app != null and app.b != null and app.started else ""
-	var gen_want: bool = enabled() and lid in GEN_LEVELS and app.chrome != null
+	var gen_want: bool = enabled() and (lid in GEN_LEVELS or lid.begins_with("LIB_")) and app.chrome != null   # 11-29: the Chemical library stages are build levels in the hall too
 	if gen != null and (not gen_want or lid != gen_level): _gen_off()
 	if gen_want: _gen_sync(lid)
 	var want: bool = enabled() and lid in LEVELS and app.chrome != null and app.chrome_shown()
