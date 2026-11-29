@@ -45,7 +45,7 @@ static func open(app: CbApp) -> void:
 	# header: title and Close
 	var hd := HBoxContainer.new(); vb.add_child(hd)
 	var tl := EqTheme.label(T("LIB_TITLE"), EqTheme.fs(34), CYAN, "title"); tl.name = "Title"; tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl)
-	var close := EqTheme.key_button(T("LIB_CLOSE")); close.name = "Close"; _style_card(close); close.custom_minimum_size = Vector2(110, 44); close.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var close := EqTheme.key_button(T("LIB_CLOSE")); close.name = "Close"; _style_card(close); close.custom_minimum_size = Vector2(110, 44 if not CbLayout.phone else EqTheme.PHONE_TAP); close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var csb := close.get_theme_stylebox("normal").duplicate() as StyleBoxFlat; csb.border_color = Color(CYAN, 0.8); csb.set_border_width_all(2); close.add_theme_stylebox_override("normal", csb); hd.add_child(close)
 	close.pressed.connect(func(): host.queue_free())
 	var rule := ColorRect.new(); rule.color = Color(CYAN, 0.45); rule.custom_minimum_size = Vector2(0, 2); vb.add_child(rule)
@@ -67,7 +67,7 @@ static func open(app: CbApp) -> void:
 			var fl := EqTheme.label(str(cd.get("familyText", fam)), EqTheme.fs(17), DIM, "semi"); lv.add_child(fl)
 		var b := Button.new(); b.name = "Card_" + str(cd.id); b.text = "%s   %s" % [str(cd.get("name", cd.id)), str(cd.get("formulaText", ""))]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.toggle_mode = true; b.add_theme_font_size_override("font_size", EqTheme.fs(19)); b.focus_mode = Control.FOCUS_ALL
-		b.clip_text = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(0, 48 if not compact else 36)
+		b.clip_text = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(0, 48 if not compact else (36 if not CbLayout.phone else EqTheme.PHONE_TAP))   # a phone row is a 48 dp target
 		_style_card(b, gw)
 		if gw > 0.0:
 			var g := MolGlyph.new(); g.mol = str(cd.id); g.position = Vector2(6, 4); g.size = Vector2(gw - 10.0, 40.0 if not compact else 30.0); g.small = true; b.add_child(g)
@@ -116,7 +116,7 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			var stl := EqTheme.label(T("LIB_STAGE") % (title if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM); stl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(stl)
 		if exists:
 			var mk := EqTheme.key_button(T("LIB_MAKE"), true); mk.name = "Make_" + str(rd.get("stage", ""))
-			mk.custom_minimum_size = Vector2(240, 64) if not CbLayout.compact else Vector2(160, 48); mk.add_theme_font_size_override("font_size", EqTheme.fs(24))
+			mk.custom_minimum_size = Vector2(240, 64) if not CbLayout.compact else Vector2(160, 48 if not CbLayout.phone else EqTheme.PHONE_TAP); mk.add_theme_font_size_override("font_size", EqTheme.fs(24))
 			mk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var sid := str(rd.get("stage", ""))
 			mk.pressed.connect(func(): make(app, host, sid))

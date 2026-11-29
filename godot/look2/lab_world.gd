@@ -998,11 +998,13 @@ func _apply_cam() -> void:
 		var at2 := cam.attributes as CameraAttributesPractical
 		at2.dof_blur_far_distance = dist * 1.6 + 0.5; at2.dof_blur_far_transition = dist * 1.5 + 1.0
 		at2.dof_blur_far_enabled = tier == "ultra" and dist < 6.0
+var _fingers := {}   ## finger index -> position, for the fingers that are down (see _unhandled_input)
 func _typing() -> bool:
 	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	return f is LineEdit or f is TextEdit
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not visible: _fingers.clear()
 	if not visible or (app != null and app.modal() != null): return
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
@@ -1030,9 +1032,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif _drag_moved >= 6.0:
 			var s := dist * 0.0016
 			t_focus += Basis(Vector3.UP, yaw) * Vector3(-mm.relative.x * s, 0, -mm.relative.y * s)
+	elif e is InputEventScreenTouch:
+		var st := e as InputEventScreenTouch
+		if st.pressed: _fingers[st.index] = st.position
+		else: _fingers.erase(st.index)
 	elif e is InputEventScreenDrag:
 		var sd := e as InputEventScreenDrag
-		t_yaw -= sd.relative.x * 0.006; t_pitch = clampf(t_pitch - sd.relative.y * 0.005, -1.35, 0.25)
+		if _fingers.size() <= 1:   # one finger orbits; with two down (a pinch or a twist) the angle stays put and the pinch zooms
+			t_yaw -= sd.relative.x * 0.006; t_pitch = clampf(t_pitch - sd.relative.y * 0.005, -1.35, 0.25)
 	elif e is InputEventMagnifyGesture: t_dist = clampf(t_dist / (e as InputEventMagnifyGesture).factor, 0.45, 80.0)
 
 func key(e: InputEventKey) -> bool:

@@ -1059,10 +1059,10 @@ func _process(dt: float) -> void:
 		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started
 		_btn_layer.visible = show_btn
 		if show_btn:
-			_btns.size_px = maxf(CbLayout.tap(), 62.4 if CbLayout.phone else 48.0); _btns.cols = 2 if (CbLayout.phone and get_viewport().get_visible_rect().size.x > get_viewport().get_visible_rect().size.y) else 1; _btns.relayout()
+			_btns.size_px = maxf(CbLayout.tap(), 62.4 if CbLayout.phone else 48.0); _btns.cols = 3 if (CbLayout.phone and get_viewport().get_visible_rect().size.x > get_viewport().get_visible_rect().size.y) else 1; _btns.relayout()
 			var vr := get_viewport().get_visible_rect().size
 			var ins: Vector4 = app.inset
-			if _btns.cols == 2:   # landscape phone: a 2x2 pad at the bottom right, just above the console (the instrument window keeps the top right)
+			if _btns.cols == 3:   # landscape phone: a 3x2 pad (five keys; short, so it clears the instrument window above the taller console) at the bottom right, just above the console (the instrument window keeps the top right)
 				_btns.position = Vector2(vr.x - ins.z - cover - _btns.size.x - 12.0, vr.y - ins.w - cover_bottom - _btns.size.y - 12.0)
 			else:
 				_btns.position = Vector2(vr.x - ins.z - cover - _btns.size.x - 16.0, vr.y * 0.5 - _btns.size.y * 0.5 - 20.0)

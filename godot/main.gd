@@ -216,7 +216,18 @@ func game_toast(text: String, level: String) -> bool:
 func game_coach(step: Dictionary, index: int, total: int) -> bool:
 	if chrome == null: return false
 	chrome.coach(step, index, total); return true
-func game_title(r: Control) -> bool: return TitleScreen.build(self, r)
+func game_title(r: Control) -> bool: _eq_touch(); return TitleScreen.build(self, r)
+## Touch phones: the game's finger-scroll node (ui/eq_touch_scroll.gd) replaces core's older one. A drag that starts on a button scrolls and never presses it.
+func _eq_touch() -> void:
+	if OS.has_feature("debug") and OS.has_feature("android") and get_node_or_null("FpsLog") == null: var f := FpsLog.new(); f.name = "FpsLog"; add_child(f)
+	if not CbLayout.touch: return
+	if touch_scroll != null and touch_scroll is EqTouchScroll: return
+	var at := touch_scroll.get_index() if touch_scroll != null else -1   # input goes to the LAST node first: the new node keeps the old one's place, so the sheets' own swipe handlers still see the finger before it
+	if touch_scroll != null: touch_scroll.set_process_input(false); touch_scroll.queue_free()
+	touch_scroll = EqTouchScroll.new(); add_child(touch_scroll)
+	if at >= 0: move_child(touch_scroll, at)
+func _on_resized(was: String) -> void:
+	super._on_resized(was); _eq_touch()
 ## Esc with no dialog open: close one layer (stream tag, faceplates and selection, placement ghost or half-made pipe) before the pause plate opens.
 ## The gear button and the pad's Start still open the plate directly.
 var _from_esc := false

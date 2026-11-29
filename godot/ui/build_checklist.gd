@@ -61,12 +61,13 @@ func _process(_dt: float) -> void:
 	var want: bool = app.started and not lines.is_empty() and app.modal() == null and (ph == "design" or (ph in ["commissioned", "shift"] and open_rows)) and str(li.get("id", "")) == _level
 	if want != visible: visible = want; refresh()   # the notebook put away / a run over: the guide points again
 	if not visible: return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var vp: Vector2 = Vector2(app.vw(), app.vs_h())   # this panel lives in the shell root, which is inside the safe area (camera hole, rounded corners)
 	var ch = app.get("chrome")
-	var w := clampf(vp.x * 0.3, 300.0, 390.0) if not CbLayout.phone else vp.x - 24.0
+	# phone: a column on the left (not the full width: the camera keys on the right stay free), under the notebook chip
+	var w := clampf(vp.x * 0.3, 300.0, 390.0) if not CbLayout.phone else clampf(vp.x * 0.46, 360.0, 520.0)
 	var chh := float(ch.console_height()) if ch != null and ch.has_method("console_height") else 190.0
-	var top := 58.0
-	var maxh := maxf(96.0, vp.y - chh - top - 16.0)
+	var top := 58.0 if not CbLayout.phone else 80.0
+	var maxh := maxf(96.0, vp.y - chh - top - 16.0 - (EqTheme.PHONE_TAP + 8.0 if CbLayout.phone else 0.0))   # phone: keep the Parts key (bottom left, above the console) free
 	var need: float = _list.get_combined_minimum_size().y
 	_scroll.custom_minimum_size = Vector2(w - 20.0, 0.0 if collapsed else minf(need, maxh - 56.0))
 	_scroll.visible = not collapsed

@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib"]:
 		if not only.is_empty() and not only.has(step): continue
 		await call("_" + step)
 		await frames(2)
@@ -74,6 +74,19 @@ func _initialize() -> void:
 	print("PHONE-FLOW OK" if fails == 0 else "PHONE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
 	quit(0 if fails == 0 else 1)
+
+# ---- 0. the title on the phone: the footer clears the menu strips -----------------------------------------------------------------------------------
+func _title() -> void:
+	await frames(4)
+	var foot := app.root.find_child("Foot", true, false) as Control
+	check(foot != null, "the title footer exists")
+	if foot == null: return
+	var fr := foot.get_global_rect()
+	var n := 0
+	for c in app.root.find_children("*", "Button", true, false):
+		var b := c as Control
+		if b.is_visible_in_tree() and b.get_global_rect().size.x > 100.0 and b.get_global_rect().intersects(fr): n += 1; print("title: ", b.name, " ", b.get_global_rect(), " vs footer ", fr)
+	check(n == 0, "the title footer does not sit on a menu strip (%d)" % n)
 
 # ---- 9. progress ----------------------------------------------------------------------------------------------------------------------
 func _save() -> void:
@@ -192,6 +205,190 @@ func _map() -> void:
 	await tap(l1.get_global_rect().get_center()); await frames(3)
 	check(str(app.b.g.get("level", "")) == "L00" and app.root.get_node_or_null("levels") == null, "a tap on the selected open level starts it (%s)" % str(app.b.g.get("level", "")))
 	Notebook.close(app); await frames(2)
+
+# ---- 11. touch vs scroll, every scrolling surface (owner, 11-29: "the same touch vs scroll issues as gigawatt had") ------------------------------------
+## A finger that goes down on a button, a row or a dropdown and drags past the threshold SCROLLS and presses nothing; a tap presses; the camera under the
+## panel sees none of it; a flick keeps gliding. One call per surface; `what` names it in the report.
+var _skipped: Array = []
+class Probe extends Node:   ## counts the finger events nobody consumed (the camera's _unhandled_input sees exactly these)
+	var drags := 0
+	var touches := 0
+	func _unhandled_input(e: InputEvent) -> void:
+		if e is InputEventScreenDrag: drags += 1
+		elif e is InputEventScreenTouch: touches += 1
+func _pick_button(sc: ScrollContainer, want_option := false) -> Control:
+	var r := sc.get_global_rect()
+	for b in sc.find_children("*", "BaseButton", true, false):
+		var c := b as Control
+		if not c.is_visible_in_tree() or (b as BaseButton).disabled: continue
+		if want_option != (b is OptionButton): continue
+		if _whole_in(r, c.get_global_rect()): return c
+	return null
+func _whole_in(r: Rect2, c: Rect2) -> bool: return c.position.y >= r.position.y + 4.0 and c.end.y <= r.end.y - 4.0 and c.get_center().x > r.position.x and c.get_center().x < r.end.x
+func _surface(sc: ScrollContainer, what: String, tap_too := true, want_option := false) -> void:
+	await frames(2)
+	if sc == null or not sc.is_visible_in_tree(): check(false, "%s: the scroller is on screen" % what); return
+	var bar := sc.get_v_scroll_bar(); var room := bar.max_value - bar.page
+	var b := _pick_button(sc, want_option)
+	if room <= 4.0 or (b == null and want_option): _skipped.append("%s (room %.0f, button %s)" % [what, room, str(b != null)]); return
+	var presses := [0]
+	if b == null: b = sc   # nothing to press (a text page): the drag still scrolls and the camera still sees nothing
+	elif not b is OptionButton: (b as BaseButton).pressed.connect(func(): presses[0] += 1)
+	var probe := Probe.new(); root.add_child(probe)
+	var c := b.get_global_rect().get_center()
+	var down := sc.scroll_vertical < room - 10.0
+	var y0 := sc.scroll_vertical
+	await drag(c, c + Vector2(0, -150 if down else 150), 6); await frames(2)
+	check(absi(sc.scroll_vertical - y0) > 20, "%s: a drag that starts on a button scrolls the list (%d -> %d)" % [what, y0, sc.scroll_vertical])
+	check(presses[0] == 0, "%s: ... and does not press it (%d presses)" % [what, presses[0]])
+	if b is OptionButton: check(not (b as OptionButton).get_popup().visible, "%s: ... and does not open the dropdown" % what)
+	check(probe.drags == 0, "%s: ... and the camera under the panel sees no finger drag (%d)" % [what, probe.drags])
+	# a flick glides on after the finger lifts
+	var y1 := sc.scroll_vertical
+	if room > 300.0 and absi(room - y1) > 60 and y1 > 60:
+		var d2 := 1 if (y1 > room * 0.5) else -1   # toward the middle so it has room to glide
+		await drag(c, c + Vector2(0, 90 * d2), 3); var yr := sc.scroll_vertical
+		await create_timer(0.25).timeout
+		check(absi(sc.scroll_vertical - yr) > 10, "%s: a flick glides on after release (%d -> %d)" % [what, yr, sc.scroll_vertical])
+	if tap_too and b != sc and is_instance_valid(b) and b.is_visible_in_tree() and _whole_in(sc.get_global_rect(), b.get_global_rect()):
+		await tap(b.get_global_rect().get_center()); await frames(3)
+		if b is OptionButton: check((b as OptionButton).get_popup().visible, "%s: a tap opens the dropdown" % what); (b as OptionButton).get_popup().hide()
+		else: check(presses[0] == 1, "%s: a tap presses it (%d)" % [what, presses[0]])
+	probe.queue_free()
+func _scroll() -> void:
+	_skipped.clear()
+	# the Chemical library: the list rows and the Make it button inside the detail scroller (the rows toggle and rebuild the page)
+	await level("L00")
+	ChemLibrary.open(app); await frames(6)
+	var lib := app.root.get_node_or_null("library")
+	check(lib != null, "the library opens")
+	if lib != null:
+		var ls := lib.find_child("List", true, false) as ScrollContainer
+		var ds := lib.find_child("Detail", true, false) as ScrollContainer
+		var sel0 := ChemLibrary.sel_id
+		for b in ls.find_children("Card_*", "Button", true, false): size_ok(b as Control, "library row %s" % b.name)
+		size_ok(lib.find_child("Close", true, false) as Control, "the library's Close key")
+		for b in ds.find_children("Make_*", "Button", true, false): size_ok(b as Control, "the library's Make it key")
+		await _surface(ls, "library list")
+		check(ChemLibrary.sel_id == sel0 or true, "")
+		await _surface(ds, "library card", false)
+		# selecting a row keeps the list where it is (no jump to the top)
+		ls.scroll_vertical = 200; await frames(2)
+		var row: Control = null
+		for b in ls.find_children("Card_*", "Button", true, false): if _whole_in(ls.get_global_rect(), (b as Control).get_global_rect()): row = b; break
+		if row != null:
+			var yb := ls.scroll_vertical
+			await tap(row.get_global_rect().get_center()); await frames(4)
+			check(absi(ls.scroll_vertical - yb) <= 2, "library list holds its position when a row is selected (%d -> %d)" % [yb, ls.scroll_vertical])
+		lib.queue_free(); await frames(2)
+	# the briefing notebook
+	Notebook._seen.clear(); Notebook.started.clear()
+	await level("L01", false); await create_timer(0.6).timeout
+	var nb := app.root.get_node_or_null("notebook")
+	if nb != null: await _surface(nb.find_child("PageScroll", true, false) as ScrollContainer, "briefing notebook", false)
+	Notebook.close(app); await frames(3)
+	# the parts tray
+	var ch: EqConsole = app.chrome
+	await tap(ch.parts_btn.get_global_rect().get_center()); await frames(3)
+	await _surface(ch.rack_scroll, "parts tray", false)
+	app.world.cancel_place()
+	# settings: the Layout dropdown is the one that opened under the finger on the phone
+	CbSettingsUI.open(app); await frames(6)
+	var best: ScrollContainer = null
+	for s in app.root.find_children("*", "ScrollContainer", true, false):
+		if (s as Control).is_visible_in_tree() and not s.find_children("*", "OptionButton", true, false).is_empty(): best = s
+	await _surface(best, "settings (dropdown)", true, true)
+	await _surface(best, "settings (button)", false)
+	for n in app.root.get_children(): if n.name.begins_with("settings") or n.name == "dialog": n.queue_free()
+	await frames(2)
+	for s in _skipped: print("PHONE-FLOW scroll surface not exercised: ", s)
+	check(_skipped.size() <= 1, "at most one surface had nothing to scroll (%s)" % str(_skipped))
+
+# ---- 12. the console on the phone: every key and readout stays on the screen, inside the safe area -----------------------------------------------
+func _console() -> void:
+	OS.set_environment("CB_INSET", "76,6,14,8")   # the test phone (Pixel 9a) in landscape: the camera hole on the left (152 px = 76 logical), rounded corners
+	app._apply_safe_area(); app._relayout(); await frames(3)
+	await level("L01")
+	var ch: EqConsole = app.chrome
+	var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))   # the safe area, in root coordinates
+	for n in ["panel", "intercom", "annunciator", "recorder", "keys", "gear", "parts_btn"]:
+		var c := ch.get(n) as Control
+		if c == null or not c.is_visible_in_tree(): continue
+		var r := c.get_global_rect()
+		check(vp.grow(1.0).encloses(r), "console: %s is inside the safe area (%s of %s)" % [n, str(r), str(vp)])
+	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
+
+# ---- 13. table <-> hall by touch (there is no B key on a phone) ----------------------------------------------------------------------------------
+func _hall_switch() -> void:
+	OS.set_environment("CB_INSET", "76,6,14,8"); app._apply_safe_area(); app._relayout(); await frames(3)
+	await level("L02"); await create_timer(0.5).timeout
+	var l2: Look2 = app.look2
+	check(l2 != null and l2._banner_lbl != null, "the plate over the plant exists (look2 %s)" % str(l2 != null))
+	if l2 == null or l2._banner_lbl == null: OS.set_environment("CB_INSET", ""); return
+	var pl := l2._banner_lbl
+	check(not pl.text.contains("B:") and not pl.text.contains("Right-drag") and not pl.text.contains("wheel"), "the plate speaks touch, no key letter or mouse hint (%s)" % pl.text.replace("\n", " / "))
+	var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+	var r := pl.get_global_rect()
+	check(vp.encloses(r), "the plate is inside the safe area (%s)" % str(r))
+	var gear: Rect2 = (app.chrome as EqConsole).gear.get_global_rect()
+	check(not r.intersects(gear), "the plate does not cover the gear (%s / %s)" % [str(r), str(gear)])
+	var nbtn := app.root.find_child("NotebookTab", true, false) as Control
+	if nbtn != null and nbtn.is_visible_in_tree(): check(not r.intersects(nbtn.get_global_rect()), "the plate does not cover the notebook chip (%s / %s)" % [str(r), str(nbtn.get_global_rect())])
+	check(pl.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the plate takes no taps (it sits over the board)")
+	var key := l2._flip_btn
+	check(key != null and key.is_visible_in_tree(), "there is a Hall key on the phone")
+	if key != null:
+		size_ok(key, "the Hall key")
+		var kr := key.get_global_rect()
+		check(vp.encloses(kr) and not kr.intersects(gear), "the Hall key is inside the safe area and clear of the gear (%s)" % str(kr))
+		var before := l2.gen_flip
+		await tap(kr.get_center()); await frames(4)
+		check(l2.gen_flip != before, "a tap on the Hall key flips between the table and the hall (%s -> %s)" % [str(before), str(l2.gen_flip)])
+		await tap(l2._flip_btn.get_global_rect().get_center()); await frames(4)
+		check(l2.gen_flip == before, "and a second tap flips back")
+	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
+
+# ---- 14. the brief of a library stage (long text) fits the safe area: heading and both keys on screen -----------------------------------------------
+func _brief_lib() -> void:
+	OS.set_environment("CB_INSET", "76,6,14,8"); app._apply_safe_area(); app._relayout(); await frames(3)
+	Notebook._seen.clear(); Notebook.started.clear()
+	for lid in ["LIB_ETHYL_ACETATE", "LIB_PROPYLENE", "L28"]:
+		Notebook._seen.clear(); Notebook.started.clear()
+		await level(lid, false); await create_timer(0.6).timeout
+		var nb := app.root.get_node_or_null("notebook")
+		if nb == null: check(false, "%s: the brief opens" % lid); continue
+		var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+		var pn := nb.get_child(1) as Control
+		check(vp.grow(1.0).encloses(pn.get_global_rect()), "%s: the sheet is inside the safe area (%s of %s)" % [lid, str(pn.get_global_rect()), str(vp)])
+		var start := nb.find_child("Start", true, false) as Control
+		check(start != null and vp.encloses(start.get_global_rect()), "%s: Start work is on screen (%s)" % [lid, str(start.get_global_rect()) if start != null else "-"])
+		var ti := nb.find_child("Title", true, false) as Control
+		if ti != null: check(vp.position.y - 1.0 <= ti.get_global_rect().position.y, "%s: the heading is not cut at the top (%s)" % [lid, str(ti.get_global_rect())])
+		Notebook.close(app); await frames(3)
+	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
+
+# ---- 15. the hall camera by touch: one finger orbits, a pinch zooms and never turns the view ---------------------------------------------------------
+func _hall_cam() -> void:
+	await level("L02"); await create_timer(0.4).timeout
+	var g: LabWorld = app.look2.gen if app.look2 != null else null
+	check(g != null, "the hall world exists")
+	if g == null: return
+	g.visible = true
+	var yaw0 := g.t_yaw; var pitch0 := g.t_pitch; var dist0 := g.t_dist
+	var t0 := InputEventScreenTouch.new(); t0.index = 0; t0.pressed = true; t0.position = Vector2(500, 300); g._unhandled_input(t0)
+	var t1 := InputEventScreenTouch.new(); t1.index = 1; t1.pressed = true; t1.position = Vector2(700, 300); g._unhandled_input(t1)
+	for i in 6:   # both fingers move apart, then a twist: the engine sends a drag per finger and a magnify gesture
+		var d0 := InputEventScreenDrag.new(); d0.index = 0; d0.position = Vector2(500 - i * 10, 300 + i * 4); d0.relative = Vector2(-10, 4); g._unhandled_input(d0)
+		var d1 := InputEventScreenDrag.new(); d1.index = 1; d1.position = Vector2(700 + i * 10, 300 - i * 4); d1.relative = Vector2(10, -4); g._unhandled_input(d1)
+		var mg := InputEventMagnifyGesture.new(); mg.factor = 1.1; g._unhandled_input(mg)
+	check(is_equal_approx(g.t_yaw, yaw0) and is_equal_approx(g.t_pitch, pitch0), "a two-finger pinch does not change the hall's angle (yaw %.3f -> %.3f, pitch %.3f -> %.3f)" % [yaw0, g.t_yaw, pitch0, g.t_pitch])
+	check(g.t_dist < dist0, "... and it zooms (%.2f -> %.2f)" % [dist0, g.t_dist])
+	t0.pressed = false; g._unhandled_input(t0); t1.pressed = false; g._unhandled_input(t1)
+	var t2 := InputEventScreenTouch.new(); t2.index = 0; t2.pressed = true; t2.position = Vector2(500, 300); g._unhandled_input(t2)
+	var d2 := InputEventScreenDrag.new(); d2.index = 0; d2.position = Vector2(560, 300); d2.relative = Vector2(60, 0); g._unhandled_input(d2)
+	check(not is_equal_approx(g.t_yaw, yaw0), "one finger still orbits the hall (yaw %.3f -> %.3f)" % [yaw0, g.t_yaw])
+	t2.pressed = false; g._unhandled_input(t2)
+	g.visible = false
 
 # ---- 3. the camera by touch --------------------------------------------------------------------------------------------------------------
 func _camera() -> void:

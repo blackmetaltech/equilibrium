@@ -83,7 +83,9 @@ static func font(kind: String) -> Font:
 
 ## F32 (0.9 readability): the smallest text anywhere is 16 px on screen at 1920x1080 and at 1280x800 (the desktop and handheld classes both draw at 1 px per logical px;
 ## Settings > text size only ever raises it). Every size in the game goes through `fs` (Controls, LabelSettings, Dymo tape) or `ds` (hand-drawn text), so the floor is one number.
-const FLOOR := 16
+## Phone: 1 logical px is 0.76 dp on the test phone (the phone layout draws 540 logical px across 411 dp), so 16 logical px is only 12 dp. The phone floor is 19 logical px = 14.5 dp (the 14 sp body rule).
+static var FLOOR: int:
+	get: return 19 if CbLayout.phone else 16
 ## Text size through the shell's scaling rule so Settings > text size keeps working.
 static func fs(n: int) -> int: return maxi(FLOOR, CbKit.fs(n))
 

@@ -152,21 +152,54 @@ func _gen_sync(lid: String) -> void:
 ## 0.13: the banner over the hall: short and plain, and it says what the camera does (LabWorld: right or middle drag orbits, the wheel zooms; pad: right stick orbits, LT/RT zoom).
 var _b_state := ""
 var _hall_shown := false
-static func banner_text(state: String, pad: bool) -> String:
+## `touch`: a phone has no B key and no mouse: the plate names the view only (the flip is the Hall / Table key under the gear) and the camera is one finger and a pinch.
+static func banner_text(state: String, pad: bool, touch := false) -> String:
 	var flip := "X" if pad else "B"
+	if touch and not pad:
+		match state:
+			"hall": return "Your plant in the hall\n%s" % _orbit_hint(pad, touch)
+			"ready": return "Your plant, not commissioned yet\n%s" % _orbit_hint(pad, touch)
+			"empty": return "The hall, nothing built yet\n%s" % _orbit_hint(pad, touch)
+			"board": return _orbit_hint(pad, touch)
+			"classic": return "Classic view"
+		return "Drafting table"
 	match state:
-		"hall": return "Your plant in the hall  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
-		"ready": return "Your plant, not commissioned yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
-		"empty": return "The hall, nothing built yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad)]
-		"board": return _orbit_hint(pad)   # pass 2: no classic view on the player's path (CLASSIC=1 is the developer switch)
+		"hall": return "Your plant in the hall  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad, touch)]
+		"ready": return "Your plant, not commissioned yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad, touch)]
+		"empty": return "The hall, nothing built yet  ·  %s: drafting table\n%s" % [flip, _orbit_hint(pad, touch)]
+		"board": return _orbit_hint(pad, touch)   # pass 2: no classic view on the player's path (CLASSIC=1 is the developer switch)
 		"classic": return "Classic view  ·  %s: the hall" % ("R3" if pad else "B")
 	return "Drafting table  ·  %s: the hall" % ("R3" if pad else "B")
-static func _orbit_hint(pad: bool) -> String:
+static func _orbit_hint(pad: bool, touch := false) -> String:
+	if touch and not pad: return "Drag: orbit  ·  pinch: zoom"
 	return "Right stick: orbit  ·  LT / RT: zoom" if pad else "Right-drag: orbit  ·  wheel: zoom"
 func _banner_refresh() -> void:
 	if _banner_lbl == null: return
-	var t := banner_text(_b_state, CbKit.pad_mode)
+	var t := banner_text(_b_state, CbKit.pad_mode, CbLayout.touch)
 	if _banner_lbl.text != t: _banner_lbl.text = t
+	_banner_place()
+
+## The plate sits top left on a desktop. On a phone it sits between the notebook chip and the gear, clear of the camera hole, and is only a label (it would sit over units
+## the player taps); the flip is its own 48 dp key under the gear (there is no B key on a phone).
+var _flip_btn: Button
+func _banner_place() -> void:
+	if _banner_lbl == null: return
+	_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if CbLayout.phone:
+		_banner_lbl.position = Vector2(app.inset.x + 400.0, maxf(10.0, app.inset.y + 4.0))
+		_banner_lbl.custom_minimum_size.y = EqTheme.PHONE_TAP
+		_banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if _flip_btn == null:
+			_flip_btn = EqTheme.key_button("", false, 19); _flip_btn.name = "HallKey"; _flip_btn.custom_minimum_size = Vector2(EqTheme.PHONE_TAP + 20.0, EqTheme.PHONE_TAP)
+			_flip_btn.pressed.connect(func(): if not (gen_level in BOARD_LEVELS): gen_flip = not gen_flip; sync())
+			_banner.add_child(_flip_btn)
+		_flip_btn.visible = not (gen_level in BOARD_LEVELS)
+		_flip_btn.text = "Table" if _hall_shown else "Hall"
+		_flip_btn.size = _flip_btn.get_combined_minimum_size().max(Vector2(EqTheme.PHONE_TAP + 20.0, EqTheme.PHONE_TAP))
+		_flip_btn.position = Vector2(app.inset.x + app.vw() - _flip_btn.size.x - 10.0, app.inset.y + 10.0 + EqTheme.PHONE_TAP + 8.0)
+	else:
+		_banner_lbl.position = Vector2(400, 10)
+		if _flip_btn != null: _flip_btn.visible = false
 
 func _hint_off() -> void:
 	if app != null and app.pad != null and app.pad.hint != null and gen != null and gen.visible: app.pad.hint.visible = false

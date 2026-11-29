@@ -35,7 +35,12 @@ func set_speed_note(t: String) -> void:
 	if speed.note != t: speed.note = t; speed.queue_redraw()
 func set_next(i: int, text: String) -> void:
 	if key.next != i or key.next_text != text: key.next = i; key.next_text = text; key.queue_redraw()
-func set_compact(c: bool) -> void: key.custom_minimum_size = Vector2(220, 76) if c else Vector2(290, 96); speed.custom_minimum_size = Vector2(100, 76) if c else Vector2(124, 96); key.compact = c; speed.compact = c; key.queue_redraw(); speed.queue_redraw()
+## Distance from the bottom edge to the dial centre. The phone's text floor is 19 px (14.5 dp), so its captions need two more lines of room under the labels beside the key.
+static func _cy(compact: bool) -> float: return 50.0 if CbLayout.phone else (24.0 if compact else 30.0)
+func set_compact(c: bool) -> void:
+	var ph := CbLayout.phone
+	key.custom_minimum_size = (Vector2(300, 118) if ph else Vector2(220, 76)) if c else Vector2(290, 96); speed.custom_minimum_size = (Vector2(116, 118) if ph else Vector2(100, 76)) if c else Vector2(124, 96)
+	key.compact = c; speed.compact = c; key.queue_redraw(); speed.queue_redraw()
 
 ## The chunky key.
 class KeyDial extends Control:
@@ -64,7 +69,7 @@ class KeyDial extends Control:
 		elif e is InputEventScreenTouch and e.pressed: _click(e.position); accept_event()
 		elif e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER): sw.step_requested.emit(); accept_event()
 	func _click(p: Vector2) -> void:
-		var c := Vector2(size.x * 0.5, size.y - (24.0 if compact else 30.0)); var d := p - c
+		var c := Vector2(size.x * 0.5, size.y - KeySwitch._cy(compact)); var d := p - c
 		if d.length() <= 26.0: sw.step_requested.emit(); return
 		if d.x < -22.0: sw.goto_requested.emit(0)
 		elif d.x > 22.0: sw.goto_requested.emit(2)
@@ -72,7 +77,7 @@ class KeyDial extends Control:
 		else: sw.step_requested.emit()
 	func _draw() -> void:
 		var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
-		var cy := size.y - (24.0 if compact else 30.0); var c := Vector2(size.x * 0.5, cy)
+		var cy := size.y - KeySwitch._cy(compact); var c := Vector2(size.x * 0.5, cy)
 		var rr := 38.0
 		if coach:   # the coach points at the key: a pulsing teal ring
 			draw_arc(c, rr + 14.0, 0, TAU, 48, Color(EqTheme.TEAL, 0.45 + 0.45 * sin(Time.get_ticks_msec() * 0.006)), 4.0)
@@ -94,8 +99,8 @@ class KeyDial extends Control:
 		if next_text != "":   # the caption under the right-hand labels: what one more turn does (16 px; the condensed caps when the words are wider than the room beside the key)
 			var cx := c.x + 32.0; var cw := size.x - cx - 2.0
 			var tk: String = EqStrings.T("KH_TURN") if EqStrings.T("KH_TURN") != "KH_TURN" else PaperStrings.t("KH_TURN")
-			EqTheme.ds(self, f, Vector2(cx, size.y - 20.0), tk, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.DIM)
-			EqTheme.ds(self, f, Vector2(cx, size.y - 3.0), next_text, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.AMBER)
+			EqTheme.ds(self, f, Vector2(cx, size.y - (26.0 if CbLayout.phone else 20.0)), tk, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.DIM)
+			EqTheme.ds(self, f, Vector2(cx, size.y - (4.0 if CbLayout.phone else 3.0)), next_text, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.AMBER)
 		# escutcheon plate and the key
 		draw_circle(c, 29.0, Color("#0B1413")); draw_circle(c, 27.0, EqTheme.ENAMEL_HI); draw_circle(c, 23.0, Color("#1A2B28"))
 		draw_set_transform(c, angle, Vector2.ONE)
@@ -120,7 +125,7 @@ class SpeedDial extends Control:
 		custom_minimum_size = Vector2(124, 96); mouse_filter = Control.MOUSE_FILTER_STOP; focus_mode = CbKit.focus_mode()
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		focus_entered.connect(queue_redraw); focus_exited.connect(queue_redraw)
-	func _centre() -> Vector2: return Vector2(size.x * 0.5, size.y - (24.0 if compact else 30.0))
+	func _centre() -> Vector2: return Vector2(size.x * 0.5, size.y - KeySwitch._cy(compact))
 	func _process(dt: float) -> void:
 		if focus_mode != CbKit.focus_mode(): focus_mode = CbKit.focus_mode()
 		if absf(angle - ANG[pos]) > 0.003:

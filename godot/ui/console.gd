@@ -109,15 +109,17 @@ func layout() -> void:
 	var phone := _kind == "phone"; var hand := _kind == "handheld"
 	var tap := maxf(CbLayout.tap(), 44.0)
 	gear.custom_minimum_size = Vector2(tap, tap); gear.offset_left = -tap - 10.0; gear.offset_top = 10.0; gear.offset_right = -10.0; gear.offset_bottom = 10.0 + tap
-	var row_h := 108.0 if _kind == "desktop" else (112.0 if phone else 114.0)   # F32: a phone intercom holds three 16 px lines; F33: so does a 1280x800 one
+	var row_h := 108.0 if _kind == "desktop" else (130.0 if phone else 114.0)   # F32: a phone intercom holds three lines (19 px on the phone: 14.5 dp); F33: so does a 1280x800 one
 	top_row.custom_minimum_size.y = row_h
-	intercom.custom_minimum_size = Vector2(500.0 if _kind == "desktop" else (290.0 if hand else 360.0), row_h)
+	# The phone's safe area is narrower than the window (camera hole, rounded corners): the four console parts share what is left, keys first (they are fixed), so the row never runs off the right edge.
+	var ph_ic := clampf(vw * 0.22, 240.0, 360.0); var ph_an := clampf(vw * 0.17, 190.0, 230.0); var ph_rc := clampf(vw * 0.13, 150.0, 190.0)
+	intercom.custom_minimum_size = Vector2(500.0 if _kind == "desktop" else (290.0 if hand else ph_ic), row_h)
 	intercom.set_max_lines(3)   # three lines on every class (F33: 1280x800 had two, cut mid-sentence); a tap opens the whole log
 	annunciator.max_windows = 4 if phone else 8
-	annunciator.custom_minimum_size = Vector2(500.0 if _kind == "desktop" else (380.0 if hand else 230.0), row_h)   # F32: windows wide enough for 16 px legends
-	if annunciator.sentence: annunciator.custom_minimum_size.x = 280.0 if _kind == "desktop" else (300.0 if hand else 230.0)   # sentences need less than a grid of chips; the room goes to the recorder, and the key switch stays on screen at 1600x900
+	annunciator.custom_minimum_size = Vector2(500.0 if _kind == "desktop" else (380.0 if hand else ph_an), row_h)   # F32: windows wide enough for 16 px legends
+	if annunciator.sentence: annunciator.custom_minimum_size.x = 280.0 if _kind == "desktop" else (300.0 if hand else ph_an)   # sentences need less than a grid of chips; the room goes to the recorder, and the key switch stays on screen at 1600x900
 	if phone and annunciator.wins.size() > 4: annunciator.wins = annunciator.wins.slice(0, 4)
-	recorder.custom_minimum_size = Vector2(220.0 if _kind == "desktop" else (230.0 if hand else 190.0), row_h)   # F33: room for the pen legends at 1280x800
+	recorder.custom_minimum_size = Vector2(220.0 if _kind == "desktop" else (230.0 if hand else ph_rc), row_h)   # F33: room for the pen legends at 1280x800
 	keys.set_compact(_kind != "desktop")
 	if phone:
 		# the parts drawer: a sheet above its own button holding the tiles in a wrapping, finger-scrolled grid
