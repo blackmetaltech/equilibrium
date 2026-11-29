@@ -129,7 +129,7 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			var tk := un + "|" + str(bd.get("unitText", ""))   # two hall blocks may share a symbol (a heater and a furnace): keyed by their names too
 			if un == "" or seen.has(tk): continue
 			seen[tk] = true
-			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un))})
+			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un)), "hall": bool(bd.get("hall", false))})
 		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(strip)
 		var sep := ColorRect.new(); sep.color = Color(CYAN, 0.25); sep.custom_minimum_size = Vector2(0, 1); box.add_child(sep)
 	# the provenance line is for the data audit (src/library/catalogue.ts), not for the player: it names oracle files and confidence flags
@@ -214,10 +214,17 @@ class LibBlocks extends Control:
 			# the brick: studs on top, a darker body, a lit top face
 			for s in 3: var cx := r.position.x + r.size.x * (0.22 + 0.28 * s); draw_rect(Rect2(cx - 14, r.position.y - 9, 28, 11), col.darkened(0.1)); draw_rect(Rect2(cx - 14, r.position.y - 9, 28, 3), col.lightened(0.3))
 			draw_rect(Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.45))
-			draw_rect(r, col.darkened(0.62)); draw_rect(r, col, false, 2.5)
+			draw_rect(r, col.darkened(0.62))
+			if bool(t.get("hall", false)):   # pass 3 playtest: equipment that stands in the stage's plant in the hall, not a part you place: a dashed edge and a note
+				var e := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+				for si in 4:
+					var a: Vector2 = e[si]; var b: Vector2 = e[si + 1]; var n := int(a.distance_to(b) / 14.0)
+					for k in n: if k % 2 == 0: draw_line(a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n), col, 2.5)
+			else: draw_rect(r, col, false, 2.5)
 			draw_rect(Rect2(r.position, Vector2(r.size.x, 34)), col.darkened(0.15))
 			EqTheme.ds(self, fb, r.position + Vector2(12, 25), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, 19, Color("#0B1416"))
-			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(26, 46), Vector2(r.size.x - 52, 104)), ink, col.lightened(0.2))
+			var hall := bool(t.get("hall", false))
+			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(26, 62 if hall else 46), Vector2(r.size.x - 52, 90 if hall else 104)), ink, col.lightened(0.2))
 			var words := str(t.unitText)
 			var lines := [words]
 			if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > r.size.x - 14 and words.contains(" "):   # two lines, split at the space nearest the middle
@@ -225,6 +232,7 @@ class LibBlocks extends Control:
 				for k in words.length(): if words[k] == " " and (best < 0 or absi(k - words.length() / 2) < absi(best - words.length() / 2)): best = k
 				lines = [words.substr(0, best), words.substr(best + 1)]
 			for li in lines.size(): EqTheme.ds(self, f, r.position + Vector2(7, TH - 32.0 + li * 21 - (lines.size() - 1) * 9), str(lines[li]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 18, ink)
+			if hall: EqTheme.ds(self, f, r.position + Vector2(7, 54), "stands in the hall", HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 14, Color(ink, 0.8))
 
 
 ## A small drawn molecule (ball and stick, flat): heavy atoms and the hydrogens on N and O; rings as hexagons. One per library chemical.

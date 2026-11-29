@@ -77,7 +77,7 @@ static func open(app) -> bool:
 	vb0.reparent(mg); pn.add_child(mg)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb0.add_child(sc)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 3); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.custom_minimum_size.x = dock_w(vs) - 64.0; sc.add_child(vb)
-	var max_h := vs.y - 150.0
+	var max_h := vs.y - 260.0   # pass 3 playtest: room for the two button rows under the scroll, so the last lines (Mara's note) scroll instead of sitting under Retry
 	dock(app, pn, host)
 	var lid := str(ed.get("level_id", ""))
 	if lid == "": lid = str(li.get("id", ""))

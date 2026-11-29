@@ -200,6 +200,9 @@ func game_chrome_visible(v: bool) -> void:
 	if chrome != null: chrome.set_chrome_visible(v)
 	if audio_eq != null: audio_eq.set_title(not v)
 	if plant_world != null: plant_world.set_title(not v)   # the title layout shifts the view left; a level centres it again
+	if not v:   # pass 3 playtest: a stream card left open in the job floated over the title screen
+		var tag = root.get_node_or_null("StreamTag")
+		if tag != null and tag.has_method("dismiss"): tag.dismiss()
 	if look2 != null and b != null: look2.sync()
 func game_relayout() -> void:
 	if chrome != null: chrome.layout()

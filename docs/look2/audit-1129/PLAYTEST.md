@@ -76,3 +76,80 @@ Styrene and propylene were played before the holo-overlay fix (their log has a S
 | B flip | works | table and hall both ways; does nothing on L39 (a hall-only job) |
 
 Not reached: Career year 3, propylene with three beds, Cute mode, any size but 1600x900, pad and touch.
+
+---
+
+## Pass 3 hand play, Mateo (mouse, 1600x900, GPU), 2026-11-29
+
+Setup: branch v0.14, desk harness on the NVIDIA RTX 4090 (Vulkan, Forward+), 1600x900, mouse only. The harness only accepts slot letters a to h, so I used slot h (not "mateo3"). The slot already held an old save (5 of 150 stars, chapters 0, 1 and 10 done), so it was not a fresh career. Screenshots are in the slot's shots folder under the names quoted below. I am a second-year chem-eng student and I called every prediction by feel, not by calculation, and got all of them wrong.
+
+### Minute by minute (wall clock)
+
+- 20:13:58 Game starts on the NVIDIA card. Title shows Continue shift, New works, Works map, Chemical library, Sandbox, Settings, Quit. There is no "Career" entry on the title.
+- 20:14:09 Library, Propylene. Tiles: Feed, Equilibrium reactor, Product tank, Heater, "Fuel gas to the heaters". The text says "beds with reheating" but there is one reactor tile (prop1).
+- 20:14:15 Make it. Paper card with a sketch of three heaters and two reactors; the words "heater" and "reactor" sit on top of the dashed lines and on each other (prop2). I called 38 %. The first "8" I typed on the keyboard was lost (only "3" showed, prop3); the on-screen pad worked (prop4).
+- 20:14:32 Drafting table opens. Faint cyan towers stand on the board before I place anything; I could not tell if they were scenery or my plant (prop5, pl1). Placed a heater, a reactor, a tank, and piped them.
+- 20:15 Pipe test: clicked a reactor outlet, a pipe followed the cursor (pipe1). One Esc dropped the pipe and the pause menu did NOT open (esc1). Pass. The second Esc also did nothing visible (esc2); the third opened PAUSED (esc3). So the pause menu needed three Esc, not two, when a build tool was still selected.
+- 20:15 Clicked the heater that stands behind the reactor bed: the heater card H-102 opened, not the bed (heat1). Pass. It was on "NONE (ADIABATIC)" with a red line "does 0 kW"; I set FIRED (heat2).
+- 20:16:05 Commission, 1 bed: 16.01 % converted, goals not met, call 38 against engine 54.14 (com1, com2). The card told me to heat again and add a bed.
+- 20:16:22 Retry kept my build; the camera jumped to a different framing (retry1).
+- 20:17:41 Two beds (second heater and reactor), 26.58 %, not met (com3). I had to delete a stream (trash on the pipe card) and re-pipe through the new bed; the first try put my new reactor in front of the old one and hid its ports (add1 to add3).
+- 20:18:33 Three beds with a FIRED heater before each: 34.03 % converted, goal met, 2 of 3 flasks (com4, com5). The call-it flask failed (38 against 54.14).
+- 20:18 Inlet test with no free outlet: I clicked the tank inlet with no pipe started and the tank card opened (inl1); with the reactor tool selected I got a red line "Occupied by R-108: nearest free spot is the green tile at column 16, row 0" (inl2). I did not find the exact "no free outlet" message.
+- 20:19:33 Library, Cyclohexane: tiles Feed, Mixer, Equilibrium reactor, Product tank, "Thick wall, relief valve", "Product cooler" (cyc1). I called 50 %.
+- 20:20:41 First run: 82.84 % at 1.5 bar, goal 99.9 %, not met (cyc7). Raised both feed pressures (eight clicks each, 5 bar a click, 40 bar), window read 100.0 %.
+- 20:21:44 Second run: 99.99 %, goal met, 1 of 3 flasks (cyc13). The hall shows feed bottles, a mixer drum, the reactor, a green heat exchanger and the tank (esc6).
+- 20:22:49 Library, Isobutene: tiles Feed, Equilibrium reactor, Product tank, "Vacuum skid" (iso2). I called 45 %.
+- 20:23:26 First run 56.51 % at 2 bar, goal 75 %, not met (iso8).
+- 20:23 to 20:24 Pressure knob: from 2 bar the minus button jumped to 0.1 bar, plus jumped to 5 bar (iso10 to iso14). Clicking the number opened a keypad; I typed 0.5 (iso17).
+- 20:24:43 Second run: 80.77 % at 0.5 bar, goal met, 2 of 3 flasks (iso18). No Next job button here (last in the list).
+- 20:24:58 Works map from the pause menu: chapters 2 to 11 are locked, 5 of 150 stars (map1, map2). Chapter 9 job 34 "HAZOP Node" says "Finish chapter 5, The Loop, first" and START is dead.
+- 20:25:26 Title Works map (a 3D board): chapter 11 "Career", job "The Works: Five Years", locked with the same message (car4). No Settings switch that unlocks it (set1, set2).
+- 20:26:22 Continue shift put me in the Night Shift job (cont1). Turned the dial down with [ ; the cooling water pump tripped (cont3).
+- 20:27 Pause, Title (q2: a stale stream card "S-115 No flow yet" floats over the title lab), Quit. The process exited.
+- 20:29 to 20:31 Restart hung: the old Xvfb kept the GPU window lock. `stop` freed it.
+- 20:31:33 Started again, same slot, Continue shift: "Loaded Autosave", dial 402, pump still tripped, clock 0:30, same camera (r2). Save and resume pass for a shift.
+
+### Table
+
+| Job | Result | Notes |
+|---|---|---|
+| LIB_PROPYLENE | passed (34.03 %, 3 beds) | 16.01 % then 26.58 % then 34.03 %; heater behind bed opens the heater; Esc drops the pipe; flask 3 failed (called 38, engine 54.14) |
+| LIB_CYCLOHEXANE | passed (99.99 %) | 82.84 % at 1.5 bar first; pressure is the fix; call 50 against 82.84 |
+| LIB_ISOBUTENE | passed (80.77 %) | 56.51 % first; 0.5 bar by keypad; call 45 against 56.51 |
+| Chapter 9 job (L34/L35/L36) | not reached | locked behind chapter 5 on this save |
+| Chapter 10 job (L37/L38) | not reached | locked, same reason |
+| Career, year 3 | not reached | title has no Career entry; chapter 11 locked behind chapter 5 |
+| Save, quit, Continue | passed | on a Night Shift, not a Career |
+
+Result card: it never covered the plant I needed on the three library jobs (it takes the right 30 % of the hall, the reactors and tank stayed visible). The Numbers fold opens and shows Metrics (converted, beds, heater duty or pressure). The CALL IT line shows my number, the engine number and FAIL, and sits under the metrics. Retry keeps the build and settings.
+
+### Bug list
+
+High
+- 53. Career, chapter 9 and chapter 10 cannot be reached from a normal save: everything past chapter 1 and chapter 3 is locked behind chapter 5, and the title has no Career entry (it is chapter 11 on the Works map). Three of the five jobs on my list were blocked. This may be by design; if so the audit needs a seeded save. Evidence: map1, map2, car4.
+
+Medium
+- 54. Pressure knob steps are too big: plus and minus move between 0.1 and 5 bar in one click (mouse wheel the same). The isobutene vacuum window (0.3 to 2 bar) cannot be reached with the buttons; only the click-the-number keypad works and nothing says so. Evidence: iso10 to iso14.
+- 55. The library card lists blocks that the drafting table does not offer: Cyclohexane "Thick wall, relief valve" and "Product cooler", Isobutene "Vacuum skid", Propylene "Fuel gas to the heaters" (the palette has Stack). The hall already stands with a cooler and a skid I never built. The card and the table disagree. Evidence: cyc1 against cyc3, iso2 against iso5, esc6.
+- 56. The board camera reframes after Commission and Retry (zoom and pan change), so ports move under the cursor between shots. Evidence: pl3 against retry1 against r3a.
+- 57. A stale stream card ("S-115 No flow yet: commission the plant") floats over the title screen after leaving a job. Evidence: q2.
+- 58. Result card text is cut at the bottom: Mara's note is clipped under the Retry buttons, no "..." and no scroll hint ("go on" half cut in com5; "(the coldest" in com1). Evidence: com1, com5.
+- 59. Heater and stream cards open over the plant I am editing: the H-112 card covers reactor 3, the S-xxx cards cover the tank and outlets. They need the close button to see the plant. Evidence: h3a, add4, r3b.
+- 60. Ghost towers stand on the board at the start of Propylene and hide the heater I just placed. Evidence: pl1, pl2.
+
+Low
+- 61. Esc needs three presses with a tool selected (pipe, tool, menu). Evidence: esc2, esc3, esc5.
+- 62. Tip text "Esc or" is cut off at the bottom of the Mara panel while a pipe is carried. Evidence: pipe4.
+- 63. Propylene sketch: the words heater and reactor are struck through by the dashed lines and overlap each other. Evidence: prop2.
+- 64. Equilibrium Window: the "CEILING %" tag and the "250 °C 100.0 %" tag touch at the top of the curve. Evidence: cyc12.
+- 65. Clicking a locked job on the in-game Works map changes the Mara panel to Tomas with the lock message. Evidence: nav1. The in-game map also runs chapters 9 to 5 right to left on the second row and the second-row cards are clipped by the info bar (map1).
+- 66. The title Works map changes the selected chapter on mouse wheel. Evidence: car2.
+- 67. Typed digits can be lost when two keys come fast (38 became 3). Probably the harness; the pad works. Evidence: prop3.
+- 68. Harness: after Quit the Xvfb keeps the GPU window lock; the next `start` hangs until `stop` runs. Not a game bug.
+
+### Not reached
+
+Chapter 9 job, chapter 10 job, the Career (year 1 to 3, inspections, incidents, year review against end card, "..." text in the Career), the "no free outlet" message exactly, B flip with a plant on the table, Cute mode off, any size but 1600x900, pad and touch.
+
+Would I open it again tomorrow? For the library, yes: three beds and a vacuum are fun to find. I would not know about the Career at all from the title. Mateo, playtester.
