@@ -156,7 +156,7 @@ func _mats() -> void:
 	M.steel_dull = _coat(Color(0.5, 0.52, 0.54), 0.4, 0.55, 0.45, 0.5)   # 0.14: painted carbon steel, edge wear, grime toward the floor (was the flat blotchy steel)
 	M.clad = _shader("clad")                                                 # aluminium jacketing on insulated lines: seams every metre, band straps
 	M.ss = _shader("steel", {"rough_base": 0.3, "metallic": 0.9, "blotch": 0.12, "albedo": Color(0.7, 0.72, 0.74), "streak": Vector3(160.0, 5.0, 160.0)})
-	if get_script() != LabWorld and tier != "low": M.ss = Kit.pbr("metal009", 0.9, Color(0.86, 0.87, 0.88), 1.0)   # 11-29: scanned brushed stainless (ambientCG Metal009) on the hall vessels   # brushed stainless: long streaks along the axis
+	if get_script() != LabWorld and tier != "low": M.ss = Kit.pbr("metal009", 0.9, Color(0.66, 0.67, 0.68), 1.0)   # 11-29: scanned brushed stainless (ambientCG Metal009) on the hall vessels   # brushed stainless: long streaks along the axis
 	M.paint_green = _coat(Color(0.36, 0.5, 0.42))
 	M.paint_blue = _coat(Color(0.3, 0.36, 0.42))
 	M.paint_grey = _coat(Color(0.55, 0.56, 0.56))
@@ -177,6 +177,8 @@ func _mats() -> void:
 	M.enamel_blue = _flat(Color(0.18, 0.3, 0.5), 0.05, 0.35)
 	M.galv = _flat(Color(0.66, 0.68, 0.7), 0.8, 0.5)                          # hot-dip galvanised structural steel (the pipe rack's beams)
 	M.oxide = _flat(Color(0.42, 0.19, 0.14), 0.15, 0.75)                       # red-oxide primer (its columns)
+	M.seam = _flat(Color(0.2, 0.21, 0.22), 0.75, 0.45)                         # pass 2: weld seams on vessel shells
+	M.nameplate = _flat(Color(0.72, 0.66, 0.5), 0.9, 0.35)                     # pass 2: the stamped brass nameplate by the manway
 
 # ---- primitives ------------------------------------------------------------------------------------------------------------------------------
 func _mi(mesh: Mesh, pos: Vector3, mat: Material, parent: Node = self) -> MeshInstance3D:
@@ -361,6 +363,7 @@ func _build_hall() -> void:
 	for x in [-28.5, 28.5]: _cyl(0.09, 0.55, Vector3(x, 1.0, 13.0), M.red)
 	_box(Vector3(0.8, 1.2, 0.05), Vector3(28.0, 1.8, 14.95), M.yellow)
 	_dress_hall()
+	KidLab.build(self)   # pass 2: the kid's control lab on a mezzanine over the hall
 
 ## 11-29 (CC0 kit, docs/ASSETS.md): the hall is a working place, not a clean slab. A store along the glass wall behind the rack (steel shelving with drums,
 ## gas bottles and a bench of glassware), tool carts, extinguishers on the crane columns, switch boxes and strip lights on the walls.
@@ -1055,6 +1058,11 @@ func _vessel(c: Vector3, r: float, h: float, shell: Material, parent: Node, opts
 	_cyl(r, h, Vector3(c.x, y0 + h * 0.5, c.z), sm, parent, -1.0, 40)
 	_dished(r, Vector3(c.x, y0 + h, c.z), sm, parent, true)
 	_dished(r, Vector3(c.x, y0, c.z), sm, parent, false)
+	if not clad:   # pass 2 (AUDIT step 3): a shell reads as welded plate, not a moulded toy: girth welds at the heads and every 1.6 m, a long seam, a nameplate
+		var ng := maxi(int(h / 1.6), 0)
+		for i in ng + 2: _cyl(r + 0.006, 0.028, Vector3(c.x, y0 + (h if i == ng + 1 else i * 1.6), c.z), M.seam, parent, -1.0, 40)
+		_box(Vector3(0.014, h, 0.014), Vector3(c.x - r * 0.71, y0 + h * 0.5, c.z + r * 0.71), M.seam, parent)
+		var np := _box(Vector3(0.3, 0.19, 0.012), Vector3(c.x + r * 0.5, y0 + minf(1.5, h * 0.5), c.z + r * 0.866 + 0.01), M.nameplate, parent); np.rotation.y = PI / 6.0
 	if clad:   # jacketing seams: circumferential bands every 0.9 m and one vertical seam line
 		var n := int(h / 0.9)
 		for i in n: _cyl(r + 0.012, 0.03, Vector3(c.x, y0 + 0.45 + i * 0.9, c.z), M.steel_dull, parent, -1.0, 40)

@@ -648,10 +648,10 @@ func _boiler(id: String, c: Vector3) -> void:
 	_steam[id] = _particles(_roof_vent(c + Vector3(0.6, 3.4, 0), 0.1), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
 
 func _separator(c: Vector3) -> void:
-	_vessel(c, 0.6, 3.0, _shader("steel", {"rough_base": 0.4, "frost": 0.5, "frost_h": 1.2, "metallic": 0.6}), plant, {"base": 0.8})
+	_vessel(c, 0.6, 3.0, _shader("steel", {"rough_base": 0.4, "frost": 0.3, "frost_h": 1.2, "metallic": 0.6}), plant, {"base": 0.8})
 
 func _tank(c: Vector3) -> void:
-	_vessel(c, 1.2, 2.4, _coat(Color(0.6, 0.63, 0.61), 0.45, 0.7, 0.5, 0.15), plant, {"legs": true, "base": 0.6})
+	_vessel(c, 1.2, 2.4, _coat(Color(0.4, 0.45, 0.43), 0.5, 0.75, 0.5, 0.2), plant, {"legs": true, "base": 0.6})   # pass 2: a painted grey-green tank, not a white toy
 
 func _vent(id: String, c: Vector3) -> void:
 	_cyl(0.25, 6.0, c + Vector3(0, 3.0, 0), M.rust, plant)
