@@ -18,6 +18,9 @@ Other ways to start:
   - Two new organic stages: **ethyl acetate** (an equilibrium you push with excess alcohol) and **styrene** (an equilibrium you push with steam and low pressure).
 - The plant hall at dusk, with a store along the glass wall and scanned props (shelving, drums, gas bottles, carts, extinguishers, switch boxes). Vessels in scanned brushed steel. Lower cameras.
 - The lab: glassware, microscopes and carts at the benches.
+- The result card sits on the right; the hall stays lit and the camera keeps the plant in the free left part.
+- Keys and chips in sentence case (Design, Commission, Run, Advance 1 month, Next decision).
+- Fixed: after a window resize (seen at 3840x2160) the classic plant world and its big name tags showed through the hall.
 
 ## Ten minutes
 1. **Chemical library** (3 min). Title, Chemical library. Read ethyl acetate, then Make it. With equal acid and alcohol you stop at two thirds. Raise the alcohol until you pass 85 %.
