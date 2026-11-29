@@ -250,4 +250,11 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 		if not is_instance_valid(pn): return   # the card was closed before it was fitted
 	if not is_instance_valid(sc) or not is_instance_valid(vb): return
 	sc.custom_minimum_size.y = clampf(vb.get_combined_minimum_size().y + 4.0, 160.0, max_h)
+	# the whole card (header margins, the scroll, the button rows) must fit the window: the scroll gives up what the rest needs (sizes check, 1280x800:
+	# the last paragraph ran under the Retry row)
+	await tree.process_frame
+	if not is_instance_valid(pn) or not is_instance_valid(sc): return
+	var vh: float = app.get_viewport().get_visible_rect().size.y
+	var rest := pn.get_combined_minimum_size().y - sc.custom_minimum_size.y
+	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - 48.0 - rest))
 	pn.reset_size(); dock(app, pn, pn.get_parent())
