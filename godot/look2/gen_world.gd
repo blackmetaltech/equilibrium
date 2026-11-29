@@ -13,6 +13,7 @@ var _steam := {}
 var _kind := {}   ## steam id -> "boiler" (plume by the engine's steam kg/s) or "vent"
 var _duty := {}   ## boiler id -> steam kg/s from the engine (the plume follows it)              ## unit id -> particles
 var _preset := "wide"
+var _cam_lid := ""          ## the level the camera last opened on
 var _ctr := Vector3.ZERO   ## plant centre (m)
 var _span := 4.0          ## plant extent (m)
 var _stack_at := Vector3.ZERO   ## the flue analyser cabinet (the "stack" camera)
@@ -198,6 +199,9 @@ func rebuild() -> void:
 	_lib = null
 	if _lid.begins_with("LIB_"): _lib = LibDressing.new(); _lib.build(self, _lid)   # 11-29: each library stage stands as its own plant (lib_dressing.gd)
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
+	if _lid != _cam_lid:   # pass 3: a board level opens on its hero (its subject left of the worksheet), not on the wide hall where it stood small and far (L29-L33)
+		_cam_lid = _lid
+		if _board != null and _preset == "wide": _preset = "plant"
 	set_camera(_preset)   # re-frame the new plant
 
 ## 11-29 (Sigrid, L22 wide): the empty floor in front of the plant is a working hall's floor: pallets and totes along the walkways, a spill pallet of drums, a pallet jack,

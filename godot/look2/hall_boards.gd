@@ -289,7 +289,7 @@ func _frame(lid: String) -> Array:   # [lo, hi, yaw, frac, pitch] by level
 	match lid:
 		"L29":
 			var d := _u("D-101"); var v := _u("LV-101")
-			lo = Vector3(d.x - 1.5, 0, d.z - 1.0); hi = Vector3(v.x + 1.0, 4.8, d.z + 2.6); frac = 0.74; yaw = 0.14 * PI; pitch = -0.4
+			lo = Vector3(d.x - 2.2, 0, d.z - 1.0); hi = Vector3(v.x + 1.0, 4.8, d.z + 2.6); frac = 0.74; yaw = 0.14 * PI; pitch = -0.4   # pass 3: a little more room on the drum's side (the job now opens on this view)
 		"L30":
 			var e := _u("E-101")
 			lo = Vector3(e.x - 4.4, 0, e.z - 3.4); hi = Vector3(e.x + 7.4, 8.2, e.z + 2.8); frac = 0.78; yaw = -0.17 * PI; pitch = -0.42
