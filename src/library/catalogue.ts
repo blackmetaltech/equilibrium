@@ -102,16 +102,65 @@ export const LIBRARY: readonly LibEntry[] = [
     ],
     provenance: 'R22 K(T) from NASA polynomials anchored to NIST dfH (FETCHED), within 5 % of a textbook correlation; limits 640 C, 0.4 bar GAME; docs/research/library_oracles.py',
   },
+  // second shelf (2026-11-29): gas-phase equilibria, K(T) from the species polynomials, each checked against an independent table (library_oracles.py 3)
+  {
+    id: 'dimethyl_ether', formula: 'CH3OCH3', species: 'CH3OCH3', family: 'organic', stage: 'LIB_DME',
+    routes: [
+      { id: 'dehydration', reactions: ['R23'], stage: 'LIB_DME', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R23 K(T) from NASA polynomials (FETCHED), within 3 % of Aguayo 2007 at 85-115 C and 16-24 % above it at 250-350 C (goal holds for both); light-off 250 C GAME; library_oracles.py 3a',
+  },
+  {
+    id: 'cyclohexane', formula: 'C6H12', species: 'C6H12', family: 'organic', stage: 'LIB_CYCLOHEXANE',
+    routes: [
+      { id: 'hydrogenation', reactions: ['R24'], stage: 'LIB_CYCLOHEXANE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R24 K(T) from NASA polynomials (FETCHED), 6-11 % below NBS C461 (1947) at 400-600 K (goal holds for both); 230 C floor GAME; library_oracles.py 3b',
+  },
+  {
+    id: 'ethylbenzene', formula: 'C8H10', species: 'C8H10', family: 'organic', stage: 'LIB_ETHYLBENZENE',
+    routes: [
+      { id: 'alkylation', reactions: ['R25'], stage: 'LIB_ETHYLBENZENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R25 K(T) from NASA (benzene, anchored ethylbenzene) and NIST-JANAF (ethylene) data (FETCHED), 6-7 % above NBS C461 (1947); diethylbenzene not modelled; window 370-450 C, 25 bar GAME; library_oracles.py 3c',
+  },
+  {
+    id: 'propylene', formula: 'C3H6', species: 'C3H6', family: 'organic', stage: 'LIB_PROPYLENE',
+    routes: [
+      { id: 'reheat', reactions: ['R26'], stage: 'LIB_PROPYLENE', blocks: [b('feed', 'feed'), b('heat', 'heater'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R26 K(T) from NASA polynomials (FETCHED), 4-8 % below NBS C461 (1947) at 700-923 K (goal holds for both); adiabatic beds; heater 650 C, 2 bar GAME; library_oracles.py 3d',
+  },
+  {
+    id: 'ethylene', formula: 'C2H4', species: 'C2H4', family: 'organic', stage: 'LIB_ETHYLENE',
+    routes: [
+      { id: 'cracking', reactions: ['R27'], stage: 'LIB_ETHYLENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R27 K(T) from NASA (ethane) and NIST-JANAF (ethylene) data (FETCHED), 5-8 % above NBS C461 (1947); the equilibrium is an upper bound for a cracking coil; 875 C, 1.5 bar, 1 mol/mol steam GAME; library_oracles.py 3e',
+  },
+  {
+    id: 'isobutene', formula: 'C4H8', species: 'C4H8', family: 'organic', stage: 'LIB_ISOBUTENE',
+    routes: [
+      { id: 'vacuum', reactions: ['R28'], stage: 'LIB_ISOBUTENE', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+    ],
+    provenance: 'R28 K(T) from NASA polynomials, isobutane anchored to NIST dfH (FETCHED), 9-13 % below NBS C461 (1947) (goal holds for both); 620 C, 0.3 bar GAME; library_oracles.py 3f',
+  },
 ];
 
-/** Looked at and not shipped (2026-11-29). A wrong number is worse than a missing chemical. */
+/** Looked at and not shipped (2026-11-29; the first six retried for the second shelf). A wrong number is worse than a missing chemical. */
 export const LIBRARY_CUT: readonly LibCut[] = [
-  { id: 'acetic_acid', formula: 'CH3COOH', family: 'organic', reason: 'Methanol carbonylation runs in the liquid with a dissolved Rh/Ir-iodide catalyst; the only honest model here is rx_stoich with a stated selectivity, so the stage would teach nothing a campaign job does not, and gas-phase acetic acid (needed for any vapour step) dimerises, which the ideal-gas thermo cannot carry.' },
-  { id: 'ethylene_glycol', formula: 'C2H6O2', family: 'organic', reason: 'The lesson (water excess against di- and triethylene glycol) needs the series-parallel rate ratio of EO hydration; no kinetic unit or sourced rate pair for it exists in the engine, and rx_stoich with a typed selectivity would hand the player the answer.' },
-  { id: 'formaldehyde', formula: 'CH2O', family: 'organic', reason: 'Gas data exist (NASA HCHO), but the stage would be an rx_stoich at a stated 98-99 % conversion whose real constraint is the methanol-in-air flammable limit; the limit values found (6-6.7 vol %) disagree and were not traced to a primary source.' },
-  { id: 'urea', formula: 'CH4N2O', family: 'organic', reason: 'Two liquid-phase equilibria through ammonium carbamate at 140-200 bar with large non-idealities; no measured K set was found that the ideal-solution rule could carry, and the species have no thermo in the catalogue.' },
-  { id: 'vinyl_chloride', formula: 'C2H3Cl', family: 'organic', reason: 'EDC cracking is kinetically limited (50-60 % per pass) and needs EDC and VCM gas thermo, which the fetched NASA file does not hold; the conversion would be a typed number without a source in hand.' },
-  { id: 'biodiesel', formula: 'C19H36O2', family: 'organic', reason: 'Triglycerides have no primary thermo, the transesterification runs in two liquid phases (glycerol separates), and the three-step equilibrium constants found vary by an order of magnitude.' },
+  { id: 'acetic_acid', formula: 'CH3COOH', family: 'organic', reason: 'Retried 2026-11-29, still cut. Methanol carbonylation runs in the liquid with a dissolved Rh/Ir-iodide catalyst; the only honest model here is rx_stoich with a stated selectivity, so the stage would teach nothing a campaign job does not, and gas-phase acetic acid dimerises, which the ideal-gas thermo cannot carry (the NASA set is the monomer).' },
+  { id: 'ethylene_glycol', formula: 'C2H6O2', family: 'organic', reason: 'Retried 2026-11-29, still cut. The lesson (water excess against di- and triethylene glycol) is the series-parallel rate ratio of EO hydration, not an equilibrium; no kinetic unit or sourced rate pair for it exists in the engine, and rx_stoich with a typed selectivity would hand the player the answer.' },
+  { id: 'formaldehyde', formula: 'CH2O', family: 'organic', reason: 'Retried 2026-11-29, still cut. Gas data exist (NASA HCHO), but formaldehyde is made by oxidation (silver or oxide catalyst) limited by selectivity and the methanol-in-air flammable range; the dehydrogenation equilibrium alone is not how it is made, and no independent K check was found.' },
+  { id: 'urea', formula: 'CH4N2O', family: 'organic', reason: 'Retried 2026-11-29, still cut. Two liquid-phase equilibria through ammonium carbamate at 140-200 bar with large non-idealities; no measured K set was found that the Kx rule could carry, and the species have no thermo in the catalogue.' },
+  { id: 'vinyl_chloride', formula: 'C2H3Cl', family: 'organic', reason: 'Retried 2026-11-29, still cut. EDC cracking is kinetically limited (50-60 % per pass) and the fetched NASA file holds no EDC or VCM set; the conversion would be a typed number without a source in hand.' },
+  { id: 'biodiesel', formula: 'C19H36O2', family: 'organic', reason: 'Retried 2026-11-29, still cut. Triglycerides have no primary thermo, the transesterification runs in two liquid phases (glycerol separates), and the three-step equilibrium constants found vary by an order of magnitude.' },
+  { id: 'ethylene_oxide', formula: 'C2H4O', family: 'organic', reason: 'Irreversible partial oxidation of ethylene run inside the flammable envelope; the lever is catalyst selectivity (kinetics), not an equilibrium, so an equilibrium stage would teach the wrong thing.' },
+  { id: 'acetaldehyde', formula: 'CH3CHO', family: 'organic', reason: 'NASA CH3CHO matches the NIST dfH, but no independent K was in hand: the measured values (Franckaerts and Froment 1964) were not reachable, and a K from a single data set is not checked.' },
+  { id: 'acetone', formula: 'CH3COCH3', family: 'organic', reason: 'No acetone set in the fetched NASA file (its C3H6O is propylene oxide, H298 -93.7 kJ/mol against about -217 for acetone); the Burcat database and the measured K of isopropanol dehydrogenation (Kolb and Burwell 1945) were not reachable.' },
+  { id: 'mtbe', formula: 'C5H12O', family: 'organic', reason: 'Liquid-phase equilibrium whose published K are activity-based (with UNIFAC activity coefficients), not the mole-fraction Kx the engine can carry; no MTBE thermo in the fetched file.' },
+  { id: 'cumene', formula: 'C9H12', family: 'organic', reason: 'No cumene set in the fetched NASA file, and the step to phenol (hydroperoxide cleavage) is not an equilibrium.' },
+  { id: 'benzene', formula: 'C6H6', family: 'organic', reason: 'The data are in hand (R24 reversed), but at reformer conditions (450-520 C, 3-30 bar, 4 mol hydrogen per mol) the equilibrium is 93-99.99 % whatever is done, so there is no lever to teach; benzene is really recovered from reformate and pyrolysis gasoline mixtures.' },
 ];
 
 export const libraryEntry = (id: string): LibEntry | undefined => LIBRARY.find((e) => e.id === id);
