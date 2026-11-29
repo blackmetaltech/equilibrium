@@ -16,3 +16,6 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 9 | medium | Library stage card and notebook | The briefing card read "IB_ETHYL_ACETATE · Ethyl Acetate" (the job-number helper strips an L) and the notebook tab "NOTEBOOK 101" | desk hand play 1280x800, shot e/t5 | fixed (no number on library stages) |
 | 10 | low | Library stage briefing sketch | The plant sketch on the ethyl acetate card draws two reactors and two feeds side by side; the stage has one reactor | desk shot e/t5 | open |
 | 11 | low | fix29_flow | Failed once in the full suite (JOBS=2) on 'a stopped engine answers with nothing and no error'; passes alone twice: load-sensitive | build/flows/fix29_flow.log | open (watch) |
+| 12 | medium | Hall hero camera | One L22 plant shot of several identical runs came out with the camera at about 8-10 degrees instead of 25-30 (Kofi, round 2); cause not found (timing at SHOT_AT=14 or a framing race) | kofi2 shots | open |
+| 13 | medium | L08 | The stack stands in the left foreground and fills the frame height; the engine layout puts it in front of the heater and no camera angle clears it | kofi2/b_l08.png | open |
+| 14 | low | Low tier | L22 on the iGPU (compatibility) frames with a much shallower camera than Forward+; renders without script errors | Kofi round 2 | open |
