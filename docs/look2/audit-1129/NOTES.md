@@ -19,3 +19,17 @@ Remaining, in order:
 2. Hand play not yet done: styrene, pad, low tier, Career past year 1, resize while playing, save and resume.
 3. Medium bugs open: #12, #13, #23, #25, #26, #27, #36.
 4. Next pass (from AUDIT.md): lab corner over the hall, worksheets as objects, empty-slab openings with a placed first unit, drawer diet.
+
+## Pass 2 (11-29 evening)
+
+Done: glass worksheets and HUD, holo-table with a blueprint of the plant to build (framed close per job), placed units as holograms, kid's cabin in the hall, metal vessels, failure framed at the unit, six more backed library stages (DME, cyclohexane, ethylbenzene, propylene, ethylene, isobutene), library as a full-window holo wall (molecules, brick tiles, large Make it), each library stage dressed as its own plant with its own camera and feed paint (Kofi, lib_dressing.gd), result header names the chemical, bugs 25/26/27/35/50/52 fixed. make test 163 files / 2584 passed / 2 skipped. make run SAVE=fresh: Forward+ on the 4090, no script error.
+
+Remaining, in order:
+1. Career: a player could not find how to book an inspection (#49); year 3 not reached by hand. Make BOOK visible on a folded plant card and say it in the first warning.
+2. LIB_PROPYLENE re-test by hand on the fixed build (#48: heater behind its bed, pipe in hand not dropped by Esc).
+3. Loop-tuning opening frames (L29-L33): hero still small and far; the panel is now content height at the right edge. Tune _pick_hero for those jobs with one shot per change.
+4. L01 mid: closer, but the red posts still crowd the frame; move or thin the post rows near the bench.
+5. fix11_flow flake (#45): the Open warning banner missing at month 11 in 4 of 9 runs; find the board-side cause.
+6. Re-score all jobs (art director) after the holo units, library wall and library dressing; AUDIT.md scores are from before them (mean 4.9).
+7. L39 CALL IT line (#51); Career reflow and lapse (#53, #54); popovers in the hall (#55).
+8. Not checked: pad, low tier, 1280/2560/4K beyond the library wall, Cute mode, save and resume.
