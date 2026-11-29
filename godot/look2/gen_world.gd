@@ -61,7 +61,7 @@ func rebuild() -> void:
 	if sig == _sig: return
 	_sig = sig
 	for c in plant.get_children(): c.queue_free()
-	_out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear()
+	_out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _tub.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear()
 	var at := {}
 	var feeds := 0
 	var tys: Array = []
@@ -96,7 +96,7 @@ func rebuild() -> void:
 			"packed_bed": _packed_bed(id, c, u)
 			"batch": _kettle(id, c, u)
 			"flash": _flash(id, c, u)
-			"tubular": _tubular(id, c)
+			"tubular": _tubular(id, c, u)
 			"fermenter": _fermenter(id, c)
 			"column": _column(id, c, u)
 			"absorber": _absorber(id, c, false)
@@ -187,6 +187,7 @@ func _plate_at(ty: String) -> Array:   # [x, y, z, half-width of a tie bar betwe
 		"nh3_sep": return [0.0, 0.5, 0.59, 0.0]
 		"burner", "co_burner": return [0.5, 0.78, 0.93, 0.0]
 		"heater": return [0.0, 0.5, 0.9, 1.1]
+		"tubular": return [0.0, 0.62, 0.985, 0.0]
 		"boiler": return [0.0, 0.62, 0.53, 0.0]
 		"compressor": return [-0.8, 0.12, 0.605, 0.0]
 		"mixer", "mixer3": return [0.0, 0.62, 0.29, 0.0]
@@ -229,7 +230,7 @@ func _height(ty: String) -> float:
 		"batch": return 2.3
 		"column": return 12.0
 		"fermenter": return 7.0
-		"tubular": return 9.0
+		"tubular": return 10.9
 		"cstr": return 5.0
 		"relief": return 2.7
 		"absorber": return 9.0
@@ -242,7 +243,7 @@ func _height(ty: String) -> float:
 		"splitter": return 1.6
 		"cooler": return 2.0
 		"hx": return 2.6
-		"heater": return 7.9
+		"heater": return 8.8
 		"gasifier": return 6.2
 		"co_burner": return 2.6
 		"eq_reactor": return 7.0
@@ -461,17 +462,47 @@ func _heater(id: String, c: Vector3) -> void:
 	for k in 2:
 		for sz in [-1.0, 1.0]: _box(Vector3(2.02, 0.08, 0.012), c + Vector3(0, 4.4 + 0.8 * float(k), sz * 0.806), M.steel_dull, plant)
 	_box(Vector3(2.1, 0.3, 0.3), c + Vector3(0, 4.8, 0.95), M.steel_dull, plant)   # header box
-	_cyl(0.92, 0.9, c + Vector3(0, 5.85, 0), panel, plant, 0.38, 32)   # the breeching: a frustum from the box to the stack
-	_cyl(0.38, 1.1, c + Vector3(0, 6.85, 0), M.steel_dull, plant, 0.33, 32)   # stack
-	_cyl(0.7, 0.34, c + Vector3(0, 7.75, 0), M.steel_dull, plant, 0.0, 24)   # rain hood: a cone ...
-	for k in 3: var a := k * TAU / 3.0 + 0.4; _seg(c + Vector3(cos(a) * 0.33, 7.4, sin(a) * 0.33), c + Vector3(cos(a) * 0.46, 7.62, sin(a) * 0.46), 0.012, M.steel_dull, plant)   # ... on three struts
+	_cyl(0.92, 0.9, c + Vector3(0, 5.85, 0), panel, plant, 0.42, 32)   # the breeching: a frustum from the box to the stack
+	# 11-29 (Sigrid: the cone hood read as a kitchen extractor): a tapered open stack in three courses, steel discolouring to straw and blue-black toward the hot top,
+	# a sampling platform with rails and a short ladder, no hood
+	var st0 := _coat(Color(0.5, 0.52, 0.54), 0.5, 0.5, 0.45, 0.5)
+	var st1 := _flat(Color(0.5, 0.42, 0.32), 0.7, 0.5)
+	var st2 := _flat(Color(0.27, 0.27, 0.33), 0.75, 0.45)
+	_cyl(0.42, 0.8, c + Vector3(0, 6.7, 0), st0, plant, 0.37, 32)
+	_cyl(0.37, 0.8, c + Vector3(0, 7.5, 0), st1, plant, 0.32, 32)
+	_cyl(0.32, 0.8, c + Vector3(0, 8.3, 0), st2, plant, 0.29, 32)
+	_torus(0.29, 0.02, c + Vector3(0, 8.7, 0), M.steel_dull, plant)   # the open rim
+	for ry in [6.9, 7.7]: _torus(0.4 - (ry - 6.9) * 0.1, 0.012, c + Vector3(0, ry, 0), M.steel_dull, plant)   # stiffening rings
+	_lathe(PackedVector2Array([Vector2(0.36, 0), Vector2(1.0, 0), Vector2(1.0, 0.04), Vector2(0.36, 0.04)]), 24, M.plate, c + Vector3(0, 7.3, 0), plant, false)   # the sampling platform
+	_torus(1.0, 0.016, c + Vector3(0, 8.35, 0), M.steel_dull, plant); _torus(1.0, 0.014, c + Vector3(0, 7.85, 0), M.steel_dull, plant)
+	for k in 8: var pa := k * TAU / 8.0; _seg(c + Vector3(cos(pa), 7.3, sin(pa)), c + Vector3(cos(pa), 8.35, sin(pa)), 0.014, M.steel_dull, plant)
+	for sx3 in [-0.15, 0.15]: _seg(c + Vector3(0.9 + sx3, 5.0, 0.4), c + Vector3(0.9 + sx3, 7.3, 0.4), 0.018, M.steel_dull, plant)   # the stack ladder, from the convection deck
+	for i in 8: _seg(c + Vector3(0.75, 5.1 + i * 0.28, 0.4), c + Vector3(1.05, 5.1 + i * 0.28, 0.4), 0.01, M.steel_dull, plant)
 	_box(Vector3(2.8, 0.05, 0.8), c + Vector3(0, 4.2, 1.5), M.plate, plant)   # platform
 	for sx in [-1.4, 1.4]: _seg(c + Vector3(sx, 4.2, 1.9), c + Vector3(sx, 5.2, 1.9), 0.02, M.steel_dull, plant)
 	_seg(c + Vector3(-1.4, 5.2, 1.9), c + Vector3(1.4, 5.2, 1.9), 0.02, M.steel_dull, plant)
 	for sx2 in [-0.2, 0.2]: _seg(c + Vector3(1.6 + sx2, 0, 1.4), c + Vector3(1.6 + sx2, 4.2, 1.4), 0.02, M.yellow, plant)   # ladder
 	for i in 13: _seg(c + Vector3(1.4, 0.3 + i * 0.3, 1.4), c + Vector3(1.8, 0.3 + i * 0.3, 1.4), 0.012, M.yellow, plant)
 	var gm := _glowmat(true)
-	for sg in [1.0, -1.0]: _peep(c + Vector3(0, 1.6, sg * 1.1), Vector3(0, 0, sg), 0.15, 0.28, gm)   # peepholes, recessed
+	var zn := _flat(Color(0.5, 0.5, 0.52), 0.85, 0.4)
+	var door := _coat(Color(0.34, 0.35, 0.37), 0.7, 0.5, 0.5, 0.3)
+	for dx in [-0.6, 0.6]:   # two hinged peep doors on the front face: a latch, hinge knuckles, bolts, and the peephole recessed in the door
+		var dc := c + Vector3(dx, 2.6, 1.1)
+		_box(Vector3(0.56, 0.58, 0.05), dc + Vector3(0, 0, 0.02), door, plant)
+		_box(Vector3(0.62, 0.64, 0.02), dc + Vector3(0, 0, -0.005), M.steel_dull, plant)   # the frame it closes on
+		for hy in [-0.2, 0.2]: _cyl(0.022, 0.09, dc + Vector3(-signf(dx) * 0.3, hy, 0.05), zn, plant, -1.0, 8)
+		_box(Vector3(0.05, 0.18, 0.04), dc + Vector3(signf(dx) * 0.24, 0.0, 0.07), M.black, plant)   # the latch handle
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: _bolt(dc + Vector3(q.x * 0.23, q.y * 0.24, 0.045), Vector3.BACK, 0.016, plant, zn)
+		_peep(dc + Vector3(0, 0.05, 0.045), Vector3(0, 0, 1), 0.09, 0.12, gm)
+	for sg in [-1.0]: _peep(c + Vector3(0, 1.6, sg * 1.1), Vector3(0, 0, sg), 0.12, 0.2, gm)   # one at the back, for the operator on the far side
+	for bx in [-0.75, 0.0, 0.75]:   # three burner fronts low on the front face: a plate, an air register with louvres, a gas gun and a flame-eye
+		var bc := c + Vector3(bx, 1.8, 1.1)
+		_box(Vector3(0.5, 0.5, 0.035), bc + Vector3(0, 0, 0.02), door, plant)
+		var reg := _cyl(0.18, 0.1, bc + Vector3(0, 0, 0.1), M.steel_dull, plant, -1.0, 24); reg.rotation_degrees.x = 90
+		for k in 8: var va := k * TAU / 8.0; var vb := _box(Vector3(0.025, 0.16, 0.012), bc + Vector3(cos(va) * 0.1, sin(va) * 0.1, 0.152), M.black, plant); vb.rotation.z = va + PI * 0.5
+		var gun := _cyl(0.025, 0.28, bc + Vector3(0, 0, 0.22), zn, plant, -1.0, 10); gun.rotation_degrees.x = 90
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: _bolt(bc + Vector3(q.x * 0.21, q.y * 0.21, 0.04), Vector3.BACK, 0.014, plant, zn)
+		_peep(bc + Vector3(0.0, 0.2, 0.04), Vector3(0, 0, 1), 0.035, 0.05, gm)   # the flame-eye
 	var ring := _flat(Color(0.2, 0.08, 0.04), 0.3, 0.5, Color(1.0, 0.4, 0.1), 0.0)
 	for bx in [-0.7, 0.0, 0.7]:   # floor burner throats under the box
 		_cyl(0.2, 0.4, c + Vector3(bx, 0.2, 0.0), M.steel_dull, plant, 0.17, 20)
@@ -961,28 +992,139 @@ func _flash(id: String, c: Vector3, u: Dictionary) -> void:
 	_levels[id] = {"liq": liq, "y0": 1.3, "h": 2.4, "kind": "flash"}
 
 ## 0.14 (L22): the methanol converter as plants build it: a vertical multitubular reactor (catalyst in the tubes, boiling water round them) under its steam drum.
-## The steam drum's plume follows the duty the engine reports (hot_W), and a hot band on the shell reads the hot spot (Tmax) on the blackbody ramp.
-func _tubular(id: String, c: Vector3) -> void:
-	var sh := _shader("steel", {"rough_base": 0.34, "metallic": 0.8, "blotch": 0.2})
-	_vessel(c, 1.0, 5.0, sh, plant, LADDER.merged({"base": 1.0}))
-	for k in 5: _torus(1.02, 0.025, c + Vector3(0, 1.6 + k * 0.95, 0), M.steel_dull, plant)   # tube-sheet flanges and stiffeners
-	_drum(c + Vector3(0, 8.4, 0), 0.55, 3.2, M.paint_green, plant)   # the steam drum on its stand
-	for sx in [-1.2, 1.2]: _seg(c + Vector3(sx, 6.4, 0.3), c + Vector3(sx, 7.85, 0.3), 0.05, M.steel_dull, plant); _seg(c + Vector3(sx * 0.6, 6.9, -0.5), c + Vector3(sx * 0.6, 7.9, -0.5), 0.09, M.clad, plant)   # stand legs, risers
-	var gm := _glowmat(); _cyl(1.03, 0.6, c + Vector3(0, 3.0, 0), gm, plant, -1.0, 40)
-	# 11-29: a quartz inspection port on the front face shows the tube bundle; the tubes glow where the hot spot sits (the same live material as the band)
-	var fz := Vector3(sin(0.18 * PI), 0, cos(0.18 * PI))   # the hero camera's side
-	var port := Node3D.new(); port.position = c + fz * 0.98 + Vector3(0, 3.3, 0); port.rotation.y = 0.18 * PI; plant.add_child(port)
-	_box(Vector3(0.72, 2.9, 0.16), Vector3(0, 0, -0.02), M.black, port)                                  # the dark cavity behind the glass
-	for sx in [-0.39, 0.39]: _box(Vector3(0.08, 3.06, 0.22), Vector3(sx, 0, 0.02), M.steel_dull, port)   # the bolted frame
-	for sy in [-1.49, 1.49]: _box(Vector3(0.86, 0.08, 0.22), Vector3(0, sy, 0.02), M.steel_dull, port)
-	for k in 6:
-		var tx := -0.27 + k * 0.108
-		_cyl(0.028, 2.8, Vector3(tx, 0, 0.0), M.ss, port, -1.0, 12)
-		_cyl(0.031, 0.75, Vector3(tx, -0.35, 0.0), gm, port, -1.0, 12)                                 # the hot spot, a third down the tubes
-	var pg := BoxMesh.new(); pg.size = Vector3(0.7, 2.9, 0.02); _mi(pg, Vector3(0, 0, 0.1), M.glass, port)
-	var pl := OmniLight3D.new(); pl.light_color = Color(0.85, 0.92, 1.0); pl.light_energy = 1.4; pl.omni_range = 1.2; pl.light_specular = 0.6; pl.position = Vector3(0, 0.6, 0.07); port.add_child(pl)   # a lamp in the port so the bundle reads
-	_particles(c + fz * 0.9 + Vector3(0, 2.2, 0), 24, 2.2, Vector3(0, 0.9, 0), 6.0, 0.05, Color(0.9, 0.95, 1.0, 0.5), plant, 1.0)   # boiling water rising past the tubes (the coolant raises steam)
-	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 3.0; l.position = c + Vector3(0, 3.0, 1.4); plant.add_child(l)
+## 11-29 (Sigrid): the shell is jacketed insulation with band straps on a concrete plinth with anchor bolts; a bolted inspection port shows a 30-tube bundle lit by a
+## lamp (the tubes run at 250-280 C: they do not glow, so the port is lit by the lamp and not by false heat); the steam drum is dark painted steel on a stand, tied to
+## the shell by four risers and two downcomers, with a safety valve and vent stack, a level glass and a pressure gauge; thermowells run impulse lines to a transmitter
+## box with a dial. The two dials read the engine (tube peak and the coolant's saturation pressure); the steam plume follows the duty the engine reports.
+var _tub := {}   ## tubular id -> {"tw": ShaderMaterial (tube peak dial), "drum": ShaderMaterial (steam pressure dial), "Tc": coolant K}
+func _rich() -> bool: return tier != "compat" and tier != "low"
+
+## A hex bolt head standing on a face; `dir` is the face normal.
+func _bolt(p: Vector3, dir: Vector3, r: float, parent: Node, mat: Material) -> void:
+	var b := _cyl(r, r * 0.9, p + dir * r * 0.45, mat, parent, -1.0, 6)
+	b.basis = Basis(Quaternion(Vector3.UP, dir.normalized()))
+
+## A concrete plinth with a steel bearing ring and `nb` anchor bolts (stud, washer, nut, a thread's worth showing); the vessel's skirt sinks into it.
+func _plinth(c: Vector3, r: float, h: float, nb: int, ring_r: float) -> void:
+	var conc := _pbr("concrete_floor_worn_02", 0.5, Color(0.5, 0.54, 0.6))
+	_cyl(r, h, c + Vector3(0, h * 0.5, 0), conc, plant, r - 0.05, 48)
+	_cyl(r - 0.05, 0.015, c + Vector3(0, h + 0.002, 0), conc, plant, r - 0.09, 48)
+	_lathe(PackedVector2Array([Vector2(ring_r - 0.3, 0.0), Vector2(ring_r + 0.16, 0.0), Vector2(ring_r + 0.16, 0.04), Vector2(ring_r - 0.3, 0.04)]), 40, M.steel_dull, c + Vector3(0, h, 0), plant, false)
+	var zn := _flat(Color(0.5, 0.5, 0.52), 0.85, 0.4)
+	for i in nb:
+		var a := TAU * (float(i) + 0.5) / float(nb)
+		var p := c + Vector3(cos(a) * ring_r, h + 0.04, sin(a) * ring_r)
+		_cyl(0.022, 0.2, p + Vector3(0, 0.1, 0), zn, plant, -1.0, 8)
+		_cyl(0.05, 0.03, p + Vector3(0, 0.015, 0), zn, plant, -1.0, 6)
+		_cyl(0.045, 0.035, p + Vector3(0, 0.05, 0), zn, plant, -1.0, 6)
+
+## Dark soot and drip streaks over the bottom `frac` of a shell (a thin alpha skin just proud of it).
+func _grime(c: Vector3, r: float, y0: float, h: float) -> void:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never;\nuniform vec3 ctr;\nuniform float y0;\nuniform float h;\nvarying vec3 wp;\nvoid vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }\nvoid fragment() {\n\tfloat ang = atan(wp.x - ctr.x, wp.z - ctr.z);\n\tfloat s = fract(sin(floor(ang * 34.0) * 12.9898) * 43758.5453);\n\tfloat s2 = fract(sin(floor(ang * 9.0 + 3.0) * 78.233) * 12543.17);\n\tfloat t = (wp.y - y0) / h;\n\tfloat a = 1.0 - smoothstep(0.0, 0.45 + 0.55 * s, t);\n\ta *= 0.55 + 0.45 * s2;\n\tALBEDO = vec3(0.06, 0.05, 0.045);\n\tROUGHNESS = 0.95;\n\tMETALLIC = 0.0;\n\tALPHA = clamp(a * 0.85, 0.0, 0.85);\n}\n"
+	var m := ShaderMaterial.new(); m.shader = sh
+	m.set_shader_parameter("ctr", c); m.set_shader_parameter("y0", y0); m.set_shader_parameter("h", h)
+	_cyl(r + 0.008, h, Vector3(c.x, y0 + h * 0.5, c.z), m, plant, -1.0, 48)
+
+func _tubular(id: String, c: Vector3, u := {}) -> void:
+	var pr: Dictionary = u.get("params", {}) if u.get("params", {}) is Dictionary else {}
+	var Tc := float(pr.get("Tc", 523.15))
+	var y0 := c.y + 1.0; var H := 5.0; var R := 1.0
+	_vessel(c, R, H, M.steel, plant, LADDER.merged({"base": 1.0, "clad": true, "manway_ang": 2.05}))   # jacketed: seams every 0.9 m and a band strap on each
+	_plinth(c, 1.75, 0.3, 12, 1.2)
+	_grime(c, R, y0, H * 0.15)
+	var zn := _flat(Color(0.5, 0.5, 0.52), 0.85, 0.4)
+	var dark := _coat(Color(0.2, 0.22, 0.25), 0.22, 0.55, 0.5, 0.25)   # dark painted steel with edge wear: the drum
+	# ---- shell nozzles (flanged, some blind), thermowells and the impulse lines to a transmitter box
+	for nz in [[0.2, 5.3, false], [1.6, 5.5, true], [3.0, 4.9, false], [3.9, 2.2, true], [5.3, 4.9, false], [4.6, 1.7, false]]:
+		var d := Vector3(cos(float(nz[0])), 0.0, sin(float(nz[0])))
+		var a0 := Vector3(c.x, c.y + float(nz[1]), c.z) + d * (R - 0.02)
+		_seg(a0, a0 + d * 0.42, 0.1, M.steel_dull, plant); _flange(a0 + d * 0.42, d, 0.1, plant)
+		if bool(nz[2]): _seg(a0 + d * 0.43, a0 + d * 0.5, 0.17, M.steel_dull, plant, 20)   # a blind cover
+	var ta := 2.8
+	var td := Vector3(cos(ta), 0.0, sin(ta)); var tt := Vector3(-td.z, 0.0, td.x)
+	var bpos := c + td * 1.8 + Vector3(0, 1.5, 0)
+	var box := Node3D.new(); box.position = bpos; box.basis = Basis(Quaternion(Vector3.BACK, td)) if absf(td.z - 1.0) > 0.01 else Basis(); plant.add_child(box)
+	_seg(c + td * 1.8 + Vector3(0, 0.3, 0), c + td * 1.8 + Vector3(0, 1.35, 0), 0.035, M.steel_dull, plant); _box(Vector3(0.3, 0.03, 0.3), c + td * 1.8 + Vector3(0, 0.315, 0), M.steel_dull, plant)
+	var tb := _box(Vector3(0.3, 0.34, 0.2), Vector3.ZERO, _enamel(Color(0.3, 0.32, 0.36)), box)
+	for sy in [-1.0, 1.0]: for sx in [-1.0, 1.0]: _bolt(Vector3(sx * 0.12, sy * 0.13, 0.1), Vector3.BACK, 0.014, box, zn)
+	_box(Vector3(0.32, 0.03, 0.22), Vector3(0, 0.185, 0), M.paint_grey, box)   # a weather hood
+	var dial := _gauge(bpos + td * 0.11 + Vector3(0, 0.02, 0), td, plant, 0.5, 0.075)
+	for tw in [[2.9, 0.07], [4.4, -0.07]]:
+		var ty: float = tw[0]; var off: float = tw[1]
+		var base := c + Vector3(0, ty, 0) + td * (R - 0.02) + tt * off
+		_seg(base, base + td * 0.3, 0.035, M.steel_dull, plant); _flange(base + td * 0.3, td, 0.04, plant)
+		_seg(base + td * 0.3, base + td * 0.5, 0.022, M.steel_dull, plant)   # the thermowell's head
+		var tube := _flat(Color(0.74, 0.74, 0.76), 0.9, 0.3)
+		var q0 := base + td * 0.5; var q1 := c + td * 1.62 + tt * off + Vector3(0, ty, 0); var q2 := Vector3(q1.x, bpos.y + 0.16, q1.z); var q3 := bpos + td * 0.0 + tt * off * 0.9 + Vector3(0, 0.17, 0)
+		for pq in [[q0, q1], [q1, q2], [q2, Vector3(q3.x, q2.y, q3.z)]]: _seg(pq[0], pq[1], 0.011, tube, plant, 8)
+	# ---- the inspection port: a thick bolted frame, a 30-tube bundle, a lamp, tinted rough glass, boiling coolant
+	var pang := 1.25   # polar angle of the port: clear of the ladder (0.53), the manway (2.05) and the thermowells (2.8)
+	var fz := Vector3(cos(pang), 0, sin(pang))
+	var port := Node3D.new(); port.position = c + fz * 0.97 + Vector3(0, 3.4, 0); port.rotation.y = atan2(fz.x, fz.z); plant.add_child(port)
+	var W := 0.86; var PH := 2.8
+	_box(Vector3(W, PH, 0.02), Vector3(0, 0, -0.1), _flat(Color(0.5, 0.53, 0.56), 0.6, 0.45), port)   # the plate behind the bundle, so the tubes read against it
+	var tube_m: Material = M.ss
+	for row in 3:   # 3 x 10 staggered tubes
+		for i in 10:
+			var tx := -0.369 + float(i) * 0.082 + (0.041 if row == 1 else 0.0)
+			_cyl(0.027, PH - 0.1, Vector3(tx, 0, 0.03 - float(row) * 0.045), tube_m, port, -1.0, 12)
+	for by in [-0.9, 0.0, 0.9]: _box(Vector3(W - 0.04, 0.03, 0.2), Vector3(0, by, -0.01), M.steel_dull, port)   # baffle plates
+	for sy in [-1.0, 1.0]: _box(Vector3(W, 0.07, 0.2), Vector3(0, sy * (PH * 0.5 - 0.06), 0.0), M.steel_dull, port)   # tube sheets
+	var fr := _coat(Color(0.32, 0.34, 0.37), 0.8, 0.4, 0.5, 0.3)
+	for sx in [-1.0, 1.0]: _box(Vector3(0.16, PH + 0.3, 0.22), Vector3(sx * (W * 0.5 + 0.08), 0, 0.0), fr, port)   # the frame: thick, proud of the cladding
+	for sy in [-1.0, 1.0]: _box(Vector3(W + 0.32, 0.16, 0.22), Vector3(0, sy * (PH * 0.5 + 0.08), 0.0), fr, port)
+	for sx in [-1.0, 1.0]:   # 22 bolt heads on the frame's face
+		for k in 7: _bolt(Vector3(sx * (W * 0.5 + 0.08), -PH * 0.5 + 0.1 + float(k) * (PH - 0.2) / 6.0, 0.11), Vector3.BACK, 0.032, port, zn)
+	for sy in [-1.0, 1.0]: for k in 4: _bolt(Vector3(-0.3 + float(k) * 0.2, sy * (PH * 0.5 + 0.08), 0.11), Vector3.BACK, 0.032, port, zn)
+	var gl := StandardMaterial3D.new(); gl.albedo_color = Color(0.55, 0.74, 0.78, 0.13); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gl.roughness = 0.22; gl.metallic = 0.0; gl.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_box(Vector3(W, PH, 0.012), Vector3(0, 0, 0.1), gl, port)   # glass, tinted and a little rough
+	var lamp := StandardMaterial3D.new(); lamp.albedo_color = Color(0.9, 0.95, 1.0); lamp.emission_enabled = true; lamp.emission = Color(0.92, 0.96, 1.0); lamp.emission_energy_multiplier = 4.5
+	_box(Vector3(W - 0.14, 0.05, 0.05), Vector3(0, PH * 0.5 - 0.16, 0.05), lamp, port)   # the inspection lamp: the brightest thing in the view
+	var lamp2 := lamp.duplicate() as StandardMaterial3D; lamp2.emission_energy_multiplier = 3.0
+	_box(Vector3(W - 0.14, 0.04, 0.04), Vector3(0, -PH * 0.5 + 0.2, 0.05), lamp2, port)
+	for ly in [[0.95, 1.7, 2.4], [-0.75, 1.0, 1.8]]:
+		var pl := OmniLight3D.new(); pl.light_color = Color(0.88, 0.94, 1.0); pl.light_energy = float(ly[1]); pl.omni_range = float(ly[2]); pl.light_specular = 0.6; pl.position = Vector3(0, float(ly[0]), 0.14); port.add_child(pl)   # spills on the frame and the cladding round it
+	if _rich():
+		var bub := _particles(Vector3(0, -PH * 0.5 + 0.2, 0.0), 70, 4.4, Vector3(0, 0.55, 0), 3.0, 0.035, Color(0.95, 0.98, 1.0, 0.9), port, 1.0)   # the coolant boils round the tubes
+		var bpm := bub.process_material as ParticleProcessMaterial
+		bpm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; bpm.emission_box_extents = Vector3(0.38, 0.04, 0.04); bpm.gravity = Vector3(0, 0.05, 0); bpm.damping_min = 0.0; bpm.damping_max = 0.0
+	# ---- the steam drum on its stand, risers and downcomers, safety valve and vent stack, level glass, pressure gauge
+	var dy := 8.4; var dr := 0.55; var dl := 3.2
+	var dn := _cyl(dr, dl, c + Vector3(0, dy, 0), dark, plant, -1.0, 36); dn.rotation_degrees.z = 90
+	for sg in [-1.0, 1.0]:
+		var hd := Node3D.new(); hd.position = c + Vector3(sg * dl * 0.5, dy, 0); hd.rotation_degrees.z = -90.0 * sg; plant.add_child(hd); _dished(dr, Vector3.ZERO, dark, hd, true)
+		_cyl(dr + 0.025, 0.05, c + Vector3(sg * (dl * 0.5 - 0.5), dy, 0), M.steel_dull, plant, -1.0, 36).rotation_degrees.z = 90   # girth bands
+	for sx in [-1.0, 1.0]:   # the stand: four legs off the platform, a cross beam and a saddle under each end
+		for sz in [-1.0, 1.0]: _box(Vector3(0.12, 1.5, 0.12), c + Vector3(sx * 1.05, 6.85, sz * 0.5), M.paint_grey, plant)
+		_box(Vector3(0.14, 0.14, 1.3), c + Vector3(sx * 1.05, 7.55, 0), M.paint_grey, plant)
+		_box(Vector3(0.22, 0.3, 0.8), c + Vector3(sx * 1.05, 7.77, 0), dark, plant)
+	_box(Vector3(2.3, 0.1, 0.1), c + Vector3(0, 6.5, 0.5), M.paint_grey, plant); _box(Vector3(2.3, 0.1, 0.1), c + Vector3(0, 6.5, -0.5), M.paint_grey, plant)
+	for rp in [Vector2(-0.8, 0.3), Vector2(-0.3, -0.3), Vector2(0.3, 0.3), Vector2(0.8, -0.3)]:   # four risers: steam and water up from the shell's head to the drum
+		var yh := c.y + 6.0 + 0.5 * sqrt(maxf(0.0, 1.0 - rp.length_squared())) - 0.03
+		_seg(c + Vector3(rp.x, yh - c.y, rp.y), c + Vector3(rp.x, 7.95, rp.y), 0.1, M.clad, plant, 20)
+		_flange(c + Vector3(rp.x, yh - c.y + 0.2, rp.y), Vector3.UP, 0.1, plant)
+	for sx in [-1.0, 1.0]:   # two downcomers: cold water from the drum down outside the platform and back into the shell low down
+		var dxp: float = sx * 1.45
+		var pts := [c + Vector3(dxp, 7.9, -0.4), c + Vector3(dxp, 2.7, -0.4), c + Vector3(sx * 0.95, 2.7, -0.2)]
+		_pipe(pts, 0.13, M.clad, plant, true)
+	# safety valve with its vent stack
+	var vx := -0.6
+	_seg(c + Vector3(vx, dy + dr - 0.05, 0), c + Vector3(vx, dy + dr + 0.2, 0), 0.07, M.steel_dull, plant); _flange(c + Vector3(vx, dy + dr + 0.2, 0), Vector3.UP, 0.07, plant)
+	_cyl(0.085, 0.24, c + Vector3(vx, dy + dr + 0.38, 0), M.brass, plant); _cyl(0.055, 0.32, c + Vector3(vx, dy + dr + 0.66, 0), M.steel_dull, plant); _sph(0.04, c + Vector3(vx, dy + dr + 0.85, 0), M.brass, plant)
+	_seg(c + Vector3(vx + 0.08, dy + dr + 0.4, 0), c + Vector3(vx + 0.34, dy + dr + 0.4, 0), 0.05, M.steel_dull, plant)   # the outlet
+	_pipe([c + Vector3(vx + 0.34, dy + dr + 0.4, 0), c + Vector3(vx + 0.34, dy + dr + 1.9, 0)], 0.075, M.steel_dull, plant, false)   # the vent stack
+	_torus(0.085, 0.012, c + Vector3(vx + 0.34, dy + dr + 1.9, 0), M.steel_dull, plant)
+	_seg(c + Vector3(vx + 0.34, dy + dr + 0.5, 0), c + Vector3(vx + 0.34, dy + dr + 0.5, 0.15), 0.014, M.steel_dull, plant)
+	# level glass at the right end, pressure gauge on a tapping at the front
+	var liq := _gauge_glass(c + Vector3(1.15, dy - 0.3, dr + 0.09), 0.6, Color(0.6, 0.82, 0.92))
+	(liq.mesh as CylinderMesh).height = 0.33; liq.position.y = c.y + dy - 0.3 + 0.165
+	_seg(c + Vector3(0.25, dy, dr - 0.05), c + Vector3(0.25, dy, dr + 0.3), 0.03, M.steel_dull, plant)
+	var pg := _gauge(c + Vector3(0.25, dy + 0.31, dr + 0.3), Vector3(0, 0, 1), plant, clampf((Tc - 273.15 - 150.0) / 200.0, 0.0, 1.0), 0.13)
+	_tub[id] = {"tw": dial, "drum": pg, "Tc": Tc}
+	# the band on the shell keeps the blackbody ramp, which stays steel-dark at the tube temperatures (250-280 C): it only glows if the engine reports a real overheat
+	var gm := _glowmat(); _cyl(1.03, 0.6, c + Vector3(0, 4.9, 0), gm, plant, -1.0, 40)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 3.0; l.position = c + Vector3(0, 4.9, 1.4); plant.add_child(l)
 	_glow[id] = {"mat": gm, "light": l, "kind": "converter", "lampk": 0.6}
 	_steam[id] = _particles(c + Vector3(1.2, 9.2, 0), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
 
@@ -1200,6 +1342,11 @@ func _ch56_live(info: Dictionary, running: bool, g: Dictionary) -> void:
 			var liq := e.liq as MeshInstance3D; liq.scale.y = maxf(0.02, float(e.h) * clampf(f, 0.02, 1.0))
 			if e.has("bub"): (e.bub as GPUParticles3D).emitting = running and float(inf.get("gas", 0.0)) > 0.0
 		else: _set_level(e, f)
+	for id in _tub:   # the tube-peak dial (0-400 C) and the steam-pressure dial (coolant saturation, 150-350 C ~ 5-165 bar)
+		var tu: Dictionary = _tub[id]; var ti: Dictionary = info.get(id, {})
+		var Tk := float(ti.get("Tmax", 0.0))
+		(tu.tw as ShaderMaterial).set_shader_parameter("value", clampf((Tk - 273.15) / 400.0, 0.0, 1.0) if running and Tk > 0.0 else 0.0)
+		(tu.drum as ShaderMaterial).set_shader_parameter("value", clampf((float(tu.Tc) - 273.15 - 150.0) / 200.0, 0.0, 1.0) if running else 0.0)
 	for id in _towers:
 		var tw: Dictionary = _towers[id]; var inf2: Dictionary = info.get(id, {})
 		if str(tw.kind) == "column":
@@ -1323,7 +1470,7 @@ func _ext(ty: String) -> Array:
 		"eq_reactor": return [-2.1, 2.1, -2.1, 2.1, 8.0]
 		"eq_bed": return [-1.1, 1.1, -1.1, 1.1, 3.6]
 		"gasifier": return [-2.0, 2.0, -2.0, 2.0, 7.3]
-		"heater": return [-1.8, 2.3, -1.5, 2.3, 7.95]
+		"heater": return [-1.8, 2.3, -1.5, 2.3, 8.8]
 		"boiler": return [-1.6, 1.6, -1.0, 1.0, 3.4]
 		"stoich_reactor": return [-0.8, 0.8, -0.8, 0.8, 3.1] if _lid != "L09" else [-1.2, 2.4, -0.8, 0.6, 1.8]
 		"splitter": return [-1.0, 1.0, -0.8, 1.3, 1.8]
@@ -1333,7 +1480,7 @@ func _ext(ty: String) -> Array:
 		"packed_bed": return [-0.8, 0.8, -0.8, 0.8, 4.4]
 		"column": return [-3.6, 3.4, -1.3, 2.4, 12.6]
 		"fermenter": return [-1.4, 1.4, -1.4, 1.4, 7.3]
-		"tubular": return [-1.9, 1.9, -1.3, 1.3, 9.2]
+		"tubular": return [-1.9, 1.9, -1.3, 1.3, 10.9]
 		"cstr": return [-2.3, 2.3, -2.3, 2.3, 5.1]
 		"relief": return [-0.3, 2.4, -0.7, 0.7, 6.7]
 		"absorber": return [-1.0, 2.3, -1.0, 1.7, 9.0]
@@ -1355,11 +1502,11 @@ func _pick_hero() -> Dictionary:
 		if not by.has(_types[id]): by[_types[id]] = []
 		(by[_types[id]] as Array).append(id)
 	var pitch := -0.36   # 11-29: lower (was -0.52; GRID's lesson: a high camera shows floor, not the plant and the hall behind it)
-	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false
+	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false; var tside := 1.0; var lift := 0.0
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
 	elif by.has("gauze_burner"): ids = [by.gauze_burner[0]]; yaw = -0.25 * PI; frac = 0.6; pitch = -0.42                 # L26: the ammonia burner and its glowing gauze
-	elif by.has("tubular"): ids = [by.tubular[0]]; yaw = 0.18 * PI; frac = 0.7                             # L22: the steam-raising converter under its drum
+	elif by.has("tubular"): ids = [by.tubular[0]]; yaw = 0.18 * PI; frac = 0.72; pitch = -0.2; third = true; tside = -1.0; lift = 0.0   # L22 (Sigrid 11-29): low, the drum against the glass wall, the reactor on the right third with the heater and the pipe run to it on the left
 	elif by.has("fermenter"): ids = [by.fermenter[0]]; yaw = 0.12 * PI; frac = 0.62   # L23: the fermenter close (its beer in the sight glass); the still shows in the wide view
 	elif _lid == "L27" and by.has("relief"): ids = [by.relief[0]]; extra_ids = [by.flash[0]] if by.has("flash") else []; yaw = 0.22 * PI; frac = 0.5; pitch = -0.38   # L27 (Sigrid 0.14): the relief and its tailpipe in front, the drum behind
 	elif _lid == "L20" and by.has("splitter"): ids = [by.splitter[0]]; extra_ids = by.get("vent", []) + by.get("flare", []); yaw = 0.2 * PI; frac = 0.5   # L20 (Sigrid 0.14): the purge: the splitter and its vent
@@ -1388,7 +1535,7 @@ func _pick_hero() -> Dictionary:
 	elif by.has("stoich_reactor"):                                                  # L01 the bench reactor; L04 (exam) from the other side with its props
 		ids = [by.stoich_reactor[0]]; yaw = (0.2 if _lid != "L04" else -0.32) * PI; frac = 0.7; third = true   # lower and closer, the vessel on a third
 	else: ids = [str(_types.keys()[_types.size() / 2])]
-	return {"ids": ids, "yaw": yaw, "front": by.has("burner") and ids.has(by.burner[0]), "frac": frac, "extra_ids": extra_ids, "third": third, "pitch": pitch}
+	return {"ids": ids, "yaw": yaw, "front": by.has("burner") and ids.has(by.burner[0]), "frac": frac, "extra_ids": extra_ids, "third": third, "pitch": pitch, "tside": tside, "lift": lift}
 
 ## The distance at which the footprint-and-height box fills `frac` of the frame height (and at most `hfrac` of its width at a 16:10 window, the narrowest we ship): a pinhole fit.
 ## Round units are fitted as footprint circles (a box overstates their silhouette), so 0.5 is the 45-55 % of the frame height the unit itself fills.
@@ -1474,7 +1621,8 @@ func _frame_hero() -> void:
 	t_yaw = by; t_pitch = pitch; t_dist = bd
 	t_focus = target - Vector3(0, 0.06 * bd, 0)   # the unit sits a little above the middle: the instrument bar takes the bottom of the frame
 	if bool(h.get("third", false)):   # the vessel on the left third and lower, the rack behind it, not half a frame of floor
-		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.13 * bd
+		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.13 * bd * float(h.get("tside", 1.0))
+	t_focus.y += float(h.get("lift", 0.0))
 	if _board != null: _board.shift(self)   # 0.14: a board level's subject stands left of its worksheet
 	if OS.get_environment("CB_CAMDBG") == "1":
 		var dir2 := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
