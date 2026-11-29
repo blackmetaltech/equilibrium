@@ -77,6 +77,13 @@ ROWS = [
     # Chemical Library (2026-11-29; numbers and checks in docs/research/library_oracles.py / .md).
     ('R21', {'CH3COOH(l)': -1, 'C2H5OH(l)': -1, 'CH3COOC2H5(l)': 1, 'H2O(l)': 1}, True, 'stretch', [], 'LIB_ETHYL_ACETATE', None),
     ('R22', {'C8H10': -1, 'C8H8': 1, 'H2': 1}, True, 'stretch', [], 'LIB_STYRENE', None),
+    # Chemical Library, second shelf (2026-11-29; numbers and checks in docs/research/library_oracles.py section 3).
+    ('R23', {'CH3OH': -2, 'CH3OCH3': 1, 'H2O': 1}, True, 'stretch', [], 'LIB_DME', None),
+    ('R24', {'C6H6': -1, 'H2': -3, 'C6H12': 1}, True, 'stretch', [], 'LIB_CYCLOHEXANE', None),
+    ('R25', {'C6H6': -1, 'C2H4': -1, 'C8H10': 1}, True, 'stretch', [], 'LIB_ETHYLBENZENE', None),
+    ('R26', {'C3H8': -1, 'C3H6': 1, 'H2': 1}, True, 'stretch', [], 'LIB_PROPYLENE', None),
+    ('R27', {'C2H6': -1, 'C2H4': 1, 'H2': 1}, True, 'stretch', [], 'LIB_ETHYLENE', None),
+    ('R28', {'C4H10': -1, 'C4H8': 1, 'H2': 1}, True, 'stretch', [], 'LIB_ISOBUTENE', None),
 ]
 
 # Liquid-phase equilibria whose K is a MEASURED mole-fraction constant of the mixture (activity coefficients lumped in): the pure-liquid
@@ -99,6 +106,24 @@ BOOK = {
                 src='Fogler Ex.12-3 dH = -36000 Btu/lbmol via docs/research/kinetics_cstr.py (the x3 multiplicity variant is a level parameter, not this row)'),
     # No source in docs/research: textbook value recalled (about -98 kJ/mol for H2O2(l) -> H2O(l) + 1/2 O2), flagged.
     'R17': dict(dH298book=-98.0, conf='UNVERIFIED', src='recalled textbook value, not fetched; needed only for the L18 lab-rig heat'),
+}
+
+# Second Library shelf: K(T) always rigorous from the species polynomials; the check is an independent table or correlation (deviations quoted
+# are those printed by docs/research/library_oracles.py over the stage's temperature range).
+C461 = 'NBS Circular C461 (1947, API Project 44, "Selected values of properties of hydrocarbons") tables %s, log10 Kf of formation'
+LIB2_SRC = {
+    'R23': ('methanol dehydration to dimethyl ether; K(T) rigorous from the species polynomials (NASA), checked against the correlation of Aguayo et al. '
+            '2007 as printed in Sierra et al., Chem. Eng. Trans. 32 (2013): within 3 % at 85-115 C, the polynomials 16-24 % higher at 250-350 C; the goals hold for both, see docs/research/library_oracles.py'),
+    'R24': ('benzene hydrogenation; K(T) rigorous from the species polynomials (NASA), checked against ' + C461 % '5y and 7y' + ': the polynomials 6-11 % lower at 400-600 K; '
+            'the goals hold for both, see docs/research/library_oracles.py'),
+    'R25': ('benzene alkylation with ethylene (gas phase); K(T) rigorous from the species polynomials, checked against ' + C461 % '5y and 8y' + ': the polynomials 6-7 % higher at 600-723 K; '
+            'the goals hold for both, see docs/research/library_oracles.py'),
+    'R26': ('propane dehydrogenation; K(T) rigorous from the species polynomials (NASA), checked against ' + C461 % '1y and 8y' + ': the polynomials 4-8 % lower at 700-923 K; '
+            'the goals hold for both, see docs/research/library_oracles.py'),
+    'R27': ('ethane dehydrogenation; K(T) rigorous from the species polynomials (NASA ethane, NIST-JANAF ethylene), checked against ' + C461 % '1y and 8y' +
+            ': the polynomials 5-8 % higher at 900-1100 K; the goals hold for both, see docs/research/library_oracles.py'),
+    'R28': ('isobutane dehydrogenation; K(T) rigorous from the species polynomials (NASA, isobutane a6 anchored to NIST dfH), checked against ' + C461 % '1y and 8y' +
+            ': the polynomials 9-13 % lower at 700-900 K (20-23 % lower with isobutane as fitted); the goals hold for both, see docs/research/library_oracles.py'),
 }
 
 def sym(nu):
@@ -129,6 +154,8 @@ for rid, nu, rev, tier, cats, used, rkey in ROWS:
         src = ('ethylbenzene dehydrogenation; K(T) rigorous from the species polynomials (NASA, anchored to NIST dfH), checked against '
                'ln K = 16.12 - 15350/T (atm; course-notes correlation, search snippet) and Kp = 0.415 atm at 630 C (Fogler, Elements of CRE '
                'problem, search snippet of the book site): within 5 % over 550-650 C, see docs/research/library_oracles.py')
+    elif rid in LIB2_SRC:
+        src = LIB2_SRC[rid]
     elif rid in ('R19', 'R20'):
         src = ('partial oxidation to CO + H2O(g), textbook burner step 1 (Felder & Rousseau ch 4 incomplete combustion); dH298 from the species '
                'polynomials = -519.3 (CH4) / -1194.2 (C3H8) kJ/mol, checked against NIST webbook heats of formation in src/sim/chem/partial_ox.test.ts')

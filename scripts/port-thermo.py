@@ -52,7 +52,8 @@ COLOUR_ALIAS = {'NH3(l)': 'NH3', 'H2O(l)': 'H2O', 'CH3OH(l)': 'CH3OH', 'C2H5OH(l
 COLOUR_GAME = {'C3H8': '#E76F51', 'C': '#212529', 'HCl': '#CAFFBF', 'N2O': '#A8DADC', 'HNO3': '#BC6C25', 'HNO3(l)': '#BC6C25',
                'NaCl': '#DEE2E6', 'NaOH': '#ADB5BD', 'C2H4': '#90BE6D', 'S': '#F9C74F', 'N2O4': '#6F2C0D',
                'H2O2(aq)': '#9AD1D4', 'C3H6O': '#F28482', 'C3H8O2': '#F5CAC3', 'biomass': '#84A98C',
-               'C8H10': '#A3B18A', 'C8H8': '#E07A5F', 'CH3COOH(l)': '#DDA15E', 'CH3COOC2H5(l)': '#81B29A'}
+               'C8H10': '#A3B18A', 'C8H8': '#E07A5F', 'CH3COOH(l)': '#DDA15E', 'CH3COOC2H5(l)': '#81B29A',
+               'C3H6': '#B5838D', 'C6H6': '#6D597A', 'C6H12': '#CDB4DB', 'C2H6': '#52B788', 'CH3OCH3': '#F7B267', 'C4H10': '#9C6644', 'C4H8': '#E9C46A'}
 
 # display names: subscript the digits of the formula
 def r3(x):
@@ -170,12 +171,20 @@ CONF = {
     'C8H8': ('FETCHED', 'NASA X 4/89 (Cantera nasa_gas.yaml, fetched 2026-11-29), a6 anchored to NIST WebBook dfH(g) 146.9 kJ/mol; Cp within 0.4 % of TRC 1997 (NIST)', 'styrene; Library stage LIB_STYRENE'),
     'CH3COOHl': ('FETCHED', 'NIST WebBook condensed phase C64197 (dfH Steele 1997; S, Cp Martin & Andon 1982)', 'constant Cp, 250-360 K; Library stage LIB_ETHYL_ACETATE'),
     'EtOAcl': ('FETCHED', 'NIST WebBook condensed phase C141786 (dfH Wiberg & Waldron 1991; S Parks 1933; Cp Costas & Patterson 1985)', 'constant Cp, 250-360 K; Library stage LIB_ETHYL_ACETATE'),
+    'C3H6': ('FETCHED', 'NASA L 7/90 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 19.71 kJ/mol vs NIST WebBook dfH(g) 20.41 (Furuyama 1969; the 0.7 kJ/mol is a K spread of about 10 %); K(T) of its reactions checked against NBS Circular C461 (1947) log Kf tables', 'propylene; Library stage LIB_PROPYLENE'),
+    'C6H6': ('FETCHED', 'NASA L 1/91 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 82.88 kJ/mol vs NIST WebBook dfH(g) 82.9 +- 0.9; K(T) of its reactions checked against NBS Circular C461 (1947) log Kf tables', 'benzene; Library stages LIB_CYCLOHEXANE, LIB_ETHYLBENZENE'),
+    'C6H12': ('FETCHED', 'NASA L 6/90 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 -123.30 kJ/mol vs NIST WebBook dfH(g) -123.1 +- 0.79; K(T) of its reactions checked against NBS Circular C461 (1947) log Kf tables', 'cyclohexane; Library stage LIB_CYCLOHEXANE'),
+    'C2H6': ('FETCHED', 'NASA L 8/88 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 -83.85 kJ/mol vs NIST WebBook dfH(g) -84.0 +- 0.4; K(T) of its reactions checked against NBS Circular C461 (1947) log Kf tables', 'ethane; Library stage LIB_ETHYLENE'),
+    'C4H10': ('FETCHED', 'NASA L 6/90 (Cantera nasa_gas.yaml, fetched 2026-11-29), a6 anchored to NIST WebBook dfH(g) -134.2 +- 0.63 (Pittam & Pilcher 1972; the fit gives -134.99, outside it); K(T) of its reaction checked against NBS Circular C461 (1947) log Kf tables', 'isobutane; Library stage LIB_ISOBUTENE'),
+    'C4H8': ('FETCHED', 'NASA X 4/88 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 -17.10 kJ/mol vs NIST WebBook dfH(g) -17.9 +- 1.1 (Prosen et al. 1951); K(T) of its reaction checked against NBS Circular C461 (1947) log Kf tables', 'isobutene; Library stage LIB_ISOBUTENE'),
+    'CH3OCH3': ('FETCHED', 'NASA L12/92 (Cantera nasa_gas.yaml, fetched 2026-11-29) as fitted; H298 -184.11 kJ/mol vs NIST WebBook dfH(g) -184.1 +- 0.5 (Pilcher et al. 1964); K of 2 CH3OH <=> CH3OCH3 + H2O checked against Aguayo et al. 2007', 'dimethyl ether; Library stage LIB_DME'),
 }
 # critical constants / Tb confidence: FETCHED (CoolProp reference EOS via NIST) unless thermo.py flags them
 CRIT_CONF = {'SO3': 'UNVERIFIED', 'NO': 'UNVERIFIED', 'NO2': 'UNVERIFIED', 'N2O4': 'UNVERIFIED', 'HNO3l': 'UNVERIFIED', 'HNO3': 'UNVERIFIED'}
 TB_CONF = {'CO2': 'UNVERIFIED', 'SO3': 'UNVERIFIED', 'S': 'UNVERIFIED', 'H2SO4l': 'UNVERIFIED', 'NO': 'UNVERIFIED',
            'N2O4': 'UNVERIFIED', 'HNO3l': 'UNVERIFIED', 'NaCl': 'UNVERIFIED', 'NaOH': 'UNVERIFIED',
-           'C8H10': 'UNVERIFIED', 'C8H8': 'UNVERIFIED', 'CH3COOHl': 'UNVERIFIED', 'EtOAcl': 'UNVERIFIED'}
+           'C8H10': 'UNVERIFIED', 'C8H8': 'UNVERIFIED', 'CH3COOHl': 'UNVERIFIED', 'EtOAcl': 'UNVERIFIED',
+           'C3H6': 'UNVERIFIED', 'C6H6': 'UNVERIFIED', 'C6H12': 'UNVERIFIED', 'C2H6': 'UNVERIFIED', 'CH3OCH3': 'UNVERIFIED', 'C4H10': 'UNVERIFIED', 'C4H8': 'UNVERIFIED'}
 LIQ_OF = {'H2O(l)': 'H2O', 'CH3OH(l)': 'CH3OH', 'C2H5OH(l)': 'C2H5OH'}      # inherit Tc/Tb/dHvap/Antoine from the gas
 PHASE_TAG = {'g': '', 'l': '(l)', 's': '', 's/l': '', 'aq': '(aq)'}
 
@@ -228,7 +237,7 @@ def base_from_research(k):
     return rec
 
 # gas / condensed species of thermo.py, in research order
-LIBRARY_KEYS = ['C8H10', 'C8H8', 'CH3COOHl', 'EtOAcl']      # Chemical Library species: appended after every older species (order kept)
+LIBRARY_KEYS = ['C8H10', 'C8H8', 'CH3COOHl', 'EtOAcl', 'C3H6', 'C6H6', 'C6H12', 'C2H6', 'CH3OCH3', 'C4H10', 'C4H8']      # Chemical Library species: appended after every older species (order kept)
 RESEARCH_KEYS = [m[0] for m in th.M if m[0] not in LIBRARY_KEYS]
 for k in RESEARCH_KEYS:
     if k == 'HNO3l':

@@ -253,6 +253,43 @@ for _k in ('C8H10', 'C8H8'):
 # Range 250-360 K: the liquid at 1 bar (acetic acid boils at 391 K, ethyl acetate at 350 K); the Library stage holds 40-90 C.
 SP['CH3COOHl'] = [('cc',250,360,(-483.52, 158.0, 123.1))]
 SP['EtOAcl']   = [('cc',250,360,(-479.86, 259.4, 169.6))]
+# Chemical Library, second shelf (2026-11-29): NASA 7-coef from the same Cantera data/nasa_gas.yaml (fetched 2026-11-29; McBride/Gordon/Reno
+# TM-4513 lineage), used as fitted (no anchoring): their H298 agree with the NIST WebBook gas dfH within the spread of the measurements --
+#   propylene "C3H6,propylene" L 7/90: 19.71 (NIST 20.41, Furuyama et al. 1969 and Lacher et al. 1950; the 0.7 kJ/mol is carried as a K spread)
+#   benzene "C6H6" L 1/91: 82.88 (NIST 82.9 +- 0.9, Roux et al. 2008 review)      cyclohexane "C6H12,cyclo-" L 6/90: -123.30 (NIST -123.1 +- 0.79)
+#   ethane "C2H6" L 8/88: -83.85 (NIST -84.0 +- 0.4)                                dimethyl ether "CH3OCH3" L12/92: -184.11 (NIST -184.1 +- 0.5)
+# K(T) of every reaction built on them is checked against NBS Circular C461 (1947, API Project 44) log10 Kf tables and, for DME, against the
+# Aguayo et al. 2007 correlation: docs/research/library_oracles.py section 3.
+NASA['C3H6'] = {'T': [200.0, 1000.0, 6000.0],
+                'c': [[3.83464524, 3.29078405e-03, 5.05228184e-05, -6.66251418e-08, 2.63707585e-11, 753.838295, 7.53410995],
+                      [6.03870499, 0.0162963895, -5.82130624e-06, 9.35936483e-10, -5.58602903e-14, -776.595092, -8.43824322]], 'note': 'L 7/90'}
+NASA['C6H6'] = {'T': [200.0, 1000.0, 6000.0],
+                'c': [[0.503469664, 0.0185142363, 7.37864409e-05, -1.18106127e-07, 5.07182527e-11, 8552.66293, 21.6481796],
+                      [11.0771708, 0.0207067895, -7.516251e-06, 1.22209416e-09, -7.35312513e-14, 4309.88395, -40.011695]], 'note': 'L 1/91'}
+NASA['C6H12'] = {'T': [200.0, 1000.0, 6000.0],
+                 'c': [[4.04348764, -6.19527424e-03, 1.76621086e-04, -2.22967809e-07, 8.6366739e-11, -16920.2872, 8.52566766],
+                       [13.2147562, 0.035824241, -1.32110595e-05, 2.17202254e-09, -1.3173054e-13, -22809.1954, -55.3526464]], 'note': 'L 6/90'}
+NASA['C2H6'] = {'T': [200.0, 1000.0, 6000.0],
+                'c': [[4.29142492, -5.5015427e-03, 5.99438288e-05, -7.08466285e-08, 2.68685771e-11, -11522.2055, 2.66682316],
+                      [4.04666674, 0.0153538766, -5.47039321e-06, 8.77826228e-10, -5.23167305e-14, -12447.3512, -0.968683607]], 'note': 'L 8/88'}
+NASA['CH3OCH3'] = {'T': [200.0, 1000.0, 6000.0],
+                   'c': [[5.30562279, -2.14254272e-03, 5.30873244e-05, -6.23147136e-08, 2.30731036e-11, -23986.6295, 0.713264209],
+                         [5.64844183, 0.0163381899, -5.86802367e-06, 9.46836869e-10, -5.66504738e-14, -25107.469, -5.96264939]], 'note': 'L12/92'}
+for _k in ('C3H6', 'C6H6', 'C6H12', 'C2H6', 'CH3OCH3'):
+    SP[_k] = [('na', 200, 1000, NASA[_k]['c'][0]), ('na', 1000, 6000, NASA[_k]['c'][1])]
+# Isobutane "C4H10,isobutane" L 6/90 and isobutene "C4H8,isobutene" X 4/88 (same file). Isobutane's H298 (-134.99) is outside the NIST WebBook
+# value -134.2 +- 0.63 (Pittam & Pilcher 1972), so its a6 is anchored to it like styrene above; isobutene's (-17.10) is inside -17.9 +- 1.1
+# (Prosen, Maron et al. 1951) and is used as fitted. Effect on K(isobutane <=> isobutene + H2) against NBS C461: library_oracles.py section 3.
+NASA['C4H10'] = {'T': [200.0, 1000.0, 6000.0],
+                 'c': [[4.45479276, 8.26057985e-03, 8.29886664e-05, -1.14647642e-07, 4.64570101e-11, -18459.3931, 4.92743175],
+                       [9.76991245, 0.025499721, -9.14142932e-06, 1.47328271e-09, -8.80800188e-14, -21405.2647, -30.0329101]], 'note': 'L 6/90'}
+NASA['C4H8'] = {'T': [200.0, 1000.0, 6000.0],
+                'c': [[3.68049727, 0.0169414445, 3.51963555e-05, -5.43166856e-08, 2.20201636e-11, -4120.99308, 8.11457149],
+                      [7.8355533, 0.0227459679, -8.36517549e-06, 1.3907625e-09, -8.53329969e-14, -6163.56322, -17.6540719]], 'note': 'X 4/88'}
+NIST_DFH_G['C4H10'] = -134.2
+_c = _anchored('C4H10')
+SP['C4H10'] = [('na', 200, 1000, _c[0]), ('na', 1000, 6000, _c[1])]
+SP['C4H8'] = [('na', 200, 1000, NASA['C4H8']['c'][0]), ('na', 1000, 6000, NASA['C4H8']['c'][1])]
 
 def props(key, T, strict=False):
     segs = SP[key]
@@ -500,6 +537,13 @@ M = [
  ('C8H8','C8H8',{'C':8,'H':8},'g','146.9+-1.0 (Prosen&Rossini45, NIST)','345.1+-2.1 (Pitzer46, NIST)',418.3,None,'styrene; NASA X 4/89 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal)'),
  ('CH3COOHl','CH3COOH',{'C':2,'H':4,'O':2},'l','-483.52+-0.36 (Steele97, NIST)','158.0 (Martin&Andon82, NIST)',391.1,None,'Cp=123.1 (Martin&Andon82, NIST); Tb UNVERIFIED (recalled, not used by a goal)'),
  ('EtOAcl','CH3COOC2H5',{'C':4,'H':8,'O':2},'l','-479.86+-0.46 (Wiberg&Waldron91, NIST)','259.4 (Parks33, NIST)',350.2,None,'ethyl acetate; Cp=169.6 (Costas&Patterson85, NIST); Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C3H6','C3H6',{'C':3,'H':6},'g','20.41 (Furuyama69 Eqk, NIST); NASA poly 19.71','266.82 (ab initio East97, NIST comment); NASA 266.67',225.5,None,'propylene; NASA L 7/90 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C6H6','C6H6',{'C':6,'H':6},'g','82.9+-0.9 (Roux08 review, NIST); NASA poly 82.88','n/a at NIST; NASA 269.17',353.2,None,'benzene; NASA L 1/91 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C6H12','C6H12',{'C':6,'H':12},'g','-123.1+-0.79 (Prosen,Johnson46, NIST); NASA poly -123.30','298.19 (Beckett47, NIST); NASA 297.39',353.9,None,'cyclohexane; NASA L 6/90 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C2H6','C2H6',{'C':2,'H':6},'g','-84.0+-0.4 (Manion02 review, NIST); NASA poly -83.85','n/a at NIST; NASA 229.22',184.6,None,'ethane; NASA L 8/88 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C4H10','C4H10',{'C':4,'H':10},'g','-134.2+-0.63 (Pittam&Pilcher72, NIST); NASA poly -134.99, a6 anchored','n/a at NIST; NASA 295.49',261.4,None,'isobutane (2-methylpropane); NASA L 6/90 anchored to NIST dfH; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('C4H8','C4H8',{'C':4,'H':8},'g','-17.9+-1.1 (Prosen,Maron51, NIST); NASA poly -17.10','293.59 (Stull69, NIST); NASA 293.20',266.2,None,'isobutene (2-methylpropene); NASA X 4/88 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
+ ('CH3OCH3','CH3OCH3',{'C':2,'H':6,'O':1},'g','-184.1+-0.5 (Pilcher,Pell,Coleman64, NIST); NASA poly -184.11','n/a at NIST; NASA 267.38',248.3,None,'dimethyl ether; NASA L12/92 as fitted; Tb UNVERIFIED (recalled, not used by a goal)'),
 ]
 SPEC = {m[0]:m for m in M}
 
