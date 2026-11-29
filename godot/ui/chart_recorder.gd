@@ -325,8 +325,8 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, ph)), Color("#4B5B55"), false, 1.0)
 	var st := _strip_text()
 	if st != "":   # its own line under the paper (Priya's gate: never a silent wait before the printout)
-		draw_rect(Rect2(0, ph, size.x, STRIP_H), EqTheme.ENAMEL_LO)
-		EqTheme.ds(self, EqTheme.font("semi") if first_run.is_empty() else EqStrings.font("body"), Vector2(6.0, ph + 17.0), st, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, EqTheme.fs(16), EqTheme.TEAL.lightened(0.25) if not first_run.is_empty() else EqTheme.TEXT)
+		draw_rect(Rect2(0, ph, size.x, STRIP_H), EqTheme.ENAMEL_LO if not has_meta("glass_skin") else Color(0.9, 0.92, 0.9))   # pass 2: under the glass skin a light plate turns to dark glass
+		EqTheme.ds(self, EqTheme.font("semi") if first_run.is_empty() else EqStrings.font("body"), Vector2(6.0, ph + 17.0), st, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, EqTheme.fs(16), (EqTheme.TEAL.lightened(0.25) if not first_run.is_empty() else (EqTheme.TEXT if not has_meta("glass_skin") else EqTheme.INK)))
 
 func _fmtax(v: float) -> String:   # axis labels: compact, never wider than the gutter
 	if absf(v) >= 1.0e6: return "%.2fM" % (v / 1.0e6)

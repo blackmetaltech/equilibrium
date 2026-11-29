@@ -45,7 +45,20 @@ void fragment() {
 	vec3 o = mix(c * 1.15, holo, neutral);
 	o += edge_col * e * 0.75;
 	o *= 0.95 + 0.05 * sin(FRAGCOORD.y * 1.6);                   // a faint scan
+	vec2 vq = uv - 0.5; o *= 1.0 - 0.55 * dot(vq, vq);             // vignette
 	ALBEDO = o;
+}
+"""
+
+const FLOOR := """
+shader_type spatial;
+render_mode unshaded;
+void fragment() {
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec2 g = abs(fract(wp.xz / 4.0 - 0.5) - 0.5) * 4.0;
+	float seam = 1.0 - smoothstep(0.0, 0.06, min(g.x, g.y));
+	float fade = 1.0 - smoothstep(30.0, 90.0, length(wp.xz));
+	ALBEDO = vec3(0.006, 0.01, 0.013) + vec3(0.02, 0.05, 0.065) * seam * fade + vec3(0.004, 0.01, 0.012) * fade;
 }
 """
 
@@ -91,6 +104,12 @@ static func _table(pw: Node3D) -> void:
 	var hx := plot.x * 0.5 + 3.0; var hz := plot.y * 0.5 + 3.0
 	for e in [[Vector3(plot.x + 6.0, 0.08, 0.12), Vector3(0, 0.02, -hz)], [Vector3(plot.x + 6.0, 0.08, 0.12), Vector3(0, 0.02, hz)], [Vector3(0.12, 0.08, plot.y + 6.0), Vector3(-hx, 0.02, 0)], [Vector3(0.12, 0.08, plot.y + 6.0), Vector3(hx, 0.02, 0)]]:
 		var r := MeshInstance3D.new(); var rb := BoxMesh.new(); rb.size = e[0]; r.mesh = rb; r.position = e[1]; r.material_override = rim; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(r)
+	# the lab floor round the table: dark tiles with a faint seam grid that fades out from the table, so the table stands in a room, not a void
+	var fl := MeshInstance3D.new(); fl.name = "HoloLabFloor"; var pm := PlaneMesh.new(); pm.size = Vector2(400, 400); fl.mesh = pm; fl.position = Vector3(0, -2.4, 0)
+	var fsh := Shader.new(); fsh.code = FLOOR; var fm := ShaderMaterial.new(); fm.shader = fsh; fl.material_override = fm; fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(fl)
+	for i in 6:   # table legs down to the floor
+		var lx := (-1.0 if i % 2 == 0 else 1.0) * (hx - 1.0); var lz: float = [-hz + 1.0, 0.0, hz - 1.0][i / 2]
+		var leg := MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(0.6, 2.2, 0.6); leg.mesh = lm; leg.position = Vector3(lx, -1.3, lz); leg.material_override = gm; pw.add_child(leg)
 	var pool := OmniLight3D.new(); pool.light_color = Color(0.35, 0.85, 1.0); pool.light_energy = 1.2; pool.omni_range = 40.0; pool.position = Vector3(0, 9.0, 0); pw.add_child(pool)
 
 ## The plant still to build, as a faint blueprint on the table: one translucent ghost per part of the level's own solution plant that is not placed yet,

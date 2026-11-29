@@ -1713,6 +1713,16 @@ func set_snapshot(g: Dictionary) -> void:
 			ps.amount_ratio = clampf(kg / 0.6, 0.15, 1.0); ps.speed_scale = 0.6 + clampf(kg / 0.6, 0.0, 1.0) * 0.8
 		else: ps.emitting = running
 
+## Pass 2: the kid's cabin stands along the glass wall; when a camera looks at the plant through it (or from behind it) the cabin steps out of the view.
+var _kid: Node3D
+const KID_BOX := AABB(Vector3(4.3, 3.9, -15.2), Vector3(12.6, 5.0, 4.6))
+func _kid_lab_sight() -> void:
+	if _kid == null: _kid = get_node_or_null("KidLab")
+	if _kid == null or cam == null: return
+	var eye := cam.global_position
+	var hide: bool = KID_BOX.grow(1.5).has_point(eye) or KID_BOX.intersects_segment(eye, focus) != null or eye.z < KID_BOX.position.z + KID_BOX.size.z + 1.0
+	if _kid.visible == hide: _kid.visible = not hide
+
 ## Pass 2 (AUDIT step 4): the failure is shown at the unit, not only in a chip: the camera goes to the unit the engine names (failure.unitId) and the unit
 ## shows what happened: too hot, a red-hot glow and heat shimmer; too cold or a frozen line, frost-blue light; a relief or vent case, a white plume;
 ## anything else, a red beacon and smoke. The effect goes when the failure clears (a retry, an edit).
@@ -1759,6 +1769,7 @@ func _fail_effect(c: Vector3, h: float, kind: String) -> Node3D:
 
 func _process(dt: float) -> void:
 	_cover_watch()
+	_kid_lab_sight()
 	_t += dt
 	if cam != null and not cam.current and visible: cam.make_current()
 	_cam_step(dt)
