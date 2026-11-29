@@ -189,7 +189,7 @@ func goal_state() -> String:
 
 func _process(dt: float) -> void:
 	if app == null or ch == null: return
-	var on := ch.visible and ch._on and app.started
+	var on := CbLayout.phone and ch.visible and ch._on and app.started   # built once a phone layout ran; a desktop or handheld layout later must not see it at all (fix1: it closed a desktop plate)
 	visible = on
 	if not on: return
 	var modal := app.modal()
