@@ -4,6 +4,104 @@ Test phone: Pixel 9a, 1080x2424 px, 420 dpi (2.625 px per dp), 60 / 120 Hz panel
 
 Bao Tran, QA. Verdict: the game starts and plays the build loop on the phone, but the first touch pass found a real touch-versus-scroll bug, a console that ran off the screen, no way to reach the hall without a key, and text under 14 sp; those are fixed and guarded. Chapters 8-10 and the Career were not played on the phone (locked on its save); they were checked in the phone layout on a virtual display and in headless flows. Open: frame rate below 60 on the title, the briefing and the hall; the 16 KB page-size warning; the board worksheets' phone arrangement (spec below).
 
+## Pass 3 (2026-11-30): a phone HUD, not the desktop console squeezed
+
+Ingrid Solheim, game lead. Verdict: the phone now has its own HUD (corner clusters, no console band) and it plays a chapter 1 job end to end by touch on the Pixel 9a, with the goal lamp, the coach ticker and the result card agreeing at every phase; the Career, the library cards and the Career's decision keys still read as desktop paper, and the art target is not met (AD: result 3 -> 6, table 3 -> 5, L35 3 -> 6, Career 2 -> 3, title 6 -> 4 on a shot taken before the logo fix).
+
+### Design (art director Sigrid Halvorsen, one round; what I took and what I did not)
+Thumbs at the two bottom corners, the world full screen, no strip across the top or the bottom.
+- **Top left:** the notebook tab (job name; tap = notebook) and one goal lamp beside it: "No run yet", "Goal met", "Goal missed". The AD argued for no chip at all (goal dots on the tab). I kept one word-chip: the brief needs one visible goal state the card and the coach must agree with, and it is a word, not a number. The AD accepted it in round 2.
+- **Top right:** Fit (frames the plant; it replaces the five-key camera pad that stood where the right thumb's keys are), Hall / Table, the gear.
+- **Left thumb:** the coach ticker (one line; red with "!!" when something is lit or a warning came in; tap = the coach sheet: the whole line, Why?, Got it, the action key, goals with ticks, what is lit, the log) and one tool key: Parts while designing, Chart (the strip chart) once the plant runs.
+- **Right thumb:** the primary key for the phase, always in the same spot (220 x 63 at the bottom right), with pause and speed (1x, 4x, 16x) beside it only while the plant runs.
+
+| Phase | Primary key |
+|---|---|
+| Design | Commission (L35: Start up) |
+| Commissioned, a job with a shift | Run |
+| Commissioned, a job judged on its commission that missed | Change design |
+| First run after a winning commission | Running (no press) |
+| Shift | Hold to stop (0.6 s hold with a fill bar; a tap only says to hold) |
+| Lost | Retry (the card's own key) |
+| Won | Next job (the card's own key, moved to this spot) |
+| The Career | none (the sheet's Advance / Choose keys) |
+
+- **Drawers, one at a time:** the coach sheet on the left (under the top row, above the thumb row); the parts tray and the strip chart along the bottom, standing on the thumb row; the tray is as tall as its rows of tiles. Opening a drawer closes the unit plate. One unit plate at a time, between the top row and the thumb row. The stream card too.
+- **Result:** the card on the right, under the gear, stopping above the thumb row; its Next job (or Retry) stands on the primary key's spot; the HUD's own primary, speed and pause stand down; the ticker says "Run complete. 2 of 2 goals met." or "Goals not met. Retry keeps your build."
+- **Board jobs:** the sheet stands right of the plant, above the thumb row. L35/L36: the status is one strip ("Start-up cards: Not ready (4 missing) · safe · 0 min of 1015 ▾") that opens the gauges and figures on a tap; the cards come first. Tall sheet: the thumb row stands down.
+- **Camera hint:** once per session, five seconds, never under a modal.
+- **Safe area:** every key at least 6 px inside the safe area on all sides; the safe area is read again twice a second on a phone, so the layout follows a phone turned over (no resize happens then).
+- Not taken: no edge tabs (the AD: they fight the back-swipe and the camera hole switches sides), so Parts and Chart share a key and the log lives in the coach sheet. Not built: Career A/B as two equal cards, red only for losses, no caps; the library's Make it on the primary spot; one type family plus one mono; whole-sentence ticker lines (needs writer work).
+
+### Wireframes (1212 x 540 logical, #### = camera-hole side; it mirrors when the phone is turned over)
+```
+DESIGN (drafting table)
++----------------------------------------------------------+
+|####[Notebook 02 · Air is mostly...][No run yet] [Fit][Hall][gear]
+|####                     +-plate (one, 300 px)--+         |
+|####   drafting table    | F-102 feed   [x]     |         |
+|####   units, ghosts     | flow 600 kmol/h      |         |
+|####                     +----------------------+         |
+|####[■ Put the blower on the air line. ›][Parts ▴]  [ Commission ]
++----------------------------------------------------------+
+PARTS OPEN: one row of tiles standing on the thumb row
+|####[ 1 Feed bank | 2 Mixer | 3 Compressor | 4 Burner | 5 Stack ]
+|####[■ coach line ›][Parts ▾]                     [ Commission ]
+HALL / RUNNING
+|####[Notebook ...][Goal met]                   [Table][gear] |
+|####          the plant in the hall (hint once)            |
+|####[■ First run: the plant is making ... ›][Chart ▴] [‖][1×][ Running ]
+RESULT
+|####[Goal met]                                   [gear]    |
+|####                       +-Run complete-------------+    |
+|####   hall behind         | goals, flasks, Retry,    |    |
+|####                       | Keep improving, Copy     |    |
+|####                       +--------------------------+    |
+|####[■ Run complete. 2 of 2 goals met. ›]       [ Next job ] |
+BOARD JOB (L35)
+|####[Notebook 35 · Start-up][No run yet]            [gear] |
+|####            [▸][Start-up cards: Not ready · safe · 0 min of 1015 ▾]
+|####   plant    [▴][ CARD RACK          | SEQUENCE           ]
+|####            [  ][ Open cooling water | Tap cards on the   ]
+|####            [  ][ Line up the flare  | rack ...           ]
+|####[■ Put the cards in the order ... ›]          [ Start up ] |
+CAREER: the sheet as L35 (decision, alerts, months); no primary key; tall = the thumb row stands down
+LIBRARY: full-window glass wall, list + card + Make it (unchanged); the lab card scrolls above Start work / Back
+```
+
+### State consistency (the "Goal not met yet" under "Run complete" case)
+Cause: the annunciator caps its windows (8 on a desktop, 4 on a phone) by cutting the list, and every job lists its goal window 5th to 8th. On a phone the goal window was always cut, so the goal stamp read "not met" forever. Desktop: never cut (goal at most 8th of 8). Fix: the goal window is always kept; `EqConsole.goal_state()` (won, or a commissioned plant with every goal met) is what the lamp reads; the ticker reads the result card's state. On the device: failed run = "Goal missed" + card "GOALS NOT MET" + ticker "Goals not met..." + Retry on the spot (p10); win = "Goal met" + "RUN COMPLETE" + "Run complete. 2 of 2 goals met." + Next job (p14).
+
+### Played on the device (phone3/; debug session file, owner's save untouched: SHA-256 of `saves/*`, `eq_campaign.cfg`, `engine/bridge.mjs` identical before and after; `install -r` three times, same signature)
+| What | Result |
+|---|---|
+| L02 end to end (p01-p14) | briefing, Start work, Parts (tray hugs one row), four parts by tile + ghost, five pipes by touch (unit, its port, the inlet), Commission, predict dialog (Run anyway), failed run at 600 kmol/h (card on the right, Retry on the spot, "Goal missed"), Retry kept the build, keypad 1000, Commission, first run in the hall (Running, ‖, 1× -> 16×, Chart), result: Next job on the spot, "Goal met". One plate at a time after the fix. |
+| L35 (p20-p22) | sheet opens with the status strip and four task cards; three cards added by tap; the strip opens the gauges and folds again. The procedure was not run to a result. |
+| Career to the year review (p30-p35) | sheet, tall sheet (Choose B only reachable there: bug 125), Choose B, +3 months / Continue anyway through an incident warning, Year 1 review: money table fits with its CHANGE column (bug 116 confirmed fixed), Continue. |
+| Ethyl acetate library stage (p41-p45) | library list, scroll, card, Make it, the lab card (it ran off the screen: bug 107, fixed, p43), Start work, the holo-table with the HUD. NOT built or run to a result (time). |
+| Title (p40) | seven rows fit (bug 117). The logo was cut by the plate on that build; fixed after (52 px logo, phone_flow asserts no overlap); not re-shot on the device. |
+| Frame rate | 60 fps on table, hall, L35, Career; Career idle 14 s with no touch: 58-60 (bug 118) |
+Not checked on the device: the phone turned over (needs a physical turn; flow `hud` runs both insets), the coach sheet and the chart drawer open (flow only), pad, codex, a second phone, L00.
+
+### Before / after
+`phone3/before-after.jpg` (1960 px; result, table, L35, Career, title). Art director's scores (out of 10, phone layout): result 3 -> 6, table 3 -> 5, L35 3 -> 6, Career 2 -> 3, title 6 -> 4 (that shot predates the logo fix). Her top faults left: primary words on board jobs and the Career (L35 now "Start up", Career has none; "Running" still reads like a disabled key), the old plate design (Pin / close all), ticker lines ending in "...", caps and typewriter type on the result card and the Career.
+
+### Guard: phone_flow (676 checks with the new steps; was 433)
+- `hud` (both landscape insets 76,6,14,8 and 14,6,76,8; design and first run): no console band; every HUD key 6 px inside the safe area (cutout and edge gestures); no key wider than half the screen; HUD chrome area at most 15 % of the screen (design 14.x %); top row and thumb row each at most 15 % of the height (the AD showed a band-height test cannot pass with 48 dp keys top and bottom; area plus row height is the rule); no two keys overlap; primary key in the right-thumb corner, ticker in the left; one drawer open at a time (coach / Parts / coach; Chart); a drawer closes the plates; speed, pause, Hold to stop (tap does nothing, hold fires).
+- `state`: L02 built and won by the primary key: card won, annunciator goal stamp met, goal lamp "Goal met", ticker "Run complete", Next job on the primary spot and not under the card, no visible text says "not met", Next job opens L03.
+- `board98`, `title117`, `card107`.
+On the pass-2 code these steps fail (19 failures: band, 29.9 % chrome, rows 143 / 146 px, no HUD, goal stamp, no strip, 0 whole cards; card107: card 617-675 px on 526).
+Replaced steps (their elements are gone on a phone; same commit as the change): the camera pad checks -> Fit key checks; the Parts tab -> the Parts key; the intercom box -> the ticker and the coach sheet; the tray "real sheet" check asks for one row of whole tiles (it hugs its rows now; the whole-tile checks stay).
+
+### Remaining (exact list)
+1. Career: decision Choose A / B in the short sheet (bug 125); A/B as two equal cards; red only for losses; no caps.
+2. Plates: a 300 px docked plate without Pin / close all on a phone; drop the empty PV bar.
+3. Ticker: short whole-sentence coach lines (writer), so it never ends in "..." (bug 128).
+4. "Turn the key" in coach lines on a phone (bug 126); "Running" as a state, not a disabled key.
+5. Re-shoot the title and the library on the device; play ethyl acetate to its result; run L35 to a result; turn the phone over by hand once.
+6. L00's slice HUD in the phone layout (bug 127).
+7. libnode.so 16 KB (bug 119, steps above).
+
 ## Pass 2 (2026-11-30): the jobs pass 1 could not play, the board drawer, 60 fps, 16 KB
 
 Bao Tran, QA. Verdict: the phone now plays a chapter 1 job end to end by touch, the board sheets of chapters 8-10 and the Career are a drawer you can fold or take tall, and the frame rate holds 60 where it held 31-41; nine new bugs (two of them high: a keypad taller than the screen, plates running off the right edge) were found; seven are fixed in code and five of those have a flow step that fails on the old code; the status block of the board sheets is still too tall for the open detent, the Career page jumps on a rebuild, and `libnode.so` is still not 16 KB aligned.

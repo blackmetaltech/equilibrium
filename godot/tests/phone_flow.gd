@@ -1073,6 +1073,8 @@ func _title117() -> void:
 	if pl != null and sc != null:
 		check(vp.grow(1.0).encloses(pl.get_global_rect()), "the strip plate is inside the safe area (%s in %s)" % [str(pl.get_global_rect()), str(vp)])
 		check(vp.grow(1.0).encloses(sc.get_global_rect()), "the scrim is inside the safe area (%s)" % str(sc.get_global_rect()))
+	var lg := app.root.find_child("logo", true, false) as Control
+	if lg != null and pl != null: await frames(2); check(not lg.get_global_rect().intersects(pl.get_global_rect()), "the logo is clear of the strip plate (%s / %s)" % [str(lg.get_global_rect()), str(pl.get_global_rect())])
 	var tg := app.root.find_child("Toggles", true, false) as Control
 	check(tg != null and tg.find_child("Strip_cute", false, false) != null and tg.find_child("Strip_home", false, false) != null, "Cute and Home share one row on the phone")
 	for st in app.root.find_children("Strip_*", "", true, false): size_ok(st as Control, "title strip " + str(st.name))

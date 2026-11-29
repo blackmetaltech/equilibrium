@@ -166,13 +166,15 @@ func _in_level() -> bool: return ch != null and not ch.level_info().is_empty()
 func primary_state() -> Array:
 	if not qa_state.is_empty(): return qa_state
 	if not _in_level(): return ["", ""]
+	var lid := str(ch.level_info().get("id", ""))
+	if lid == "CAREER": return ["", ""]   # the Career is played on its sheet (Advance, Choose A / B); a Commission key there was a wrong word (AD round 2)
 	var st := _status()
 	if st == "lost": return ["Retry", "retry"]
 	if st == "won":
 		var nxt := str(app.end_data().get("next_level", "")) if app.has_method("end_data") else ""
 		return ["Next job", "next"] if nxt != "" and not nxt.begins_with("CAREER_FIX") else ["", ""]
 	match ch.phase:
-		"design": return ["Commission", "turn"]
+		"design": return ["Start up" if lid == "L35" else "Commission", "turn"]   # L35: the key runs the start-up cards
 		"commissioned":
 			if ch._no_shift(): return ["Change design", "edit"]
 			return ["Run", "turn"]
