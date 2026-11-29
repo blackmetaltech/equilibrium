@@ -40,3 +40,4 @@ No allow-lists: an overlap or glitch is fixed or stays open here.
 | 33 | low | L05 note panel | A narrow column breaks the word "commis-sion" mid-word | desk shot l05 (not saved) | open |
 | 34 | low | 1920x1080 hall labels (L01 VENT Y-107, L10 VENT Y-106) | The vent tag floats over the reactor or tank beside it, not over the vent | scratchpad lena/k3.png, m5.png | open |
 | 35 | low | L35 at 2560x1440 result | The SOP card panel is only half behind the printout; its first letters ("START-UP SOP C", "Open cooling wa") peek out at the left edge | scratchpad lena/g_L35_2560x1440s.png | open |
+| 36 | medium | Drafting table and hall tags (rest of #22) | Tags no longer overlap each other (f498019), but they still draw over pipes, and the vent and splitter tags crowd the stacks on L28. Not text over text, so medium (Ingrid, 11-29) | scratchpad lena/ | open |
