@@ -88,7 +88,7 @@ describe('the library query', () => {
       for (const r of c.routes) {
         expect(Object.keys(r).sort()).toEqual(['blocks', 'id', 'name', 'reactions', 'stage', 'stageExists', 'stageTitle']);
         for (const x of r.reactions) expect(x.equation, x.id).toMatch(/[⇌→]/);
-        for (const x of r.blocks) expect(Object.keys(x).sort()).toEqual(['role', 'roleText', 'unit']);
+        for (const x of r.blocks) { expect(Object.keys(x).sort()).toEqual(['role', 'roleText', 'unit', 'unitText']); expect(x.unitText.startsWith('label.unit.')).toBe(false); }   // unitText: the part's name as the parts rack shows it (a missing key would print the key)
       }
     }
     const st = q.cards.find((c: any) => c.id === 'styrene');
