@@ -436,6 +436,20 @@ func _build_racks() -> void:
 	_cyl(0.3, 0.08, cd + Vector3(0, 0.95, -0.4), mats.anod); _box(Vector3(0.6, 0.7, 0.08), cd + Vector3(0, 1.3, -0.1), mats.anod)
 	var dl := OmniLight3D.new(); dl.light_color = Color(0.5, 0.85, 0.9); dl.light_energy = 0.8; dl.omni_range = 4.0; dl.position = cd + Vector3(0, 1.8, -1.6); add_child(dl)
 	anchors["dais"] = cd + Vector3(0, 1.5, 0)
+	# 11-29 (CC0 kit, docs/ASSETS.md): scanned kit on the benches and by them, so the lab reads as used: a glassware stand and a microscope on each bench,
+	# a tool cart, gas bottles and an extinguisher at the bench ends, switch boxes on the walls
+	var bi := 0
+	for r in rows:
+		var bp := Vector3(r[0], 0, r[1])
+		Kit.prop("chemistry_set", self, bp + Vector3(-1.9 + (bi % 3) * 0.5, 0.975, 0.05), 0.43, 0.4 * bi)
+		Kit.prop("industrial_microscope", self, bp + Vector3(2.2 - (bi % 2) * 0.6, 0.975, 0.1), 0.46, -0.6 + 0.3 * bi)
+		match bi % 3:
+			0: Kit.prop("tool_cart", self, bp + Vector3(4.3, 0, 0.4), 0.96, PI * 0.5)
+			1:
+				for j in 3: Kit.prop("propane_tank", self, bp + Vector3(4.0 + j * 0.36, 0, -0.4), 0.55, j)
+			2: Kit.prop("Barrel_01", self, bp + Vector3(4.2, 0, 0.0), 0.88, bi)
+		Kit.prop("korean_fire_extinguisher_01", self, bp + Vector3(-3.9, 0, -0.5), 0.66, 0.0)
+		bi += 1
 
 ## 0.12 home: the planning table, where the Works Map is laid out as a lit plan (look2/home.gd puts the UI over it). It stands at x 2, z 6: no L14 camera frames it
 ## (they look toward -z from x -11..3; the home preset looks down at it from +z).

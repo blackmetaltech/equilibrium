@@ -22,3 +22,22 @@ Every third-party asset in `godot/look2/assets/`, its source and licence. All ar
   - **L14:** one-shots for the RUN lever (key), the argon valve (valve), the clamp (lock) and each wheel step (knob tick).
 - **Not done:** positional (3D) audio. The bed is a stereo mix, not placed at each vessel.
 - **Listening:** no human has listened to this mix. The levels and balance are untested by ear; only `look2_flow` checks that the bed is driven.
+
+## CC0 kit pass (11-29): models, scanned materials, HDRIs
+Licences checked on the sites: Poly Haven https://polyhaven.com/license (every asset CC0); ambientCG https://docs.ambientcg.com/license/ (every asset CC0 1.0). Models are the 1k glTF downloads, unmodified, in `godot/look2/assets/models/<slug>/`; `godot/look2/kit.gd` places and scales them.
+
+| File(s) | What | Source | Author | Licence | Used for |
+|---|---|---|---|---|---|
+| `models/Barrel_01/` | Steel drum | https://polyhaven.com/a/Barrel_01 | Poly Haven | CC0 | hall store, lab bench ends |
+| `models/chemistry_set/` | Glassware stand | https://polyhaven.com/a/chemistry_set | Poly Haven | CC0 | lab benches, hall store bench |
+| `models/industrial_microscope/` | Microscope | https://polyhaven.com/a/industrial_microscope | Poly Haven | CC0 | lab benches, hall store bench |
+| `models/korean_fire_extinguisher_01/` | Fire extinguisher | https://polyhaven.com/a/korean_fire_extinguisher_01 | Poly Haven | CC0 | crane columns, lab bench ends |
+| `models/mounted_fluorescent_lights/` | Strip light | https://polyhaven.com/a/mounted_fluorescent_lights | Poly Haven | CC0 | hall front wall |
+| `models/power_box_01/` | Switch box | https://polyhaven.com/a/power_box_01 | Poly Haven | CC0 | crane columns |
+| `models/propane_tank/` | Gas bottle | https://polyhaven.com/a/propane_tank | Poly Haven | CC0 | hall store shelves, lab |
+| `models/steel_frame_shelves_01/` | Steel shelving | https://polyhaven.com/a/steel_frame_shelves_01 | Poly Haven | CC0 | hall store along the glass wall |
+| `models/tool_cart/` | Tool cart | https://polyhaven.com/a/tool_cart | Poly Haven | CC0 | hall store, lab |
+| `industrial_sunset_02_2k.hdr` | Dusk sky over an industrial site | https://polyhaven.com/a/industrial_sunset_02 | Poly Haven | CC0 | the build hall's sky (the glass wall) and its light |
+| `industrial_pipe_and_valve_01_1k.hdr` | Interior HDRI | https://polyhaven.com/a/industrial_pipe_and_valve_01 | Poly Haven | CC0 | reserved for the lab's reflections |
+| `tex/metal009_*` | Brushed metal (colour, normal GL, roughness) | https://ambientcg.com/a/Metal009 | ambientCG | CC0 1.0 | stainless vessels in the hall |
+| `tex/paintedmetal006_*` | Painted metal (colour, normal GL, roughness) | https://ambientcg.com/a/PaintedMetal006 | ambientCG | CC0 1.0 | painted steel |

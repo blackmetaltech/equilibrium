@@ -155,7 +155,8 @@ func _mats() -> void:
 	M.steel = _shader("steel", {"rough_base": 0.34, "metallic": 0.8, "blotch": 0.4})
 	M.steel_dull = _coat(Color(0.5, 0.52, 0.54), 0.4, 0.55, 0.45, 0.5)   # 0.14: painted carbon steel, edge wear, grime toward the floor (was the flat blotchy steel)
 	M.clad = _shader("clad")                                                 # aluminium jacketing on insulated lines: seams every metre, band straps
-	M.ss = _shader("steel", {"rough_base": 0.3, "metallic": 0.9, "blotch": 0.12, "albedo": Color(0.7, 0.72, 0.74), "streak": Vector3(160.0, 5.0, 160.0)})   # brushed stainless: long streaks along the axis
+	M.ss = _shader("steel", {"rough_base": 0.3, "metallic": 0.9, "blotch": 0.12, "albedo": Color(0.7, 0.72, 0.74), "streak": Vector3(160.0, 5.0, 160.0)})
+	if get_script() != LabWorld and tier != "low": M.ss = Kit.pbr("metal009", 0.9, Color(0.86, 0.87, 0.88), 1.0)   # 11-29: scanned brushed stainless (ambientCG Metal009) on the hall vessels   # brushed stainless: long streaks along the axis
 	M.paint_green = _coat(Color(0.36, 0.5, 0.42))
 	M.paint_blue = _coat(Color(0.3, 0.36, 0.42))
 	M.paint_grey = _coat(Color(0.55, 0.56, 0.56))
@@ -280,7 +281,8 @@ func _particles(pos: Vector3, amount: int, life: float, vel: Vector3, spread: fl
 func _build_env() -> void:
 	_mats()
 	env = Environment.new()
-	var sky := Sky.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://look2/assets/dikhololo_night_1k.hdr"); pano.energy_multiplier = 0.12 if get_script() == LabWorld else 0.22; sky.sky_material = pano   # round 3: a darker night outside the L00 hall
+	var dusk: bool = get_script() != LabWorld and OS.get_environment("CB_HALL_NIGHT") != "1"   # 11-29: the build hall at dusk (Poly Haven industrial_sunset_02, CC0): the old night made the glass wall a black void; L00 keeps its night shift
+	var sky := Sky.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://look2/assets/industrial_sunset_02_2k.hdr" if dusk else "res://look2/assets/dikhololo_night_1k.hdr"); pano.energy_multiplier = 0.12 if get_script() == LabWorld else (0.3 if dusk else 0.22); sky.sky_material = pano   # round 3: a darker night outside the L00 hall
 	env.background_mode = Environment.BG_SKY; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.26 if get_script() == LabWorld else 0.35; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.1; env.tonemap_white = 6.0
@@ -295,7 +297,7 @@ func _build_env() -> void:
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.05
 	if OS.get_environment("CB_L2DBG") == "1": env.tonemap_exposure = 6.0; env.volumetric_fog_enabled = false; env.glow_enabled = false; env.ssao_enabled = false; env.sdfgi_enabled = false; env.ssr_enabled = false
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	var moon := DirectionalLight3D.new(); moon.light_color = Color(0.55, 0.65, 0.9); moon.light_energy = 0.35; moon.shadow_enabled = true; moon.rotation_degrees = Vector3(-38, 200, 0)
+	var moon := DirectionalLight3D.new(); moon.light_color = Color(1.0, 0.72, 0.5) if dusk else Color(0.55, 0.65, 0.9); moon.light_energy = 0.9 if dusk else 0.35; moon.shadow_enabled = true; moon.rotation_degrees = Vector3(-38, 200, 0)
 	moon.light_specular = 0.0; moon.directional_shadow_max_distance = 120.0; moon.light_volumetric_fog_energy = 0.6; add_child(moon)
 
 # ---- the hall --------------------------------------------------------------------------------------------------------------------------------
@@ -358,6 +360,44 @@ func _build_hall() -> void:
 	_box(Vector3(56, 0.06, 0.45), Vector3(0, 12.0, 14.2), M.steel_dull)
 	for x in [-28.5, 28.5]: _cyl(0.09, 0.55, Vector3(x, 1.0, 13.0), M.red)
 	_box(Vector3(0.8, 1.2, 0.05), Vector3(28.0, 1.8, 14.95), M.yellow)
+	_dress_hall()
+
+## 11-29 (CC0 kit, docs/ASSETS.md): the hall is a working place, not a clean slab. A store along the glass wall behind the rack (steel shelving with drums,
+## gas bottles and a bench of glassware), tool carts, extinguishers on the crane columns, switch boxes and strip lights on the walls.
+func _dress_hall() -> void:
+	var store := Node3D.new(); store.name = "Store"; add_child(store)
+	for i in 9:
+		var x := -26.0 + i * 6.5
+		Kit.prop("steel_frame_shelves_01", store, Vector3(x, 0, -14.35), 2.1)
+		Kit.prop("steel_frame_shelves_01", store, Vector3(x + 1.08, 0, -14.35), 2.1)
+		for sx in [0.0, 1.08]:   # stock on the shelves: drums low, bottles above
+			Kit.prop("Barrel_01", store, Vector3(x + sx, 0.05, -14.35), 0.6, sx * 2.0 + i)
+			Kit.prop("propane_tank", store, Vector3(x + sx - 0.22, 1.05, -14.35), 0.42, i * 0.7)
+			Kit.prop("propane_tank", store, Vector3(x + sx + 0.22, 1.05, -14.35), 0.42, i * 1.3)
+		var wash := SpotLight3D.new(); wash.light_color = Color(1.0, 0.86, 0.68); wash.light_energy = 6.0; wash.spot_range = 7.0; wash.spot_angle = 38.0
+		wash.position = Vector3(x + 1.5, 4.2, -12.2); wash.rotation_degrees = Vector3(-62, 0, 0); wash.light_specular = 0.3; wash.light_volumetric_fog_energy = 0.0; store.add_child(wash)
+		# what stands on and by the shelves changes bay to bay, so no two bays read the same
+		match i % 3:
+			0:
+				for j in 3: Kit.prop("Barrel_01", store, Vector3(x + 2.3 + j * 0.62, 0, -14.2 + (j % 2) * 0.1), 0.88, j * 0.9)
+			1:
+				for j in 4: Kit.prop("propane_tank", store, Vector3(x + 2.2 + j * 0.38, 0, -14.4), 0.55, j * 1.3)
+				Kit.prop("tool_cart", store, Vector3(x + 2.6, 0, -13.2), 0.96, 0.2)
+			2:
+				_box(Vector3(1.8, 0.06, 0.7), Vector3(x + 2.9, 0.92, -14.3), M.steel_dull, store)
+				for lx in [-0.8, 0.8]: _box(Vector3(0.05, 0.9, 0.62), Vector3(x + 2.9 + lx, 0.45, -14.3), M.steel_dull, store)
+				Kit.prop("chemistry_set", store, Vector3(x + 2.5, 0.95, -14.3), 0.43, 0.3)
+				Kit.prop("industrial_microscope", store, Vector3(x + 3.3, 0.95, -14.25), 0.46, -0.4)
+	for i in 11:
+		var x := -30.0 + i * 6.0
+		for z in [-13.8, 13.8]:
+			if i % 2 == 0: Kit.prop("korean_fire_extinguisher_01", self, Vector3(x + 0.45, 0, z + signf(z) * 0.2), 0.66, PI if z > 0 else 0.0)
+			else:
+				var pb := Kit.prop("power_box_01", self, Vector3(x + 0.6, 1.3, z + signf(z) * 0.32), 0.5, PI if z > 0 else 0.0)
+				if pb != null: pb.rotation.y = PI if z > 0 else 0.0
+	for x in [-20.0, -8.0, 4.0, 16.0]:
+		var fl := Kit.prop("mounted_fluorescent_lights", self, Vector3(x, 4.2, 14.9), 0.0, PI)
+		if fl != null: fl.scale = Vector3.ONE * 2.0
 
 func _truss(x: float) -> void:
 	var y0 := 15.0; var y1 := 17.8

@@ -969,6 +969,19 @@ func _tubular(id: String, c: Vector3) -> void:
 	_drum(c + Vector3(0, 8.4, 0), 0.55, 3.2, M.paint_green, plant)   # the steam drum on its stand
 	for sx in [-1.2, 1.2]: _seg(c + Vector3(sx, 6.4, 0.3), c + Vector3(sx, 7.85, 0.3), 0.05, M.steel_dull, plant); _seg(c + Vector3(sx * 0.6, 6.9, -0.5), c + Vector3(sx * 0.6, 7.9, -0.5), 0.09, M.clad, plant)   # stand legs, risers
 	var gm := _glowmat(); _cyl(1.03, 0.6, c + Vector3(0, 3.0, 0), gm, plant, -1.0, 40)
+	# 11-29: a quartz inspection port on the front face shows the tube bundle; the tubes glow where the hot spot sits (the same live material as the band)
+	var fz := Vector3(sin(0.18 * PI), 0, cos(0.18 * PI))   # the hero camera's side
+	var port := Node3D.new(); port.position = c + fz * 0.98 + Vector3(0, 3.3, 0); port.rotation.y = 0.18 * PI; plant.add_child(port)
+	_box(Vector3(0.72, 2.9, 0.16), Vector3(0, 0, -0.02), M.black, port)                                  # the dark cavity behind the glass
+	for sx in [-0.39, 0.39]: _box(Vector3(0.08, 3.06, 0.22), Vector3(sx, 0, 0.02), M.steel_dull, port)   # the bolted frame
+	for sy in [-1.49, 1.49]: _box(Vector3(0.86, 0.08, 0.22), Vector3(0, sy, 0.02), M.steel_dull, port)
+	for k in 6:
+		var tx := -0.27 + k * 0.108
+		_cyl(0.028, 2.8, Vector3(tx, 0, 0.0), M.ss, port, -1.0, 12)
+		_cyl(0.031, 0.75, Vector3(tx, -0.35, 0.0), gm, port, -1.0, 12)                                 # the hot spot, a third down the tubes
+	var pg := BoxMesh.new(); pg.size = Vector3(0.7, 2.9, 0.02); _mi(pg, Vector3(0, 0, 0.1), M.glass, port)
+	var pl := OmniLight3D.new(); pl.light_color = Color(0.85, 0.92, 1.0); pl.light_energy = 1.4; pl.omni_range = 1.2; pl.light_specular = 0.6; pl.position = Vector3(0, 0.6, 0.07); port.add_child(pl)   # a lamp in the port so the bundle reads
+	_particles(c + fz * 0.9 + Vector3(0, 2.2, 0), 24, 2.2, Vector3(0, 0.9, 0), 6.0, 0.05, Color(0.9, 0.95, 1.0, 0.5), plant, 1.0)   # boiling water rising past the tubes (the coolant raises steam)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 3.0; l.position = c + Vector3(0, 3.0, 1.4); plant.add_child(l)
 	_glow[id] = {"mat": gm, "light": l, "kind": "converter", "lampk": 0.6}
 	_steam[id] = _particles(c + Vector3(1.2, 9.2, 0), 30, 3.0, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.92, 0.94, 0.96, 0.4), plant, 3.0)
@@ -1341,7 +1354,7 @@ func _pick_hero() -> Dictionary:
 	for id in _types:
 		if not by.has(_types[id]): by[_types[id]] = []
 		(by[_types[id]] as Array).append(id)
-	var pitch := -0.52
+	var pitch := -0.36   # 11-29: lower (was -0.52; GRID's lesson: a high camera shows floor, not the plant and the hall behind it)
 	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
