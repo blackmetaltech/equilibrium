@@ -1122,7 +1122,35 @@ func _kettles_live(info: Dictionary, running: bool) -> void:
 ## heat at constant pressure): a silvered Dewar in a clear water jacket with a stirrer, a thermometer and the small gas flame in its glass chimney. Middle: the bomb
 ## calorimeter (constant volume): the instrument cabinet with its lid and screen, the steel oxygen bomb in its stand beside it, the O2 cylinder with a regulator.
 ## Right: a clamshell tube furnace on the bench; the quartz work tube's ends glow with the furnace temperature the level reports, its controller reads it.
+## Pass 2 (AUDIT step 3): a bench job is lab work, so the bench stands in the kid's lab corner, not loose in the plant hall: a partition behind it with a
+## whiteboard of working (an axis, a curve, lines of sums), a shelf of glassware and a microscope, a warm pendant lamp and a lab floor mat. Procedural + CC0 kit.
+func _lab_corner(c: Vector3, w := 9.0) -> void:
+	var zb := c.z - 2.1
+	var panel := _flat(Color(0.3, 0.34, 0.37), 0.1, 0.7)
+	_box(Vector3(w, 3.3, 0.12), Vector3(c.x + 0.6, 1.65, zb), panel, plant)   # partition
+	_box(Vector3(w, 0.1, 0.16), Vector3(c.x + 0.6, 3.3, zb), M.black, plant)   # its head rail
+	for k in 2: _box(Vector3(0.08, 3.3, 0.16), Vector3(c.x + 0.6 - w * 0.5 + k * w, 1.65, zb + 0.02), M.black, plant)   # end posts
+	for bx in [1.6, 3.6]: _box(Vector3(0.04, 0.25, 0.28), Vector3(c.x + bx, 1.56, zb + 0.16), M.black, plant)   # shelf brackets
+	var wb := Vector3(c.x - 1.6, 1.95, zb + 0.08)
+	_box(Vector3(2.6, 1.3, 0.03), wb, _flat(Color(0.92, 0.93, 0.92), 0.0, 0.35), plant)   # whiteboard
+	_box(Vector3(2.7, 0.04, 0.06), wb + Vector3(0, -0.67, 0.02), M.steel_dull, plant)   # pen tray
+	var ink := _flat(Color(0.08, 0.2, 0.45), 0.0, 0.5); var red := _flat(Color(0.6, 0.1, 0.08), 0.0, 0.5)
+	_box(Vector3(0.012, 0.9, 0.005), wb + Vector3(-1.05, -0.05, 0.02), ink, plant); _box(Vector3(1.0, 0.012, 0.005), wb + Vector3(-0.55, -0.49, 0.02), ink, plant)   # axes
+	for i in 12:   # a rising curve that levels off (the approach to equilibrium)
+		var x0 := -1.0 + i * 0.08; var x1 := x0 + 0.08
+		var y0 := -0.48 + 0.8 * (1.0 - exp(-float(i) / 3.5)); var y1 := -0.48 + 0.8 * (1.0 - exp(-float(i + 1) / 3.5))
+		_seg(wb + Vector3(x0, y0, 0.022), wb + Vector3(x1, y1, 0.022), 0.006, red, plant, 4)
+	for j in 6: _box(Vector3(0.9 - (j % 3) * 0.15, 0.012, 0.005), wb + Vector3(0.6 - (j % 3) * 0.07, 0.45 - j * 0.15, 0.02), ink, plant)   # lines of working
+	_box(Vector3(2.4, 0.04, 0.32), Vector3(c.x + 2.6, 1.7, zb + 0.18), M.steel_dull, plant)   # shelf
+	Kit.prop("chemistry_set", plant, Vector3(c.x + 2.1, 1.72, zb + 0.2), 0.45, 0.2)
+	Kit.prop("industrial_microscope", plant, Vector3(c.x + 3.3, 1.72, zb + 0.22), 0.48, -0.3)
+	_box(Vector3(w - 0.4, 0.008, 4.4), Vector3(c.x + 0.6, 0.004, c.z + 0.1), _flat(Color(0.16, 0.2, 0.24), 0.0, 0.6), plant)   # lab floor mat
+	var lamp := SpotLight3D.new(); lamp.light_color = Color(1.0, 0.86, 0.66); lamp.light_energy = 5.0; lamp.spot_range = 6.0; lamp.spot_angle = 50.0
+	lamp.position = Vector3(c.x + 0.6, 3.4, c.z + 0.3); lamp.rotation_degrees = Vector3(-90, 0, 0); lamp.shadow_enabled = true; plant.add_child(lamp)
+	_cyl(0.3, 0.18, Vector3(c.x + 0.6, 3.5, c.z + 0.3), M.black, plant); _seg(Vector3(c.x + 0.6, 3.6, c.z + 0.3), Vector3(c.x + 0.6, 6.0, c.z + 0.3), 0.01, M.black, plant, 4)
+
 func _calorimeter_bench(id: String, c: Vector3) -> void:
+	_lab_corner(c)
 	var top := 0.92
 	var resin := _flat(Color(0.2, 0.22, 0.23), 0.0, 0.45)   # epoxy resin top
 	var frame := _coat(Color(0.52, 0.54, 0.56), 0.35, 0.5, 0.5, 0.3)   # powder-coated steel frame
