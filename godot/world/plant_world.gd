@@ -83,7 +83,12 @@ func set_cover_bottom(px: float) -> void:
 func set_cute(on: bool) -> void:
 	if critters: critters.set_cute(on)
 	if scenery: scenery.set_cute(on)
-func set_blocked(b: bool) -> void: blocked = b; visible = not b
+func set_blocked(b: bool) -> void: blocked = b; visible = not b and not hold
+## Bug 15: the shell re-runs show_screen on every window resize, and that calls set_blocked(false). While a hall (or the lab) shows the
+## classic world, `hold` keeps it hidden whatever the shell does; look2 and home use hold_back / release, never set_blocked.
+var hold := false
+func hold_back() -> void: hold = true; set_blocked(true)
+func release() -> void: hold = false; set_blocked(false)
 func set_title(on: bool) -> void: title_mode = on; _apply()
 func input_ok() -> bool: return not blocked and visible and app != null and app.modal() == null
 

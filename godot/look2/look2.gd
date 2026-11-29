@@ -52,13 +52,13 @@ func title_backdrop(show: bool) -> void:
 	if show and title_world == null and enabled() and app.plant_world != null:
 		title_world = LabWorld.new(); title_world.app = app; title_world.name = "TitleWorld"; app.plant_world.get_parent().add_child(title_world)
 		title_world.set_quality(auto_tier()); title_world.set_camera("wide"); title_world.drift = 0.035
-		app.plant_world.visible = false; app.plant_world.set_blocked(true); if _parked.is_empty(): _park_env(true)
+		app.plant_world.visible = false; app.plant_world.hold_back(); if _parked.is_empty(): _park_env(true)
 		title_world.make_current()
 	elif not show and title_world != null:
 		title_world.queue_free(); title_world = null
 		if not on and gen == null:
 			if not _parked.is_empty(): _park_env(false)
-			app.plant_world.visible = true; app.plant_world.set_blocked(false)
+			app.plant_world.visible = true; app.plant_world.release()
 			if app.plant_world.cam != null: app.plant_world.cam.make_current()
 
 func sync() -> void:
@@ -73,7 +73,7 @@ func sync() -> void:
 	if want != on: _set_on(want)
 	if not on: return
 	app.chrome.visible = false   # the shell re-shows the console after a dialog; the slice keeps it hidden
-	app.plant_world.visible = false
+	app.plant_world.hold_back()
 	if not Notebook.started.get(lid, false): Notebook.started[lid] = true; Notebook.close(app)   # the slice's brief replaces the paper notebook (L14 opens it at tick 0)
 	if lab.cam != null and not lab.cam.current: lab.cam.make_current()   # the plant camera takes the view back on some refreshes
 	_hide_paper(true)
@@ -96,7 +96,7 @@ func _set_on(v: bool) -> void:
 		level = str(app.b.g.get("level", ""))
 		lab = (FlaskLab.new() if level == "L14" else LabWorld.new()); lab.app = app; lab.name = "LabWorld"; app.plant_world.get_parent().add_child(lab); lab.set_quality(tier)
 		hud = HoloHud.new(); hud.app = app; hud.lab = lab; hud.name = "HoloHud"; app.chrome.get_parent().add_child(hud); hud.build()
-		app.plant_world.set_blocked(true)
+		app.plant_world.hold_back()
 		_park_env(true)
 		app.chrome.visible = false
 		lab.make_current()
@@ -107,7 +107,7 @@ func _set_on(v: bool) -> void:
 		_park_env(false)
 		app.get_viewport().scaling_3d_scale = 1.0; app.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		app.get_viewport().msaa_3d = Viewport.MSAA_DISABLED; app.get_viewport().use_taa = false; app.get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-		if app.plant_world != null: app.plant_world.set_blocked(false); app.plant_world.cam.make_current()
+		if app.plant_world != null: app.plant_world.release(); app.plant_world.cam.make_current()
 		if app.chrome != null and app.chrome_shown(): app.chrome.visible = true
 		_hide_paper(false)
 
@@ -130,13 +130,13 @@ func _gen_sync(lid: String) -> void:
 	if show != _rack_off and app.chrome != null:   # 0.12 (Sigrid): the parts rack is a drafting-table tool; it covered the plant in the hall
 		_rack_off = show; app.chrome.hall_hold = show; app.chrome.layout()
 	if show:
-		gen.visible = true; app.plant_world.visible = false; app.plant_world.set_blocked(true)
+		gen.visible = true; app.plant_world.visible = false; app.plant_world.hold_back()
 		if _parked.is_empty(): _park_env(true)
 		gen.make_current()
 		var built: bool = gen.anchors.size() > 0   # playtest: a drawn plant that is not commissioned yet is not "nothing built"
 		_b_state = "board" if board else ("hall" if phase != "design" else ("ready" if built else "empty"))
 	else:
-		gen.visible = false; app.plant_world.visible = true; app.plant_world.set_blocked(false)
+		gen.visible = false; app.plant_world.visible = true; app.plant_world.release()
 		if not _parked.is_empty(): _park_env(false)
 		if app.plant_world.cam != null: app.plant_world.cam.make_current()
 		_b_state = "classic" if board else "table"
@@ -171,7 +171,7 @@ func _gen_off() -> void:
 	gen_level = ""
 	if not _parked.is_empty(): _park_env(false)
 	if app.plant_world != null:
-		app.plant_world.visible = true; app.plant_world.set_blocked(false)
+		app.plant_world.visible = true; app.plant_world.release()
 		if app.plant_world.cam != null: app.plant_world.cam.make_current()
 	app.get_viewport().scaling_3d_scale = 1.0; app.get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	app.get_viewport().msaa_3d = Viewport.MSAA_DISABLED; app.get_viewport().use_taa = false; app.get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED

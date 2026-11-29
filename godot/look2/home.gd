@@ -34,7 +34,7 @@ static func show(app, v := "title") -> bool:
 	# the L14 signs (the book's flask pressure, the clamp) belong to that job: there is no job here, so no number is shown
 	for lb in [h.lab.twin_plate, h.lab._clamp_lbl]: if lb != null: lb.queue_free()
 	h.lab.twin_plate = null; h.lab._clamp_lbl = null
-	app.plant_world.visible = false; app.plant_world.set_blocked(true)
+	app.plant_world.visible = false; app.plant_world.hold_back()
 	if app.look2._parked.is_empty(): app.look2._park_env(true); h._parked_here = true
 	h.lab.make_current()
 	h.set_view(v)
@@ -49,7 +49,7 @@ func hide_home() -> void:
 	if lab != null: lab.queue_free(); lab = null
 	if _parked_here and app.look2 != null and app.look2.gen == null and not app.look2.on: app.look2._park_env(false)
 	if app.look2 != null and app.look2.gen == null and not app.look2.on and app.plant_world != null:
-		app.plant_world.visible = true; app.plant_world.set_blocked(false)
+		app.plant_world.visible = true; app.plant_world.release()
 		if app.plant_world.cam != null: app.plant_world.cam.make_current()
 	if up == self: up = null
 	queue_free()
