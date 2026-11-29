@@ -23,11 +23,11 @@ if [[ $L != LIBRARY ]]; then
     fail) env+=(CB_AUTOPLAY=naive:40 CB_CAM="nbclose|plant") ;;
   esac
 fi
-f=$O/$L-$P.png
-SHOT_AT=${SHOT_AT:-10} GPU_LOG=$O/$L-$P.log timeout 120 zsh core/qa/gpu-shot.sh 1920x1080 $f $env >/dev/null 2>&1
+RES=${RES:-1920x1080}; f=$O/$L-$P.png; [[ $RES == 1920x1080 ]] || f=$O/$L-$P-$RES.png
+SHOT_AT=${SHOT_AT:-10} GPU_LOG=$O/$L-$P.log timeout 120 zsh core/qa/gpu-shot.sh $RES $f $env >/dev/null 2>&1
 if [[ -f $f ]]; then
   lab=${L/#C/Career}; [[ $L == C* && $L != C ]] && lab=$L
-  magick $f -resize 640x360 -font DejaVu-Sans -gravity northwest -fill white -undercolor '#000000b0' -pointsize 20 -annotate +6+6 " $lab $P " -quality 85 $O/$L-$P.jpg
+  magick $f -resize 640x360 -font DejaVu-Sans -gravity northwest -fill white -undercolor '#000000b0' -pointsize 20 -annotate +6+6 " $lab $P " -quality 85 ${f:r}.jpg
   echo "ok $f"; grep -E "SCRIPT ERROR" $O/$L-$P.log | head -3
 else echo "no shot for $L $P (see $O/$L-$P.log)"; fi
 rm -rf $SHOT_DATA

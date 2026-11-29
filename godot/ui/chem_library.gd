@@ -1,20 +1,24 @@
 class_name ChemLibrary
 extends RefCounted
 ## The Chemical Library (owner, 11-28: "a library of chemicals and the lego blocks needed to create that chemical ... the user can pick a chemical to create as a stage").
-## A sheet on the lab's planning table (or a glass panel in play): the chemicals down the left, the picked one on the right with what it is used for, its routes
-## (the reaction and the blocks: feeds, reactor, separation, heat, recycle, product, all units of the game) and "Make it", which opens the stage that makes it.
+## Pass 2 (manager review): a full-window holo wall in the lab. The chemicals down the left (name, formula and a small drawn molecule), the picked one on the right:
+## its molecule, what it is used for, then each route as a chain of large block tiles (feeds -> reactor -> separation -> product, the utilities under the reactor),
+## each tile naming the game unit, and a large "Make it" that opens the stage.
 ## Data: the engine's `library` query (src/engine/queries/library.ts); every sentence there is the engine's. This file only lays it out.
 const S := {
 	"LIB_TITLE": "Chemical library", "LIB_USED": "Used for", "LIB_ROUTES": "How it is made", "LIB_BLOCKS": "Blocks", "LIB_MAKE": "Make it",
 	"LIB_STAGE": "Stage: %s", "LIB_CAMPAIGN": "a job in the Works", "LIB_NEW": "a library stage", "LIB_CLOSE": "Close", "LIB_PICK": "Pick a chemical to see how it is made.",
-	"LIB_NOSTAGE": "No stage yet",
+	"LIB_NOSTAGE": "No stage yet", "LIB_UTIL": "Utilities and safety",
 }
 static func T(k: String) -> String: return S.get(k, k)
 static var sel_id := ""
-const INK := Color("#1D2330")
-const DIM := Color("#3F4654")   ## 8:1 on the paper (Sigrid: the grey labels were too faint)
-const BLUE := Color("#124E78")
+## holo wall colours: light text on dark glass (contrast well over 7:1)
+const INK := Color("#EAF6F4")
+const DIM := Color("#A8C7C3")
+const CYAN := Color("#5FE3D6")
+const BLUE := Color("#5FE3D6")   ## kept for callers of the old name
 const PAPER := Color("#EFE9D8")
+const WALL := Color(0.015, 0.06, 0.075, 0.975)
 
 static func is_open(app) -> bool: return app.root.get_node_or_null("library") != null
 
@@ -25,45 +29,48 @@ static func open(app: CbApp) -> void:
 	var cards: Array = data.get("cards", [])
 	var compact := CbLayout.compact
 	var vw: float = app.vw(); var vh: float = app.vs_h()
-	var side: bool = LabHome.is_up() and not app.started and vw >= 1500.0   # a wide window in the lab: one sheet at the right edge, the lab and its table stay in view
-	var sw := clampf(vw * 0.6, 900.0, 1240.0) if side else minf(vw - (16.0 if compact else 48.0), 1500.0)
-	var d: Dictionary = app.dialog("library", sw, (vh - 48.0) if side else (vh - (16.0 if compact else 48.0)), Color(0, 0, 0, 0), 0.25 if side else 0.6)
+	var m := 12.0 if compact else 24.0
+	var d: Dictionary = app.dialog("library", vw - 2.0 * m, vh - 2.0 * m, Color(0, 0, 0, 0), 0.55)
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
-	if side:
-		var pn: PanelContainer = d.panel
-		pn.remove_meta("cb_dlg"); pn.set_anchors_preset(Control.PRESET_FULL_RECT)
-		pn.anchor_left = 1.0; pn.anchor_top = 0.0; pn.anchor_bottom = 1.0; pn.offset_left = -(sw + 24.0); pn.offset_right = -24.0; pn.offset_top = 24.0; pn.offset_bottom = -24.0
-	var sheet := StyleBoxFlat.new(); sheet.bg_color = PAPER; sheet.border_color = Color(0.72, 0.68, 0.58); sheet.set_border_width_all(1); sheet.set_corner_radius_all(3)
-	sheet.shadow_color = Color(0.05, 0.03, 0.0, 0.45); sheet.shadow_size = 16; sheet.shadow_offset = Vector2(3, 7)
-	for sd in ["left", "right"]: sheet.set("content_margin_" + sd, 16 if compact else 26)
-	for sd in ["top", "bottom"]: sheet.set("content_margin_" + sd, 12 if compact else 18)
-	(d.panel as PanelContainer).add_theme_stylebox_override("panel", sheet)
-	if GlassSkin.on(): GlassSkin.apply(d.panel)   # pass 2: the library is a glass panel in the lab, not a cream sheet
-	if LabHome.is_up() and not app.started: LabHome.map_opened(app, host)   # the title UI steps aside while the sheet is up
+	var pn: PanelContainer = d.panel
+	pn.remove_meta("cb_dlg"); pn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pn.offset_left = m; pn.offset_right = -m; pn.offset_top = m; pn.offset_bottom = -m
+	var wall := StyleBoxFlat.new(); wall.bg_color = WALL; wall.border_color = Color(CYAN, 0.7); wall.set_border_width_all(2); wall.set_corner_radius_all(10)
+	wall.shadow_color = Color(CYAN, 0.18); wall.shadow_size = 18
+	for sd in ["left", "right"]: wall.set("content_margin_" + sd, 16 if compact else 30)
+	for sd in ["top", "bottom"]: wall.set("content_margin_" + sd, 12 if compact else 22)
+	pn.add_theme_stylebox_override("panel", wall)
+	var scan := Scan.new(); scan.name = "Scan"; pn.add_child(scan); pn.move_child(scan, 0)
+	if LabHome.is_up() and not app.started: LabHome.map_opened(app, host)   # the title UI steps aside while the wall is up
 	# header: title and Close
 	var hd := HBoxContainer.new(); vb.add_child(hd)
-	var tl := EqTheme.label(T("LIB_TITLE"), EqTheme.fs(28), INK, "title"); tl.name = "Title"; tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl)
-	var close := EqTheme.key_button(T("LIB_CLOSE")); close.name = "Close"; hd.add_child(close)
+	var tl := EqTheme.label(T("LIB_TITLE"), EqTheme.fs(34), CYAN, "title"); tl.name = "Title"; tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl)
+	var close := EqTheme.key_button(T("LIB_CLOSE")); close.name = "Close"; _style_card(close); close.custom_minimum_size = Vector2(110, 44); close.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var csb := close.get_theme_stylebox("normal").duplicate() as StyleBoxFlat; csb.border_color = Color(CYAN, 0.8); csb.set_border_width_all(2); close.add_theme_stylebox_override("normal", csb); hd.add_child(close)
 	close.pressed.connect(func(): host.queue_free())
+	var rule := ColorRect.new(); rule.color = Color(CYAN, 0.45); rule.custom_minimum_size = Vector2(0, 2); vb.add_child(rule)
 	# body: list | detail
-	var body := HBoxContainer.new(); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", 18); vb.add_child(body)
+	var body := HBoxContainer.new(); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", 22); vb.add_child(body)
 	var ls := ScrollContainer.new(); ls.name = "List"; ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	ls.custom_minimum_size.x = 300.0 if not compact else 230.0; ls.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(ls)
-	var lv := VBoxContainer.new(); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lv.add_theme_constant_override("separation", 6); ls.add_child(lv)
+	ls.custom_minimum_size.x = 360.0 if not compact else 250.0; ls.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(ls)
+	var lv := VBoxContainer.new(); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lv.add_theme_constant_override("separation", 4); ls.add_child(lv)
 	var ds := ScrollContainer.new(); ds.name = "Detail"; ds.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ds.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ds.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(ds)
-	var dv := VBoxContainer.new(); dv.name = "DetailBox"; dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dv.add_theme_constant_override("separation", 8); ds.add_child(dv)
+	var dv := VBoxContainer.new(); dv.name = "DetailBox"; dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dv.add_theme_constant_override("separation", 10); ds.add_child(dv)
 	var fam := ""
 	var first: Button = null
+	var gw := 0.0 if compact else 58.0
 	for c in cards:
 		var cd := c as Dictionary
 		if str(cd.get("family", "")) != fam:
 			fam = str(cd.get("family", ""))
-			lv.add_child(EqTheme.label(str(cd.get("familyText", fam)), EqTheme.fs(17), DIM))
+			var fl := EqTheme.label(str(cd.get("familyText", fam)), EqTheme.fs(17), DIM, "semi"); lv.add_child(fl)
 		var b := Button.new(); b.name = "Card_" + str(cd.id); b.text = "%s   %s" % [str(cd.get("name", cd.id)), str(cd.get("formulaText", ""))]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.toggle_mode = true; b.add_theme_font_size_override("font_size", EqTheme.fs(18)); b.focus_mode = Control.FOCUS_ALL
-		b.clip_text = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_style_card(b)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.toggle_mode = true; b.add_theme_font_size_override("font_size", EqTheme.fs(19)); b.focus_mode = Control.FOCUS_ALL
+		b.clip_text = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(0, 48 if not compact else 36)
+		_style_card(b, gw)
+		if gw > 0.0:
+			var g := MolGlyph.new(); g.mol = str(cd.id); g.position = Vector2(6, 4); g.size = Vector2(gw - 10.0, 40); g.small = true; b.add_child(g)
 		lv.add_child(b)
 		b.pressed.connect(func(): _show(app, host, dv, lv, cd))
 		if first == null or str(cd.id) == sel_id: first = b
@@ -72,12 +79,12 @@ static func open(app: CbApp) -> void:
 		first.call_deferred("grab_focus")
 	app.focus_dialog()
 
-static func _style_card(b: Button) -> void:
+static func _style_card(b: Button, left := 0.0) -> void:
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		var sb := StyleBoxFlat.new(); sb.set_corner_radius_all(3); sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 6; sb.content_margin_bottom = 6
-		sb.bg_color = Color(0, 0, 0, 0) if st == "normal" else (Color(0.07, 0.3, 0.47, 0.16) if st != "focus" else Color(0, 0, 0, 0))
-		if st == "pressed" or st == "hover_pressed": sb.bg_color = Color(0.07, 0.3, 0.47, 0.24); sb.border_color = BLUE; sb.border_width_left = 3
-		if st == "focus": sb.border_color = BLUE; sb.set_border_width_all(1)
+		var sb := StyleBoxFlat.new(); sb.set_corner_radius_all(6); sb.content_margin_left = 10 + left; sb.content_margin_right = 10; sb.content_margin_top = 6; sb.content_margin_bottom = 6
+		sb.bg_color = Color(0, 0, 0, 0) if st == "normal" else (Color(CYAN, 0.12) if st != "focus" else Color(0, 0, 0, 0))
+		if st == "pressed" or st == "hover_pressed": sb.bg_color = Color(CYAN, 0.2); sb.border_color = CYAN; sb.border_width_left = 4
+		if st == "focus": sb.border_color = CYAN; sb.set_border_width_all(1)
 		b.add_theme_stylebox_override(st, sb)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(k, INK)
 
@@ -85,16 +92,36 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 	sel_id = str(cd.id)
 	for ch in lv.get_children(): if ch is Button: (ch as Button).set_pressed_no_signal(ch.name == "Card_" + sel_id)
 	for ch in dv.get_children(): dv.remove_child(ch); ch.queue_free()   # out of the tree now: the new page's nodes keep their names
-	var nm := EqTheme.label("%s  %s" % [str(cd.get("name", "")), str(cd.get("formulaText", ""))], EqTheme.fs(26), INK, "title"); nm.name = "Name"; nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dv.add_child(nm)
-	dv.add_child(EqTheme.label(T("LIB_ROUTES"), EqTheme.fs(17), DIM))
+	# the chemical: its molecule beside its name, formula and use
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 22); dv.add_child(top)
+	var big := MolGlyph.new(); big.mol = str(cd.id); big.custom_minimum_size = Vector2(240, 150) if not CbLayout.compact else Vector2(150, 100); top.add_child(big)
+	var tv := VBoxContainer.new(); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tv.add_theme_constant_override("separation", 6); top.add_child(tv)
+	var nm := EqTheme.label("%s  %s" % [str(cd.get("name", "")), str(cd.get("formulaText", ""))], EqTheme.fs(34), INK, "title"); nm.name = "Name"; nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tv.add_child(nm)
+	tv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM, "semi"))
+	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(20), INK); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tv.add_child(uf)
+	dv.add_child(EqTheme.label(T("LIB_ROUTES"), EqTheme.fs(18), CYAN, "semi"))
 	var routes: Array = cd.get("routes", [])
 	for r in routes:
 		var rd := r as Dictionary
-		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 6); dv.add_child(box)
-		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(20), INK); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(rn)
+		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 8); dv.add_child(box)
+		var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 16); box.add_child(head)
+		var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(hv)
+		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(22), INK, "semi"); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(rn)
 		for rx in rd.get("reactions", []):
-			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(19), INK); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(eq)   # the UI sans has the subscript digits (the semi face left a gap in C8H10); ink, not link blue
-		# pass 2 (AUDIT step 5): the blocks are the centre of the card: one tile per unit in flow order, its role in colour, its P&ID symbol, its name, arrows between
+			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(21), CYAN); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(eq)   # the UI sans has the subscript digits
+		var exists := bool(rd.get("stageExists", false))
+		var title := str(rd.get("stageTitle", ""))
+		var same := title.to_lower() == str(cd.get("name", "")).to_lower()   # a library stage is named after its chemical: do not say it twice
+		if not (exists and same):
+			var stl := EqTheme.label(T("LIB_STAGE") % (title if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM); stl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(stl)
+		if exists:
+			var mk := EqTheme.key_button(T("LIB_MAKE"), true); mk.name = "Make_" + str(rd.get("stage", ""))
+			mk.custom_minimum_size = Vector2(240, 64) if not CbLayout.compact else Vector2(160, 48); mk.add_theme_font_size_override("font_size", EqTheme.fs(24))
+			mk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var sid := str(rd.get("stage", ""))
+			mk.pressed.connect(func(): make(app, host, sid))
+			head.add_child(mk)
+		# the blocks: the main chain in flow order, the utilities (heat, recycle, safety) under it
 		var tiles: Array = []; var seen := {}
 		for bl in rd.get("blocks", []):
 			var bd := bl as Dictionary
@@ -103,19 +130,7 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			seen[un] = true
 			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un))})
 		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(strip)
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); box.add_child(row)
-		var exists := bool(rd.get("stageExists", false))
-		var title := str(rd.get("stageTitle", ""))
-		var same := title.to_lower() == str(cd.get("name", "")).to_lower()   # a library stage is named after its chemical: do not say it twice
-		var stl := EqTheme.label("" if (exists and same) else T("LIB_STAGE") % (title if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM)
-		stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; stl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(stl)
-		if exists:
-			var mk := EqTheme.key_button(T("LIB_MAKE"), true); mk.name = "Make_" + str(rd.get("stage", "")); row.add_child(mk)
-			var sid := str(rd.get("stage", ""))
-			mk.pressed.connect(func(): make(app, host, sid))
-		box.add_child(HSeparator.new())
-	dv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM))
-	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(18), INK); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dv.add_child(uf)
+		var sep := ColorRect.new(); sep.color = Color(CYAN, 0.25); sep.custom_minimum_size = Vector2(0, 1); box.add_child(sep)
 	# the provenance line is for the data audit (src/library/catalogue.ts), not for the player: it names oracle files and confidence flags
 
 ## Open the stage that makes the chemical: the same path as a job picked on the Works map (in the lab: its briefing card first).
@@ -123,41 +138,147 @@ static func make(app: CbApp, host: Control, id: String) -> void:
 	WorksMap.start(app, host, id)
 
 
-## The blocks of one route as tiles in flow order (wrapping to more rows when narrow): role in its colour on top, the unit's P&ID symbol, its name,
-## an arrow to the next. Drawn in paper colours; the glass skin turns them into the lab's glass in the new look.
+## Faint scan lines and a corner glow behind the wall's content: it reads as a projection, not a sheet.
+class Scan extends Control:
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; set_anchors_preset(Control.PRESET_FULL_RECT)
+	func _draw() -> void:
+		var y := 0.0
+		while y < size.y:
+			draw_line(Vector2(8, y), Vector2(size.x - 8, y), Color(0.37, 0.89, 0.84, 0.035), 1.0); y += 4.0
+		for k in 3: draw_rect(Rect2(Vector2(0, 0), Vector2(size.x, 60.0 - k * 18.0)), Color(0.37, 0.89, 0.84, 0.025))
+
+
+## The blocks of one route as large tiles, like toy bricks: the main chain (feeds, reactor, separation, product) in a row with arrows,
+## the utilities (heat, recycle, safety) in a row under it, hooked to the chain. Each tile: role on top, the unit's P&ID symbol, the game unit's name.
 class LibBlocks extends Control:
-	const ROLE_COL := {"feed": Color("#2E8B57"), "reactor": Color("#D9822B"), "separation": Color("#2D6DB5"), "heat": Color("#C8323C"), "recycle": Color("#7B4FB8"), "safety": Color("#B33A2E"), "product": Color("#1F8A80")}
-	const TW := 164.0
-	const TH := 170.0
-	const GAP := 34.0
+	const ROLE_COL := {"feed": Color("#3FBF7F"), "reactor": Color("#F0A040"), "separation": Color("#4F9BEF"), "heat": Color("#F05A64"), "recycle": Color("#A77BEA"), "safety": Color("#E8604F"), "product": Color("#33D1C2")}
+	const UTIL := ["heat", "recycle", "safety"]
+	const TW := 236.0
+	const TH := 220.0
+	const GAP := 40.0
+	const VG := 46.0
 	var tiles: Array = []
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _per_row() -> int: return maxi(1, int((maxf(size.x, TW) + GAP) / (TW + GAP)))
+	func _rows() -> Array:   # [main, util]
+		var a: Array = []; var u: Array = []
+		for t in tiles: (u if UTIL.has(str(t.role)) else a).append(t)
+		return [a, u]
+	func _tw() -> float: return clampf((size.x - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 150.0, TW) if size.x > 1.0 else TW
+	func _per_row() -> int: return maxi(1, int((maxf(size.x, _tw()) + GAP) / (_tw() + GAP)))
+	func _layout() -> Array:   # one rect per tile, in tile order; the util tiles under the chain
+		var rs := _rows(); var tw := _tw(); var n := _per_row(); var out := {}
+		var row := 0; var col := 0
+		for t in rs[0]:
+			if col >= n: col = 0; row += 1
+			out[t] = Rect2(col * (tw + GAP), row * (TH + VG) + 10.0, tw, TH); col += 1
+		if not rs[1].is_empty():
+			row += 1; col = 0
+			for t in rs[1]:
+				if col >= n: col = 0; row += 1
+				out[t] = Rect2(col * (tw + GAP) + tw * 0.5, row * (TH + VG) + 10.0, tw, TH); col += 1
+		return [out, row + 1]
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
-			var rows := int(ceil(float(maxi(tiles.size(), 1)) / float(_per_row())))
-			var h := rows * TH + (rows - 1) * 18.0 + 4.0
-			if absf(custom_minimum_size.y - h) > 0.5: custom_minimum_size = Vector2(TW, h)
+			var rows: int = _layout()[1]
+			var h := rows * TH + (rows - 1) * VG + 18.0
+			if absf(custom_minimum_size.y - h) > 0.5: custom_minimum_size = Vector2(150.0, h)
 			queue_redraw()
-	func _ready() -> void: custom_minimum_size = Vector2(TW, TH + 4.0)
+	func _ready() -> void: custom_minimum_size = Vector2(150.0, TH + 18.0)
 	func _draw() -> void:
-		var n := _per_row(); var f := EqTheme.font("sans"); var fb := EqTheme.font("semi")
-		for i in tiles.size():
-			var t: Dictionary = tiles[i]
-			var col: Color = ROLE_COL.get(str(t.role), Color("#5A6270"))
-			var r := Rect2((i % n) * (TW + GAP), (i / n) * (TH + 18.0), TW, TH)
-			draw_rect(r, Color(0.985, 0.975, 0.95)); draw_rect(r, col.lerp(Color(0.6, 0.6, 0.6), 0.25), false, 1.5)
-			draw_rect(Rect2(r.position, Vector2(TW, 6)), col)
-			EqTheme.ds(self, fb, r.position + Vector2(10, 26), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, TW - 20, 17, col)
-			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(20, 36), Vector2(TW - 40, 78)), Color("#1D2330"), col)
+		var f := EqTheme.font("sans"); var fb := EqTheme.font("semi")
+		var lay: Array = _layout(); var rects: Dictionary = lay[0]
+		var rs := _rows(); var main: Array = rs[0]
+		var ink := Color("#EAF6F4")
+		# arrows along the chain, links from the utilities up to the chain
+		for i in main.size() - 1:
+			var a: Rect2 = rects[main[i]]; var b: Rect2 = rects[main[i + 1]]
+			if absf(a.position.y - b.position.y) > 1.0: continue
+			var p0 := a.position + Vector2(a.size.x + 4, TH * 0.5); var p1 := b.position + Vector2(-6, TH * 0.5)
+			draw_line(p0, p1, ink, 3.0, true)
+			draw_colored_polygon(PackedVector2Array([p1 + Vector2(3, 0), p1 + Vector2(-9, -7), p1 + Vector2(-9, 7)]), ink)
+		var hub: Rect2 = rects[main[0]] if not main.is_empty() else Rect2()
+		for t in main: if str(t.role) == "reactor": hub = rects[t]
+		for t in rs[1]:
+			var r: Rect2 = rects[t]
+			var p := r.position + Vector2(r.size.x * 0.5, -4.0); var q := Vector2(p.x, hub.end.y + 4.0)
+			var x := p.x; var y0 := q.y
+			while y0 < p.y: draw_line(Vector2(x, y0), Vector2(x, minf(y0 + 6.0, p.y)), Color(ink, 0.7), 2.0); y0 += 11.0   # dashed: a utility, not the product stream
+		for t in tiles:
+			var r: Rect2 = rects[t]
+			var col: Color = ROLE_COL.get(str(t.role), Color("#8C98A8"))
+			# the brick: studs on top, a darker body, a lit top face
+			for s in 3: var cx := r.position.x + r.size.x * (0.22 + 0.28 * s); draw_rect(Rect2(cx - 14, r.position.y - 9, 28, 11), col.darkened(0.1)); draw_rect(Rect2(cx - 14, r.position.y - 9, 28, 3), col.lightened(0.3))
+			draw_rect(Rect2(r.position + Vector2(5, 6), r.size), Color(0, 0, 0, 0.45))
+			draw_rect(r, col.darkened(0.62)); draw_rect(r, col, false, 2.5)
+			draw_rect(Rect2(r.position, Vector2(r.size.x, 34)), col.darkened(0.15))
+			EqTheme.ds(self, fb, r.position + Vector2(12, 25), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24, 19, Color("#0B1416"))
+			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(26, 46), Vector2(r.size.x - 52, 104)), ink, col.lightened(0.2))
 			var words := str(t.unitText)
 			var lines := [words]
-			if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > TW - 12 and words.contains(" "):   # two lines, split at the space nearest the middle
+			if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > r.size.x - 14 and words.contains(" "):   # two lines, split at the space nearest the middle
 				var best := -1
 				for k in words.length(): if words[k] == " " and (best < 0 or absi(k - words.length() / 2) < absi(best - words.length() / 2)): best = k
 				lines = [words.substr(0, best), words.substr(best + 1)]
-			for li in lines.size(): EqTheme.ds(self, f, r.position + Vector2(6, 142 + li * 19 - (lines.size() - 1) * 8), str(lines[li]), HORIZONTAL_ALIGNMENT_CENTER, TW - 12, 16, Color("#1D2330"))
-			if i + 1 < tiles.size() and (i + 1) % n != 0:
-				var a := r.position + Vector2(TW + 5, TH * 0.45); var b := a + Vector2(GAP - 10, 0)
-				draw_line(a, b, Color("#1D2330"), 2.0, true)
-				draw_colored_polygon(PackedVector2Array([b + Vector2(2, 0), b + Vector2(-7, -5), b + Vector2(-7, 5)]), Color("#1D2330"))
+			for li in lines.size(): EqTheme.ds(self, f, r.position + Vector2(7, TH - 32.0 + li * 21 - (lines.size() - 1) * 9), str(lines[li]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 14, 18, ink)
+
+
+## A small drawn molecule (ball and stick, flat): heavy atoms and the hydrogens on N and O; rings as hexagons. One per library chemical.
+class MolGlyph extends Control:
+	var mol := ""
+	var small := false
+	const EL := {"C": Color("#B8C4C8"), "H": Color("#F4F7F7"), "O": Color("#FF5A5A"), "N": Color("#6E8CFF"), "S": Color("#F2D04A")}
+	## atoms [el, x, y], bonds [i, j, order]; order 4 = aromatic (drawn alternating)
+	static func _ring(x0: float, y0: float, el := "C") -> Array:
+		var a: Array = []
+		for k in 6: a.append([el, x0 + 1.2 * cos(deg_to_rad(30.0 + 60.0 * k)), y0 + 1.2 * sin(deg_to_rad(30.0 + 60.0 * k))])
+		return a
+	static func data(id: String) -> Array:
+		match id:
+			"ammonia": return [[["N", 0, 0], ["H", -1, 0.7], ["H", 1, 0.7], ["H", 0, -1.2]], [[0, 1, 1], [0, 2, 1], [0, 3, 1]]]
+			"sulfuric_acid": return [[["S", 0, 0], ["O", 0, -1.2], ["O", 0, 1.2], ["O", -1.3, 0], ["O", 1.3, 0], ["H", -2.2, 0.6], ["H", 2.2, 0.6]], [[0, 1, 2], [0, 2, 2], [0, 3, 1], [0, 4, 1], [3, 5, 1], [4, 6, 1]]]
+			"nitric_acid": return [[["N", 0, 0], ["O", 1.1, -0.8], ["O", 1.1, 0.8], ["O", -1.3, 0], ["H", -2.2, 0.6]], [[0, 1, 2], [0, 2, 1], [0, 3, 1], [3, 4, 1]]]
+			"hydrogen": return [[["H", -0.6, 0], ["H", 0.6, 0]], [[0, 1, 1]]]
+			"methanol": return [[["C", 0, 0], ["O", 1.3, 0], ["H", 2.1, 0.6]], [[0, 1, 1], [1, 2, 1]]]
+			"ethanol": return [[["C", 0, 0.4], ["C", 1.2, -0.3], ["O", 2.4, 0.4], ["H", 3.2, -0.1]], [[0, 1, 1], [1, 2, 1], [2, 3, 1]]]
+			"propylene_glycol": return [[["C", 0, 0.4], ["C", 1.2, -0.3], ["C", 2.4, 0.4], ["O", 1.2, -1.7], ["O", 3.6, -0.3], ["H", 2.0, -2.2], ["H", 4.4, 0.2]], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [2, 4, 1], [3, 5, 1], [4, 6, 1]]]
+			"ethyl_acetate": return [[["C", 0, 0.4], ["C", 1.2, -0.3], ["O", 1.2, -1.7], ["O", 2.4, 0.4], ["C", 3.6, -0.3], ["C", 4.8, 0.4]], [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1], [4, 5, 1]]]
+			"styrene":
+				var a := _ring(0, 0); a.append(["C", 2.1, -0.6]); a.append(["C", 3.2, 0.1])
+				return [a, [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 4, 4], [4, 5, 4], [5, 0, 4], [5, 6, 1], [6, 7, 2]]]
+			"dimethyl_ether": return [[["C", 0, 0.4], ["O", 1.2, -0.3], ["C", 2.4, 0.4]], [[0, 1, 1], [1, 2, 1]]]
+			"cyclohexane": return [_ring(0, 0), [[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1], [5, 0, 1]]]
+			"benzene": return [_ring(0, 0), [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 4, 4], [4, 5, 4], [5, 0, 4]]]
+			"ethylbenzene":
+				var e := _ring(0, 0); e.append(["C", 2.1, -0.6]); e.append(["C", 3.2, 0.1])
+				return [e, [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 4, 4], [4, 5, 4], [5, 0, 4], [5, 6, 1], [6, 7, 1]]]
+			"propylene": return [[["C", 0, 0.4], ["C", 1.2, -0.3], ["C", 2.4, 0.4]], [[0, 1, 2], [1, 2, 1]]]
+			"ethylene": return [[["C", -0.65, 0], ["C", 0.65, 0]], [[0, 1, 2]]]
+			"isobutene": return [[["C", 1.2, 0.4], ["C", 0, 1.1], ["C", 2.4, 1.1], ["C", 1.2, -1.0]], [[0, 1, 1], [0, 2, 1], [0, 3, 2]]]
+		return [[], []]
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var dd := data(mol); var atoms: Array = dd[0]; var bonds: Array = dd[1]
+		if atoms.is_empty(): return
+		var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+		for a in atoms: var p := Vector2(float(a[1]), float(a[2])); lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y)); hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+		var span := (hi - lo) + Vector2(1.4, 1.4)
+		var sc := minf(size.x / span.x, size.y / span.y)
+		var off := size * 0.5 - (lo + hi) * 0.5 * sc
+		var pts: Array = []
+		for a in atoms: pts.append(Vector2(float(a[1]), float(a[2])) * sc + off)
+		var w := maxf(1.5, sc * 0.09)
+		var bc := Color("#CFE7E4")
+		for i in bonds.size():
+			var bnd: Array = bonds[i]
+			var p0: Vector2 = pts[int(bnd[0])]; var p1: Vector2 = pts[int(bnd[1])]
+			var ord := int(bnd[2])
+			if ord == 4: ord = 2 if i % 2 == 0 else 1
+			var nrm := (p1 - p0).normalized().orthogonal() * maxf(2.0, sc * 0.11)
+			if ord == 1: draw_line(p0, p1, bc, w, true)
+			else: draw_line(p0 + nrm, p1 + nrm, bc, w, true); draw_line(p0 - nrm, p1 - nrm, bc, w, true)
+		var rad := clampf(sc * 0.26, 3.0, 16.0)
+		for i in atoms.size():
+			var el := str(atoms[i][0]); var c: Color = EL.get(el, Color.WHITE)
+			var rr := rad * (0.7 if el == "H" else 1.0)
+			draw_circle(pts[i], rr + 1.5, Color(0, 0, 0, 0.5)); draw_circle(pts[i], rr, c)
+			draw_circle(pts[i] - Vector2(rr, rr) * 0.3, rr * 0.35, Color(1, 1, 1, 0.45))
