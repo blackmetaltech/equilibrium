@@ -210,10 +210,10 @@ export const levelsLib: Record<string, string> = {
   'lv.LIB_PROPYLENE.verdict.one_bed': 'One bed cools itself and stops.', 'lv.LIB_PROPYLENE.verdict.short': 'Not enough reheating.',
   'lv.LIB_PROPYLENE.verdict.hot': 'The gas is over its temperature limit.', 'lv.LIB_PROPYLENE.verdict.lowp': 'The reactors are under their pressure limit.', 'lv.LIB_PROPYLENE.verdict.not_run': 'Not run yet.',
   'lv.LIB_PROPYLENE.cause.one_bed': 'The bed converted {conv} % and the gas left it at {out} °C, too cool to go on. The target is {want} %. Heat the gas again and run it through another bed.',
-  'lv.LIB_PROPYLENE.cause.short': '{beds} beds reached {conv} % with the heaters at {T} °C; the target is {want} %. Heat each bed to 650 °C, or add a bed.',
+  'lv.LIB_PROPYLENE.cause.short': 'The beds reached {conv} % with the heaters at {T} °C (beds: {beds}); the target is {want} %. Heat each bed to 650 °C, or add a bed.',
   'lv.LIB_PROPYLENE.cause.hot': 'Gas at {T} °C goes into a bed, above the {max} °C limit. There the propane cracks to other products. Set the heaters back to {max} °C or lower.',
   'lv.LIB_PROPYLENE.cause.lowp': 'The reactors run at {P} bar(a), under the {min} bar(a) of the design. Set the feed back to {min} bar(a) and reheat between beds instead.',
-  'lv.LIB_PROPYLENE.lesson': 'In {beds} beds, {conv} % of the propane converted: {propylene} kmol/h of propylene. The heaters put in {heat} MW. Each bed cooled itself until the reaction stopped (the coldest outlet was {out} °C); heating between beds let it go on.',
+  'lv.LIB_PROPYLENE.lesson': 'Beds in line: {beds}. In all, {conv} % of the propane converted: {propylene} kmol/h of propylene. The heaters put in {heat} MW. Each bed cooled itself until the reaction stopped (the coldest outlet was {out} °C); heating between beds let it go on.',
   'lv.LIB_PROPYLENE.metric.conv': 'Propane converted', 'lv.LIB_PROPYLENE.metric.beds': 'Beds', 'lv.LIB_PROPYLENE.metric.heat_mw': 'Heater duty',
 
   // ---------------------------------------------------------------------------------------------- LIB_ETHYLENE
