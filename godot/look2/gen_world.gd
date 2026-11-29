@@ -24,6 +24,8 @@ var _at := {}                 ## unit id -> floor position (m)
 var _lid := ""                ## the level id (the hero camera and the exam props follow it)
 var _hov: Label3D            ## the one screen-space label: only the hovered or selected unit gets it
 var _board: HallBoards = null   ## 0.14: the board level's subject props and their live state (null on build levels)
+var _lib: LibDressing = null    ## 11-29: a Chemical Library stage's own props, feed paint and hero (lib_dressing.gd); null elsewhere
+var _feed_cols: Array = []      ## the paint of each feed rack, in unit order
 var _port_at := Vector3.ZERO   ## L22: the inspection port's centre (QA camera 'port')
 var _y_lo := 2.38             ## the two pipe levels on the rack and the rack's height (a board level keeps these; a build level lifts them to an overhead rack, 11-29 round 2)
 var _y_hi := 3.28
@@ -66,7 +68,7 @@ func rebuild() -> void:
 	if sig == _sig: return
 	_sig = sig
 	for c in plant.get_children(): c.queue_free()
-	_out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _tub.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear()
+	_feed_cols.clear(); _out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _tub.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear()
 	var at := {}
 	var feeds := 0
 	var tys: Array = []
@@ -80,7 +82,7 @@ func rebuild() -> void:
 		match ty:
 			"stoich_reactor" when _lid == "L09": _calorimeter_bench(id, c)   # 0.13: the L09 exam is a bench of calorimeters, not a reactor
 			"stack" when _lid == "L09": _lab_furnace(id, c)
-			"feed": _feed(c, feeds); feeds += 1
+			"feed": _feed(c, feeds, LibDressing.feed_color(_lid, feeds, Color(0, 0, 0, 0))); feeds += 1   # 11-29: a library stage paints each rack by its chemical
 			"mixer", "mixer3": _mixer(c)
 			"compressor": _recycle_compressor(c) if _loop else _compressor(c)
 			"eq_reactor": _converter(id, c)
@@ -193,6 +195,8 @@ func rebuild() -> void:
 	for id6 in _types: if str(_types[id6]) == "tubular": has_tub = true
 	if _lid == "L22" and not has_tub and _types.values().has("heater"): _reactor_pad(_pad_at())   # the checklist still needs the reactor: show where it goes
 	if _lid == "L22": _hall_props()   # 11-29: the floor in front of the plant is dressed (Sigrid)
+	_lib = null
+	if _lid.begins_with("LIB_"): _lib = LibDressing.new(); _lib.build(self, _lid)   # 11-29: each library stage stands as its own plant (lib_dressing.gd)
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
 	set_camera(_preset)   # re-frame the new plant
 
@@ -548,9 +552,11 @@ static func board_plant(lid: String) -> Dictionary:
 	return {"units": units, "streams": streams}
 
 # ---- models -------------------------------------------------------------------------------------------------------------------------------------
-func _feed(c: Vector3, i: int) -> void:
+func _feed(c: Vector3, i: int, col := Color(0, 0, 0, 0)) -> void:   # col: the chemical's paint (a library stage); alpha 0 = the rack's default by index
 	var cols := [Color(0.25, 0.45, 0.32), Color(0.62, 0.62, 0.6), Color(0.6, 0.2, 0.15), Color(0.2, 0.3, 0.55)]
-	var m := _paint(cols[i % cols.size()])
+	var pc: Color = col if col.a > 0.0 else cols[i % cols.size()]
+	_feed_cols.append(pc)
+	var m := _paint(pc)
 	for k in 6:
 		var p := c + Vector3((k % 3) * 0.32 - 0.32, 0, (k / 3) * 0.32 - 0.16)
 		_cyl(0.13, 1.5, p + Vector3(0, 0.75, 0), m, plant); _sph(0.13, p + Vector3(0, 1.5, 0), m, plant, true); _cyl(0.04, 0.12, p + Vector3(0, 1.68, 0), M.brass, plant)
@@ -1724,6 +1730,7 @@ func set_snapshot(g: Dictionary) -> void:
 	if running: _sound_bed(comp, furn, 0.5, vent)
 	else: _sound_bed(0, 0, 0, 0)
 	_beds_live(info, running); _kettles_live(info, running); _bench_live(running); _ch56_live(info, running, g)
+	if _lib != null: _lib.live(self, info, st, running)
 	if _board != null:
 		var lv = app.b.q("levelView") if app != null and app.b != null else null
 		_board.live(self, lv if lv is Dictionary else {}, running, g)
@@ -1860,6 +1867,9 @@ func _pick_hero() -> Dictionary:
 		var fl := Vector3(1e9, 0, 1e9); var fh := Vector3(-1e9, 0, -1e9)
 		for fid in by.feed: var fp: Vector3 = _at[fid]; fl = Vector3(minf(fl.x, fp.x), 0, minf(fl.z, fp.z)); fh = Vector3(maxf(fh.x, fp.x), 0, maxf(fh.z, fp.z))
 		return {"ids": [], "yaw": 0.12 * PI, "front": false, "frac": 0.5, "extra_ids": [], "third": false, "pitch": -0.46, "box": [fl + Vector3(-1.5, 0, -2.0), fh + Vector3(9.0, 3.0, 2.0)]}
+	if _lib != null:   # 11-29: a library stage with its reactor: the reactor from the stage's own side, its props kept in frame (lib_dressing.gd)
+		var lh := _lib.hero(by)
+		if not lh.is_empty(): return lh
 	var pitch := -0.46   # 11-29 (Sigrid round 2): every hall hero is seen from 25-30 degrees down (_frame_hero clamps the rest)
 	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := true; var tside := -1.0; var lift := 0.0   # the hero stands on the right third (the notebook card and the chart take the left)
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
@@ -1959,6 +1969,7 @@ func _frame_hero() -> void:
 			for x in [c.x + float(e[0]), c.x + float(e[1])]: for y in [0.0, float(e[4])]: for z in [c.z + float(e[2]), c.z + float(e[3])]: corners.append(Vector3(x, y, z))
 		if _lid == "L04" and ty == "stoich_reactor":   # the clipboard stand, the inspection tag and the sample bomb stay in the frame
 			for p in [Vector3(-1.9, 0.0, 0.9), Vector3(-1.9, 1.7, 0.9), Vector3(1.2, 0.0, 0.8), Vector3(1.2, 1.7, 0.8)]: extra.append(c + p)
+	for q in h.get("extra_pts", []): extra.append(q)   # 11-29: props kept in frame (a library stage's dressing)
 	if h.has("box"):   # 0.14: a board level frames a box of its own (hall_boards.gd), not the units' footprints
 		var bx: Array = h.box; var b0: Vector3 = bx[0]; var b1: Vector3 = bx[1]
 		lo = Vector3(b0.x, 0, b0.z); hi = Vector3(b1.x, 0, b1.z); top = b1.y; corners = []
@@ -1970,6 +1981,7 @@ func _frame_hero() -> void:
 	for k in [1.0, 1.5, 0.5, 2.0, 2.5]: cands.append([float(h.yaw) * k / 1.0 if absf(float(h.yaw) * k) < PI * 0.55 else sg * PI * 0.5, 0.0])
 	for k in [1.0, 1.5, 0.5, 2.0]: cands.append([-float(h.yaw) * k, 3.0 if bool(h.get("front", false)) else 0.6])
 	for q in [0.05, 0.12, 0.2, 0.28, 0.36, 0.44]: for sgn in [-1.0, 1.0]: cands.append([sgn * q * PI, 0.8 if bool(h.get("front", false)) else 0.3])   # 11-29: a finer sweep, so a tall unit near the lens can be walked round
+	if bool(h.get("fixed", false)): cands = [[float(h.yaw), 0.0]]   # 11-29: a library stage keeps its own side (its dressing is placed for it; the sweep sent all eight to one yaw)
 	var tside0 := float(h.get("tside", 1.0)); var bside := tside0
 	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
 	for i in cands.size():
