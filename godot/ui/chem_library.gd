@@ -38,6 +38,7 @@ static func open(app: CbApp) -> void:
 	for sd in ["left", "right"]: sheet.set("content_margin_" + sd, 16 if compact else 26)
 	for sd in ["top", "bottom"]: sheet.set("content_margin_" + sd, 12 if compact else 18)
 	(d.panel as PanelContainer).add_theme_stylebox_override("panel", sheet)
+	if GlassSkin.on(): GlassSkin.apply(d.panel)   # pass 2: the library is a glass panel in the lab, not a cream sheet
 	if LabHome.is_up() and not app.started: LabHome.map_opened(app, host)   # the title UI steps aside while the sheet is up
 	# header: title and Close
 	var hd := HBoxContainer.new(); vb.add_child(hd)
@@ -85,34 +86,23 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 	for ch in lv.get_children(): if ch is Button: (ch as Button).set_pressed_no_signal(ch.name == "Card_" + sel_id)
 	for ch in dv.get_children(): dv.remove_child(ch); ch.queue_free()   # out of the tree now: the new page's nodes keep their names
 	var nm := EqTheme.label("%s  %s" % [str(cd.get("name", "")), str(cd.get("formulaText", ""))], EqTheme.fs(26), INK, "title"); nm.name = "Name"; nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dv.add_child(nm)
-	dv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM))
-	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(18), INK); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dv.add_child(uf)
 	dv.add_child(EqTheme.label(T("LIB_ROUTES"), EqTheme.fs(17), DIM))
 	var routes: Array = cd.get("routes", [])
 	for r in routes:
 		var rd := r as Dictionary
-		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 4); dv.add_child(box)
+		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 6); dv.add_child(box)
 		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(20), INK); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(rn)
 		for rx in rd.get("reactions", []):
 			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(19), INK); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(eq)   # the UI sans has the subscript digits (the semi face left a gap in C8H10); ink, not link blue
-		var flow := VBoxContainer.new(); flow.name = "Blocks"; flow.add_theme_constant_override("separation", 2); box.add_child(flow)
-		var by_role := {}; var order: Array = []
+		# pass 2 (AUDIT step 5): the blocks are the centre of the card: one tile per unit in flow order, its role in colour, its P&ID symbol, its name, arrows between
+		var tiles: Array = []; var seen := {}
 		for bl in rd.get("blocks", []):
 			var bd := bl as Dictionary
-			var rk := str(bd.get("roleText", bd.get("role", "")))
-			if not by_role.has(rk): by_role[rk] = []; order.append(rk)
-			var un := str(bd.get("unitText", bd.get("unit", "")))
-			if not (by_role[rk] as Array).has(un): (by_role[rk] as Array).append(un)
-		for rk in order:
-			var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 10); flow.add_child(line)
-			var rl := EqTheme.label(str(rk), EqTheme.fs(16), DIM); rl.custom_minimum_size.x = 190.0; line.add_child(rl)
-			var ul := EqTheme.label(", ".join(PackedStringArray(by_role[rk])), EqTheme.fs(17), INK); ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL; line.add_child(ul)
-		var chain: Array = []   # the plant in one line, in the order the blocks are listed: Feed -> Mixer -> Equilibrium reactor -> Product tank
-		for bl in rd.get("blocks", []):
-			var un := str((bl as Dictionary).get("unitText", ""))
-			if un != "" and not chain.has(un): chain.append(un)
-		if chain.size() > 1:
-			var fl := EqTheme.label("  →  ".join(PackedStringArray(chain)), EqTheme.fs(17), INK); fl.name = "Chain"; fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(fl)
+			var un := str(bd.get("unit", ""))
+			if un == "" or seen.has(un): continue
+			seen[un] = true
+			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un))})
+		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(strip)
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); box.add_child(row)
 		var exists := bool(rd.get("stageExists", false))
 		var title := str(rd.get("stageTitle", ""))
@@ -124,8 +114,50 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			var sid := str(rd.get("stage", ""))
 			mk.pressed.connect(func(): make(app, host, sid))
 		box.add_child(HSeparator.new())
+	dv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM))
+	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(18), INK); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dv.add_child(uf)
 	# the provenance line is for the data audit (src/library/catalogue.ts), not for the player: it names oracle files and confidence flags
 
 ## Open the stage that makes the chemical: the same path as a job picked on the Works map (in the lab: its briefing card first).
 static func make(app: CbApp, host: Control, id: String) -> void:
 	WorksMap.start(app, host, id)
+
+
+## The blocks of one route as tiles in flow order (wrapping to more rows when narrow): role in its colour on top, the unit's P&ID symbol, its name,
+## an arrow to the next. Drawn in paper colours; the glass skin turns them into the lab's glass in the new look.
+class LibBlocks extends Control:
+	const ROLE_COL := {"feed": Color("#2E8B57"), "reactor": Color("#D9822B"), "separation": Color("#2D6DB5"), "heat": Color("#C8323C"), "recycle": Color("#7B4FB8"), "safety": Color("#B33A2E"), "product": Color("#1F8A80")}
+	const TW := 164.0
+	const TH := 170.0
+	const GAP := 34.0
+	var tiles: Array = []
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _per_row() -> int: return maxi(1, int((maxf(size.x, TW) + GAP) / (TW + GAP)))
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED:
+			var rows := int(ceil(float(maxi(tiles.size(), 1)) / float(_per_row())))
+			var h := rows * TH + (rows - 1) * 18.0 + 4.0
+			if absf(custom_minimum_size.y - h) > 0.5: custom_minimum_size = Vector2(TW, h)
+			queue_redraw()
+	func _ready() -> void: custom_minimum_size = Vector2(TW, TH + 4.0)
+	func _draw() -> void:
+		var n := _per_row(); var f := EqTheme.font("sans"); var fb := EqTheme.font("semi")
+		for i in tiles.size():
+			var t: Dictionary = tiles[i]
+			var col: Color = ROLE_COL.get(str(t.role), Color("#5A6270"))
+			var r := Rect2((i % n) * (TW + GAP), (i / n) * (TH + 18.0), TW, TH)
+			draw_rect(r, Color(0.985, 0.975, 0.95)); draw_rect(r, col.lerp(Color(0.6, 0.6, 0.6), 0.25), false, 1.5)
+			draw_rect(Rect2(r.position, Vector2(TW, 6)), col)
+			EqTheme.ds(self, fb, r.position + Vector2(10, 26), str(t.roleText), HORIZONTAL_ALIGNMENT_LEFT, TW - 20, 17, col)
+			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(20, 36), Vector2(TW - 40, 78)), Color("#1D2330"), col)
+			var words := str(t.unitText)
+			var lines := [words]
+			if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x > TW - 12 and words.contains(" "):   # two lines, split at the space nearest the middle
+				var best := -1
+				for k in words.length(): if words[k] == " " and (best < 0 or absi(k - words.length() / 2) < absi(best - words.length() / 2)): best = k
+				lines = [words.substr(0, best), words.substr(best + 1)]
+			for li in lines.size(): EqTheme.ds(self, f, r.position + Vector2(6, 142 + li * 19 - (lines.size() - 1) * 8), str(lines[li]), HORIZONTAL_ALIGNMENT_CENTER, TW - 12, 16, Color("#1D2330"))
+			if i + 1 < tiles.size() and (i + 1) % n != 0:
+				var a := r.position + Vector2(TW + 5, TH * 0.45); var b := a + Vector2(GAP - 10, 0)
+				draw_line(a, b, Color("#1D2330"), 2.0, true)
+				draw_colored_polygon(PackedVector2Array([b + Vector2(2, 0), b + Vector2(-7, -5), b + Vector2(-7, 5)]), Color("#1D2330"))
