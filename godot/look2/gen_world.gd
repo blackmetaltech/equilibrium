@@ -172,8 +172,152 @@ func rebuild() -> void:
 			_cyl(0.4, 0.2, Vector3(hc.x, 12.6, hc.z + 0.6), M.paint_grey, plant, 0.3); _cyl(0.34, 0.02, Vector3(hc.x, 12.49, hc.z + 0.6), _flat(Color(0.8, 0.8, 0.8), 0, 0.3, Color(1.0, 0.85, 0.65), 3.0), plant)
 	_board = null
 	if DisplayScene.UNITS.has(_lid): _board = HallBoards.new(); _board.build(self, _lid)   # 0.14: each board level's subject (gauges, sensors, cards, blinds, meters, crane, pump legs)
+	var has_tub := false
+	for id6 in _types: if str(_types[id6]) == "tubular": has_tub = true
+	if _lid == "L22" and not has_tub and _types.values().has("heater"): _reactor_pad(_pad_at())   # the checklist still needs the reactor: show where it goes
+	if _lid == "L22": _hall_props()   # 11-29: the floor in front of the plant is dressed (Sigrid)
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
 	set_camera(_preset)   # re-frame the new plant
+
+## 11-29 (Sigrid, L22 wide): the empty floor in front of the plant is a working hall's floor: pallets and totes along the walkways, a spill pallet of drums, a pallet jack,
+## bollards at the rack corners, a trench drain, oil stains. A prop that would stand in a unit's footprint (or a walkway pipe's corridor) is skipped.
+func _free(p: Vector3, pad: float) -> bool:
+	for id in _at:
+		var e := _ext(str(_types[id])); var c: Vector3 = _at[id]
+		if p.x > c.x + float(e[0]) - pad and p.x < c.x + float(e[1]) + pad and p.z > c.z + float(e[2]) - pad and p.z < c.z + float(e[3]) + pad: return false
+	return true
+
+func _pallet(p: Vector3, yaw: float, parent: Node, plastic := false) -> Node3D:
+	var n := Node3D.new(); n.position = p; n.rotation.y = yaw; parent.add_child(n)
+	var wood: Material = _flat(Color(0.34, 0.25, 0.16) if not plastic else Color(0.16, 0.2, 0.34), 0.0, 0.85)
+	for sx in [-0.5, 0.0, 0.5]: _box(Vector3(0.1, 0.1, 0.8), Vector3(sx, 0.05, 0), wood, n)   # stringers
+	for k in 5: _box(Vector3(1.2, 0.022, 0.1), Vector3(0, 0.111, -0.34 + k * 0.17), wood, n)   # top boards
+	for k in 3: _box(Vector3(1.2, 0.022, 0.12), Vector3(0, 0.011, -0.34 + k * 0.34), wood, n)   # bottom boards
+	return n
+
+func _ibc(p: Vector3, yaw: float, parent: Node, liquid := true) -> void:
+	var n := _pallet(p, yaw, parent, true)
+	var tank := StandardMaterial3D.new(); tank.albedo_color = Color(0.82, 0.86, 0.88, 0.5) if liquid else Color(0.82, 0.84, 0.84, 0.35); tank.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; tank.roughness = 0.3
+	_box(Vector3(1.0, 1.0, 0.98), Vector3(0, 0.67, 0), tank, n)
+	if liquid: _box(Vector3(0.96, 0.62, 0.94), Vector3(0, 0.5, 0), _flat(Color(0.7, 0.6, 0.3, 1.0), 0.0, 0.3), n)   # the fill, a pale amber liquid
+	var cage := _flat(Color(0.62, 0.64, 0.66), 0.85, 0.4)
+	for k in 6: var y := 0.17 + k * 0.2; _box(Vector3(1.2, 0.014, 0.014), Vector3(0, y, 0.55), cage, n); _box(Vector3(1.2, 0.014, 0.014), Vector3(0, y, -0.55), cage, n); _box(Vector3(0.014, 0.014, 1.1), Vector3(0.55, y, 0), cage, n); _box(Vector3(0.014, 0.014, 1.1), Vector3(-0.55, y, 0), cage, n)
+	for k in 7: var x := -0.5 + k * 0.167; _box(Vector3(0.014, 1.05, 0.014), Vector3(x, 0.66, 0.55), cage, n); _box(Vector3(0.014, 1.05, 0.014), Vector3(x, 0.66, -0.55), cage, n)
+	_cyl(0.08, 0.06, Vector3(0.2, 1.2, 0.2), _flat(Color(0.1, 0.1, 0.12), 0.0, 0.7), n); _cyl(0.05, 0.14, Vector3(0.0, 0.2, 0.58), M.steel_dull, n)   # the fill cap and the outlet valve
+
+func _pallet_jack(p: Vector3, yaw: float, parent: Node) -> void:
+	var n := Node3D.new(); n.position = p; n.rotation.y = yaw; parent.add_child(n)
+	var red := _paint(Color(0.62, 0.1, 0.07))
+	for sz in [-0.26, 0.26]: _box(Vector3(1.1, 0.06, 0.16), Vector3(0.0, 0.07, sz), red, n)   # the forks
+	_box(Vector3(0.3, 0.2, 0.7), Vector3(-0.6, 0.18, 0), red, n)   # the pump housing
+	_seg(Vector3(-0.6, 0.25, 0), Vector3(-1.0, 1.0, 0), 0.02, M.steel_dull, n); _seg(Vector3(-1.0, 1.0, -0.1), Vector3(-1.0, 1.0, 0.1), 0.018, M.black, n)   # the tiller and its grip
+	for sz in [-0.26, 0.26]: _cyl(0.04, 0.06, Vector3(0.5, 0.04, sz), M.black, n).rotation_degrees.x = 90
+
+func _bollard(p: Vector3, parent: Node) -> void:
+	_cyl(0.11, 1.0, p + Vector3(0, 0.5, 0), _flat(Color(0.78, 0.6, 0.1), 0.1, 0.5), parent, -1.0, 16)
+	_cyl(0.112, 0.12, p + Vector3(0, 0.7, 0), M.black, parent, -1.0, 16)
+	_cyl(0.16, 0.02, p + Vector3(0, 0.01, 0), M.steel_dull, parent, -1.0, 16)
+
+func _grate(a: Vector3, b: Vector3, w: float, parent: Node) -> void:
+	var L := a.distance_to(b); var mid := (a + b) * 0.5; var d := (b - a).normalized()
+	var n := Node3D.new(); n.position = mid + Vector3(0, 0.004, 0); n.rotation.y = atan2(-d.z, d.x); parent.add_child(n)
+	_box(Vector3(L, 0.012, w + 0.08), Vector3.ZERO, M.steel_dull, n)   # the frame
+	_box(Vector3(L - 0.04, 0.014, w - 0.04), Vector3(0, 0.001, 0), _flat(Color(0.02, 0.02, 0.025), 0.0, 0.9), n)   # the dark trench
+	for k in int(L / 0.05): _box(Vector3(0.012, 0.018, w - 0.05), Vector3(-L * 0.5 + 0.05 + k * 0.05, 0.006, 0), M.steel_dull, n)   # the bars
+
+var _stain_tex: Texture2D
+func _stain(p: Vector3, size: float, parent: Node, seed_i: int) -> void:   # a dark oil stain: a decal (Forward+ and Mobile only; the low tier has no decals)
+	if not _rich(): return
+	if _stain_tex == null:
+		var nz := FastNoiseLite.new(); nz.frequency = 0.035; nz.fractal_octaves = 4; nz.seed = 11
+		var img := nz.get_image(128, 128); img.convert(Image.FORMAT_RGBA8)
+		for y in 128: for x in 128:
+			var d := Vector2(x - 63.5, y - 63.5).length() / 64.0
+			var v := img.get_pixel(x, y).r
+			var a := clampf((1.0 - d - 0.25 + (v - 0.5) * 0.9) * 2.4, 0.0, 1.0)
+			img.set_pixel(x, y, Color(0.03, 0.025, 0.02, a * 0.85))
+		_stain_tex = ImageTexture.create_from_image(img)
+	var dc := Decal.new(); dc.size = Vector3(size, 1.0, size); dc.texture_albedo = _stain_tex; dc.position = p + Vector3(0, 0.3, 0); dc.rotation.y = float(seed_i) * 1.7; dc.cull_mask = 1
+	parent.add_child(dc)
+
+func _hall_props() -> void:
+	var pr := Node3D.new(); pr.name = "FloorProps"; plant.add_child(pr)
+	var rk := _rack_z
+	var x0 := 1e9; var x1 := -1e9
+	for id in _at: x0 = minf(x0, (_at[id] as Vector3).x); x1 = maxf(x1, (_at[id] as Vector3).x)
+	for q in [[x0 + 0.6, rk + 0.7], [x1 - 0.6, rk + 0.7], [x0 + 0.6, rk - 0.7], [x1 - 0.6, rk - 0.7], [(x0 + x1) * 0.5, rk + 0.7]]:   # bollards at the rack's corners and its middle
+		_bollard(Vector3(q[0], 0, q[1]), pr)
+	var spots := [   # [kind, x, z, yaw]
+		["ibc", -17.5, 1.0, 0.1], ["ibc", -16.3, 1.1, -0.05], ["ibc", -15.1, 0.9, 0.12], ["pallet_boxes", -12.4, 2.4, 0.2], ["pallet_boxes", -11.1, 2.6, -0.1],
+		["spill", -8.0, 6.4, 0.0], ["jack", -6.0, 7.6, 0.6], ["pallet_empty", -4.6, 8.4, 0.3], ["pallet_stack", -4.6, 8.4, 0.3],
+		["ibc", 3.0, 3.6, 0.05], ["ibc", 4.2, 3.7, -0.1], ["pallet_boxes", 7.0, 4.2, 0.15], ["crates", 9.2, 5.4, 0.3],
+		["spill", 12.5, 5.8, 0.1], ["truck", 15.5, 3.0, -0.6], ["sign", -1.5, 7.0, 0.4], ["sign", 6.0, 1.6, -0.5],
+		["ibc", -19.5, 6.0, 0.3], ["pallet_boxes", -14.0, 8.8, 0.0], ["crates", -11.0, 9.6, 0.5], ["jack", 8.0, 9.4, -0.8], ["pallet_boxes", 10.5, 9.0, 0.2]]
+	var n := 0
+	for s in spots:
+		var p := Vector3(float(s[1]), 0.0, float(s[2])); var yaw := float(s[3])
+		if not _free(p, 1.4): continue
+		match str(s[0]):
+			"ibc": _ibc(p, yaw, pr, n % 2 == 0)
+			"pallet_boxes":
+				_pallet(p, yaw, pr)
+				for k in 2:
+					for j in 2:
+						var bx := Kit.prop("cardboard_box_01", pr, p + Basis(Vector3.UP, yaw) * Vector3(-0.28 + j * 0.56, 0.0, 0.0), 0.42, yaw + j * 0.2)
+						if bx != null: bx.position.y = 0.122 + k * 0.42
+			"pallet_empty": _pallet(p, yaw, pr)
+			"pallet_stack": for k in 3: _pallet(p + Vector3(0.0, 0.133 * (k + 1), 0.0), yaw + k * 0.1, pr)
+			"spill":
+				_box(Vector3(1.4, 0.16, 1.4), p + Vector3(0, 0.08, 0), _flat(Color(0.72, 0.58, 0.08), 0.1, 0.6), pr)   # a yellow sump pallet
+				_box(Vector3(1.28, 0.06, 1.28), p + Vector3(0, 0.17, 0), _flat(Color(0.06, 0.06, 0.07), 0.2, 0.6), pr)
+				for k in 4: Kit.prop("Barrel_01", pr, p + Vector3(-0.32 + (k % 2) * 0.64, 0.18, -0.32 + (k / 2) * 0.64), 0.88, k * 0.9)
+			"jack": _pallet_jack(p, yaw, pr)
+			"crates":
+				for k in 3: Kit.prop("plastic_crate_01", pr, p + Vector3(0.0, 0.0 + k * 0.3, 0.0), 0.3, yaw + k * 0.15)
+				Kit.prop("plastic_crate_03", pr, p + Vector3(0.6, 0, 0.2), 0.3, yaw)
+			"truck": Kit.prop("hand_truck", pr, p, 1.2, yaw)
+			"sign": Kit.prop("WetFloorSign_01", pr, p, 0.62, yaw)
+		n += 1
+	_grate(Vector3(-20.0, 0, 3.0), Vector3(15.0, 0, 3.0), 0.3, pr)   # a trench drain along the walkway in front of the plant
+	_grate(Vector3(-6.5, 0, 3.0), Vector3(-6.5, 0, 9.5), 0.3, pr)
+	for q in [[-3.2, 4.5], [10.3, 2.4], [-8.6, -4.6], [6.25, -5.0], [-9.0, 1.0], [4.0, 6.0], [-1.0, 1.4], [12.0, -3.0]]: _stain(Vector3(q[0], 0.0, q[1]), 1.6 + fmod(abs(q[0]), 1.4), pr, n); n += 1
+
+## 11-29 (Sigrid, L22 open): before the reactor is placed, the pad where it goes: an empty plinth with its anchor bolts, two capped pipe stubs, and a translucent cyan
+## outline of the reactor and its drum (a plan drawing, not a machine). It is drawn only while the level's checklist still needs the tubular reactor.
+func _pad_at() -> Vector3:
+	var h := Vector3.ZERO; var k := Vector3.ZERO; var hh := false; var kk := false
+	for id in _types:
+		if str(_types[id]) == "heater": h = _at[id]; hh = true
+		elif str(_types[id]) == "cooler": k = _at[id]; kk = true
+	if not (hh and kk): return Vector3(_ctr.x, 0, _ctr.z)
+	var x := (h.x + k.x) * 0.5
+	return Vector3(ORIGIN.x + roundf((x - ORIGIN.x) / GRID) * GRID, 0.0, h.z)
+
+func _holo_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled;\nuniform vec3 col : source_color = vec3(0.25, 0.85, 1.0);\nvarying vec3 lp;\nvoid vertex() { lp = VERTEX; }\nvoid fragment() {\n\tfloat f = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.2);\n\tfloat ln = smoothstep(0.95, 1.0, abs(sin(lp.y * 11.0))) * 0.3;\n\tfloat sc = 0.5 + 0.5 * sin(TIME * 1.4 + lp.y * 2.0);\n\tALBEDO = col * (0.35 + f * 1.1 + ln + sc * 0.12);\n\tALPHA = clamp(0.07 + f * 0.6 + ln * 0.45 + sc * 0.03, 0.0, 0.9);\n}\n"
+	var m := ShaderMaterial.new(); m.shader = sh; return m
+
+func _reactor_pad(c: Vector3) -> void:
+	var pad := Node3D.new(); pad.name = "ReactorPad"; plant.add_child(pad)
+	_plinth(c, 1.75, 0.3, 12, 1.2)
+	var zn := _flat(Color(0.5, 0.5, 0.52), 0.85, 0.4)
+	for sx in [-1.0, 1.0]:   # the capped stubs: the inlet from the heater on the left, the outlet to the cooler on the right
+		var p := c + Vector3(sx * 2.3, 0.0, 0.0)
+		_seg(p + Vector3(0, 0.0, 0), p + Vector3(0, 0.95, 0), 0.09, M.steel_dull, plant); _flange(p + Vector3(0, 0.95, 0), Vector3.UP, 0.09, plant)
+		_cyl(0.17, 0.04, p + Vector3(0, 1.0, 0), M.steel_dull, plant, -1.0, 20)
+		_cyl(0.2, 0.04, p + Vector3(0, 0.02, 0), M.steel_dull, plant, -1.0, 20)
+	var hm := _holo_mat()
+	_cyl(1.0, 5.0, c + Vector3(0, 3.5, 0), hm, plant, -1.0, 40)
+	_dished(1.0, c + Vector3(0, 6.0, 0), hm, plant, true); _dished(1.0, c + Vector3(0, 1.0, 0), hm, plant, false)
+	_cyl(0.98, 1.0, c + Vector3(0, 0.5, 0), hm, plant, -1.0, 40)   # the skirt
+	_torus(2.0, 0.025, c + Vector3(0, 6.1, 0), hm, plant); _torus(2.0, 0.02, c + Vector3(0, 7.15, 0), hm, plant)
+	var dn := _cyl(0.55, 3.2, c + Vector3(0, 8.4, 0), hm, plant, -1.0, 36); dn.rotation_degrees.z = 90
+	for sg in [-1.0, 1.0]:
+		var hd := Node3D.new(); hd.position = c + Vector3(sg * 1.6, 8.4, 0); hd.rotation_degrees.z = -90.0 * sg; plant.add_child(hd); _dished(0.55, Vector3.ZERO, hm, hd, true)
+	for rp in [Vector2(-0.8, 0.3), Vector2(-0.3, -0.3), Vector2(0.3, 0.3), Vector2(0.8, -0.3)]: _seg(c + Vector3(rp.x, 6.3, rp.y), c + Vector3(rp.x, 7.9, rp.y), 0.08, hm, plant, 10)
+	for sx in [-1.0, 1.0]: _seg(c + Vector3(sx * 1.45, 7.9, -0.4), c + Vector3(sx * 1.45, 2.7, -0.4), 0.1, hm, plant, 10)
+	_cyl(0.1, 0.1, c + Vector3(0, 0.05, 0), hm, plant, -1.0, 12)
 
 ## Phase D (art pass): a unit's name is a small stamped plate on its skirt, leg or saddle (a plate and a Label3D that is part of the world, facing front), not a
 ## billboard floating over it; the screen-space label is _hov, for the hovered or selected unit only.
@@ -1501,6 +1645,9 @@ func _pick_hero() -> Dictionary:
 	for id in _types:
 		if not by.has(_types[id]): by[_types[id]] = []
 		(by[_types[id]] as Array).append(id)
+	if _lid == "L22" and not by.has("tubular") and by.has("heater"):   # L22 open: the empty pad, the reactor to be built on the right third, the heater and its pipe run on the left
+		var pp := _pad_at()
+		return {"ids": [], "yaw": 0.18 * PI, "front": false, "frac": 0.7, "extra_ids": [], "third": true, "pitch": -0.2, "tside": -1.0, "lift": 0.0, "box": [pp + Vector3(-1.9, 0, -1.3), pp + Vector3(1.9, 10.9, 1.3)]}
 	var pitch := -0.36   # 11-29: lower (was -0.52; GRID's lesson: a high camera shows floor, not the plant and the hall behind it)
 	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := false; var tside := 1.0; var lift := 0.0
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
@@ -1644,6 +1791,8 @@ func set_camera(spec: String) -> void:
 		_preset = p
 		var v: Array = GEN_PRESETS[p]; t_focus = _ctr + Vector3(0, (v[0] as Vector3).y, 0); t_yaw = v[1]; t_pitch = v[2]
 		t_dist = clampf(_span * float(v[3]) / 22.0, 7.0, float(v[3]) * 1.4)   # phase C: distance scales with the plant, not a fixed spot in the hall
+	if _lid == "L22" and _preset == "wide" and not _at.is_empty():   # 11-29 (Sigrid): lower three-quarter framing, the plant against the glass wall and the dressed floor in front
+		t_yaw = -0.16 * PI; t_pitch = -0.17; t_dist *= 0.85; t_focus = _ctr + Vector3(0, 3.4, 0)
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")
