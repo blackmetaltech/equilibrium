@@ -193,6 +193,12 @@ const PHONE_TAP := 62.4
 class TapButton extends Button:
 	func _enter_tree() -> void:   # callers set their own minimum before adding the key: the phone floor is applied when it joins the tree
 		if CbLayout.phone: custom_minimum_size = custom_minimum_size.max(Vector2(EqTheme.PHONE_TAP, EqTheme.PHONE_TAP))
+	## A tooltip is a narrow wrapped box (the default one runs on as one line past both screen edges and over the text under it).
+	func _make_custom_tooltip(for_text: String) -> Object:
+		var l := Label.new(); l.text = for_text; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(420, 0)
+		l.add_theme_font_size_override("font_size", 14)
+		return l
 
 static func key_button(text: String, primary := false, size := 17) -> Button:
 	var b := TapButton.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL

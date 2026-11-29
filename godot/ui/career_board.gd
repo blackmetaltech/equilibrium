@@ -18,6 +18,7 @@ var pin: VBoxContainer        ## the action row, the strike warning and a pendin
 var _open := {}               ## plant id -> bool: the player's choice to open or fold a plant card (absent: the default, see _plant_open)
 var _armed := {}              ## plant id -> true: BUY CATALYST was pressed once and waits (no timeout) for the confirming press or a CANCEL
 var _book_msg := {}           ## plant id -> why BOOK did nothing (no catalyst charge yet), shown until the charge is bought
+var _lapse_warn := false     ## Advance was pressed with a Choose key armed: it did not run, the card says so (a second Advance lets the decision lapse)
 var _dec_open := -1           ## the pending card's DETAILS: -1 default (open unless compact), 0 folded, 1 open
 var _more := {}               ## banner or note name -> true: the player opened it past its two lines ("more")
 var _hold_h := {}             ## plant id -> the card height before a purchase or a booking: the card never gets shorter under the cursor until the next month or until the player folds or opens a card
@@ -228,6 +229,9 @@ func _hold_layout() -> void:
 func advance_months(n: int) -> void:
 	if _busy: return
 	if n > 1: _last_run = "3"
+	if not _lapse_warn and _choice_armed():   # an armed Choose is not an answer: say so instead of lapsing it to B without a word
+		_armed.clear(); _lapse_warn = true; _refresh_keep(); return
+	_lapse_warn = false
 	_armed.clear()
 	var rv0 := (view.get("review", []) as Array).size()
 	_busy = true; _render()
@@ -314,6 +318,9 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 			var tag := lbl("YOU CHOSE %s%s" % [str(o.label), "  (the decision lapsed)" if bool(dc.get("lapsed", false)) else ""], 12, OKGREEN if not bool(dc.get("lapsed", false)) else AMBER_INK, "mono_bold"); tag.name = "DecisionChosen"; h.add_child(tag)
 		var ef := lbl(str(o.effectText), 13, STAMP_RED if float(o.effectUSD) < 0.0 else PENCIL, "semi"); ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(420 if str(o.get("commitShort", "")) != "" else 200, 0); ef.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ef)
 		var ot := lbl(("%s: " % str(o.label) if pending else "") + str(o.text), 12, PENCIL, "sans"); ot.name = "OptionText_%s" % str(o.label); ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; (dv if pending else v).add_child(ot)
+	if pending and (_choice_armed() or _lapse_warn):
+		var aw := lbl("Not answered yet: press the key again to confirm, or Cancel." if not _lapse_warn else "Advance did not run: your choice is not confirmed. Press Choose again to confirm it, or Advance again and the decision lapses to B.", 12, AMBER_INK, "mono_bold")
+		aw.name = "DecisionLapseWarn" if _lapse_warn else "DecisionArmed"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); aw.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(aw)
 	if pending:
 		if bool(dc.get("learner", false)):
 			var hi := lbl(str(dc.hint), 12, OKGREEN, "sans"); hi.name = "DecisionHint"; hi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hi.custom_minimum_size = Vector2(220, 0); hi.visible = det; dv.add_child(hi)
@@ -328,7 +335,13 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 		dv.minimum_size_changed.connect(fit); dv.resized.connect(fit); fit.call_deferred()
 	return _paper(v, Color("#F6E7B8") if pending else Color("#F4EEDC"))
 
+func _choice_armed() -> bool:
+	for k in _armed.keys():
+		if str(k).begins_with("choose:"): return true
+	return false
+
 func _choose_press(ix: int, commits: bool, ckey: String) -> void:
+	_lapse_warn = false
 	if commits and not _armed.has(ckey): _armed.clear(); _armed[ckey] = true; _refresh_keep(); return
 	_armed.erase(ckey); emit_act("answer", [ix])
 
