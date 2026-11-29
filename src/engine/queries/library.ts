@@ -32,7 +32,7 @@ function card(e: LibEntry) {
     routes: e.routes.map((r) => ({
       id: r.id, name: t(`lib.${e.id}.route.${r.id}`), ...stageOf(r.stage),
       reactions: r.reactions.map((id) => ({ id, equation: equationText(id) })),
-      blocks: r.blocks.map((x) => ({ role: x.role, roleText: t(`lib.role.${x.role}`), unit: x.unit, unitText: t(`label.unit.${x.unit}`) })),
+      blocks: r.blocks.map((x) => ({ role: x.role, roleText: t(`lib.role.${x.role}`), unit: x.unit, unitText: x.label !== undefined ? t(`lib.part.${x.label}`) : t(`label.unit.${x.unit}`), hall: x.hall === true })),
     })),
     provenance: e.provenance,
   };

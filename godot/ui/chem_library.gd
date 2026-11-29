@@ -59,7 +59,7 @@ static func open(app: CbApp) -> void:
 	var dv := VBoxContainer.new(); dv.name = "DetailBox"; dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; dv.add_theme_constant_override("separation", 10); ds.add_child(dv)
 	var fam := ""
 	var first: Button = null
-	var gw := 0.0 if compact else 58.0
+	var gw := 46.0 if compact else 58.0   # pass 3: the small molecules stay on a handheld too (they were dropped at 1280x800)
 	for c in cards:
 		var cd := c as Dictionary
 		if str(cd.get("family", "")) != fam:
@@ -70,7 +70,7 @@ static func open(app: CbApp) -> void:
 		b.clip_text = false; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(0, 48 if not compact else 36)
 		_style_card(b, gw)
 		if gw > 0.0:
-			var g := MolGlyph.new(); g.mol = str(cd.id); g.position = Vector2(6, 4); g.size = Vector2(gw - 10.0, 40); g.small = true; b.add_child(g)
+			var g := MolGlyph.new(); g.mol = str(cd.id); g.position = Vector2(6, 4); g.size = Vector2(gw - 10.0, 40.0 if not compact else 30.0); g.small = true; b.add_child(g)
 		lv.add_child(b)
 		b.pressed.connect(func(): _show(app, host, dv, lv, cd))
 		if first == null or str(cd.id) == sel_id: first = b
@@ -126,8 +126,9 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 		for bl in rd.get("blocks", []):
 			var bd := bl as Dictionary
 			var un := str(bd.get("unit", ""))
-			if un == "" or seen.has(un): continue
-			seen[un] = true
+			var tk := un + "|" + str(bd.get("unitText", ""))   # two hall blocks may share a symbol (a heater and a furnace): keyed by their names too
+			if un == "" or seen.has(tk): continue
+			seen[tk] = true
 			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un))})
 		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(strip)
 		var sep := ColorRect.new(); sep.color = Color(CYAN, 0.25); sep.custom_minimum_size = Vector2(0, 1); box.add_child(sep)
@@ -151,8 +152,8 @@ class Scan extends Control:
 ## The blocks of one route as large tiles, like toy bricks: the main chain (feeds, reactor, separation, product) in a row with arrows,
 ## the utilities (heat, recycle, safety) in a row under it, hooked to the chain. Each tile: role on top, the unit's P&ID symbol, the game unit's name.
 class LibBlocks extends Control:
-	const ROLE_COL := {"feed": Color("#3FBF7F"), "reactor": Color("#F0A040"), "separation": Color("#4F9BEF"), "heat": Color("#F05A64"), "recycle": Color("#A77BEA"), "safety": Color("#E8604F"), "product": Color("#33D1C2")}
-	const UTIL := ["heat", "recycle", "safety"]
+	const ROLE_COL := {"feed": Color("#3FBF7F"), "reactor": Color("#F0A040"), "separation": Color("#4F9BEF"), "heat": Color("#F05A64"), "pressure": Color("#E0C04A"), "recycle": Color("#A77BEA"), "safety": Color("#E8604F"), "product": Color("#33D1C2")}
+	const UTIL := ["heat", "pressure", "recycle", "safety"]
 	const TW := 236.0
 	const TH := 220.0
 	const GAP := 40.0
@@ -163,8 +164,8 @@ class LibBlocks extends Control:
 		var a: Array = []; var u: Array = []
 		for t in tiles: (u if UTIL.has(str(t.role)) else a).append(t)
 		return [a, u]
-	func _tw() -> float: return clampf((size.x - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 176.0, TW) if size.x > 1.0 else TW
-	func _per_row() -> int: return maxi(1, int((maxf(size.x, _tw()) + GAP) / (_tw() + GAP)))
+	func _tw() -> float: return clampf((size.x - 8.0 - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 148.0, TW) if size.x > 1.0 else TW   # pass 3: down to 148 px, so a five-block chain stays on one row at 1280x800
+	func _per_row() -> int: return maxi(1, int((maxf(size.x - 8.0, _tw()) + GAP) / (_tw() + GAP)))   # 8 px kept free at the right edge (the drop shadow)
 	func _layout() -> Array:   # one rect per tile, in tile order; the util tiles under the chain
 		var rs := _rows(); var tw := _tw(); var n := _per_row(); var out := {}
 		var row := 0; var col := 0
@@ -173,9 +174,13 @@ class LibBlocks extends Control:
 			out[t] = Rect2(col * (tw + GAP), row * (TH + VG) + 10.0, tw, TH); col += 1
 		if not rs[1].is_empty():
 			row += 1; col = 0
+			var nu := mini(n, rs[1].size()); var uw := nu * tw + (nu - 1) * GAP
+			var rx := tw * 0.5
+			for t in rs[0]: if str(t.role) == "reactor" and out.has(t): rx = (out[t] as Rect2).get_center().x - uw * 0.5   # centred under the reactor, which they serve
+			var off := clampf(rx, 0.0, maxf(0.0, size.x - uw - 8.0))   # but never past the right edge (pass 3: the last tile touched it at 1280x800)
 			for t in rs[1]:
 				if col >= n: col = 0; row += 1
-				out[t] = Rect2(col * (tw + GAP) + tw * 0.5, row * (TH + VG) + 10.0, tw, TH); col += 1
+				out[t] = Rect2(col * (tw + GAP) + off, row * (TH + VG) + 10.0, tw, TH); col += 1
 		return [out, row + 1]
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:

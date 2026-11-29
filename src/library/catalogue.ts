@@ -4,8 +4,10 @@
 // species (src/data/*.gen.ts, conf flags) and its stage's oracle, named in `provenance`. Checked by src/library/catalogue.test.ts.
 // Mapping of the campaign chemicals read off the level headers and unit lists (src/levels/l*.ts), 2026-11-29.
 
-export type BlockRole = 'feed' | 'reactor' | 'separation' | 'heat' | 'recycle' | 'safety' | 'product';
-export interface LibBlock { role: BlockRole; unit: string }
+export type BlockRole = 'feed' | 'reactor' | 'separation' | 'heat' | 'pressure' | 'recycle' | 'safety' | 'product';
+/** A block of a route. `hall`: equipment that stands in the stage's plant in the hall (lib_dressing.gd) but is not a part the player places; `unit` then
+ * only picks its drawn symbol and `label` names it (lib.part.<label>). */
+export interface LibBlock { role: BlockRole; unit: string; label?: string; hall?: true }
 export interface LibRoute {
   id: string;
   /** Catalogue reaction ids, in flow order. */
@@ -32,6 +34,7 @@ export interface LibEntry {
 export interface LibCut { id: string; formula: string; family: 'inorganic' | 'organic'; reason: string }
 
 const b = (role: BlockRole, unit: string): LibBlock => ({ role, unit });
+const h = (role: BlockRole, unit: string, label: string): LibBlock => ({ role, unit, label, hall: true });
 
 export const LIBRARY: readonly LibEntry[] = [
   {
@@ -91,14 +94,14 @@ export const LIBRARY: readonly LibEntry[] = [
   {
     id: 'ethyl_acetate', formula: 'CH3COOC2H5', species: 'CH3COOC2H5(l)', family: 'organic', stage: 'LIB_ETHYL_ACETATE',
     routes: [
-      { id: 'ester', reactions: ['R21'], stage: 'LIB_ETHYL_ACETATE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'ester', reactions: ['R21'], stage: 'LIB_ETHYL_ACETATE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), h('separation', 'flash', 'distillation'), b('product', 'product')] },
     ],
     provenance: 'Kx = 4 (Berthelot 1862 limit; value SNIP, about 10 %); liquids NIST WebBook; stage numbers docs/research/library_oracles.py',
   },
   {
     id: 'styrene', formula: 'C8H8', species: 'C8H8', family: 'organic', stage: 'LIB_STYRENE',
     routes: [
-      { id: 'dehydrogenation', reactions: ['R22'], stage: 'LIB_STYRENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'dehydrogenation', reactions: ['R22'], stage: 'LIB_STYRENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), h('separation', 'flash', 'three_phase'), b('product', 'product'), h('heat', 'heater', 'superheater'), h('heat', 'cooler', 'condenser')] },
     ],
     provenance: 'R22 K(T) from NASA polynomials anchored to NIST dfH (FETCHED), within 5 % of a textbook correlation; limits 640 C, 0.4 bar GAME; docs/research/library_oracles.py',
   },
@@ -106,42 +109,42 @@ export const LIBRARY: readonly LibEntry[] = [
   {
     id: 'dimethyl_ether', formula: 'CH3OCH3', species: 'CH3OCH3', family: 'organic', stage: 'LIB_DME',
     routes: [
-      { id: 'dehydration', reactions: ['R23'], stage: 'LIB_DME', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'dehydration', reactions: ['R23'], stage: 'LIB_DME', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product'), h('heat', 'cooler', 'reactor_cooler')] },
     ],
     provenance: 'R23 K(T) from NASA polynomials (FETCHED), within 3 % of Aguayo 2007 at 85-115 C and 16-24 % above it at 250-350 C (goal holds for both); light-off 250 C GAME; library_oracles.py 3a',
   },
   {
     id: 'cyclohexane', formula: 'C6H12', species: 'C6H12', family: 'organic', stage: 'LIB_CYCLOHEXANE',
     routes: [
-      { id: 'hydrogenation', reactions: ['R24'], stage: 'LIB_CYCLOHEXANE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'hydrogenation', reactions: ['R24'], stage: 'LIB_CYCLOHEXANE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product'), h('pressure', 'relief', 'high_pressure'), h('heat', 'cooler', 'product_cooler')] },
     ],
     provenance: 'R24 K(T) from NASA polynomials (FETCHED), 6-11 % below NBS C461 (1947) at 400-600 K (goal holds for both); 230 C floor GAME; library_oracles.py 3b',
   },
   {
     id: 'ethylbenzene', formula: 'C8H10', species: 'C8H10', family: 'organic', stage: 'LIB_ETHYLBENZENE',
     routes: [
-      { id: 'alkylation', reactions: ['R25'], stage: 'LIB_ETHYLBENZENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'alkylation', reactions: ['R25'], stage: 'LIB_ETHYLBENZENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product'), h('heat', 'cooler', 'reactor_cooler'), h('recycle', 'splitter', 'benzene_recycle')] },
     ],
     provenance: 'R25 K(T) from NASA (benzene, anchored ethylbenzene) and NIST-JANAF (ethylene) data (FETCHED), 6-7 % above NBS C461 (1947); diethylbenzene not modelled; window 370-450 C, 25 bar GAME; library_oracles.py 3c',
   },
   {
     id: 'propylene', formula: 'C3H6', species: 'C3H6', family: 'organic', stage: 'LIB_PROPYLENE',
     routes: [
-      { id: 'reheat', reactions: ['R26'], stage: 'LIB_PROPYLENE', blocks: [b('feed', 'feed'), b('heat', 'heater'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'reheat', reactions: ['R26'], stage: 'LIB_PROPYLENE', blocks: [b('feed', 'feed'), b('heat', 'heater'), b('reactor', 'eq_reactor'), b('product', 'product'), h('heat', 'burner', 'fuel_gas')] },
     ],
     provenance: 'R26 K(T) from NASA polynomials (FETCHED), 4-8 % below NBS C461 (1947) at 700-923 K (goal holds for both); adiabatic beds; heater 650 C, 2 bar GAME; library_oracles.py 3d',
   },
   {
     id: 'ethylene', formula: 'C2H4', species: 'C2H4', family: 'organic', stage: 'LIB_ETHYLENE',
     routes: [
-      { id: 'cracking', reactions: ['R27'], stage: 'LIB_ETHYLENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'cracking', reactions: ['R27'], stage: 'LIB_ETHYLENE', blocks: [b('feed', 'feed'), b('feed', 'mixer'), b('reactor', 'eq_reactor'), b('product', 'product'), h('heat', 'heater', 'furnace'), h('heat', 'cooler', 'quench')] },
     ],
     provenance: 'R27 K(T) from NASA (ethane) and NIST-JANAF (ethylene) data (FETCHED), 5-8 % above NBS C461 (1947); the equilibrium is an upper bound for a cracking coil; 875 C, 1.5 bar, 1 mol/mol steam GAME; library_oracles.py 3e',
   },
   {
     id: 'isobutene', formula: 'C4H8', species: 'C4H8', family: 'organic', stage: 'LIB_ISOBUTENE',
     routes: [
-      { id: 'vacuum', reactions: ['R28'], stage: 'LIB_ISOBUTENE', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product')] },
+      { id: 'vacuum', reactions: ['R28'], stage: 'LIB_ISOBUTENE', blocks: [b('feed', 'feed'), b('reactor', 'eq_reactor'), b('product', 'product'), h('pressure', 'compressor', 'vacuum')] },
     ],
     provenance: 'R28 K(T) from NASA polynomials, isobutane anchored to NIST dfH (FETCHED), 9-13 % below NBS C461 (1947) (goal holds for both); 620 C, 0.3 bar GAME; library_oracles.py 3f',
   },

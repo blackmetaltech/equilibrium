@@ -53,6 +53,11 @@ describe('Chemical Library catalogue', () => {
       const have = offered(r.stage);
       for (const blk of r.blocks) {
         expect(UNIT_TYPES, `${e.id}/${r.id}: ${blk.unit}`).toContain(blk.unit);
+        if (blk.hall === true) {   // equipment that stands in the stage's hall plant: a library stage only, and it has a name of its own
+          expect(r.stage.startsWith('LIB_'), `${e.id}/${r.id}: a hall block on a library stage`).toBe(true);
+          expect(typeof blk.label === 'string' && blk.label !== '', `${e.id}/${r.id}: ${blk.unit} hall block has a label`).toBe(true);
+          continue;
+        }
         expect(have.has(blk.unit), `${e.id}/${r.id}: ${r.stage} offers ${blk.unit}`).toBe(true);
       }
       expect(r.blocks.some((x) => x.role === 'reactor'), `${e.id}/${r.id} has a reactor`).toBe(true);
@@ -88,7 +93,7 @@ describe('the library query', () => {
       for (const r of c.routes) {
         expect(Object.keys(r).sort()).toEqual(['blocks', 'id', 'name', 'reactions', 'stage', 'stageExists', 'stageTitle']);
         for (const x of r.reactions) expect(x.equation, x.id).toMatch(/[⇌→]/);
-        for (const x of r.blocks) { expect(Object.keys(x).sort()).toEqual(['role', 'roleText', 'unit', 'unitText']); expect(x.unitText.startsWith('label.unit.')).toBe(false); }   // unitText: the part's name as the parts rack shows it (a missing key would print the key)
+        for (const x of r.blocks) { expect(Object.keys(x).sort()).toEqual(['hall', 'role', 'roleText', 'unit', 'unitText']); expect(x.unitText.startsWith('label.unit.')).toBe(false); expect(x.unitText.startsWith('lib.part.')).toBe(false); expect(x.roleText.startsWith('lib.role.')).toBe(false); }   // unitText: the part's name as the parts rack shows it (a missing key would print the key)
       }
     }
     const st = q.cards.find((c: any) => c.id === 'styrene');
