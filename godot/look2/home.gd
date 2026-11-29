@@ -182,10 +182,13 @@ func _begin(app, map_host: Control, id: String, li: Dictionary) -> void:
 	WorksMap.sel_id = ""
 	app._begin()
 
-## CB_HOME=map|brief (captures and tests): open the map, or the map and the card of CB_LEVEL (default L02), as soon as the title stands.
+## CB_HOME=map|brief|library[:id] (captures and tests): open the map, or the map and the card of CB_LEVEL (default L02), as soon as the title stands.
 static func env_views(app) -> void:
 	var v := OS.get_environment("CB_HOME")
 	if not is_up() or app.started or v == "" or v == "0" or v == "title": return
+	if v.begins_with("library"):   # CB_HOME=library[:<chemical id>]: the Chemical library open on that chemical
+		ChemLibrary.sel_id = v.get_slice(":", 1) if v.contains(":") else ""
+		ChemLibrary.open(app); return
 	WorksMap.open(app)
 	if v == "brief":
 		var host = app.root.get_node_or_null("levels")

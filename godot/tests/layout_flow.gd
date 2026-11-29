@@ -237,6 +237,16 @@ func run_screens(res: Vector2i, kind: String) -> void:
 	await scale_note(res)
 	if want("title"): app.to_title(); await frames(5); await audit("title " + at)
 	if want("settings"): app.to_title(); await frames(3); app.open_settings(); await frames(5); await audit("settings " + at); await close_all()
+	if want("library"):   # 11-29: the Chemical library, every chemical's page
+		app.to_title(); await frames(5); ChemLibrary.open(app); await frames(6)
+		var lb = app.root.get_node_or_null("library")
+		checks += 1
+		if lb == null: fail("library " + at, "the Chemical library did not open")
+		else:
+			for b in lb.find_children("Card_*", "Button", true, false):
+				(b as Button).emit_signal("pressed"); await frames(4)
+				await audit("library %s %s" % [str(b.name).trim_prefix("Card_"), at])
+		await close_all()
 	var ids: Array = []
 	for lv in app.b.levels(): ids.append(str(lv.id))
 	if not ids.has(FIX): ids.append(FIX)

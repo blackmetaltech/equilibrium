@@ -285,7 +285,7 @@ const LEVEL_ALIAS := {"C": "CAREER", "CAREER": "CAREER"}
 var _from_env := false   ## true while _run_env starts CB_LEVEL: a launch resumes the saved Career by itself (CB_NEW=1 starts a new one)
 func _run_env() -> void:
 	_from_env = true; super(); _from_env = false
-	if OS.get_environment("CB_HOME") in ["title", "map", "brief"] and started: to_title()   # 0.12 captures: the harness always starts a level; CB_HOME brings the lab home views up instead
+	if (OS.get_environment("CB_HOME") in ["title", "map", "brief"] or OS.get_environment("CB_HOME").begins_with("library")) and started: to_title()   # 0.12 captures: the harness always starts a level; CB_HOME brings the lab home views up instead
 
 func start_level(id: String, force := false) -> void:
 	var rid: String = LEVEL_ALIAS.get(id.strip_edges().to_upper(), id)
