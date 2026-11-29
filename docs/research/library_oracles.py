@@ -185,12 +185,24 @@ SPS['H2O'] = [('na', 200.0, 500.0, [4.19864056, -0.0020364341, 6.52040211e-06, -
               ('sh', 500.0, 1700.0, [30.092, 6.832514, 6.793435, -2.53448, 0.082139, -250.881, 223.3967, -241.8264])]
 # ethylbenzene as section 2 (NASA, a6 anchored to NIST dfH 29.8)
 SPS['C8H10'] = na2(EB[0], EB[1], off=OFF['EB'])
+def _raw(kind, lo, hi, c, T):
+    if kind == 'na': return seg([(kind, lo, hi, c)], T)
+    return shomate(c, T)                                     # shomate() above already returns h in J/mol
+def _segof(k, T):
+    """The game data's convention (src/sim/thermo/species.ts segIndex): Tlo <= T < Thi, a junction belongs to the upper segment."""
+    sg = SPS[k]
+    for x in sg:
+        if T < x[2]: return x
+    return sg[-1]
 def thermo(k, T):
-    for kind, lo, hi, c in SPS[k]:
-        if lo - 0.2 <= T <= hi + 1e-9:
-            if kind == 'na': return seg([(kind, lo, hi, c)], T)
-            cp, h, s = shomate(c, T); return cp, h, s       # shomate() above already returns h in J/mol
-    raise ValueError((k, T))
+    """cp, h, s as the game data carry them: h = dHf298 + [H_seg(T) - H_seg298(298.15)] with dHf298 stored to 0.001 kJ/mol (scripts/port-thermo.py
+    r3). Both are representation conventions (0.5 J/mol at most, against data uncertainties of 300-1000 J/mol); following them leaves only the
+    solver arithmetic between this script and the engine."""
+    kind, lo, hi, c = _segof(k, T)
+    cp, h, s = _raw(kind, lo, hi, c, T)
+    k298 = next(x for x in SPS[k] if x[1] - 0.2 <= T0 <= x[2])
+    h298 = _raw(*k298, T0)[1]
+    return cp, round(h298 / 1000.0, 3) * 1000.0 + h - h298, s
 def lnK(nu, T): return -sum(v * (thermo(k, T)[1] - T * thermo(k, T)[2]) for k, v in nu.items()) / (R * T)
 def Kb(nu, T): return math.exp(lnK(nu, T))
 def dHr(nu, T): return sum(v * thermo(k, T)[1] for k, v in nu.items())
