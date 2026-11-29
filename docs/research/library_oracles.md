@@ -60,7 +60,23 @@ Stage numbers at 620 C, 1 bar (EB 100 kmol/h): K = 0.335506 bar. Pure EB X = 0.5
 
 Reference reactor duty (isothermal 620 C, heat of reaction only): 22.984906 mol/s x 124.35 kJ/mol = 2.8582 MW.
 
-## 3. Expected values for the tests (copy of the dictionaries)
+## 3. Not shipped, and why
+
+A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT).
+
+* **Acetic acid (methanol carbonylation)**: liquid-phase Rh/Ir-iodide chemistry: only a typed selectivity in rx_stoich would model it, nothing new to learn; vapour acetic acid dimerises (ideal-gas thermo cannot carry it).
+* **Ethylene glycol (EO hydration)**: the water-excess lesson needs the series-parallel rate ratio (EG vs DEG); no sourced rate pair or kinetic unit for it here.
+* **Formaldehyde (methanol oxidation)**: an rx_stoich at a stated conversion whose real limit is the flammable range; the limits found (6-6.7 vol %) disagree and were not traced to a primary source.
+* **Urea (via carbamate)**: two non-ideal liquid equilibria at 140-200 bar; no measured K set the ideal-solution rule could carry; no species thermo.
+* **Vinyl chloride (EDC cracking)**: kinetically limited cracking; EDC/VCM gas thermo not in the fetched NASA file; the per-pass conversion would be a typed number.
+* **Biodiesel (transesterification)**: no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.
+
+## 4. Model limits of the shipped stages
+
+* Ethyl acetate: Kx = 4 is a measured mole-fraction constant (activity coefficients lumped in), valid while the mix is liquid, 40-90 C in the stage. The value is the textbook one; the sources in hand say "about 4" and "about 3.7 at 50-150 C", so the goals (85 %) hold for Kx 3.7 as well (section 1). No separation is modelled: the stage ends at the reactor; the ethyl acetate-ethanol-water system has azeotropes and no honest flash or column model for it exists here.
+* Styrene: an equilibrium reactor is an ideal catalyst (an upper bound; plants get about 60-65 % per pass). Cracking to benzene and toluene is not modelled; the 640 C ceiling and the 0.4 bar floor are GAME limits standing in for it and for the vacuum train. Ideal gas at 0.4-1 bar is accurate.
+
+## 5. Expected values for the tests (copy of the dictionaries)
 
 ```
 EA = {'acid_kmol_h': 100.0, 'X1': 0.666666667, 'X_ref': 0.868334376, 'r_ref': 2.3, 'X_goal': 0.85, 'r_goal': 2.054166667, 'r_star': 2.5, 'K_ideal_298': 33.375543784, 'dH298_liq': -5.27}

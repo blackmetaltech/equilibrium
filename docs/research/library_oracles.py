@@ -129,7 +129,25 @@ ext = 100.0 * 1000 / 3600 * STY['X_ref']
 STY['duty_MW'] = ext * K_st(ST_T)[1] / 1e6
 P('Reference reactor duty (isothermal 620 C, heat of reaction only): %.6f mol/s x %.2f kJ/mol = %.4f MW.\n' % (ext, K_st(ST_T)[1] / 1000, STY['duty_MW']))
 
-P('## 3. Expected values for the tests (copy of the dictionaries)\n')
+P('## 3. Not shipped, and why\n')
+P('A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT).\n')
+for name, why in (
+    ('Acetic acid (methanol carbonylation)', 'liquid-phase Rh/Ir-iodide chemistry: only a typed selectivity in rx_stoich would model it, nothing new to learn; vapour acetic acid dimerises (ideal-gas thermo cannot carry it).'),
+    ('Ethylene glycol (EO hydration)', 'the water-excess lesson needs the series-parallel rate ratio (EG vs DEG); no sourced rate pair or kinetic unit for it here.'),
+    ('Formaldehyde (methanol oxidation)', 'an rx_stoich at a stated conversion whose real limit is the flammable range; the limits found (6-6.7 vol %) disagree and were not traced to a primary source.'),
+    ('Urea (via carbamate)', 'two non-ideal liquid equilibria at 140-200 bar; no measured K set the ideal-solution rule could carry; no species thermo.'),
+    ('Vinyl chloride (EDC cracking)', 'kinetically limited cracking; EDC/VCM gas thermo not in the fetched NASA file; the per-pass conversion would be a typed number.'),
+    ('Biodiesel (transesterification)', 'no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.')):
+    P('* **%s**: %s' % (name, why))
+P('')
+P('## 4. Model limits of the shipped stages\n')
+P('* Ethyl acetate: Kx = 4 is a measured mole-fraction constant (activity coefficients lumped in), valid while the mix is liquid, 40-90 C in the stage. The value is the textbook one; '
+  'the sources in hand say "about 4" and "about 3.7 at 50-150 C", so the goals (85 %) hold for Kx 3.7 as well (section 1). No separation is modelled: the stage ends at the reactor; '
+  'the ethyl acetate-ethanol-water system has azeotropes and no honest flash or column model for it exists here.')
+P('* Styrene: an equilibrium reactor is an ideal catalyst (an upper bound; plants get about 60-65 % per pass). Cracking to benzene and toluene is not modelled; the 640 C ceiling '
+  'and the 0.4 bar floor are GAME limits standing in for it and for the vacuum train. Ideal gas at 0.4-1 bar is accurate.')
+P('')
+P('## 5. Expected values for the tests (copy of the dictionaries)\n')
 P('```')
 P('EA = ' + repr({k: round(v, 9) for k, v in EA.items()}))
 P('STY = ' + repr({k: round(v, 9) for k, v in STY.items()}))

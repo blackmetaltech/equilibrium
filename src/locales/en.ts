@@ -17,7 +17,9 @@ import { levelsCh9 } from './en/levels_ch9';
 import { levelsCh10 } from './en/levels_ch10';
 import { levelsCareer } from './en/levels_career';
 import { levelsF29 } from './en/levels_f29';
+import { levelsLib } from './en/levels_lib';
+import { library } from './en/library';
 import { ui } from './en/ui';
 import { why } from './en/why';
 
-export const en: Record<string, string> = { ...ui, ...briefs, ...coach, ...why, ...codex, ...events, ...errors, ...levels, ...levelsCh2, ...levelsCh3, ...levelsCh4, ...levelsCh5, ...levelsCh6, ...levelsCh8, ...levelsCh9, ...levelsCh10, ...levelsCareer, ...levelsF29 };
+export const en: Record<string, string> = { ...ui, ...briefs, ...coach, ...why, ...codex, ...events, ...errors, ...levels, ...levelsCh2, ...levelsCh3, ...levelsCh4, ...levelsCh5, ...levelsCh6, ...levelsCh8, ...levelsCh9, ...levelsCh10, ...levelsCareer, ...levelsF29, ...levelsLib, ...library };
