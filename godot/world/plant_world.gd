@@ -372,6 +372,7 @@ var yaw_step: int:
 
 ## CB_CAM / game_camera: comma-separated tokens, e.g. "gallery,close,yaw1" or "unit:cv2,close".
 func set_camera(spec: String) -> void:
+	set_meta("cam_pinned", true)   # pass 2: an explicit camera (tests, CB_CAM) is not re-framed by the holo-table blueprint
 	for tok in spec.split(",", false):
 		_cam_token(tok.strip_edges())
 	cam_rig.snap(); _apply()

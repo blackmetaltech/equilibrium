@@ -176,4 +176,4 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			var gm = (mi as MeshInstance3D).material_override
 			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = 0.2
-	if made > 0 and pw.has_method("fit_view"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
+	if made > 0 and pw.has_method("fit_view") and not pw.has_meta("cam_pinned"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
