@@ -41,3 +41,18 @@ Licences checked on the sites: Poly Haven https://polyhaven.com/license (every a
 | `industrial_pipe_and_valve_01_1k.hdr` | Interior HDRI | https://polyhaven.com/a/industrial_pipe_and_valve_01 | Poly Haven | CC0 | reserved for the lab's reflections |
 | `tex/metal009_*` | Brushed metal (colour, normal GL, roughness) | https://ambientcg.com/a/Metal009 | ambientCG | CC0 1.0 | stainless vessels in the hall |
 | `tex/paintedmetal006_*` | Painted metal (colour, normal GL, roughness) | https://ambientcg.com/a/PaintedMetal006 | ambientCG | CC0 1.0 | painted steel |
+
+## 11-29 (Sigrid pass): L22 hall dressing and the lab title
+All Poly Haven, CC0 (https://polyhaven.com/license); 1k glTF downloads, unmodified, in `godot/look2/assets/models/<slug>/`.
+
+| File(s) | What | Source | Author | Licence | Used for |
+|---|---|---|---|---|---|
+| `models/Barrel_01/` | Steel drum | https://polyhaven.com/a/Barrel_01 | Poly Haven | CC0 | spill pallets on the L22 hall floor |
+| `models/cardboard_box_01/` | Cardboard box | https://polyhaven.com/a/cardboard_box_01 | Poly Haven | CC0 | stacked on pallets, L22 floor |
+| `models/hand_truck/` | Hand truck | https://polyhaven.com/a/hand_truck | Poly Haven | CC0 | L22 floor |
+| `models/plastic_crate_01/`, `plastic_crate_03/` | Plastic crates | https://polyhaven.com/a/plastic_crate_01 , https://polyhaven.com/a/plastic_crate_03 | Poly Haven | CC0 | stacked crates, L22 floor |
+| `models/WetFloorSign_01/` | Wet-floor sign | https://polyhaven.com/a/WetFloorSign_01 | Poly Haven | CC0 | L22 floor |
+| `tex/metal009_*` (already listed) | Brushed metal | https://ambientcg.com/a/Metal009 | ambientCG | CC0 1.0 | also the control panel, the T knob, the lever grip and the back tanks in the lab title |
+| `tex/concrete_floor_worn_02_*` (already listed) | Concrete | https://polyhaven.com/a/concrete_floor_worn_02 | Poly Haven | CC0 | the reactor plinth |
+
+Not CC0 files, made in code for this repo: the pallets, IBC totes, pallet jack, bollards, trench grates, oil-stain decal (L22), the hologram outline (L22 open view), the chalkboard picture, the monitor pictures, the cork board and the cable bundles (lab title). The chalkboard text is plain equations; there are no brand names.

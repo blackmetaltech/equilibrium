@@ -46,8 +46,8 @@ func _demo_step() -> void:
 func _ready() -> void:
 	_build_env()
 	env.volumetric_fog_density = 0.008; env.volumetric_fog_albedo = Color(0.85, 0.85, 0.88); env.volumetric_fog_anisotropy = 0.7
-	env.ambient_light_energy = 1.4; env.tonemap_exposure = 1.55   # owner review: the glassware, tanks and the bay must read
-	_build_room(); _build_rig(); _build_racks(); _build_planning_table()
+	env.ambient_light_energy = 1.2; env.tonemap_exposure = 1.0; env.adjustment_contrast = 1.12   # 11-29 (Sigrid: overexposed): exposure pulled 0.7 EV (1.55 -> 0.95), less ambient, more contrast
+	_build_room(); _build_rig(); _build_racks(); _build_planning_table(); _build_genius(); _build_vignette()
 	cam = Camera3D.new(); cam.fov = 48.0; cam.near = 0.03; cam.far = 600.0; add_child(cam)
 	set_camera("wide"); _snap_cam()
 	print("LOOK2 lab: %d mesh instances, %d lights" % [find_children("*", "MeshInstance3D", true, false).size(), find_children("*", "Light3D", true, false).size()])
@@ -61,6 +61,7 @@ func _lab_mats() -> void:
 	mats.stainless = st
 	var st2 := st.duplicate() as StandardMaterial3D; st2.roughness = 0.38; st2.albedo_color = Color(0.66, 0.67, 0.68); mats.stainless_dull = st2
 	mats.copper = _flat(Color(0.86, 0.5, 0.32), 1.0, 0.28)
+	mats.steel_scan = Kit.pbr("metal009", 0.3, Color(0.88, 0.9, 0.94), 0.9)   # 11-29: scanned brushed steel (ambientCG Metal009) on the back tanks
 	mats.enamel_white = _flat(Color(0.86, 0.87, 0.85), 0.0, 0.25)
 	mats.enamel_green = _flat(Color(0.2, 0.38, 0.33), 0.0, 0.3)
 	mats.enamel_navy = _flat(Color(0.12, 0.17, 0.28), 0.0, 0.32)
@@ -90,7 +91,7 @@ func _build_room() -> void:
 	_wallwhite = _flat(Color(0.84, 0.86, 0.88), 0.0, 0.38)
 	var x0 := -32.0; var x1 := 32.0; var z0 := -36.0; var z1 := 20.0; var H := 24.0   # 0.12 lab to 8: the back wall pushed out (was -24) so the bay is deep enough for a second, bigger machine
 	var fl := PlaneMesh.new(); fl.size = Vector2(x1 - x0, z1 - z0)
-	var ep := StandardMaterial3D.new(); ep.albedo_color = Color(0.7, 0.72, 0.74); ep.roughness = 0.16; ep.metallic = 0.0   # phase C (owner: the lab should gleam): light poured epoxy, polished
+	var ep := StandardMaterial3D.new(); ep.albedo_color = Color(0.16, 0.18, 0.21); ep.roughness = 0.1; ep.metallic = 0.0   # 11-29 (Sigrid): a darker, polished epoxy floor that mirrors the lights
 	ep.normal_enabled = true; ep.normal_texture = _tex("concrete_floor_02_nor"); ep.normal_scale = 0.12; ep.uv1_scale = Vector3(16, 12, 1)
 	_mi(fl, Vector3(0, 0, (z0 + z1) * 0.5), ep)
 	for gx in range(int(x0) + 4, int(x1), 4): _box(Vector3(0.02, 0.003, z1 - z0), Vector3(gx, 0.002, (z0 + z1) * 0.5), _flat(Color(0.5, 0.52, 0.54), 0.0, 0.4))   # epoxy joint lines
@@ -132,7 +133,7 @@ func _build_room() -> void:
 	_cyl(0.35, 0.4, rv + Vector3(0.9, 10.6, 0.4), mats.stainless); _cyl(0.2, 1.4, rv + Vector3(-0.8, 10.8, 0.0), mats.stainless)
 	_cyl(0.32, 0.1, rv + Vector3(0, 5.2, 1.95), _flat(Color(0.2, 0.1, 0.05), 0, 0.2, Color(1.0, 0.55, 0.2), 2.5)).rotation_degrees.x = 90
 	var bl := OmniLight3D.new(); bl.light_color = Color(1.0, 0.6, 0.3); bl.light_energy = 1.5; bl.omni_range = 5.0; bl.position = rv + Vector3(0, 5.2, 2.6); add_child(bl)
-	for t in [[Vector3(5.0, 0, -20.0), 1.6, 6.0, mats.enamel_white], [Vector3(10.5, 0, -20.0), 1.6, 6.0, mats.enamel_white], [Vector3(17.0, 0, -19.0), 1.3, 9.0, mats.copper]]:
+	for t in [[Vector3(5.0, 0, -20.0), 1.6, 6.0, mats.steel_scan], [Vector3(10.5, 0, -20.0), 1.6, 6.0, mats.steel_scan], [Vector3(17.0, 0, -19.0), 1.3, 9.0, mats.copper]]:
 		var p: Vector3 = t[0]; var r: float = t[1]; var h: float = t[2]
 		_cyl(r, h, p + Vector3(0, h * 0.5 + 0.6, 0), t[3], self, -1.0, 40); _sph(r, p + Vector3(0, h + 0.6, 0), t[3], self, true)
 		for a in 3: _seg(p + Vector3(cos(a * TAU / 3.0) * r * 0.8, 0, sin(a * TAU / 3.0) * r * 0.8), p + Vector3(cos(a * TAU / 3.0) * r * 0.8, 0.7, sin(a * TAU / 3.0) * r * 0.8), 0.08, mats.anod)
@@ -154,17 +155,23 @@ func _build_room() -> void:
 	_build_mezzanine(x0, x1)
 	_build_autoclave(Vector3(23.0, 0, -32.0))
 	# key and fill: a cool key on the hero, warm cove light, practicals; the hero is backlit by the bay
-	var key := SpotLight3D.new(); key.light_color = Color(0.92, 0.95, 1.0); key.light_energy = 28.0; key.spot_range = 24.0; key.spot_angle = 16.0; key.shadow_enabled = true
-	key.position = DAIS + Vector3(4.0, 15.0, 5.0); key.light_volumetric_fog_energy = 2.5; key.name = "KeySpot"; add_child(key); key.look_at(DAIS + Vector3(0, 2.0, 0))
+	# 11-29 (Sigrid): the key is warm sunlight from a high window in the right wall; the fill is cool and low
+	var key := SpotLight3D.new(); key.light_color = Color(1.0, 0.8, 0.58); key.light_energy = 150.0; key.spot_range = 56.0; key.spot_angle = 14.0; key.shadow_enabled = true
+	key.position = Vector3(30.0, 17.5, -1.0); key.light_volumetric_fog_energy = 2.2; key.name = "KeySpot"; add_child(key); key.look_at(DAIS + Vector3(0, 2.0, 0))
+	var wmat := _flat(Color(1, 0.95, 0.85), 0.0, 0.5, Color(1.0, 0.88, 0.68), 3.5)
+	_box(Vector3(0.1, 6.0, 9.0), Vector3(31.75, 16.0, -1.0), wmat)
+	for wz in [-4.5, -1.5, 1.5, 4.5]: _box(Vector3(0.14, 6.1, 0.14), Vector3(31.7, 16.0, -1.0 + wz), mats.anod)
+	for wy in [13.0, 16.0, 19.0]: _box(Vector3(0.14, 0.14, 9.2), Vector3(31.7, wy, -1.0), mats.anod)
+	_spot(Vector3(-22.0, 9.0, 11.0), DAIS + Vector3(0, 2.4, 0), Color(0.55, 0.72, 1.0), 16.0, 45.0, 32.0, 0.8)   # cool fill from the left, low
 	_spot(DAIS + Vector3(-5.0, 7.0, -6.0), DAIS + Vector3(0, 2.5, 0), Color(0.5, 0.75, 1.0), 6.0, 16.0, 28.0, 1.0)
 	# one strong cool rim from behind the apparatus (the glass side): the tower separates from the wall
 	var rim := _spot(Vector3(DAIS.x - 1.2, 9.0, -9.4), DAIS + Vector3(0, 2.8, 0), Color(0.55, 0.8, 1.0), 45.0, 16.0, 20.0, 3.0); rim.name = "RimLight"   # 0.12: 160 bloomed white over the apparatus
 	for f in [Vector3(-16, 6, 4), Vector3(16, 6, 4), Vector3(0, 7, 12), Vector3(0, 7, -9)]:
-		var o := OmniLight3D.new(); o.light_color = Color(1.0, 0.82, 0.62); o.light_energy = 3.5; o.omni_range = 18.0; o.position = f; add_child(o)
+		var o := OmniLight3D.new(); o.light_color = Color(1.0, 0.82, 0.62); o.light_energy = 2.0; o.omni_range = 18.0; o.position = f; add_child(o)
 	for gx in [-24.0, -14.0, -4.0, 6.0, 16.0, 26.0]:   # a grid of warm high-bay downlights: the lab is lit like a place someone works in
 		for gz2 in [-6.0, 4.0, 13.0]:
 			_cyl(0.45, 0.25, Vector3(gx, 17.8, gz2), mats.anod); _cyl(0.38, 0.02, Vector3(gx, 17.67, gz2), mats.warm)
-			_spot(Vector3(gx, 17.6, gz2), Vector3(gx, 0, gz2 + 0.01), Color(1.0, 0.85, 0.66), 5.0, 22.0, 38.0, 0.8, false)
+			_spot(Vector3(gx, 17.6, gz2), Vector3(gx, 0, gz2 + 0.01), Color(1.0, 0.85, 0.66), 3.5, 22.0, 38.0, 0.8, false)
 	var rp := ReflectionProbe.new(); rp.size = Vector3(64, 24, 56); rp.position = Vector3(0, 12, -8); rp.box_projection = true; rp.interior = true; rp.update_mode = ReflectionProbe.UPDATE_ONCE; add_child(rp)
 	anchors["bench"] = Vector3(-18.0, 1.4, 4.0)
 
@@ -264,6 +271,10 @@ func _build_rig() -> void:
 	m_gas.emission_enabled = true; m_gas.emission = Color(0.3, 0.13, 0.04); m_gas.emission_energy_multiplier = 0.3
 	var gm := CylinderMesh.new(); gm.top_radius = CR - 0.02; gm.bottom_radius = CR - 0.02; gm.height = 1.0; gm.radial_segments = 48
 	gas = _mi(gm, Vector3(d.x, by + 0.37, d.z), m_gas)
+	var led := _flat(Color(1, 0.96, 0.88), 0.0, 0.4, Color(1.0, 0.92, 0.78), 4.5)   # 11-29 (Sigrid): lit from inside: an LED ring in the base, a lamp strip down the back of the tube, a warm lamp on the axis
+	_torus(CR - 0.07, 0.012, Vector3(d.x, by + 0.42, d.z), led)
+	_box(Vector3(0.025, 2.2, 0.02), Vector3(d.x, by + 1.5, d.z - CR + 0.06), led)
+	var inner := OmniLight3D.new(); inner.light_color = Color(1.0, 0.88, 0.7); inner.light_energy = 2.4; inner.omni_range = 3.2; inner.light_specular = 0.4; inner.position = Vector3(d.x, by + 1.3, d.z); add_child(inner)
 	gas_light = OmniLight3D.new(); gas_light.light_color = Color(0.9, 0.45, 0.15); gas_light.light_energy = 0.6; gas_light.omni_range = 2.5; gas_light.position = Vector3(d.x, by + 1.0, d.z); add_child(gas_light)
 	piston = Node3D.new(); add_child(piston)
 	_cyl(CR - 0.015, 0.12, Vector3.ZERO, M.steel, piston, -1.0, 48)
@@ -295,15 +306,15 @@ func _build_rig() -> void:
 	_box(Vector3(1.6, 0.82, 0.7), Vector3(0, 0.41, 0), _flat(Color(0.2, 0.3, 0.32), 0.15, 0.5), dk)
 	_box(Vector3(1.66, 0.04, 0.76), Vector3(0, 0.84, 0), mats.stainless_dull, dk)
 	var pan := _box(Vector3(1.5, 0.05, 0.5), Vector3(0, 0.9, -0.04), _flat(Color(0.09, 0.1, 0.11), 0.15, 0.5), dk); pan.rotation_degrees.x = 14
-	for k in 3:
-		var kb := _cyl(0.05, 0.05, Vector3(-0.55 + k * 0.17, 0.05, -0.1), mats.stainless, pan, -1.0, 20)
-		_box(Vector3(0.008, 0.012, 0.045), Vector3(0, 0.03, -0.02), M.red, kb)
-	_sph(0.026, Vector3(0.42, 0.04, -0.12), _flat(Color(0.1, 0.5, 0.2), 0.0, 0.3, Color(0.3, 1.0, 0.5), 3.0), pan)
-	_sph(0.026, Vector3(0.54, 0.04, -0.12), _flat(Color(0.6, 0.35, 0.05), 0.0, 0.3, Color(1.0, 0.7, 0.2), 3.0), pan)
+	_desk_panel(pan)   # 11-29 (Sigrid): a bevelled brushed-aluminium panel with toggles, push switches, three meters and lamps (was cylinder knobs and two ball lamps)
 	var scr := _box(Vector3(1.3, 0.55, 0.04), cp + Vector3(0.12, 1.25, -0.2), _flat(Color(0.02, 0.03, 0.035), 0.2, 0.12, Color(0.1, 0.42, 0.4), 0.12)); scr.rotation_degrees = Vector3(-15, 35, 0); scr.scale = Vector3(0.7, 0.7, 1)
 	wheel_t = Node3D.new(); wheel_t.position = cp + Vector3(0.0, 1.1, 0.3); add_child(wheel_t); wheel_t.rotation_degrees = Vector3(55, 35, 0)
-	_torus(0.2, 0.02, Vector3.ZERO, M.brass, wheel_t)
-	for i in 4: _seg(Vector3.ZERO, Vector3(cos(TAU * i / 4.0), 0, sin(TAU * i / 4.0)) * 0.19, 0.012, M.brass, wheel_t)
+	var knob := _alu()   # the T control: a knurled aluminium knob on a black scale plate (was a brass ring wheel with spokes)
+	_cyl(0.22, 0.012, Vector3(0, -0.004, 0), M.black, wheel_t, -1.0, 40)
+	_cyl(0.125, 0.07, Vector3(0, 0.04, 0), knob, wheel_t, 0.115, 32)
+	for i in 24: var ka := TAU * i / 24.0; _box(Vector3(0.012, 0.066, 0.012), Vector3(cos(ka) * 0.122, 0.04, sin(ka) * 0.122), knob, wheel_t)
+	_box(Vector3(0.1, 0.006, 0.014), Vector3(0.05, 0.078, 0), _flat(Color(1.0, 0.7, 0.2), 0.0, 0.4, Color(1.0, 0.6, 0.15), 2.0), wheel_t)   # the pointer
+	for i in 30: var ta := TAU * 0.75 * i / 29.0 - TAU * 0.375; _box(Vector3(0.008, 0.004, 0.03 if i % 5 == 0 else 0.018), Vector3(cos(ta) * 0.19, 0.003, sin(ta) * 0.19), _flat(Color(0.85, 0.85, 0.8), 0.0, 0.6), wheel_t).rotation.y = -ta
 	_torus(0.215, 0.005, Vector3(0, 0.025, 0), _flat(Color.WHITE, 0, 0.4, Color(1.0, 0.55, 0.2), 3.0), wheel_t)
 	anchors["wheel_t"] = wheel_t.position; radius["wheel_t"] = 0.25
 	_seg(cp + Vector3(0.3, 0.4, 0), Vector3(d.x, by + 0.3, d.z), 0.02, M.black)   # heater cable
@@ -341,7 +352,8 @@ func _build_rig() -> void:
 	# the RUN lever on the console: pull it to run
 	lever = Node3D.new(); lever.position = cp + Vector3(0.45, 0.95, 0.15); add_child(lever)
 	_box(Vector3(0.16, 0.06, 0.22), Vector3.ZERO, mats.anod, lever)
-	_seg(Vector3.ZERO, Vector3(0, 0.38, -0.12), 0.018, mats.stainless, lever); _sph(0.045, Vector3(0, 0.4, -0.13), _flat(Color(0.9, 0.2, 0.12), 0.1, 0.35), lever)
+	_box(Vector3(0.1, 0.012, 0.3), Vector3(0, 0.035, -0.04), _alu(), lever)   # a slotted gate plate
+	_seg(Vector3.ZERO, Vector3(0, 0.34, -0.1), 0.02, mats.anod, lever); _seg(Vector3(0, 0.3, -0.09), Vector3(0, 0.4, -0.115), 0.027, mats.stainless, lever, 12)   # a black handle with a chrome grip
 	anchors["lever"] = lever.position + Vector3(0, 0.3, 0); radius["lever"] = 0.22
 	# the argon valve: a red quarter-turn handle on the regulator
 	valve_h = Node3D.new(); valve_h.position = ap + Vector3(0, 1.66, 0.09); add_child(valve_h)
@@ -394,7 +406,7 @@ func _build_racks() -> void:
 		for sx in [-3.4, 3.4]: _seg(bxp + Vector3(sx, 0.97, -0.6), bxp + Vector3(sx, 2.4, -0.6), 0.02, mats.stainless_dull)
 		_box(Vector3(6.7, 0.07, 0.2), bxp + Vector3(0, 2.66, -0.3), mats.stainless_dull)   # 0.12 (Sigrid: blown-out white strips): a fixture housing over a dim diffuser
 		_box(Vector3(6.5, 0.01, 0.12), bxp + Vector3(0, 2.62, -0.3), _hood_diffuser)
-		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.6); l.light_energy = 1.4; l.omni_range = 4.5; l.position = bxp + Vector3(0, 2.4, 0.1); add_child(l)
+		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.82, 0.6); l.light_energy = 1.0; l.omni_range = 4.5; l.position = bxp + Vector3(0, 2.4, 0.1); add_child(l)
 		for j in 22:   # shelves of flasks
 			var shelf := 1.77 if j < 11 else 2.37
 			var p := bxp + Vector3(-3.1 + (j % 11) * 0.62, shelf, -0.5)
@@ -450,6 +462,186 @@ func _build_racks() -> void:
 			2: Kit.prop("barrel_03", self, bp + Vector3(4.2, 0, 0.0), 0.88, bi)
 		Kit.prop("korean_fire_extinguisher_01", self, bp + Vector3(-3.9, 0, -0.5), 0.66, 0.0)
 		bi += 1
+
+# ---- 11-29 (Sigrid, lab to 7): the private lab of a kid who is a genius: a chalkboard of equations, a bank of old monitors, a cork board, taped cable bundles ------------------
+func _alu() -> StandardMaterial3D: return Kit.pbr("metal009", 1.6, Color(0.95, 0.96, 0.98), 1.0)   # brushed aluminium (ambientCG Metal009)
+
+## A round meter let into a panel's top face (the gauge shader on a quad, a black bezel, a glass): the face looks up, its 12 o'clock points to the panel's far side.
+func _meter(parent: Node, pos: Vector3, r: float, val: float) -> ShaderMaterial:
+	_cyl(r + 0.012, 0.014, pos + Vector3(0, 0.007, 0), M.black, parent, -1.0, 28)
+	var gm := _shader("gauge", {"value": val})
+	var q := QuadMesh.new(); q.size = Vector2.ONE * r * 1.9
+	_mi(q, pos + Vector3(0, 0.0145, 0), gm, parent).rotation_degrees.x = -90
+	_mi(q.duplicate(), pos + Vector3(0, 0.0158, 0), M.glass, parent).rotation_degrees.x = -90
+	return gm
+
+## A toggle switch: a hex nut and a chrome lever thrown up (away from the player) or down.
+func _toggle(parent: Node, pos: Vector3, up: bool, alu: Material) -> void:
+	_cyl(0.022, 0.014, pos + Vector3(0, 0.007, 0), alu, parent, -1.0, 6)
+	var t := (-0.5 if up else 0.5)
+	var tip := pos + Vector3(0, 0.014 + 0.05 * cos(t), 0.05 * sin(t))
+	_seg(pos + Vector3(0, 0.014, 0), tip, 0.006, mats.stainless, parent, 8); _sph(0.011, tip, mats.anod, parent)
+
+func _desk_panel(pan: MeshInstance3D) -> void:   # the slab is 1.5 x 0.05 x 0.5; its top face is at y = 0.025
+	var alu := _alu(); pan.material_override = alu
+	for s in [-1.0, 1.0]:   # bevelled edges: chamfer strips at 45 degrees on all four sides
+		_box(Vector3(1.5, 0.026, 0.026), Vector3(0, 0.024, s * 0.252), alu, pan).rotation_degrees.x = s * 45.0
+		_box(Vector3(0.026, 0.026, 0.5), Vector3(s * 0.752, 0.024, 0), alu, pan).rotation_degrees.z = -s * 45.0
+	_dm_t = _meter(pan, Vector3(-0.5, 0.025, -0.13), 0.075, 0.5); _dm_p = _meter(pan, Vector3(-0.2, 0.025, -0.13), 0.075, 0.4); _meter(pan, Vector3(0.1, 0.025, -0.13), 0.075, 0.62)
+	for k in 8: _toggle(pan, Vector3(-0.63 + k * 0.1, 0.025, 0.12), (k * 5) % 3 != 0, alu)
+	_box(Vector3(0.22, 0.004, 0.06), Vector3(0.55, 0.026, -0.13), M.black, pan)   # a dark strip under the lamps
+	_sph(0.016, Vector3(0.48, 0.034, -0.13), _flat(Color(0.1, 0.5, 0.2), 0.0, 0.3, Color(0.3, 1.0, 0.5), 3.0), pan)
+	_sph(0.016, Vector3(0.55, 0.034, -0.13), _flat(Color(0.6, 0.35, 0.05), 0.0, 0.3, Color(1.0, 0.7, 0.2), 3.0), pan)
+	_sph(0.016, Vector3(0.62, 0.034, -0.13), _flat(Color(0.5, 0.05, 0.05), 0.0, 0.3, Color(1.0, 0.2, 0.2), 1.0), pan)
+	for k in 4: _cyl(0.012, 0.012, Vector3(0.45 + k * 0.1, 0.03, 0.12), M.black, pan, -1.0, 12)   # four push switches
+
+var _dm_t: ShaderMaterial; var _dm_p: ShaderMaterial
+var _board_vp: SubViewport; var _board_n := 0
+var _vig: CanvasLayer
+
+## The chalkboard's picture: equations, a van 't Hoff style line, a sketched flask, smudges where it was wiped. Drawn once in a 2D viewport and used as the board's texture.
+func _board_texture() -> Texture2D:
+	var vp := SubViewport.new(); vp.size = Vector2i(1280, 640); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.transparent_bg = false; add_child(vp); _board_vp = vp
+	var bg := ColorRect.new(); bg.color = Color(0.07, 0.12, 0.11); bg.size = Vector2(1280, 640); vp.add_child(bg)
+	var chalk := Color(0.9, 0.92, 0.88, 0.92); var chalk2 := Color(0.95, 0.85, 0.5, 0.9); var chalk3 := Color(0.6, 0.8, 0.95, 0.9)
+	var rng := RandomNumberGenerator.new(); rng.seed = 29
+	var rad := GradientTexture2D.new(); rad.fill = GradientTexture2D.FILL_RADIAL; rad.fill_from = Vector2(0.5, 0.5); rad.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.16)); g.set_color(1, Color(1, 1, 1, 0.0)); rad.gradient = g; rad.width = 128; rad.height = 128
+	for i in 14:   # wiped smears
+		var sm := TextureRect.new(); sm.texture = rad; sm.size = Vector2(rng.randf_range(240, 520), rng.randf_range(90, 200)); sm.position = Vector2(rng.randf_range(-100, 1000), rng.randf_range(-20, 560)); sm.rotation = rng.randf_range(-0.4, 0.4); sm.stretch_mode = TextureRect.STRETCH_SCALE; vp.add_child(sm)
+	var font := load("res://ui/fonts/Archivo-Variable.ttf") as Font
+	var lines := [
+		[Vector2(40, 22), "PV = nRT", 74, chalk, -0.02], [Vector2(40, 120), "K = [N2O4] / [NO2]^2", 62, chalk, 0.01],
+		[Vector2(40, 214), "dG = -RT ln K", 62, chalk2, -0.015], [Vector2(40, 304), "d(ln K)/dT = dH / (R T^2)", 50, chalk, 0.012],
+		[Vector2(40, 384), "fewer moles  <-  push V down", 46, chalk3, -0.01], [Vector2(40, 454), "K up with T:  dH > 0", 46, chalk3, 0.01],
+		[Vector2(700, 40), "2 NO2", 54, chalk, 0.02], [Vector2(980, 40), "N2O4", 54, chalk, -0.01], [Vector2(700, 250), "ln K", 44, chalk2, 0.0], [Vector2(1090, 560), "1/T", 40, chalk2, 0.0]]
+	for ln in lines:
+		var lb := Label.new(); lb.text = str(ln[1]); lb.position = ln[0]; lb.rotation = float(ln[4]); lb.add_theme_font_override("font", font); lb.add_theme_font_size_override("font_size", int(ln[2])); lb.add_theme_color_override("font_color", ln[3]); vp.add_child(lb)
+	var arrow := Line2D.new(); arrow.points = PackedVector2Array([Vector2(845, 78), Vector2(965, 78)]); arrow.width = 4; arrow.default_color = chalk; vp.add_child(arrow)
+	var ah := Line2D.new(); ah.points = PackedVector2Array([Vector2(950, 66), Vector2(968, 78), Vector2(950, 90)]); ah.width = 4; ah.default_color = chalk; vp.add_child(ah)
+	var ah2 := Line2D.new(); ah2.points = PackedVector2Array([Vector2(860, 66), Vector2(842, 78), Vector2(860, 90)]); ah2.width = 4; ah2.default_color = chalk; vp.add_child(ah2)
+	var ax := Line2D.new(); ax.points = PackedVector2Array([Vector2(760, 250), Vector2(760, 560), Vector2(1100, 560)]); ax.width = 4; ax.default_color = chalk2; vp.add_child(ax)
+	var ln2 := Line2D.new(); ln2.width = 5; ln2.default_color = chalk3
+	var pts := PackedVector2Array()
+	for k in 12: pts.append(Vector2(790 + k * 26, 290 + k * 21 + rng.randf_range(-9, 9)))
+	ln2.points = pts; vp.add_child(ln2)
+	for p in pts: var dot := Line2D.new(); dot.points = PackedVector2Array([p + Vector2(-5, 0), p + Vector2(5, 0)]); dot.width = 10; dot.default_color = chalk2; vp.add_child(dot)
+	var fl := Line2D.new(); fl.width = 4; fl.default_color = chalk   # a sketched flask on the right
+	fl.points = PackedVector2Array([Vector2(1120, 150), Vector2(1120, 200), Vector2(1070, 262), Vector2(1075, 280), Vector2(1190, 280), Vector2(1195, 262), Vector2(1145, 200), Vector2(1145, 150), Vector2(1120, 150)]); vp.add_child(fl)
+	var lv := Line2D.new(); lv.width = 3; lv.default_color = chalk3; lv.points = PackedVector2Array([Vector2(1090, 240), Vector2(1170, 244)]); vp.add_child(lv)
+	var ul := Line2D.new(); ul.width = 3; ul.default_color = chalk; ul.points = PackedVector2Array([Vector2(40, 192), Vector2(560, 196)]); vp.add_child(ul)   # an underline
+	return vp.get_texture()
+
+## A CRT-style monitor: cream bezel, a deep back, an emissive picture (`pic` is one of four generated pictures).
+func _quad(size: Vector2, pos: Vector3, mat: Material, parent: Node) -> MeshInstance3D:
+	var q := QuadMesh.new(); q.size = size; return _mi(q, pos, mat, parent)
+
+func _crt(parent: Node, pos: Vector3, yaw: float, pic: Texture2D, k: float) -> void:
+	var n := Node3D.new(); n.position = pos; n.rotation.y = yaw; n.scale = Vector3.ONE * k; parent.add_child(n)
+	var cream := _flat(Color(0.62, 0.6, 0.54), 0.0, 0.55)
+	_box(Vector3(0.52, 0.44, 0.07), Vector3(0, 0.22, 0.17), cream, n)
+	_box(Vector3(0.4, 0.34, 0.34), Vector3(0, 0.22, -0.05), cream, n)
+	_box(Vector3(0.28, 0.2, 0.2), Vector3(0, 0.2, -0.3), cream, n)
+	_box(Vector3(0.3, 0.04, 0.26), Vector3(0, 0.0, 0.0), _flat(Color(0.4, 0.4, 0.38), 0.0, 0.6), n)
+	var sm := StandardMaterial3D.new(); sm.albedo_texture = pic; sm.emission_enabled = true; sm.emission_texture = pic; sm.emission_energy_multiplier = 1.6; sm.roughness = 0.2; sm.metallic_specular = 0.7
+	_quad(Vector2(0.4, 0.32), Vector3(0, 0.23, 0.2135), sm, n)
+	_box(Vector3(0.03, 0.02, 0.02), Vector3(0.2, 0.03, 0.2), _flat(Color(0.2, 0.7, 0.3), 0.0, 0.3, Color(0.3, 1.0, 0.4), 2.0), n)   # a power lamp
+
+func _screen_pic(kind: int) -> Texture2D:
+	var w := 192; var h := 144
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new(); rng.seed = 40 + kind
+	var ink: Color = [Color(0.3, 1.0, 0.45), Color(1.0, 0.7, 0.2), Color(0.45, 0.75, 1.0), Color(1.0, 0.4, 0.35)][kind % 4]
+	img.fill(ink * 0.08)
+	for y in range(0, h, 2): for x in w: img.set_pixel(x, y, img.get_pixel(x, y) * 0.8)   # scanlines
+	for gx in range(0, w, 24): for y in h: img.set_pixel(gx, y, ink * 0.22)
+	for gy in range(0, h, 24): for x in w: img.set_pixel(x, gy, ink * 0.22)
+	match kind % 4:
+		0: for x in w: var yy := int(h * 0.5 + sin(x * 0.09) * 30.0 + sin(x * 0.23) * 12.0); for t in 2: img.set_pixel(x, clampi(yy + t, 0, h - 1), ink)   # a trace
+		1: for r in 10: var ww := rng.randi_range(40, 150); for y in range(10 + r * 12, 17 + r * 12): for x in range(14, 14 + ww): if (x / 3) % 2 == 0 or r % 3 == 0: img.set_pixel(x, y, ink * 0.85)   # lines of text-like bars
+		2: for x in range(8, w - 8, 6): var bh := int(abs(sin(x * 0.05) * 50.0) + rng.randf_range(4.0, 40.0)); for y in range(h - 10 - bh, h - 10): for t in 4: img.set_pixel(x + t, y, ink * 0.9)   # a spectrum
+		3: for k in 3: for x in w: var yy2 := int(h * (0.3 + 0.2 * k) + sin(x * (0.05 + 0.03 * k) + k) * 18.0); img.set_pixel(x, clampi(yy2, 0, h - 1), ink)
+	return ImageTexture.create_from_image(img)
+
+func _cable(pts: Array, parent: Node, taped := true) -> void:   # three black cables side by side along a smooth floor path, with yellow tape every ~0.7 m
+	var path: Array = []
+	for i in pts.size() - 1:
+		var p0: Vector3 = pts[maxi(i - 1, 0)]; var p1: Vector3 = pts[i]; var p2: Vector3 = pts[i + 1]; var p3: Vector3 = pts[mini(i + 2, pts.size() - 1)]
+		for s in 10:
+			var t := float(s) / 10.0; var t2 := t * t; var t3 := t2 * t
+			path.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+	path.append(pts[pts.size() - 1])
+	var tape := _flat(Color(0.82, 0.68, 0.08), 0.0, 0.55); var rub := _flat(Color(0.04, 0.04, 0.045), 0.1, 0.6)
+	var acc := 0.0
+	for i in path.size() - 1:
+		var a: Vector3 = path[i]; var b: Vector3 = path[i + 1]; var d := (b - a); var sd := Vector3(-d.z, 0, d.x).normalized()
+		for k in [-1.0, 0.0, 1.0]:
+			_seg(a + sd * 0.045 * k + Vector3(0, 0.03, 0), b + sd * 0.045 * k + Vector3(0, 0.03, 0), 0.028, rub, parent, 8)
+		acc += d.length()
+		if taped and acc > 0.7:
+			acc = 0.0
+			var tp := _box(Vector3(0.22, 0.012, 0.07), (a + b) * 0.5 + Vector3(0, 0.052, 0), tape, parent); tp.rotation.y = atan2(-d.z, d.x) + PI * 0.5   # the tape strip lies across the bundle
+
+func _build_genius() -> void:
+	var g := Node3D.new(); g.name = "GeniusCorner"; add_child(g)
+	# the chalkboard: a big slate on a steel stand with wheels, a chalk tray with chalk and a duster
+	var cb := Node3D.new(); cb.position = Vector3(8.6, 0, -2.9); cb.rotation.y = -0.5; g.add_child(cb)
+	var bm := StandardMaterial3D.new(); bm.albedo_texture = _board_texture(); bm.roughness = 0.92; bm.metallic = 0.0
+	_box(Vector3(4.6, 2.3, 0.05), Vector3(0, 1.85, -0.001), _flat(Color(0.07, 0.12, 0.11), 0.0, 0.9), cb); _quad(Vector2(4.6, 2.3), Vector3(0, 1.85, 0.0255), bm, cb)
+	var frm := _flat(Color(0.32, 0.2, 0.12), 0.0, 0.5)
+	_box(Vector3(4.78, 0.09, 0.1), Vector3(0, 3.04, 0), frm, cb); _box(Vector3(4.78, 0.09, 0.1), Vector3(0, 0.66, 0), frm, cb)
+	for sx in [-1.0, 1.0]: _box(Vector3(0.09, 2.5, 0.1), Vector3(sx * 2.34, 1.85, 0), frm, cb)
+	_box(Vector3(4.6, 0.06, 0.16), Vector3(0, 0.6, 0.1), frm, cb)   # the chalk tray
+	for k in 4: _cyl(0.008, 0.08, Vector3(-0.6 + k * 0.09, 0.66, 0.12), _flat(Color(0.95, 0.95, 0.92), 0.0, 0.9), cb).rotation_degrees.z = 90
+	_box(Vector3(0.14, 0.05, 0.06), Vector3(1.2, 0.66, 0.12), _flat(Color(0.2, 0.2, 0.22), 0.0, 0.9), cb)   # a duster
+	for sx in [-2.2, 2.2]:
+		_box(Vector3(0.08, 0.7, 0.08), Vector3(sx, 0.35, -0.2), mats.anod, cb); _box(Vector3(0.08, 0.08, 0.6), Vector3(sx, 0.08, -0.05), mats.anod, cb)
+		_cyl(0.05, 0.04, Vector3(sx, 0.03, 0.2), M.black, cb).rotation_degrees.x = 90
+		_cyl(0.05, 0.04, Vector3(sx, 0.03, -0.3), M.black, cb).rotation_degrees.x = 90
+	# the cork board, hung on the stand's left: sticky notes, photographs and a string between pins (no lettering)
+	var cr := Node3D.new(); cr.position = Vector3(-3.4, 2.0, 0.0); cb.add_child(cr)
+	var ci := Image.create(256, 160, false, Image.FORMAT_RGB8); var rng := RandomNumberGenerator.new(); rng.seed = 5
+	for y in 160: for x in 256: var v := rng.randf_range(0.0, 1.0); ci.set_pixel(x, y, Color(0.5, 0.34, 0.2).lerp(Color(0.32, 0.2, 0.11), v * 0.8))
+	var cm := StandardMaterial3D.new(); cm.albedo_texture = ImageTexture.create_from_image(ci); cm.roughness = 0.95
+	_box(Vector3(1.9, 1.2, 0.04), Vector3(0, 0, -0.001), _flat(Color(0.4, 0.27, 0.15), 0.0, 0.95), cr); _quad(Vector2(1.9, 1.2), Vector3(0, 0, 0.0205), cm, cr)
+	var wd := _flat(Color(0.3, 0.2, 0.12), 0.0, 0.5)
+	_box(Vector3(2.0, 0.05, 0.07), Vector3(0, 0.62, 0.0), wd, cr); _box(Vector3(2.0, 0.05, 0.07), Vector3(0, -0.62, 0.0), wd, cr)
+	for sx in [-1.0, 1.0]: _box(Vector3(0.05, 1.3, 0.07), Vector3(sx * 0.97, 0, 0.0), wd, cr)
+	var paper := [Color(0.95, 0.93, 0.85), Color(0.95, 0.85, 0.35), Color(0.55, 0.8, 0.9), Color(0.95, 0.6, 0.65), Color(0.85, 0.95, 0.7)]
+	var pins: Array = []
+	for k in 11:
+		var px := rng.randf_range(-0.75, 0.75); var py := rng.randf_range(-0.42, 0.42); var sz := rng.randf_range(0.2, 0.34)
+		var pn := _box(Vector3(sz, sz * rng.randf_range(0.8, 1.2), 0.006), Vector3(px, py, 0.025 + k * 0.0006), _flat(paper[k % paper.size()], 0.0, 0.85), cr); pn.rotation.z = rng.randf_range(-0.35, 0.35)
+		for ln in 3: _box(Vector3(sz * 0.7, 0.008, 0.002), Vector3(px, py + (ln - 1) * sz * 0.2, 0.03 + k * 0.0006), _flat(Color(0.25, 0.25, 0.3), 0.0, 0.9), cr).rotation.z = pn.rotation.z   # scribbled lines, not letters
+		var pin := _sph(0.014, Vector3(px, py + sz * 0.4, 0.04), _flat([Color(0.8, 0.1, 0.1), Color(0.1, 0.4, 0.8), Color(0.9, 0.7, 0.1)][k % 3], 0.3, 0.3), cr)
+		pins.append(pin.position)
+	for k in pins.size() - 1:
+		if k % 2 == 0: _seg(pins[k] + Vector3(0, 0, 0.002), pins[k + 1] + Vector3(0, 0, 0.002), 0.003, _flat(Color(0.8, 0.12, 0.1), 0.0, 0.8), cr, 6)   # red string
+	# the bank of old monitors on a steel desk with a shelf above it: four across, two high
+	var mb := Node3D.new(); mb.position = Vector3(-7.8, 0, -2.4); mb.rotation.y = 0.5; g.add_child(mb)
+	var pics: Array = []
+	for k in 4: pics.append(_screen_pic(k))
+	_box(Vector3(3.0, 0.05, 0.95), Vector3(0, 0.76, 0), mats.anod, mb); _box(Vector3(3.0, 0.04, 0.6), Vector3(0, 1.3, -0.1), mats.anod, mb)
+	for sx in [-1.45, 1.45]: _box(Vector3(0.06, 0.76, 0.85), Vector3(sx, 0.38, 0), mats.stainless_dull, mb); _box(Vector3(0.05, 0.55, 0.05), Vector3(sx, 1.03, -0.3), mats.stainless_dull, mb)
+	for k in 4:
+		var mx := -1.0 + k * 0.67
+		_crt(mb, Vector3(mx, 0.785, 0.05), 0.04 * (k - 1.5), pics[k], 1.0)
+		_crt(mb, Vector3(mx, 1.32, -0.12), -0.05 * (k - 1.5), pics[(k + 2) % 4], 1.0)
+	_box(Vector3(0.9, 0.025, 0.28), Vector3(-0.2, 0.79, 0.34), _flat(Color(0.55, 0.53, 0.48), 0.0, 0.6), mb)   # a keyboard
+	_cyl(0.14, 0.02, Vector3(1.1, 0.79, 0.3), _flat(Color(0.22, 0.2, 0.2), 0.0, 0.7), mb)   # a mug-mat
+	var ml := OmniLight3D.new(); ml.light_color = Color(0.55, 0.9, 0.8); ml.light_energy = 1.4; ml.omni_range = 4.5; ml.position = Vector3(0, 1.4, 1.0); mb.add_child(ml)   # the screens' glow on the desk and the floor
+	# taped cable bundles on the floor: monitor bank to the dais, dais to the bank's far side, bank back to the bench behind it
+	_cable([Vector3(-7.4, 0, -1.9), Vector3(-6.2, 0, 0.6), Vector3(-5.6, 0, 2.6), Vector3(-4.0, 0, 4.0)], g)
+	_cable([Vector3(-10.0, 0, -3.8), Vector3(-10.8, 0, -5.0), Vector3(-10.4, 0, -6.0)], g)
+	_cable([Vector3(5.8, 0, 0.6), Vector3(7.0, 0, -0.4), Vector3(7.8, 0, -1.6), Vector3(8.2, 0, -2.5)], g)
+
+func _build_vignette() -> void:
+	_vig = CanvasLayer.new(); _vig.layer = -1; add_child(_vig)
+	var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() {\n\tvec2 uv = (UV - 0.5) * vec2(1.0, 0.8);\n\tfloat d = dot(uv, uv);\n\tCOLOR = vec4(0.0, 0.0, 0.01, smoothstep(0.1, 0.5, d) * 0.62);\n}\n"
+	var m := ShaderMaterial.new(); m.shader = sh; r.material = m; _vig.add_child(r)
+	_vig.visible = false   # the title shows it (set_camera)
 
 ## 0.12 home: the planning table, where the Works Map is laid out as a lit plan (look2/home.gd puts the UI over it). It stands at x 2, z 6: no L14 camera frames it
 ## (they look toward -z from x -11..3; the home preset looks down at it from +z).
@@ -577,6 +769,11 @@ func _process(dt: float) -> void:
 	# the wheels mirror their values (a drag in progress wins)
 	if wheel_v and _wdrag != "V": wheel_v.rotation.y = lerp_angle(wheel_v.rotation.y, (flask_V / V_BOOK - 1.0) * TAU, clampf(dt * 5.0, 0, 1))
 	if wheel_t and _wdrag != "T": wheel_t.rotation.y = lerp_angle(wheel_t.rotation.y, (flask_T - 400.0) / 50.0 * PI * 0.5, clampf(dt * 5.0, 0, 1))
+	if _dm_t != null: _dm_t.set_shader_parameter("value", clampf((flask_T - 250.0) / 270.0, 0.0, 1.0))
+	if _dm_p != null: _dm_p.set_shader_parameter("value", clampf(P_bar / 20.0, 0.0, 1.0))
+	if _board_vp != null and _board_n < 6:   # the chalkboard's picture renders for a few frames, then stops
+		_board_n += 1
+		if _board_n >= 6: _board_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if lever: _lever_t = maxf(_lever_t - dt, 0.0); lever.rotation.x = lerpf(lever.rotation.x, 0.9 if _lever_t > 0.0 else 0.0, clampf(dt * 12.0, 0, 1))
 	if valve_h: valve_h.rotation.z = lerp_angle(valve_h.rotation.z, PI * 0.5 if argon_on else 0.0, clampf(dt * 8.0, 0, 1))
 	if clamp_h: clamp_h.rotation.y = lerp_angle(clamp_h.rotation.y, 0.0 if flask_Pfix <= 0.0 else -PI * 0.5, clampf(dt * 8.0, 0, 1))
@@ -654,7 +851,7 @@ const L14_PRESETS := {
 	"bench": [Vector3(-7.4, 1.3, 6.0), -0.5, -0.3, 2.6],
 	"dewar": [Vector3(3.0, 2.2, -4.1), 0.7, -0.2, 3.2],
 	"xray": [Vector3(0, 2.9, -2.0), 0.38, -0.03, 6.6],
-	"title": [Vector3(-1.0, 3.6, -6.5), -0.22, -0.15, 13.5],   # 0.12 (Sigrid round 2): the title frames the rig and the autoclave down the bay as a pair, right of the menu
+	"title": [Vector3(0.6, 3.6, -6.5), -0.22, -0.15, 14.2],   # 0.12 (Sigrid round 2): the title frames the rig and the autoclave down the bay as a pair, right of the menu
 	"home": [TABLE_AT + Vector3(0, 0.95, -0.9), 0.0, -0.87, 7.6],        # 0.12: the planning table from above (the Works Map), the lab behind it
 	"home_card": [TABLE_AT + Vector3(0, 0.95, -1.3), 0.0, -0.87, 5.6],   # the briefing card: nearer, the plan under it
 }
@@ -666,6 +863,7 @@ func set_camera(spec: String) -> void:
 		if not L14_PRESETS.has(p): continue
 		var v: Array = L14_PRESETS[p]
 		t_focus = v[0]; t_yaw = v[1]; t_pitch = v[2]; t_dist = v[3]
+		if _vig != null: _vig.visible = p == "title"   # the vignette is the title's
 	if OS.has_environment("CB_SHOT"): _snap_cam()
 func key(e: InputEventKey) -> bool:
 	match e.keycode:
