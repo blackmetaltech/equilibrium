@@ -90,6 +90,7 @@ func build() -> void:
 	parts_btn.add_theme_font_override("font", EqTheme.font("semi")); parts_btn.add_theme_font_size_override("font_size", EqTheme.fs(15))
 	for st in ["normal", "hover", "pressed", "focus"]: parts_btn.add_theme_stylebox_override(st, EqTheme.key_sb(false, "hover" if st != "normal" else "normal"))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: parts_btn.add_theme_color_override(c, EqTheme.INK)
+	if GlassSkin.on(): GlassSkin.apply(parts_btn)   # pass 2 (Sigrid): the white Parts key in the lab glass
 	parts_btn.pressed.connect(toggle_rack); parts_btn.visible = false; add_child(parts_btn)
 	layout()
 

@@ -33,6 +33,7 @@ class Row extends PanelContainer:
 static func attach(app) -> void:
 	if app.root.get_node_or_null("BuildChecklist") != null: return
 	var c := BuildChecklist.new(); c.app = app; app.root.add_child(c)
+	if GlassSkin.on(): GlassSkin.apply(c)   # pass 2 (Sigrid): the build order was a cream sheet
 
 static func panel(app) -> BuildChecklist:
 	var n = app.root.get_node_or_null("BuildChecklist")

@@ -198,5 +198,11 @@ func _on_dial(key: String, value: float) -> void:
 	elif was != "design" and app.chrome != null: app.chrome.intercom.say("MARA", PaperStrings.t("IC_DIAL_RESET"), "info")   # a dial edit clears the run: say so, never silently
 	refresh(true)
 
+var _hid_for_card := false
 func _process(_dt: float) -> void:
+	var eu = app.get("end_ui") if app != null else null
+	var up: bool = eu != null and is_instance_valid(eu) and (eu as Node).is_inside_tree()   # pass 2 (bug 35, L38 result): the docked result card covered half the board; the board waits behind it
+	if panel != null and is_instance_valid(panel):
+		if up and panel.visible: panel.visible = false; _hid_for_card = true
+		elif not up and _hid_for_card: _hid_for_card = false; panel.visible = true
 	if _dirty: refresh()

@@ -79,12 +79,50 @@ static func dress(pw: Node3D) -> void:
 		var s = pw.get(n)
 		if s is Node3D: (s as Node3D).visible = false; (s as Node3D).process_mode = Node.PROCESS_MODE_DISABLED
 	_table(pw)
+	var ho := Holo.new(); ho.name = "HoloUnits"; ho.pw = pw; pw.add_child(ho)
 	var cam: Camera3D = pw.get("cam")
 	if cam != null:
 		var q := MeshInstance3D.new(); q.name = "HoloPass"; var qm := QuadMesh.new(); qm.size = Vector2(2, 2); qm.flip_faces = true; q.mesh = qm
 		var sh := Shader.new(); sh.code = POST; var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = -128   # first in the transparent pass: overlays draw after it
 		q.material_override = m; q.extra_cull_margin = 16384.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cam.add_child(q); q.position = Vector3(0, 0, -1.0)
+
+## Placed units on the table are holograms too (Sigrid, sweep 2: the classic low-poly models on the table read as the old graphics): every mesh of a
+## placed unit gets the holo material (dark body, cyan rim and scan, a hint of the unit's own colour). Re-applied twice a second, because a unit model
+## swaps its materials for its live state. Placement and blueprint ghosts keep their own look; hover and selection overlays still draw on top.
+const UNIT_HOLO := """
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 rim = vec3(0.35, 0.92, 1.0);
+void fragment() {
+	float f = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.2);
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float scan = smoothstep(0.85, 1.0, fract(wp.y * 3.0 - TIME * 0.4));
+	ALBEDO = vec3(0.02, 0.07, 0.09) + rim * (0.12 + f * 0.9 + scan * 0.08);
+}
+"""
+static var _unit_mat: ShaderMaterial
+static func unit_mat() -> ShaderMaterial:
+	if _unit_mat == null:
+		var sh := Shader.new(); sh.code = UNIT_HOLO; _unit_mat = ShaderMaterial.new(); _unit_mat.shader = sh
+	return _unit_mat
+
+class Holo extends Node:
+	var pw: Node3D
+	var t := 0.0
+	func _process(dt: float) -> void:
+		t += dt
+		if t < 0.5 or pw == null or not pw.visible: return
+		t = 0.0
+		var units = pw.get("_units")
+		if not (units is Dictionary): return
+		var m := HoloTable.unit_mat()
+		for u in (units as Dictionary).values():
+			if not is_instance_valid(u): continue
+			for mi in (u as Node).find_children("*", "MeshInstance3D", true, false):
+				if (mi as MeshInstance3D).material_override != m: (mi as MeshInstance3D).material_override = m
+			for gp in (u as Node).find_children("*", "GPUParticles3D", true, false): (gp as Node3D).visible = false
+			for lt in (u as Node).find_children("*", "Light3D", true, false): (lt as Light3D).visible = false
 
 static func _env() -> Environment:
 	var env := Environment.new()
