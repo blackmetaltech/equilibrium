@@ -162,8 +162,10 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 	if host == null: host = Node3D.new(); host.name = "HoloBlueprint"; pw.add_child(host)
 	for c in host.get_children():
 		if not want.has(str(c.name)): c.queue_free()
+	var made := 0
 	for k in want:
 		if host.has_node(NodePath(str(k))): continue
+		made += 1
 		var ty: String = want[k][0]; var at: Vector2i = want[k][1]; var rot: int = want[k][2]
 		var m: UnitModel = UnitModels.create(ty, "blueprint")
 		if m == null: continue
@@ -174,3 +176,4 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			var gm = (mi as MeshInstance3D).material_override
 			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = 0.2
+	if made > 0 and pw.has_method("fit_view"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table

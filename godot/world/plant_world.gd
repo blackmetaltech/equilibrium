@@ -548,8 +548,17 @@ func fit_view() -> void:
 	for id in _units:
 		var st: Array = _unit_state[id]
 		pts.append([Vector2i(int(st[1]), int(st[2])), footprint_of(st[0], st[3]), (_units[id] as UnitModel).height * (_units[id] as UnitModel).scale.y])
-	if _units.size() < 3 and _big_build(): pts.append([Vector2i.ZERO, Vector2i(NX, NZ)])   # a big build starts nearly empty: frame the whole fenced plot, not the lone feed (L25 opened zoomed on its feed)
-	_fit_boxes(pts, _units.size() < 3)
+	var bp: Node = get_node_or_null("HoloBlueprint")   # pass 2: the plant still to build (holo-table ghosts) is framed with the placed units, so each job opens on its own plant, close
+	var nbp := 0
+	if bp != null:
+		for g in bp.get_children():
+			if g.is_queued_for_deletion() or not (g is UnitModel): continue
+			var parts := str(g.name).rsplit("_", true, 3)
+			if parts.size() < 4: continue
+			var gr := int(parts[3])
+			pts.append([Vector2i(int(parts[1]), int(parts[2])), footprint_of(parts[0], gr), (g as UnitModel).height * (g as UnitModel).scale.y]); nbp += 1
+	if nbp == 0 and _units.size() < 3 and _big_build(): pts.append([Vector2i.ZERO, Vector2i(NX, NZ)])   # a big build starts nearly empty: frame the whole fenced plot, not the lone feed (L25 opened zoomed on its feed)
+	_fit_boxes(pts, _units.size() < 3 and nbp == 0)
 
 ## The level asks for a big build (a build checklist, or six or more parts to place): the player needs the whole plot in view from the start.
 func _big_build() -> bool:

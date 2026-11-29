@@ -283,10 +283,12 @@ func _year_popup(before: int) -> void:
 	var old = app_ref.get_meta("career_year_popup") if app_ref.has_meta("career_year_popup") else null
 	if old != null and is_instance_valid(old) and (old as Node).is_inside_tree(): (old as Node).queue_free()
 	var y: Dictionary = ys[ys.size() - 1]
-	var d: Dictionary = app_ref.dialog("career_year_review", 760.0, 0.0, EqTheme.PEN_GREEN, 0.6)
+	var vh: float = app_ref.get_viewport().get_visible_rect().size.y
+	var d: Dictionary = app_ref.dialog("career_year_review", 760.0, minf(vh - 48.0, 780.0), EqTheme.PEN_GREEN, 0.6)   # pass 2 (playtest): a fixed height inside the window; the memo scrolls, Continue stays in view
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
+	if GlassSkin.on(): GlassSkin.apply(d.panel)
 	app_ref.set_meta("career_year_popup", host)
-	var sc := ScrollContainer.new(); sc.name = "YearReviewScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.custom_minimum_size = Vector2(0, minf(520.0, app_ref.get_viewport().get_visible_rect().size.y * 0.62)); vb.add_child(sc)
+	var sc := ScrollContainer.new(); sc.name = "YearReviewScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.custom_minimum_size = Vector2(0, minf(320.0, vh * 0.4)); vb.add_child(sc)
 	var memo := _memo(y, "YEAR %d REVIEW" % int(y.year), ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "YearReview"; memo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(memo)
 	var go := EqTheme.key_button("Continue", true, 16); go.name = "YearReviewContinue"
 	go.pressed.connect(func(): host.queue_free())
