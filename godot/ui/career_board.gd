@@ -295,7 +295,7 @@ func _year_popup(before: int) -> void:
 ## The yearly decision card: a paper slip with the situation and two options, each with its expected MUSD from the engine and the terms that add up to it. Pending: amber paper (pinned above the scroll) and two CHOOSE keys; the long text sits behind DETAILS on a handheld. Answered: the chosen option stays on the slip.
 func _decision_card(dc: Dictionary, over: bool) -> Control:
 	var pending := bool(dc.get("pending", false))
-	var det := true if not pending else (_dec_open == 1 if _dec_open >= 0 else not _compact())
+	var det := true if not pending else (_dec_open == 1 if _dec_open >= 0 else (not _compact() and not GlassSkin.on()))   # pass 2: in the new look the long reading waits behind DETAILS, so the board is not a wall of text over the hall
 	var v := VBoxContainer.new(); v.name = "DecisionCard"; v.add_theme_constant_override("separation", 4)
 	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 8); v.add_child(th)
 	# 0.12 (fix18's cause): the long reading (situation, each option in words, the advice) sits in one box under the keys, capped and scrolled when pinned, so a long

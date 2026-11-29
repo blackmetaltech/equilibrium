@@ -1704,6 +1704,7 @@ func set_snapshot(g: Dictionary) -> void:
 			if float(inf.get("ppmv_CO", 0.0)) > 0.0: tx += "\nCO  %.0f ppm" % float(inf.ppmv_CO)   # CO in ppm, as real analysers read it
 		else: tx += "\n--"
 		(_analyser[id] as Label3D).text = tx
+	_failure_live(g)
 	for id in _steam:
 		var ps := _steam[id] as GPUParticles3D
 		if str(_kind.get(id, "")) == "boiler":   # Mateo: the plume follows the boiler's duty, not just "running"
@@ -1711,6 +1712,50 @@ func set_snapshot(g: Dictionary) -> void:
 			ps.emitting = running and kg > 0.0
 			ps.amount_ratio = clampf(kg / 0.6, 0.15, 1.0); ps.speed_scale = 0.6 + clampf(kg / 0.6, 0.0, 1.0) * 0.8
 		else: ps.emitting = running
+
+## Pass 2 (AUDIT step 4): the failure is shown at the unit, not only in a chip: the camera goes to the unit the engine names (failure.unitId) and the unit
+## shows what happened: too hot, a red-hot glow and heat shimmer; too cold or a frozen line, frost-blue light; a relief or vent case, a white plume;
+## anything else, a red beacon and smoke. The effect goes when the failure clears (a retry, an edit).
+var _fail_id := ""
+var _fail_fx: Node3D
+func _failure_live(g: Dictionary) -> void:
+	var f = g.get("failure")
+	var fid := ""
+	if f is Dictionary and f.get("unitId") != null: fid = str(f.get("unitId", ""))
+	if not _at.has(fid): fid = ""
+	if _fail_fx != null and not is_instance_valid(_fail_fx): _fail_fx = null   # a rebuild freed it with the plant
+	if fid == _fail_id and (fid == "" or _fail_fx != null): return
+	_fail_id = fid
+	if _fail_fx != null: _fail_fx.queue_free(); _fail_fx = null
+	if fid != "":
+		var txt := (str(f.get("code", "")) + " " + str(f.get("message", ""))).to_lower()
+		var kind := "red"
+		if txt.contains("hot") or txt.contains("sinter") or txt.contains("runaway") or txt.contains("over_t") or txt.contains("too high") and txt.contains("temp"): kind = "hot"
+		elif txt.contains("freez") or txt.contains("cold") or txt.contains("frozen") or txt.contains("hydrate") or txt.contains("ice"): kind = "cold"
+		elif txt.contains("relief") or txt.contains("pressure") or txt.contains("vent") or txt.contains("lift"): kind = "plume"
+		_fail_fx = _fail_effect(_at[fid], _height(str(_types.get(fid, ""))), kind)
+	if _sig != "": _frame_hero()
+func _fail_effect(c: Vector3, h: float, kind: String) -> Node3D:
+	var root := Node3D.new(); root.name = "FailFx"; plant.add_child(root)
+	var col := {"hot": Color(1.0, 0.25, 0.05), "cold": Color(0.55, 0.85, 1.0), "plume": Color(1.0, 0.85, 0.6), "red": Color(1.0, 0.1, 0.06)}[kind] as Color
+	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 5.0; l.omni_range = 7.0; l.position = c + Vector3(0, h * 0.6, 0); l.shadow_enabled = false; root.add_child(l)
+	var ring := StandardMaterial3D.new(); ring.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; ring.albedo_color = col; ring.emission_enabled = true; ring.emission = col; ring.emission_energy_multiplier = 3.0
+	_torus(1.9, 0.04, c + Vector3(0, 0.04, 0), ring, root)   # a lit ring on the floor round the unit
+	match kind:
+		"hot":
+			var sh := StandardMaterial3D.new(); sh.albedo_color = Color(0.2, 0.05, 0.02); sh.emission_enabled = true; sh.emission = col; sh.emission_energy_multiplier = 1.4; sh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sh.albedo_color.a = 0.35
+			_cyl(1.0, h * 0.8, c + Vector3(0, h * 0.45, 0), sh, root)   # the shell glowing through
+			_particles(c + Vector3(0, h + 0.2, 0), 30, 2.5, Vector3(0, 1.6, 0), 12.0, 0.6, Color(0.25, 0.2, 0.18, 0.4), root, 3.0)
+		"cold":
+			_particles(c + Vector3(0, h * 0.5, 0), 40, 3.0, Vector3(0, -0.2, 0), 60.0, 0.5, Color(0.85, 0.95, 1.0, 0.35), root, 2.0)
+		"plume":
+			_particles(c + Vector3(0, h + 0.4, 0), 60, 3.5, Vector3(0, 4.5, 0), 8.0, 0.9, Color(0.95, 0.95, 0.97, 0.5), root, 4.0)
+		_:
+			_particles(c + Vector3(0, h + 0.2, 0), 30, 3.0, Vector3(0, 1.4, 0), 14.0, 0.8, Color(0.18, 0.17, 0.17, 0.45), root, 3.0)
+	var b := StandardMaterial3D.new(); b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; b.albedo_color = Color(1.0, 0.12, 0.06); b.emission_enabled = true; b.emission = Color(1.0, 0.12, 0.06); b.emission_energy_multiplier = 4.0
+	_sph(0.16, c + Vector3(0, h + 0.35, 0), b, root)   # the beacon on top
+	root.set_meta("beacon", l)
+	return root
 
 func _process(dt: float) -> void:
 	_cover_watch()
@@ -1729,6 +1774,7 @@ func _process(dt: float) -> void:
 		if bool(gw.get("sinter", false)): (gw.mat as StandardMaterial3D).emission_energy_multiplier = 1.5 * (0.88 + 0.12 * sin(_t * 5.0))
 		if bool(gw.get("flick", false)) and float(gw.get("lamp", 0.0)) > 0.0:   # a fire's light is never steady
 			(gw.light as OmniLight3D).light_energy = float(gw.lamp) * (0.86 + 0.09 * sin(_t * 11.0 + float(str(id).hash() % 7)) + 0.05 * sin(_t * 23.0))
+	if _fail_fx != null and is_instance_valid(_fail_fx) and _fail_fx.has_meta("beacon"): (_fail_fx.get_meta("beacon") as OmniLight3D).light_energy = 2.5 + 2.5 * maxf(0.0, sin(_t * 6.0))   # the failed unit's light throbs
 	_ft_tick(dt)
 
 ## Half-extents round a unit's floor position, for framing: [x0, x1, z0, z1, height] (m), the whole unit with its platform, fan set or stack.
@@ -1765,6 +1811,8 @@ func _ext(ty: String) -> Array:
 
 ## Which units the level's hero view frames, and from which side. Each level gets its own: the story unit, not the first unit in the list.
 func _pick_hero() -> Dictionary:
+	if _fail_id != "" and _at.has(_fail_id) and _types.has(_fail_id):   # pass 2 (AUDIT step 4): a failed run frames the unit that failed, left of the docked result card
+		return {"ids": [_fail_id], "yaw": 0.2 * PI, "front": false, "frac": 0.55, "extra_ids": [], "third": true, "pitch": -0.4}
 	if _board != null:   # 0.14: a board level frames its own subject (hall_boards.gd)
 		var bh: Dictionary = _board.hero(self, _lid)
 		if not bh.is_empty(): return bh

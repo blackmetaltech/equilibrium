@@ -190,6 +190,7 @@ func game_build_chrome(r: Control) -> void:
 	chrome = EqConsole.new(); chrome.app = self; r.add_child(chrome); chrome.build()
 	chrome.rack_slot.add_child(PartsRack.build(self))
 	bay = InstrumentBay.new(); bay.app = self; chrome.add_child(bay); bay.build()
+	if GlassSkin.on(): GlassSkin.apply(bay)   # pass 2: the instrument slab in the lab's glass
 	lvbay = LevelViewBay.new(); lvbay.app = self; chrome.add_child(lvbay); lvbay.build()
 	if GlassSkin.on(): GlassSkin.apply(lvbay)   # pass 2: the worksheets are smoked glass over the hall, not cream paper
 	chrome.notebook_requested.connect(func(): Notebook.open(self))

@@ -143,8 +143,13 @@ func _has_equilibrium(p: Dictionary) -> bool:
 	for u in p.get("units", []): if EQ_TYPES.has(str(u.get("type", ""))): return true
 	return false
 
+var _hid_for_card := false
 func _process(_dt: float) -> void:
 	if _dirty: refresh()
+	var eu = app.get("end_ui") if app != null else null
+	var up: bool = eu != null and is_instance_valid(eu) and (eu as Node).is_inside_tree()   # pass 2 (bug 35-like): the docked result card would half cover the instrument; it waits behind the card
+	if up and visible: visible = false; _hid_for_card = true
+	elif not up and _hid_for_card: _hid_for_card = false; refresh(true)
 
 # ---- enlarge ---------------------------------------------------------------------------------------------------------------------------------
 func enlarge() -> void:
