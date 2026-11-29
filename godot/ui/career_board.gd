@@ -18,6 +18,7 @@ var pin: VBoxContainer        ## the action row, the strike warning and a pendin
 var _open := {}               ## plant id -> bool: the player's choice to open or fold a plant card (absent: the default, see _plant_open)
 var _armed := {}              ## plant id -> true: BUY CATALYST was pressed once and waits (no timeout) for the confirming press or a CANCEL
 var _book_msg := {}           ## plant id -> why BOOK did nothing (no catalyst charge yet), shown until the charge is bought
+var _shown_warn: Array = []   ## the cores of the warnings drawn in this build: one warning is drawn once, however many notes carry it
 var _lapse_warn := false     ## Advance was pressed with a Choose key armed: it did not run, the card says so (a second Advance lets the decision lapse)
 var _dec_open := -1           ## the pending card's DETAILS: -1 default (open unless compact), 0 folded, 1 open
 var _more := {}               ## banner or note name -> true: the player opened it past its two lines ("more")
@@ -117,7 +118,10 @@ func _build() -> void:
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
 	if month != _hold_month: _hold_h.clear(); _armed.clear(); _hold_month = month
 	body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
-	_cards.clear(); _anchors.clear()
+	_cards.clear(); _anchors.clear(); _shown_warn.clear()
+	for k in ["emWarn", "endAhead"]:   # the named warning banners are the ones that stay; the stopped / open-warning lines that repeat them are dropped
+		var wt := str(d.get(k, ""))
+		if wt != "" and not bool(d.over): _shown_warn.append(wt.left(wt.find(" Levers:") if wt.find(" Levers:") >= 0 else wt.length()))
 	for c0 in pin.get_children(): pin.remove_child(c0); c0.queue_free()
 	# pinned: the action row, the strike warning and a pending decision (they are what the manager acts on, so they stay where the thumb is)
 	pin.add_child(_advance_row(d))
@@ -389,6 +393,12 @@ func _musd_short(x: float) -> String: return "%s%.1f MUSD" % ["+" if x >= 0.0 el
 
 ## A warning banner. On a handheld it is cut at two lines with the full text in its tooltip and a "more" key that opens it in full (and "less" to fold it again); on a desktop it is shown whole.
 func _banner(nm: String, text: String, col: Color, kind := "mono_bold", size := 12) -> Control:
+	var core := text.trim_prefix("Stopped: ").trim_prefix("Open warning: ").strip_edges()
+	var named := nm == "EmWarn" or nm == "EndAhead"
+	for prev in ([] if named else _shown_warn):   # BUG 20: the same warning came as "Stopped: ...", "Open warning: ..." and the banner itself, pushing the keys down: the first one stays
+		if str(prev).contains(core.left(60)) or core.contains(str(prev).left(60)):
+			var dup := Control.new(); dup.name = nm + "Dup"; dup.visible = false; return dup
+	if not named: _shown_warn.append(core)
 	var l := lbl(text, size, col, kind); l.name = nm; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(200, 0); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not _compact(): return l
 	var v := VBoxContainer.new(); v.name = nm + "Box"; v.add_theme_constant_override("separation", 0)

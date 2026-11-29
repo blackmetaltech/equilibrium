@@ -3,6 +3,7 @@ extends SceneTree
 ##  #18 a key's tooltip wraps inside a narrow box (the Career's Choose A strip ran past both screen edges);
 ##  #21 the notebook's "more below" tag has its own strip: it never overlaps the page scroll or its text;
 ##  #22 name tags and exchanger nozzle tags never overlap on screen (Tag3D.declutter);
+##  #20 one warning is drawn once (Stopped / Open warning / the banner itself carry the same text);
 ##  #19 an armed Choose key says so, and Advance never lapses an armed choice without saying so first.
 ## Run: godot --headless --path godot --script res://tests/fix34_flow.gd
 var fails := 0
@@ -30,6 +31,7 @@ func _initialize() -> void:
 		await _career_choose(sz)
 		await _notebook_hint(sz)
 		await _tags(sz)
+		await _one_warning(sz)
 	print("FIX34-FLOW checks=%d" % checks)
 	print("FIX34-FLOW OK" if fails == 0 else "FIX34-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -119,3 +121,18 @@ func _tags(sz: Vector2i) -> void:
 				if first == "": first = "%s / %s" % [(tags[i] as Label3D).text, (tags[j] as Label3D).text]
 	check(bad == 0, "no two tags overlap on screen (%d pairs, first: %s)%s" % [bad, first, tag])
 
+
+## #20: the same warning text under three headings is drawn once. Unit check on the banner (the real board needs a year-end emissions warning, which no short script reaches: not covered).
+func _one_warning(sz: Vector2i) -> void:
+	var tag := " (%dx%d)" % [sz.x, sz.y]
+	app.pinned_seed = 4
+	await level("CAREER"); await refresh()
+	var b := board()
+	var t := "EMISSIONS AHEAD: at today's run rate the year ends at 1652 kt, 100 % of the 1650 kt cap. Over the cap at the year-end check."
+	b._shown_warn.clear(); b._shown_warn.append(t)   # (what _build does for the engine's emWarn: the named banner stays)
+	var one: Control = b._banner("WhyStopped", "Stopped: " + t, Color.RED)
+	var two: Control = b._banner("Stopped", "Open warning: " + t + " Deal with it.", Color.RED)
+	var three: Control = b._banner("EmWarn", t, Color.RED)
+	check(not one.visible and not two.visible and three.visible, "the same warning under three headings is drawn once, as the named banner (%s %s %s)%s" % [str(one.visible), str(two.visible), str(three.visible), tag])
+	var other: Control = b._banner("Other", "STRIKE AHEAD: a different warning about an inspection that is due next month at the ammonia plant.", Color.RED)
+	check(other.visible, "a different warning is still drawn" + tag)
