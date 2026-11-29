@@ -5,8 +5,10 @@ Done:
 - CC0 kit pass 1 (hall store, extinguishers, switch boxes, strip lights; dusk HDRI; brushed steel; lower pitch; L22 port; lab bench kit).
 - make run SAVE=fresh / SAVE=continue; default window 1600x900.
 
-In progress:
-- Chemical Library engine (domain engineer helper): src/library, LIB_* stages, `library` query.
+Also done:
+- Chemical library engine (2 new stages, 9 chemicals) and the screen in the lab; library_flow; library stages in the hall.
+- Benchmark rounds: Sigrid 6.0/5.5/5.0/6.0 -> 6.5 on all four (L22 plant, wide, open; lab). Round 2 + roll-out with Kofi in progress.
+- Audit shots taken so far are stale for hall jobs once round 2 lands: reshoot everything (bin/shot.sh in the session scratchpad: one shot per call).
 
 Remaining, in order:
 1. Art-director read of the benchmark (L22 plant view + lab title) at 1920x1080; fix to 7.
