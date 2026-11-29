@@ -8,7 +8,9 @@ Done:
 - Per-job audit (AUDIT.md): mean 4.9, none at 7.
 - Gate run at 36b9034: make test 162 files / 2492 passed / 2 skipped; make flows 59/59 PASS. make run SAVE=fresh starts clean (30 s, Forward+ on the 4090, no script error).
 
-In progress: Kofi round 3 (bug 15 4K classic-world leak, result card docked right, sentence case, L15-17 tags).
+Done since: Kofi round 3 (bug 15 resize leak fixed c91583d, result card docked 0878e50, sentence case 30b8e2f, L15-17 tags 91260ff). Lena mouse playtest: 10 chapter jobs + library flow to a result (PLAYTEST.md), 18 new rows (#18-35), three high.
+
+In progress: Kofi round 4 on #18, #21, #22 (high), #28, #24.
 
 Remaining, in order:
 1. After round 3: re-run make test + make flows; re-shoot the jobs round 3 touched (result frames) at 1920x1080 and one at 3840x2160.
