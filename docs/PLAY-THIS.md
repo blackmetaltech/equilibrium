@@ -33,6 +33,8 @@ Other ways to start:
 - On chapters 8 to 10 and the Career, the worksheet still covers about 40 % of the screen at 1920x1080 and more at 1280x800.
 - Only two new organic chemicals; six more were cut because their data could not be backed (the reasons are in `docs/research/library_oracles.md`).
 - Ethyl acetate has no separation step yet (the ester-water azeotropes have no honest model in the game).
+- Open bugs (none high): `docs/look2/audit-1129/BUGS.md`. Most visible: hall name tags float without hover (#27), tags drawn over pipes on L28 (#36), the L08 stack in front of the camera (#13), L35 names a hydrogen hazard with no hydrogen step (#25).
+- Styrene, pad play and the low tier were not hand played this round.
 - Sound: nobody has listened to it.
 
 ## Classic look
