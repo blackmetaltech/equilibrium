@@ -310,8 +310,10 @@ func _draw() -> void:
 	# the axis ends too: the paper's own top and bottom, so a trace far from the target band still reads against a scale
 	var top_v := r.y; var bot_v := r.x
 	var hi_y := _y(_num(hero.get("hi", top_v)), r, pl) if _has(hero, "hi") else -99.0; var lo_y := (ly0 - 13.0) if _has(hero, "lo") else 999.0   # where the lo label is drawn (pushed below the hi label on a narrow band)
-	if absf(hi_y - (pl.position.y + 10.0)) > 14.0 and absf(lo_y - (pl.position.y + 10.0)) > 14.0: EqTheme.ds(self, mono, Vector2(2, pl.position.y + 11.0), _fmtax(top_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
-	if absf(lo_y - pl.end.y) > 14.0 and absf(hi_y - pl.end.y) > 14.0: EqTheme.ds(self, mono, Vector2(2, pl.end.y - 1.0), _fmtax(bot_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
+	var lg := float(maxi(fsz, EqTheme.FLOOR)) + 2.0   # label baselines closer than a line of text overlap: compare where the labels are drawn, not where the lines are
+	var hi_b := hi_y - 1.0; var lo_b := lo_y + 13.0
+	if absf(hi_b - (pl.position.y + 11.0)) > lg and absf(lo_b - (pl.position.y + 11.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.position.y + 11.0), _fmtax(top_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
+	if absf(lo_b - (pl.end.y - 1.0)) > lg and absf(hi_b - (pl.end.y - 1.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.end.y - 1.0), _fmtax(bot_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
 	# latest pen values at the right edge
 	if n > 0:
 		var hy := clampf(hp[n - 1].y + 5.0, 14.0, ph - 6.0)
