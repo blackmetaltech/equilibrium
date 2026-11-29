@@ -129,28 +129,331 @@ ext = 100.0 * 1000 / 3600 * STY['X_ref']
 STY['duty_MW'] = ext * K_st(ST_T)[1] / 1e6
 P('Reference reactor duty (isothermal 620 C, heat of reaction only): %.6f mol/s x %.2f kJ/mol = %.4f MW.\n' % (ext, K_st(ST_T)[1] / 1000, STY['duty_MW']))
 
-P('## 3. Not shipped, and why\n')
-P('A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT).\n')
+# =====================================================================================================================
+# 3. Second shelf (2026-11-29): six gas-phase equilibria, K(T) from species polynomials, each checked against an independent table.
+#    Species data typed from Cantera data/nasa_gas.yaml (fetched 2026-11-29; NASA TM-4513 lineage, the "note" is the fit's date code) and the
+#    NIST-JANAF / NIST WebBook Shomate sets the engine already holds (docs/research/thermo.py). K is in bar (1 bar standard state).
+#    The independent check for the hydrocarbons is NBS Circular C461 (1947), "Selected values of properties of hydrocarbons" (API Research
+#    Project 44, Rossini et al.), tables 1y, 5y, 7y, 8y: log10 Kf of formation of the gas from graphite and H2 at 1 atm, read off the scanned
+#    pages (printed pp. 370, 374, 375, 376). For dimethyl ether: the correlation of Aguayo et al. (2007), Ind. Eng. Chem. Res. 46, 5522, as
+#    printed in Sierra et al., Chem. Eng. Trans. 32 (2013) 613: K = exp(-9.76 + 3200/T + 1.07 ln T - 6.57e-4 T + 4.90e-8 T^2 + 6050/T^2).
+# =====================================================================================================================
+def seg(segs, T):
+    """segs: list of (kind, Tlo, Thi, coef); returns (cp J/mol/K, h J/mol absolute, s J/mol/K)."""
+    for kind, lo, hi, c in segs:
+        if lo - 0.2 <= T <= hi + 1e-9:
+            if kind == 'na':
+                a = c
+                return (R * (a[0] + a[1]*T + a[2]*T**2 + a[3]*T**3 + a[4]*T**4),
+                        R * T * (a[0] + a[1]*T/2 + a[2]*T**2/3 + a[3]*T**3/4 + a[4]*T**4/5 + a[5]/T),
+                        R * (a[0]*math.log(T) + a[1]*T + a[2]*T**2/2 + a[3]*T**3/3 + a[4]*T**4/4 + a[6]))
+            return shomate(c, T)
+    raise ValueError('out of range %s' % T)
+def na2(lo, hi, off=0.0):
+    """NASA two-range set; `off` shifts a6 of both ranges (J/mol / R) to anchor H298."""
+    return [('na', 200.0, 1000.0, lo[:5] + [lo[5] + off / R, lo[6]]), ('na', 1000.0, 6000.0, hi[:5] + [hi[5] + off / R, hi[6]])]
+NA = {   # Cantera nasa_gas.yaml, low range then high range
+ 'C3H8':  ([4.2110262, 1.71599803e-03, 7.06183472e-05, -9.19594116e-08, 3.64421372e-11, -14381.2106, 5.60930491],
+           [6.66789363, 0.0206120214, -7.36553027e-06, 1.18440761e-09, -7.0695321e-14, -16274.8521, -13.1859503]),          # L 6/90
+ 'C3H6':  ([3.83464524, 3.29078405e-03, 5.05228184e-05, -6.66251418e-08, 2.63707585e-11, 753.838295, 7.53410995],
+           [6.03870499, 0.0162963895, -5.82130624e-06, 9.35936483e-10, -5.58602903e-14, -776.595092, -8.43824322]),         # L 7/90
+ 'C6H6':  ([0.503469664, 0.0185142363, 7.37864409e-05, -1.18106127e-07, 5.07182527e-11, 8552.66293, 21.6481796],
+           [11.0771708, 0.0207067895, -7.516251e-06, 1.22209416e-09, -7.35312513e-14, 4309.88395, -40.011695]),            # L 1/91
+ 'C6H12': ([4.04348764, -6.19527424e-03, 1.76621086e-04, -2.22967809e-07, 8.6366739e-11, -16920.2872, 8.52566766],
+           [13.2147562, 0.035824241, -1.32110595e-05, 2.17202254e-09, -1.3173054e-13, -22809.1954, -55.3526464]),          # L 6/90
+ 'C2H6':  ([4.29142492, -5.5015427e-03, 5.99438288e-05, -7.08466285e-08, 2.68685771e-11, -11522.2055, 2.66682316],
+           [4.04666674, 0.0153538766, -5.47039321e-06, 8.77826228e-10, -5.23167305e-14, -12447.3512, -0.968683607]),       # L 8/88
+ 'CH3OCH3': ([5.30562279, -2.14254272e-03, 5.30873244e-05, -6.23147136e-08, 2.30731036e-11, -23986.6295, 0.713264209],
+             [5.64844183, 0.0163381899, -5.86802367e-06, 9.46836869e-10, -5.66504738e-14, -25107.469, -5.96264939]),       # L12/92
+ 'CH3OH': ([5.71539582, -0.0152309129, 6.52441155e-05, -7.10806889e-08, 2.61352698e-11, -25642.7656, -1.50409823],
+           [3.60134486, 0.0102430954, -3.59985517e-06, 5.72505986e-10, -3.3911764e-14, -25997.191, 4.70512253]),            # L 8/88
+ 'C4H10': ([4.45479276, 8.26057985e-03, 8.29886664e-05, -1.14647642e-07, 4.64570101e-11, -18459.3931, 4.92743175],
+           [9.76991245, 0.025499721, -9.14142932e-06, 1.47328271e-09, -8.80800188e-14, -21405.2647, -30.0329101]),         # isobutane L 6/90
+ 'C4H8':  ([3.68049727, 0.0169414445, 3.51963555e-05, -5.43166856e-08, 2.20201636e-11, -4120.99308, 8.11457149],
+           [7.8355533, 0.0227459679, -8.36517549e-06, 1.3907625e-09, -8.53329969e-14, -6163.56322, -17.6540719]),          # isobutene X 4/88
+}
+SPS = {k: na2(*v) for k, v in NA.items()}
+H298 = {k: seg(v, T0)[1] for k, v in SPS.items()}
+# isobutane anchored to the NIST WebBook dfH(g) -134.2 +- 0.63 kJ/mol (Pittam & Pilcher 1972): the fit's -134.99 is outside it (thermo.py)
+SPS['C4H10'] = na2(*NA['C4H10'], off=-134.2e3 - H298['C4H10'])
+SPS['H2'] = [('sh', 298.0, 1000.0, H2_SH), ('sh', 1000.0, 2500.0, [18.563083, 12.257357, -2.859786, 0.268238, 1.97799, -1.147438, 156.288133, 0.0])]   # NIST Shomate (Chase 1998), as thermo.py
+# ethylene: NIST WebBook Shomate (Chase 1998), as the engine holds it (thermo.py SH['C2H4'])
+SPS['C2H4'] = [('sh', 298.0, 1200.0, [-6.38788, 184.4019, -112.9718, 28.49593, 0.31554, 48.17332, 163.1568, 52.46694]),
+               ('sh', 1200.0, 6000.0, [106.5104, 13.7326, -2.628481, 0.174595, -26.14469, -35.36237, 275.0424, 52.46694])]
+# water vapour: NASA (GRI/TPIS) below 500 K, NIST Shomate above, as the engine holds it (thermo.py SP['H2O'])
+SPS['H2O'] = [('na', 200.0, 500.0, [4.19864056, -0.0020364341, 6.52040211e-06, -5.48797062e-09, 1.77197817e-12, -30293.7267, -0.849032208]),
+              ('sh', 500.0, 1700.0, [30.092, 6.832514, 6.793435, -2.53448, 0.082139, -250.881, 223.3967, -241.8264])]
+# ethylbenzene as section 2 (NASA, a6 anchored to NIST dfH 29.8)
+SPS['C8H10'] = na2(EB[0], EB[1], off=OFF['EB'])
+def thermo(k, T):
+    for kind, lo, hi, c in SPS[k]:
+        if lo - 0.2 <= T <= hi + 1e-9:
+            if kind == 'na': return seg([(kind, lo, hi, c)], T)
+            cp, h, s = shomate(c, T); return cp, h, s       # shomate() above already returns h in J/mol
+    raise ValueError((k, T))
+def lnK(nu, T): return -sum(v * (thermo(k, T)[1] - T * thermo(k, T)[2]) for k, v in nu.items()) / (R * T)
+def Kb(nu, T): return math.exp(lnK(nu, T))
+def dHr(nu, T): return sum(v * thermo(k, T)[1] for k, v in nu.items())
+def eq_extent(nu, n0, T, Pbar, K=None):
+    """Extent of one ideal-gas reaction at T, P (bar) from feed n0 (dict); inerts are any n0 species not in nu."""
+    K = Kb(nu, T) if K is None else K
+    lim = min(n0.get(s, 0.0) / -v for s, v in nu.items() if v < 0)
+    def f(x):
+        n = {s: n0.get(s, 0.0) + nu.get(s, 0.0) * x for s in set(n0) | set(nu)}
+        nt = sum(n.values())
+        return sum(v * math.log(n[s] / nt * Pbar) for s, v in nu.items()) - math.log(K)
+    return bisect(f, lim * 1e-14, lim * (1 - 1e-14))
+def conv(nu, n0, T, Pbar, key, K=None): return eq_extent(nu, n0, T, Pbar, K) * -nu[key] / n0[key]
+
+# NBS C461 log10 Kf (1 atm) at 300-1200 K, read off the tables
+C461 = {
+ 'C3H8':  {300: 4.0366, 400: -0.6507, 500: -3.5973, 600: -5.6469, 700: -7.1584, 800: -8.3182, 900: -9.2395, 1000: -9.9839, 1100: -10.5966, 1200: -11.1106},
+ 'C4H10': {300: 3.0065, 400: -2.8810, 500: -6.5949, 600: -9.1714, 700: -11.0660, 800: -12.5173, 900: -13.6680, 1000: -14.5973, 1100: -15.3610, 1200: -16.0017},
+ 'C2H6':  {300: 5.6713, 400: 1.8833, 500: -0.5105, 600: -2.1749, 700: -3.4019, 800: -4.3480, 900: -5.1004, 1000: -5.7104, 1100: -6.2147, 1200: -6.6377},
+ 'C6H6':  {300: -22.6252, 400: -19.1271, 500: -17.1521, 600: -15.9040, 700: -15.0519, 800: -14.4345, 900: -13.9716, 1000: -13.6088, 1100: -13.3153, 1200: -13.0738},
+ 'C8H10': {300: -22.8428, 400: -21.7132, 500: -21.2223, 600: -20.9972, 700: -20.8934, 800: -20.8442, 900: -20.8296, 1000: -20.8281, 1100: -20.8294, 1200: -20.8333},
+ 'C6H12': {300: -5.6931, 400: -11.2861, 500: -14.8932, 600: -17.4318, 700: -19.3103, 800: -20.7501, 900: -21.8852, 1000: -22.7943, 1100: -23.5277, 1200: -24.1458},
+ 'C2H4':  {300: -11.8781, 400: -9.6571, 500: -8.4119, 600: -7.6193, 700: -7.0797, 800: -6.6903, 900: -6.3996, 1000: -6.1738, 1100: -5.9918, 1200: -5.844},
+ 'C3H6':  {300: -10.9648, 400: -10.1677, 500: -9.8128, 600: -9.6375, 700: -9.5519, 800: -9.5093, 900: -9.4942, 1000: -9.4909, 1100: -9.4922, 1200: -9.497},
+ 'C4H8':  {300: -10.7038, 400: -11.4244, 500: -12.0112, 600: -12.4763, 700: -12.8533, 800: -13.1649, 900: -13.4245, 1000: -13.6424, 1100: -13.8249, 1200: -13.9805},
+ 'H2': {T: 0.0 for T in range(300, 1201, 100)},
+}
+def K461(nu, T):
+    """K in bar from C461 at T: log10 K linear in 1/T between the two bracketing table temperatures."""
+    Ts = sorted(C461['H2'])
+    a = max(t for t in Ts if t <= T) if T >= Ts[0] else Ts[0]
+    b = min(t for t in Ts if t > a) if a < Ts[-1] else a
+    la = sum(v * C461[k][a] for k, v in nu.items()); lb = sum(v * C461[k][b] for k, v in nu.items())
+    l = la if a == b else la + (lb - la) * (1 / T - 1 / a) / (1 / b - 1 / a)
+    return 10 ** l * ATM ** sum(nu.values())
+def aguayo(T): return math.exp(-9.76 + 3200 / T + 1.07 * math.log(T) - 6.57e-4 * T + 4.90e-8 * T * T + 6050 / T / T)
+
+RX2 = {'R23': {'CH3OH': -2, 'CH3OCH3': 1, 'H2O': 1}, 'R24': {'C6H6': -1, 'H2': -3, 'C6H12': 1}, 'R25': {'C6H6': -1, 'C2H4': -1, 'C8H10': 1},
+       'R26': {'C3H8': -1, 'C3H6': 1, 'H2': 1}, 'R27': {'C2H6': -1, 'C2H4': 1, 'H2': 1}, 'R28': {'C4H10': -1, 'C4H8': 1, 'H2': 1}}
+P('## 3. Second shelf: six gas-phase equilibria\n')
+P('Species: NASA 7-coefficient sets from Cantera data/nasa_gas.yaml (fetched 2026-11-29), the engine\'s NIST Shomate sets for H2, C2H4 and H2O. '
+  'H298 of the fits against the NIST WebBook gas dfH, kJ/mol:\n')
+P('| species | fit H298 | NIST dfH(g) | used |')
+P('|---|---|---|---|')
+for k, nist, used in (('C3H6', '20.41 (Furuyama 1969)', 'as fitted (no uncertainty given; the 0.7 kJ/mol moves K about 9 % at 900 K)'),
+                      ('C6H6', '82.9 +- 0.9', 'as fitted'), ('C6H12', '-123.1 +- 0.79', 'as fitted'), ('C2H6', '-84.0 +- 0.4', 'as fitted'),
+                      ('CH3OCH3', '-184.1 +- 0.5', 'as fitted'), ('C4H10', '-134.2 +- 0.63 (Pittam & Pilcher 1972)', 'a6 anchored to -134.2 (fit outside)'),
+                      ('C4H8', '-17.9 +- 1.1 (Prosen et al. 1951)', 'as fitted (inside)')):
+    P('| %s | %.2f | %s | %s |' % (k, H298[k] / 1000, nist, used))
+P('')
+P('K (bar) of each reaction, this work against the independent value. NBS C461 is 1944-47 work; its dfH for propane (-103.85) and isobutene (-16.9) '
+  'have since been revised by about 1 kJ/mol, which alone moves K by 10-15 % at 800-900 K, so a spread of that size is the honest uncertainty here.\n')
+XCHK = {}
+for rid, Ts in (('R24', (400, 500, 523.15, 550, 600)), ('R25', (600, 650, 673.15, 700, 723.15)), ('R26', (700, 800, 873.15, 900, 923.15)),
+                ('R27', (900, 973.15, 1000, 1073.15, 1100)), ('R28', (700, 800, 873.15, 893.15, 900))):
+    nu = RX2[rid]; rows = []
+    side = lambda sg: ' + '.join(('%g ' % abs(v) if abs(v) != 1 else '') + k for k, v in nu.items() if v * sg > 0)
+    P('**%s** %s <=> %s\n' % (rid, side(-1), side(1)))
+    P('| T K | K this work | K NBS C461 | dev % | dH kJ/mol |')
+    P('|---|---|---|---|---|')
+    for T in Ts:
+        k, kn = Kb(nu, T), K461(nu, T)
+        rows.append(100 * (k - kn) / kn)
+        P('| %g | %.6g | %.6g | %+.1f | %.2f |' % (T, k, kn, rows[-1], dHr(nu, T) / 1000))
+    XCHK[rid] = (min(rows), max(rows))
+    P('')
+P('**R23** 2 CH3OH <=> CH3OCH3 + H2O against Aguayo et al. 2007\n')
+P('| T C | K this work | K Aguayo | dev % | dH kJ/mol |')
+P('|---|---|---|---|---|')
+rows = []
+for tc in (85, 100, 115, 250, 260, 280, 300, 350):
+    T = tc + 273.15; k, ka = Kb(RX2['R23'], T), aguayo(T); rows.append(100 * (k - ka) / ka)
+    P('| %d | %.4f | %.4f | %+.1f | %.2f |' % (tc, k, ka, rows[-1], dHr(RX2['R23'], T) / 1000))
+XCHK['R23'] = (min(rows), max(rows))
+P('A value of 52-68 at 85-115 C credited to Nisoli et al. 1997 (seen only in a patent text) disagrees with both by a factor of three and is not used.\n')
+
+# ---------------------------------------------------------------- 3a. Dimethyl ether: temperature down, pressure does nothing (dn = 0)
+DME_T0, DME_TREF, DME_TMIN, DME_P = 350.0, 260.0, 250.0, 10.0
+def dme_X(tc, K=None): return conv(RX2['R23'], {'CH3OH': 1.0}, tc + 273.15, DME_P, 'CH3OH', K)
+def dme_closed(K): r = math.sqrt(K); return 2 * r / (1 + 2 * r)          # X^2 / (4 (1-X)^2) = K, any P
+DME = dict(T0_C=DME_T0, Tref_C=DME_TREF, Tmin_C=DME_TMIN, P_bar=DME_P, meoh_kmol_h=100.0, X_goal=0.875,
+           K_T0=Kb(RX2['R23'], DME_T0 + 273.15), X_T0=dme_X(DME_T0), X_ref=dme_X(DME_TREF), X_tmin=dme_X(DME_TMIN),
+           X_ref_aguayo=dme_closed(aguayo(DME_TREF + 273.15)), X_T0_1bar=conv(RX2['R23'], {'CH3OH': 1.0}, DME_T0 + 273.15, 1.0, 'CH3OH'))
+DME['T_goal_C'] = bisect(lambda tc: 0.875 - dme_X(tc), 200.0, 400.0)
+DME['T_goal_aguayo_C'] = bisect(lambda tc: 0.875 - dme_closed(aguayo(tc + 273.15)), 200.0, 400.0)
+DME['duty_ref_MW'] = -100.0 * 1000 / 3600 * DME['X_ref'] / 2 * dHr(RX2['R23'], DME_TREF + 273.15) / 1e6
+P('### 3a. Dimethyl ether (LIB_DME)\n')
+P('2 CH3OH <=> CH3OCH3 + H2O, gas, 10 bar, 100 kmol/h methanol. dn = 0: X^2 / (4 (1 - X)^2) = K at any pressure, so X = 2 sqrt(K) / (1 + 2 sqrt(K)).\n')
+P('| T C | K | X | X with Aguayo K |')
+P('|---|---|---|---|')
+for tc in (250, 260, 270, 280, 300, 350, 400):
+    P('| %d | %.4f | %.6f | %.6f |' % (tc, Kb(RX2['R23'], tc + 273.15), dme_X(tc), dme_closed(aguayo(tc + 273.15))))
+P('')
+P('Stage numbers: start %g C gives X = %.6f (same at 1 bar: %.6f); reference %g C gives %.6f (%.6f with Aguayo K). Goal X >= 0.875 needs T <= %.2f C '
+  '(%.2f C with Aguayo K). Light-off floor %g C (GAME: below it the ideal catalyst is asleep and nothing reacts); at the floor X = %.6f. '
+  'Heat released at the reference: %.4f MW.\n' % (DME_T0, DME['X_T0'], DME['X_T0_1bar'], DME_TREF, DME['X_ref'], DME['X_ref_aguayo'], DME['T_goal_C'],
+                                                   DME['T_goal_aguayo_C'], DME_TMIN, DME['X_tmin'], DME['duty_ref_MW']))
+
+# ---------------------------------------------------------------- 3b. Cyclohexane: pressure up (dn = -3)
+CY_T, CY_P0, CY_PREF, CY_H2 = 250.0, 1.5, 20.0, 3.3
+def cy_X(Pbar, tc=CY_T, K=None): return conv(RX2['R24'], {'C6H6': 1.0, 'H2': CY_H2}, tc + 273.15, Pbar, 'C6H6', K)
+K461_cy = K461(RX2['R24'], CY_T + 273.15)
+CY = dict(T_C=CY_T, P0_bar=CY_P0, Pref_bar=CY_PREF, h2_per_bz=CY_H2, bz_kmol_h=100.0, X_goal=0.999, Tmin_C=230.0, Pstar_bar=30.0,
+          K=Kb(RX2['R24'], CY_T + 273.15), X_P0=cy_X(CY_P0), X_ref=cy_X(CY_PREF), X_ref_461=cy_X(CY_PREF, K=K461_cy), X_P0_461=cy_X(CY_P0, K=K461_cy),
+          X_cold_P0=cy_X(CY_P0, 230.0), X_200_P0=cy_X(CY_P0, 200.0))
+CY['P_goal_bar'] = bisect(lambda p: 0.999 - cy_X(p), 1.0, 100.0)
+CY['P_goal_461_bar'] = bisect(lambda p: 0.999 - cy_X(p, K=K461_cy), 1.0, 100.0)
+P('### 3b. Cyclohexane (LIB_CYCLOHEXANE)\n')
+P('C6H6 + 3 H2 <=> C6H12, gas, 250 C, 100 kmol/h benzene with 3.3 mol H2 per mol (10 % over the 3 the equation needs). dn = -3.\n')
+P('| P bar | X benzene | X with C461 K |')
+P('|---|---|---|')
+for p in (1.5, 3, 5, 10, 15, 20, 30):
+    P('| %g | %.6f | %.6f |' % (p, cy_X(p), cy_X(p, K=K461_cy)))
+P('')
+P('Stage numbers: K(250 C) = %.6g bar^-3 (C461 %.6g). Start 1.5 bar: X = %.6f. Reference 20 bar: X = %.6f (%.6f with C461 K). Goal X >= 0.999 (benzene '
+  'is hard to separate from cyclohexane, so it must react) needs P >= %.3f bar (%.3f with C461 K). Reactor floor 230 C (GAME: it is cooled by '
+  'raising steam): at 230 C and 1.5 bar X = %.6f; at 200 C X = %.6f, which is why the floor is needed.\n'
+  % (CY['K'], K461_cy, CY['X_P0'], CY['X_ref'], CY['X_ref_461'], CY['P_goal_bar'], CY['P_goal_461_bar'], CY['X_cold_P0'], CY['X_200_P0']))
+
+# ---------------------------------------------------------------- 3c. Ethylbenzene: excess benzene
+EBZ_T, EBZ_P = 400.0, 20.0
+def ebz_X(r, tc=EBZ_T, Pbar=EBZ_P, K=None): return conv(RX2['R25'], {'C6H6': r, 'C2H4': 1.0}, tc + 273.15, Pbar, 'C2H4', K)
+K461_eb = K461(RX2['R25'], EBZ_T + 273.15)
+EBZ = dict(T_C=EBZ_T, P_bar=EBZ_P, et_kmol_h=100.0, X_goal=0.995, r_ref=3.0, r_star=4.0, Tlo_C=370.0, Thi_C=450.0, Pmax_bar=25.0,
+           K=Kb(RX2['R25'], EBZ_T + 273.15), X_1=ebz_X(1.0), X_ref=ebz_X(3.0), X_ref_461=ebz_X(3.0, K=K461_eb), X_1_461=ebz_X(1.0, K=K461_eb),
+           X_1_cold=ebz_X(1.0, 370.0), X_1_pmax=ebz_X(1.0, Pbar=25.0))
+EBZ['r_goal'] = bisect(lambda r: 0.995 - ebz_X(r), 1.0, 10.0)
+EBZ['r_goal_461'] = bisect(lambda r: 0.995 - ebz_X(r, K=K461_eb), 1.0, 10.0)
+P('### 3c. Ethylbenzene (LIB_ETHYLBENZENE)\n')
+P('C6H6 + C2H4 <=> C8H10, gas, 400 C, 20 bar, 100 kmol/h ethylene; benzene per ethylene r is the lever. Only this one reaction: the second and third '
+  'ethyl groups (diethylbenzene) are not modelled, and they are the main reason plants run r = 5-8.\n')
+P('| r | X ethylene | X with C461 K |')
+P('|---|---|---|')
+for r in (1, 1.5, 2, 3, 4, 6):
+    P('| %g | %.6f | %.6f |' % (r, ebz_X(r), ebz_X(r, K=K461_eb)))
+P('')
+P('Stage numbers: K(400 C) = %.6g bar^-1 (C461 %.6g). Equimolar X = %.6f; reference r = 3: X = %.6f (%.6f with C461 K). Goal X >= 0.995 needs r >= %.4f '
+  '(%.4f with C461 K). The cheats it blocks: 370 C at r = 1 gives %.6f, 25 bar at r = 1 gives %.6f; GAME window 370-450 C, at most 25 bar.\n'
+  % (EBZ['K'], K461_eb, EBZ['X_1'], EBZ['X_ref'], EBZ['X_ref_461'], EBZ['r_goal'], EBZ['r_goal_461'], EBZ['X_1_cold'], EBZ['X_1_pmax']))
+
+# ---------------------------------------------------------------- 3d. Propylene: adiabatic beds, reheat between them
+PR_P, PR_TIN, PR_TFEED = 2.0, 650.0, 25.0
+def h_mix(n, T): return sum(v * thermo(k, T)[1] for k, v in n.items() if v)
+def pr_bed(n, Tin_K, Pbar, K=None):
+    """Adiabatic equilibrium bed: returns (n_out, T_out K). K=None uses this work's K(T); 'C461' uses the table."""
+    H0 = h_mix(n, Tin_K)
+    def at(x):
+        m = {'C3H8': n['C3H8'] - x, 'C3H6': n['C3H6'] + x, 'H2': n['H2'] + x}
+        T = bisect(lambda T: h_mix(m, T) - H0, 400.0, Tin_K)
+        nt = sum(m.values())
+        k = Kb(RX2['R26'], T) if K is None else K461(RX2['R26'], T)
+        return m, T, math.log(m['C3H6'] / nt * m['H2'] / nt * Pbar / (m['C3H8'] / nt)) - math.log(k)
+    x = bisect(lambda x: at(x)[2], 1e-12, n['C3H8'] * (1 - 1e-12))
+    m, T, _ = at(x)
+    return m, T
+def pr_train(beds, tin_c=PR_TIN, K=None):
+    n = {'C3H8': 1.0, 'C3H6': 0.0, 'H2': 0.0}; out = []
+    for _ in range(beds):
+        n, T = pr_bed(n, tin_c + 273.15, PR_P, K); out.append((1 - n['C3H8'], T - 273.15))
+    return out
+PRO = dict(P_bar=PR_P, Tin_C=PR_TIN, Tfeed_C=PR_TFEED, c3_kmol_h=100.0, X_goal=0.33, Tmax_C=650.0, Pmin_bar=2.0, beds_star=3, beds_max=4,
+           K_Tin=Kb(RX2['R26'], PR_TIN + 273.15), X_iso=conv(RX2['R26'], {'C3H8': 1.0}, PR_TIN + 273.15, PR_P, 'C3H8'))
+tr = pr_train(4); tr461 = pr_train(3, K='C461'); tr620 = pr_train(4, 620.0)
+PRO.update(X_bed1=tr[0][0], T_bed1_C=tr[0][1], X_bed2=tr[1][0], T_bed2_C=tr[1][1], X_ref=tr[2][0], T_bed3_C=tr[2][1], X_bed4=tr[3][0],
+           X_ref_461=tr461[2][0], X_4at620=tr620[3][0], X_3at620=tr620[2][0])
+# heater duties of the reference train: feed 25 C -> 650 C, then two reheats from the bed outlets back to 650 C
+n = {'C3H8': 1.0, 'C3H6': 0.0, 'H2': 0.0}; q = h_mix(n, PR_TIN + 273.15) - h_mix(n, PR_TFEED + 273.15)
+for b in range(2):
+    n, T = pr_bed(n, PR_TIN + 273.15, PR_P); q += h_mix(n, PR_TIN + 273.15) - h_mix(n, T)
+PRO['heat_ref_MW'] = q * 100.0 * 1000 / 3600 / 1e6
+P('### 3d. Propylene (LIB_PROPYLENE)\n')
+P('C3H8 <=> C3H6 + H2, gas, 2 bar, 100 kmol/h propane. Each bed is adiabatic: the reaction takes heat from the gas, the gas cools and the '
+  'equilibrium stops early; a heater brings it back to 650 C before the next bed.\n')
+P('| beds (each fed at 650 C) | X after the bed | bed outlet C | X with C461 K |')
+P('|---|---|---|---|')
+for i, (x, t) in enumerate(tr):
+    P('| %d | %.6f | %.2f | %s |' % (i + 1, x, t, ('%.6f' % tr461[i][0]) if i < 3 else '-'))
+P('')
+P('Stage numbers: K(650 C) = %.6f bar; held at 650 C one bed would reach %.6f. Goal X >= 0.33 with heaters at most 650 C (GAME, thermal cracking) and '
+  'the reactors at least 2 bar (GAME). Reference: three heaters at 650 C and three beds, X = %.6f (%.6f with C461 K), heater duty %.4f MW. '
+  'One bed: %.6f. Four beds at 620 C: %.6f (short); three at 620 C: %.6f.\n'
+  % (PRO['K_Tin'], PRO['X_iso'], PRO['X_ref'], PRO['X_ref_461'], PRO['heat_ref_MW'], PRO['X_bed1'], PRO['X_4at620'], PRO['X_3at620']))
+
+# ---------------------------------------------------------------- 3e. Ethylene: temperature up
+ET_P, ET_S, ET_T0, ET_TREF = 2.0, 0.5, 700.0, 825.0
+def et_X(tc, Pbar=ET_P, s=ET_S, K=None): return conv(RX2['R27'], {'C2H6': 1.0, 'H2O': s}, tc + 273.15, Pbar, 'C2H6', K)
+ETY = dict(P_bar=ET_P, steam_per_c2=ET_S, T0_C=ET_T0, Tref_C=ET_TREF, c2_kmol_h=100.0, X_goal=0.65, Tmax_C=875.0, Pmin_bar=1.5, s_max=1.0,
+           K_T0=Kb(RX2['R27'], ET_T0 + 273.15), X_T0=et_X(ET_T0), X_ref=et_X(ET_TREF), X_ref_461=et_X(ET_TREF, K=K461(RX2['R27'], ET_TREF + 273.15)),
+           X_cheat_steam=et_X(ET_T0, Pbar=1.5, s=1.0), X_tmax=et_X(875.0))
+ETY['T_goal_C'] = bisect(lambda tc: et_X(tc) - 0.65, 650.0, 900.0)
+ETY['T_goal_461_C'] = bisect(lambda tc: et_X(tc, K=K461(RX2['R27'], tc + 273.15)) - 0.65, 650.0, 900.0)
+ETY['duty_ref_MW'] = 100.0 * 1000 / 3600 * ETY['X_ref'] * dHr(RX2['R27'], ET_TREF + 273.15) / 1e6
+P('### 3e. Ethylene (LIB_ETHYLENE)\n')
+P('C2H6 <=> C2H4 + H2, gas, 2 bar, 100 kmol/h ethane with 0.5 mol steam per mol (0.3 kg/kg). A cracking furnace has no catalyst and stops short of this '
+  'equilibrium (residence time); the equilibrium reactor is the upper bound.\n')
+P('| T C | K bar | X | X with C461 K |')
+P('|---|---|---|---|')
+for tc in (700, 750, 775, 800, 825, 850, 875):
+    P('| %d | %.5f | %.6f | %.6f |' % (tc, Kb(RX2['R27'], tc + 273.15), et_X(tc), et_X(tc, K=K461(RX2['R27'], tc + 273.15))))
+P('')
+P('Stage numbers: start 700 C, X = %.6f; reference 825 C, X = %.6f (%.6f with C461 K), heat taken in %.4f MW. Goal X >= 0.65 needs T >= %.2f C (%.2f C with '
+  'C461 K). GAME limits: coil outlet at most 875 C (there X = %.6f), at least 1.5 bar, at most 1 mol steam per mol ethane; the best cheat inside the '
+  'pressure and steam limits at 700 C gives %.6f.\n'
+  % (ETY['X_T0'], ETY['X_ref'], ETY['X_ref_461'], ETY['duty_ref_MW'], ETY['T_goal_C'], ETY['T_goal_461_C'], ETY['X_tmax'], ETY['X_cheat_steam']))
+
+# ---------------------------------------------------------------- 3f. Isobutene: pressure down
+IB_T, IB_P0, IB_PREF = 600.0, 2.0, 0.5
+def ib_X(Pbar, tc=IB_T, K=None): return conv(RX2['R28'], {'C4H10': 1.0}, tc + 273.15, Pbar, 'C4H10', K)
+K461_ib = K461(RX2['R28'], IB_T + 273.15)
+IBU = dict(T_C=IB_T, P0_bar=IB_P0, Pref_bar=IB_PREF, c4_kmol_h=100.0, X_goal=0.75, Tmax_C=620.0, Pmin_bar=0.3, Pstar_bar=0.5,
+           K=Kb(RX2['R28'], IB_T + 273.15), X_P0=ib_X(IB_P0), X_ref=ib_X(IB_PREF), X_ref_461=ib_X(IB_PREF, K=K461_ib), X_P0_461=ib_X(IB_P0, K=K461_ib),
+           X_hot_P0=ib_X(IB_P0, 620.0), X_floor=ib_X(0.3))
+IBU['P_goal_bar'] = bisect(lambda p: ib_X(p) - 0.75, 0.1, 2.0)
+IBU['P_goal_461_bar'] = bisect(lambda p: ib_X(p, K=K461_ib) - 0.75, 0.1, 2.0)
+P('### 3f. Isobutene (LIB_ISOBUTENE)\n')
+P('i-C4H10 <=> i-C4H8 + H2, gas, 600 C, 100 kmol/h isobutane. One mole of gas becomes two: lower pressure moves it.\n')
+P('| P bar | X | X with C461 K |')
+P('|---|---|---|')
+for p in (0.3, 0.5, 0.75, 1, 1.5, 2):
+    P('| %g | %.6f | %.6f |' % (p, ib_X(p), ib_X(p, K=K461_ib)))
+P('')
+P('Stage numbers: K(600 C) = %.6f bar (C461 %.6f). Start 2 bar: X = %.6f (%.6f with C461 K). Reference 0.5 bar: X = %.6f (%.6f). Goal X >= 0.75 needs '
+  'P <= %.4f bar (%.4f with C461 K). GAME limits: at most 620 C (cracking and coke; at 620 C and 2 bar X = %.6f) and at least 0.3 bar (the vacuum train; '
+  'there X = %.6f).\n' % (IBU['K'], K461_ib, IBU['X_P0'], IBU['X_P0_461'], IBU['X_ref'], IBU['X_ref_461'], IBU['P_goal_bar'], IBU['P_goal_461_bar'],
+                          IBU['X_hot_P0'], IBU['X_floor']))
+
+P('## 4. Not shipped, and why\n')
+P('A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT). '
+  'The first six were cut on the first shelf and retried for the second; the rest were looked at for the second shelf.\n')
 for name, why in (
-    ('Acetic acid (methanol carbonylation)', 'liquid-phase Rh/Ir-iodide chemistry: only a typed selectivity in rx_stoich would model it, nothing new to learn; vapour acetic acid dimerises (ideal-gas thermo cannot carry it).'),
-    ('Ethylene glycol (EO hydration)', 'the water-excess lesson needs the series-parallel rate ratio (EG vs DEG); no sourced rate pair or kinetic unit for it here.'),
-    ('Formaldehyde (methanol oxidation)', 'an rx_stoich at a stated conversion whose real limit is the flammable range; the limits found (6-6.7 vol %) disagree and were not traced to a primary source.'),
-    ('Urea (via carbamate)', 'two non-ideal liquid equilibria at 140-200 bar; no measured K set the ideal-solution rule could carry; no species thermo.'),
-    ('Vinyl chloride (EDC cracking)', 'kinetically limited cracking; EDC/VCM gas thermo not in the fetched NASA file; the per-pass conversion would be a typed number.'),
-    ('Biodiesel (transesterification)', 'no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.')):
+    ('Acetic acid (methanol carbonylation)', 'retried: still liquid-phase Rh/Ir-iodide chemistry that only a typed selectivity could model; vapour acetic acid dimerises, which the ideal-gas thermo cannot carry (the NASA CH3COOH set is the monomer).'),
+    ('Ethylene glycol (EO hydration)', 'retried: the water-excess lesson is a series-parallel rate ratio (EG against DEG and TEG), not an equilibrium; no sourced rate pair.'),
+    ('Formaldehyde (methanol oxidation)', 'retried: a NASA HCHO set exists, but the industrial routes are oxidative (silver or Formox) and limited by selectivity and the flammable range; the dehydrogenation equilibrium alone is not how it is made, and no independent K check was found.'),
+    ('Urea (via carbamate)', 'retried: two non-ideal liquid equilibria at 140-200 bar; no measured K set the Kx rule could carry; no species thermo.'),
+    ('Vinyl chloride (EDC cracking)', 'retried: kinetically limited cracking (50-60 % per pass); no EDC or VCM set in the NASA file; the per-pass conversion would be a typed number.'),
+    ('Biodiesel (transesterification)', 'retried: no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.'),
+    ('Ethylene oxide (ethylene oxidation)', 'irreversible partial oxidation run inside the flammable envelope; the lever is catalyst selectivity (kinetics), not an equilibrium.'),
+    ('Acetaldehyde (ethanol dehydrogenation)', 'NASA CH3CHO matches the NIST dfH, but no independent K was in hand: the measured values (Franckaerts & Froment 1964) were not reachable, and a K from one data set alone is not checked.'),
+    ('Acetone (isopropanol dehydrogenation)', 'no acetone set in the NASA file (its "C3H6O" is propylene oxide, H298 -93.7 kJ/mol against -217 for acetone); the Burcat database and the Kolb & Burwell 1945 K were not reachable.'),
+    ('MTBE (isobutene + methanol, liquid)', 'the published K are activity-based (UNIFAC activity coefficients), not mole-fraction Kx; no MTBE thermo in the fetched file.'),
+    ('Cumene and phenol', 'no cumene set in the NASA file; the phenol step (hydroperoxide cleavage) is not an equilibrium.'),
+    ('Benzene (cyclohexane dehydrogenation)', 'the data are in hand (R24 reversed), but at reformer conditions (450-520 C, 3-30 bar, 4 H2 per hydrocarbon) the equilibrium is 93-99.99 % whatever is done: no lever to teach; real benzene comes out of reformate and pyrolysis gasoline as a mixture.'),
+    ('Isobutene, unanchored', 'shipped only with isobutane anchored to the NIST dfH: as fitted, the NASA pair gives K 20-23 % below NBS C461 at every temperature (section 3).')):
     P('* **%s**: %s' % (name, why))
 P('')
-P('## 4. Model limits of the shipped stages\n')
+P('## 5. Model limits of the shipped stages\n')
 P('* Ethyl acetate: Kx = 4 is a measured mole-fraction constant (activity coefficients lumped in), valid while the mix is liquid, 40-90 C in the stage. The value is the textbook one; '
   'the sources in hand say "about 4" and "about 3.7 at 50-150 C", so the goals (85 %) hold for Kx 3.7 as well (section 1). No separation is modelled: the stage ends at the reactor; '
   'the ethyl acetate-ethanol-water system has azeotropes and no honest flash or column model for it exists here.')
+P('* Second shelf, all six: ideal gas (the highest pressure is 20 bar, at 250-400 C, far from the critical points of the mixtures); one reaction per '
+  'stage, no side reactions (cracking, coke, diethylbenzene, methanol to hydrocarbons); equilibrium reactors are ideal catalysts (upper bounds). '
+  'The GAME limits stand in for what is not modelled: the DME light-off (250 C), the cyclohexane steam floor (230 C), the ethylbenzene window '
+  '(370-450 C, 25 bar), the propylene heater ceiling (650 C) and pressure floor (2 bar), the ethylene coil limits (875 C, 1.5 bar, 1 mol steam per '
+  'mol), the isobutene ceiling (620 C) and vacuum floor (0.3 bar). Every goal holds with the independent K as well (section 3).')
 P('* Styrene: an equilibrium reactor is an ideal catalyst (an upper bound; plants get about 60-65 % per pass). Cracking to benzene and toluene is not modelled; the 640 C ceiling '
   'and the 0.4 bar floor are GAME limits standing in for it and for the vacuum train. Ideal gas at 0.4-1 bar is accurate.')
 P('')
-P('## 5. Expected values for the tests (copy of the dictionaries)\n')
+P('## 6. Expected values for the tests (copy of the dictionaries)\n')
 P('```')
 P('EA = ' + repr({k: round(v, 9) for k, v in EA.items()}))
 P('STY = ' + repr({k: round(v, 9) for k, v in STY.items()}))
+for _n, _d in (('DME', DME), ('CY', CY), ('EBZ', EBZ), ('PRO', PRO), ('ETY', ETY), ('IBU', IBU)):
+    P(_n + ' = ' + repr({k: round(v, 9) for k, v in _d.items()}))
 P('```')
 
 if __name__ == '__main__':
@@ -162,6 +465,17 @@ if __name__ == '__main__':
                    'EA': {k: round(v, 12) for k, v in EA.items()}, 'STY': {k: round(v, 12) for k, v in STY.items()},
                    'EA_X_by_r': {('%g' % r): round(ester_X(r), 12) for r in (1.0, 1.5, 2.0, 2.3, 2.5, 3.0, 5.0)},
                    'STY_X_by_s': {('%g' % s): round(styrene_X(ST_T, 1.0, s), 12) for s in (0, 1, 2, 4, 6, 8, 10, 12, 15)},
-                   'STY_K_by_C': {('%d' % tc): round(K_st(tc + 273.15)[0], 12) for tc in (550, 580, 600, 620, 630, 640)}}, f, indent=1, sort_keys=True)
+                   'STY_K_by_C': {('%d' % tc): round(K_st(tc + 273.15)[0], 12) for tc in (550, 580, 600, 620, 630, 640)},
+                   'DME': {k: round(v, 12) for k, v in DME.items()}, 'CY': {k: round(v, 12) for k, v in CY.items()},
+                   'EBZ': {k: round(v, 12) for k, v in EBZ.items()}, 'PRO': {k: round(v, 12) for k, v in PRO.items()},
+                   'ETY': {k: round(v, 12) for k, v in ETY.items()}, 'IBU': {k: round(v, 12) for k, v in IBU.items()},
+                   'DME_X_by_C': {('%d' % tc): round(dme_X(tc), 12) for tc in (250, 260, 270, 280, 300, 350, 400)},
+                   'CY_X_by_P': {('%g' % p): round(cy_X(p), 12) for p in (1.5, 3, 5, 10, 15, 20, 30)},
+                   'EBZ_X_by_r': {('%g' % r): round(ebz_X(r), 12) for r in (1, 1.5, 2, 3, 4, 6)},
+                   'PRO_beds': [[round(x, 12), round(t, 9)] for x, t in pr_train(4)],
+                   'ETY_X_by_C': {('%d' % tc): round(et_X(tc), 12) for tc in (700, 750, 775, 800, 825, 850, 875)},
+                   'IBU_X_by_P': {('%g' % p): round(ib_X(p), 12) for p in (0.3, 0.5, 0.75, 1, 1.5, 2)},
+                   'K2_by_T': {rid: {('%g' % T): round(lnK(RX2[rid], T), 12) for T in (500.0, 673.15, 873.15, 1073.15)} for rid in RX2},
+                   'XCHK': {rid: [round(a, 3), round(b, 3)] for rid, (a, b) in XCHK.items()}}, f, indent=1, sort_keys=True)
         f.write('\n')
     print('\n'.join(OUT))

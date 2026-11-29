@@ -60,25 +60,210 @@ Stage numbers at 620 C, 1 bar (EB 100 kmol/h): K = 0.335506 bar. Pure EB X = 0.5
 
 Reference reactor duty (isothermal 620 C, heat of reaction only): 22.984906 mol/s x 124.35 kJ/mol = 2.8582 MW.
 
-## 3. Not shipped, and why
+## 3. Second shelf: six gas-phase equilibria
 
-A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT).
+Species: NASA 7-coefficient sets from Cantera data/nasa_gas.yaml (fetched 2026-11-29), the engine's NIST Shomate sets for H2, C2H4 and H2O. H298 of the fits against the NIST WebBook gas dfH, kJ/mol:
 
-* **Acetic acid (methanol carbonylation)**: liquid-phase Rh/Ir-iodide chemistry: only a typed selectivity in rx_stoich would model it, nothing new to learn; vapour acetic acid dimerises (ideal-gas thermo cannot carry it).
-* **Ethylene glycol (EO hydration)**: the water-excess lesson needs the series-parallel rate ratio (EG vs DEG); no sourced rate pair or kinetic unit for it here.
-* **Formaldehyde (methanol oxidation)**: an rx_stoich at a stated conversion whose real limit is the flammable range; the limits found (6-6.7 vol %) disagree and were not traced to a primary source.
-* **Urea (via carbamate)**: two non-ideal liquid equilibria at 140-200 bar; no measured K set the ideal-solution rule could carry; no species thermo.
-* **Vinyl chloride (EDC cracking)**: kinetically limited cracking; EDC/VCM gas thermo not in the fetched NASA file; the per-pass conversion would be a typed number.
-* **Biodiesel (transesterification)**: no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.
+| species | fit H298 | NIST dfH(g) | used |
+|---|---|---|---|
+| C3H6 | 19.71 | 20.41 (Furuyama 1969) | as fitted (no uncertainty given; the 0.7 kJ/mol moves K about 9 % at 900 K) |
+| C6H6 | 82.88 | 82.9 +- 0.9 | as fitted |
+| C6H12 | -123.30 | -123.1 +- 0.79 | as fitted |
+| C2H6 | -83.85 | -84.0 +- 0.4 | as fitted |
+| CH3OCH3 | -184.11 | -184.1 +- 0.5 | as fitted |
+| C4H10 | -134.99 | -134.2 +- 0.63 (Pittam & Pilcher 1972) | a6 anchored to -134.2 (fit outside) |
+| C4H8 | -17.10 | -17.9 +- 1.1 (Prosen et al. 1951) | as fitted (inside) |
 
-## 4. Model limits of the shipped stages
+K (bar) of each reaction, this work against the independent value. NBS C461 is 1944-47 work; its dfH for propane (-103.85) and isobutene (-16.9) have since been revised by about 1 kJ/mol, which alone moves K by 10-15 % at 800-900 K, so a spread of that size is the honest uncertainty here.
+
+**R24** C6H6 + 3 H2 <=> C6H12
+
+| T K | K this work | K NBS C461 | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 400 | 6.27375e+07 | 6.66577e+07 | -5.9 | -212.07 |
+| 500 | 159.155 | 174.482 | -8.8 | -216.55 |
+| 523.15 | 15.8061 | 17.2328 | -8.3 | -217.39 |
+| 550 | 1.3712 | 1.50064 | -8.6 | -218.26 |
+| 600 | 0.0253674 | 0.0285135 | -11.0 | -219.63 |
+
+**R25** C6H6 + C2H4 <=> C8H10
+
+| T K | K this work | K NBS C461 | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 600 | 353.334 | 331.424 | +6.6 | -104.13 |
+| 650 | 71.1287 | 67.1272 | +6.0 | -103.76 |
+| 673.15 | 36.7723 | 34.7302 | +5.9 | -103.59 |
+| 700 | 18.0932 | 17.0798 | +5.9 | -103.38 |
+| 723.15 | 10.2516 | 9.71047 | +5.6 | -103.19 |
+
+**R26** C3H8 <=> C3H6 + H2
+
+| T K | K this work | K NBS C461 | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 700 | 0.0037864 | 0.00409465 | -7.5 | 129.33 |
+| 800 | 0.0612048 | 0.0652554 | -6.2 | 129.79 |
+| 873.15 | 0.314314 | 0.331632 | -5.2 | 130.01 |
+| 900 | 0.536336 | 0.563659 | -4.8 | 130.06 |
+| 923.15 | 0.829391 | 0.867998 | -4.4 | 130.10 |
+
+**R27** C2H6 <=> C2H4 + H2
+
+| T K | K this work | K NBS C461 | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 900 | 0.0548484 | 0.0508764 | +7.8 | 142.99 |
+| 973.15 | 0.230934 | 0.216159 | +6.8 | 143.21 |
+| 1000 | 0.371463 | 0.348591 | +6.6 | 143.26 |
+| 1073.15 | 1.20259 | 1.14 | +5.5 | 143.33 |
+| 1100 | 1.77998 | 1.69284 | +5.1 | 143.35 |
+
+**R28** C4H10 <=> C4H8 + H2
+
+| T K | K this work | K NBS C461 | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 700 | 0.0150542 | 0.0165355 | -9.0 | 121.20 |
+| 800 | 0.203594 | 0.228095 | -10.7 | 121.31 |
+| 873.15 | 0.938197 | 1.07152 | -12.4 | 121.29 |
+| 893.15 | 1.36382 | 1.5651 | -12.9 | 121.27 |
+| 900 | 1.54431 | 1.77507 | -13.0 | 121.26 |
+
+**R23** 2 CH3OH <=> CH3OCH3 + H2O against Aguayo et al. 2007
+
+| T C | K this work | K Aguayo | dev % | dH kJ/mol |
+|---|---|---|---|---|
+| 85 | 197.2463 | 197.4665 | -0.1 | -23.37 |
+| 100 | 144.0373 | 142.2053 | +1.3 | -23.20 |
+| 115 | 107.9940 | 105.1564 | +2.7 | -23.04 |
+| 250 | 18.0127 | 15.5904 | +15.5 | -21.71 |
+| 260 | 16.4056 | 14.0879 | +16.5 | -21.63 |
+| 280 | 13.7611 | 11.6362 | +18.3 | -21.47 |
+| 300 | 11.6992 | 9.7461 | +20.0 | -21.32 |
+| 350 | 8.1948 | 6.5904 | +24.3 | -20.97 |
+A value of 52-68 at 85-115 C credited to Nisoli et al. 1997 (seen only in a patent text) disagrees with both by a factor of three and is not used.
+
+### 3a. Dimethyl ether (LIB_DME)
+
+2 CH3OH <=> CH3OCH3 + H2O, gas, 10 bar, 100 kmol/h methanol. dn = 0: X^2 / (4 (1 - X)^2) = K at any pressure, so X = 2 sqrt(K) / (1 + 2 sqrt(K)).
+
+| T C | K | X | X with Aguayo K |
+|---|---|---|---|
+| 250 | 18.0127 | 0.894607 | 0.887602 |
+| 260 | 16.4056 | 0.890119 | 0.882447 |
+| 270 | 14.9985 | 0.885657 | 0.877298 |
+| 280 | 13.7611 | 0.881224 | 0.872161 |
+| 300 | 11.6992 | 0.872462 | 0.861950 |
+| 350 | 8.1948 | 0.851308 | 0.836984 |
+| 400 | 6.0804 | 0.831414 | 0.813146 |
+
+Stage numbers: start 350 C gives X = 0.851308 (same at 1 bar: 0.851308); reference 260 C gives 0.890119 (0.882447 with Aguayo K). Goal X >= 0.875 needs T <= 294.17 C (274.47 C with Aguayo K). Light-off floor 250 C (GAME: below it the ideal catalyst is asleep and nothing reacts); at the floor X = 0.894607. Heat released at the reference: 0.2674 MW.
+
+### 3b. Cyclohexane (LIB_CYCLOHEXANE)
+
+C6H6 + 3 H2 <=> C6H12, gas, 250 C, 100 kmol/h benzene with 3.3 mol H2 per mol (10 % over the 3 the equation needs). dn = -3.
+
+| P bar | X benzene | X with C461 K |
+|---|---|---|
+| 1.5 | 0.828407 | 0.834887 |
+| 3 | 0.937551 | 0.940429 |
+| 5 | 0.975464 | 0.976888 |
+| 10 | 0.995380 | 0.995729 |
+| 15 | 0.998527 | 0.998645 |
+| 20 | 0.999366 | 0.999418 |
+| 30 | 0.999810 | 0.999826 |
+
+Stage numbers: K(250 C) = 15.8061 bar^-3 (C461 17.2328). Start 1.5 bar: X = 0.828407. Reference 20 bar: X = 0.999366 (0.999418 with C461 K). Goal X >= 0.999 (benzene is hard to separate from cyclohexane, so it must react) needs P >= 17.130 bar (16.643 with C461 K). Reactor floor 230 C (GAME: it is cooled by raising steam): at 230 C and 1.5 bar X = 0.934226; at 200 C X = 0.993215, which is why the floor is needed.
+
+### 3c. Ethylbenzene (LIB_ETHYLBENZENE)
+
+C6H6 + C2H4 <=> C8H10, gas, 400 C, 20 bar, 100 kmol/h ethylene; benzene per ethylene r is the lever. Only this one reaction: the second and third ethyl groups (diethylbenzene) are not modelled, and they are the main reason plants run r = 5-8.
+
+| r | X ethylene | X with C461 K |
+|---|---|---|
+| 1 | 0.963151 | 0.962084 |
+| 1.5 | 0.995959 | 0.995724 |
+| 2 | 0.997292 | 0.997133 |
+| 3 | 0.997965 | 0.997846 |
+| 4 | 0.998191 | 0.998084 |
+| 6 | 0.998371 | 0.998275 |
+
+Stage numbers: K(400 C) = 36.7723 bar^-1 (C461 34.7302). Equimolar X = 0.963151; reference r = 3: X = 0.997965 (0.997846 with C461 K). Goal X >= 0.995 needs r >= 1.3660 (1.3965 with C461 K). The cheats it blocks: 370 C at r = 1 gives 0.976071, 25 bar at r = 1 gives 0.967036; GAME window 370-450 C, at most 25 bar.
+
+### 3d. Propylene (LIB_PROPYLENE)
+
+C3H8 <=> C3H6 + H2, gas, 2 bar, 100 kmol/h propane. Each bed is adiabatic: the reaction takes heat from the gas, the gas cools and the equilibrium stops early; a heater brings it back to 650 C before the next bed.
+
+| beds (each fed at 650 C) | X after the bed | bed outlet C | X with C461 K |
+|---|---|---|---|
+| 1 | 0.160146 | 520.72 | 0.162094 |
+| 2 | 0.265811 | 565.96 | 0.269410 |
+| 3 | 0.340327 | 591.21 | 0.345265 |
+| 4 | 0.394166 | 607.74 | - |
+
+Stage numbers: K(650 C) = 0.829391 bar; held at 650 C one bed would reach 0.541419. Goal X >= 0.33 with heaters at most 650 C (GAME, thermal cracking) and the reactors at least 2 bar (GAME). Reference: three heaters at 650 C and three beds, X = 0.340327 (0.345265 with C461 K), heater duty 3.1631 MW. One bed: 0.160146. Four beds at 620 C: 0.325633 (short); three at 620 C: 0.283561.
+
+### 3e. Ethylene (LIB_ETHYLENE)
+
+C2H6 <=> C2H4 + H2, gas, 2 bar, 100 kmol/h ethane with 0.5 mol steam per mol (0.3 kg/kg). A cracking furnace has no catalyst and stops short of this equilibrium (residence time); the equilibrium reactor is the upper bound.
+
+| T C | K bar | X | X with C461 K |
+|---|---|---|---|
+| 700 | 0.23093 | 0.369015 | 0.358892 |
+| 750 | 0.54858 | 0.516949 | 0.505939 |
+| 775 | 0.81984 | 0.591689 | 0.581095 |
+| 800 | 1.20259 | 0.662477 | 0.652757 |
+| 825 | 1.73360 | 0.726511 | 0.717995 |
+| 850 | 2.45878 | 0.782017 | 0.774765 |
+| 875 | 3.43469 | 0.828386 | 0.822416 |
+
+Stage numbers: start 700 C, X = 0.369015; reference 825 C, X = 0.726511 (0.717995 with C461 K), heat taken in 2.8928 MW. Goal X >= 0.65 needs T >= 795.44 C (799.00 C with C461 K). GAME limits: coil outlet at most 875 C (there X = 0.828386), at least 1.5 bar, at most 1 mol steam per mol ethane; the best cheat inside the pressure and steam limits at 700 C gives 0.454139.
+
+### 3f. Isobutene (LIB_ISOBUTENE)
+
+i-C4H10 <=> i-C4H8 + H2, gas, 600 C, 100 kmol/h isobutane. One mole of gas becomes two: lower pressure moves it.
+
+| P bar | X | X with C461 K |
+|---|---|---|
+| 0.3 | 0.870467 | 0.883892 |
+| 0.5 | 0.807677 | 0.825734 |
+| 0.75 | 0.745479 | 0.766979 |
+| 1 | 0.695742 | 0.719210 |
+| 1.5 | 0.620315 | 0.645514 |
+| 2 | 0.565076 | 0.590641 |
+
+Stage numbers: K(600 C) = 0.938197 bar (C461 1.071521). Start 2 bar: X = 0.565076 (0.590641 with C461 K). Reference 0.5 bar: X = 0.807677 (0.825734). Goal X >= 0.75 needs P <= 0.7297 bar (0.8334 with C461 K). GAME limits: at most 620 C (cracking and coke; at 620 C and 2 bar X = 0.636740) and at least 0.3 bar (the vacuum train; there X = 0.870467).
+
+## 4. Not shipped, and why
+
+A wrong number is worse than a missing chemical. The reasons are also kept with the data in src/library/catalogue.ts (LIBRARY_CUT). The first six were cut on the first shelf and retried for the second; the rest were looked at for the second shelf.
+
+* **Acetic acid (methanol carbonylation)**: retried: still liquid-phase Rh/Ir-iodide chemistry that only a typed selectivity could model; vapour acetic acid dimerises, which the ideal-gas thermo cannot carry (the NASA CH3COOH set is the monomer).
+* **Ethylene glycol (EO hydration)**: retried: the water-excess lesson is a series-parallel rate ratio (EG against DEG and TEG), not an equilibrium; no sourced rate pair.
+* **Formaldehyde (methanol oxidation)**: retried: a NASA HCHO set exists, but the industrial routes are oxidative (silver or Formox) and limited by selectivity and the flammable range; the dehydrogenation equilibrium alone is not how it is made, and no independent K check was found.
+* **Urea (via carbamate)**: retried: two non-ideal liquid equilibria at 140-200 bar; no measured K set the Kx rule could carry; no species thermo.
+* **Vinyl chloride (EDC cracking)**: retried: kinetically limited cracking (50-60 % per pass); no EDC or VCM set in the NASA file; the per-pass conversion would be a typed number.
+* **Biodiesel (transesterification)**: retried: no primary thermo for triglycerides, two liquid phases, three-step K values that disagree by a factor of ten.
+* **Ethylene oxide (ethylene oxidation)**: irreversible partial oxidation run inside the flammable envelope; the lever is catalyst selectivity (kinetics), not an equilibrium.
+* **Acetaldehyde (ethanol dehydrogenation)**: NASA CH3CHO matches the NIST dfH, but no independent K was in hand: the measured values (Franckaerts & Froment 1964) were not reachable, and a K from one data set alone is not checked.
+* **Acetone (isopropanol dehydrogenation)**: no acetone set in the NASA file (its "C3H6O" is propylene oxide, H298 -93.7 kJ/mol against -217 for acetone); the Burcat database and the Kolb & Burwell 1945 K were not reachable.
+* **MTBE (isobutene + methanol, liquid)**: the published K are activity-based (UNIFAC activity coefficients), not mole-fraction Kx; no MTBE thermo in the fetched file.
+* **Cumene and phenol**: no cumene set in the NASA file; the phenol step (hydroperoxide cleavage) is not an equilibrium.
+* **Benzene (cyclohexane dehydrogenation)**: the data are in hand (R24 reversed), but at reformer conditions (450-520 C, 3-30 bar, 4 H2 per hydrocarbon) the equilibrium is 93-99.99 % whatever is done: no lever to teach; real benzene comes out of reformate and pyrolysis gasoline as a mixture.
+* **Isobutene, unanchored**: shipped only with isobutane anchored to the NIST dfH: as fitted, the NASA pair gives K 20-23 % below NBS C461 at every temperature (section 3).
+
+## 5. Model limits of the shipped stages
 
 * Ethyl acetate: Kx = 4 is a measured mole-fraction constant (activity coefficients lumped in), valid while the mix is liquid, 40-90 C in the stage. The value is the textbook one; the sources in hand say "about 4" and "about 3.7 at 50-150 C", so the goals (85 %) hold for Kx 3.7 as well (section 1). No separation is modelled: the stage ends at the reactor; the ethyl acetate-ethanol-water system has azeotropes and no honest flash or column model for it exists here.
+* Second shelf, all six: ideal gas (the highest pressure is 20 bar, at 250-400 C, far from the critical points of the mixtures); one reaction per stage, no side reactions (cracking, coke, diethylbenzene, methanol to hydrocarbons); equilibrium reactors are ideal catalysts (upper bounds). The GAME limits stand in for what is not modelled: the DME light-off (250 C), the cyclohexane steam floor (230 C), the ethylbenzene window (370-450 C, 25 bar), the propylene heater ceiling (650 C) and pressure floor (2 bar), the ethylene coil limits (875 C, 1.5 bar, 1 mol steam per mol), the isobutene ceiling (620 C) and vacuum floor (0.3 bar). Every goal holds with the independent K as well (section 3).
 * Styrene: an equilibrium reactor is an ideal catalyst (an upper bound; plants get about 60-65 % per pass). Cracking to benzene and toluene is not modelled; the 640 C ceiling and the 0.4 bar floor are GAME limits standing in for it and for the vacuum train. Ideal gas at 0.4-1 bar is accurate.
 
-## 5. Expected values for the tests (copy of the dictionaries)
+## 6. Expected values for the tests (copy of the dictionaries)
 
 ```
 EA = {'acid_kmol_h': 100.0, 'X1': 0.666666667, 'X_ref': 0.868334376, 'r_ref': 2.3, 'X_goal': 0.85, 'r_goal': 2.054166667, 'r_star': 2.5, 'K_ideal_298': 33.375543784, 'dH298_liq': -5.27}
 STY = {'T': 893.15, 'K': 0.335506379, 'X_pure': 0.501218864, 'X_naive': 0.594263852, 'X_ref': 0.827456614, 's_ref': 10.0, 'X_goal': 0.75, 'Tmax_C': 640.0, 'Pmin_bar': 0.4, 'X_vac': 0.753926487, 'X_640_naive': 0.660945251, 'duty_MW': 2.858196564}
+DME = {'T0_C': 350.0, 'Tref_C': 260.0, 'Tmin_C': 250.0, 'P_bar': 10.0, 'meoh_kmol_h': 100.0, 'X_goal': 0.875, 'K_T0': 8.194813216, 'X_T0': 0.851308121, 'X_ref': 0.890119097, 'X_tmin': 0.89460678, 'X_ref_aguayo': 0.882446508, 'X_T0_1bar': 0.851308121, 'T_goal_C': 294.171403874, 'T_goal_aguayo_C': 274.469666448, 'duty_ref_MW': 0.267418379}
+CY = {'T_C': 250.0, 'P0_bar': 1.5, 'Pref_bar': 20.0, 'h2_per_bz': 3.3, 'bz_kmol_h': 100.0, 'X_goal': 0.999, 'Tmin_C': 230.0, 'Pstar_bar': 30.0, 'K': 15.806100501, 'X_P0': 0.828407451, 'X_ref': 0.999366205, 'X_ref_461': 0.999417955, 'X_P0_461': 0.834886915, 'X_cold_P0': 0.934225759, 'X_200_P0': 0.993215136, 'P_goal_bar': 17.12965845, 'P_goal_461_bar': 16.643272065}
+EBZ = {'T_C': 400.0, 'P_bar': 20.0, 'et_kmol_h': 100.0, 'X_goal': 0.995, 'r_ref': 3.0, 'r_star': 4.0, 'Tlo_C': 370.0, 'Thi_C': 450.0, 'Pmax_bar': 25.0, 'K': 36.772287558, 'X_1': 0.963150668, 'X_ref': 0.99796526, 'X_ref_461': 0.997845919, 'X_1_461': 0.962084295, 'X_1_cold': 0.976071153, 'X_1_pmax': 0.967036479, 'r_goal': 1.365960157, 'r_goal_461': 1.396530689}
+PRO = {'P_bar': 2.0, 'Tin_C': 650.0, 'Tfeed_C': 25.0, 'c3_kmol_h': 100.0, 'X_goal': 0.33, 'Tmax_C': 650.0, 'Pmin_bar': 2.0, 'beds_star': 3, 'beds_max': 4, 'K_Tin': 0.829391463, 'X_iso': 0.541418711, 'X_bed1': 0.160146413, 'T_bed1_C': 520.719470114, 'X_bed2': 0.265811137, 'T_bed2_C': 565.963285585, 'X_ref': 0.340327479, 'T_bed3_C': 591.210472722, 'X_bed4': 0.39416627, 'X_ref_461': 0.345265174, 'X_4at620': 0.325633056, 'X_3at620': 0.283560956, 'heat_ref_MW': 3.163067036}
+ETY = {'P_bar': 2.0, 'steam_per_c2': 0.5, 'T0_C': 700.0, 'Tref_C': 825.0, 'c2_kmol_h': 100.0, 'X_goal': 0.65, 'Tmax_C': 875.0, 'Pmin_bar': 1.5, 's_max': 1.0, 'K_T0': 0.230933767, 'X_T0': 0.369015437, 'X_ref': 0.726510596, 'X_ref_461': 0.717994759, 'X_cheat_steam': 0.454138924, 'X_tmax': 0.828385964, 'T_goal_C': 795.44044635, 'T_goal_461_C': 799.000883499, 'duty_ref_MW': 2.892849727}
+IBU = {'T_C': 600.0, 'P0_bar': 2.0, 'Pref_bar': 0.5, 'c4_kmol_h': 100.0, 'X_goal': 0.75, 'Tmax_C': 620.0, 'Pmin_bar': 0.3, 'Pstar_bar': 0.5, 'K': 0.93819704, 'X_P0': 0.565075621, 'X_ref': 0.80767722, 'X_ref_461': 0.825734192, 'X_P0_461': 0.590641065, 'X_hot_P0': 0.636740037, 'X_floor': 0.870466674, 'P_goal_bar': 0.729708809, 'P_goal_461_bar': 0.833405454}
 ```
