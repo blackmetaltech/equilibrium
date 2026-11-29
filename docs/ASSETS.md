@@ -47,7 +47,6 @@ All Poly Haven, CC0 (https://polyhaven.com/license); 1k glTF downloads, unmodifi
 
 | File(s) | What | Source | Author | Licence | Used for |
 |---|---|---|---|---|---|
-| `models/Barrel_01/` | Steel drum | https://polyhaven.com/a/Barrel_01 | Poly Haven | CC0 | spill pallets on the L22 hall floor |
 | `models/cardboard_box_01/` | Cardboard box | https://polyhaven.com/a/cardboard_box_01 | Poly Haven | CC0 | stacked on pallets, L22 floor |
 | `models/hand_truck/` | Hand truck | https://polyhaven.com/a/hand_truck | Poly Haven | CC0 | L22 floor |
 | `models/plastic_crate_01/`, `plastic_crate_03/` | Plastic crates | https://polyhaven.com/a/plastic_crate_01 , https://polyhaven.com/a/plastic_crate_03 | Poly Haven | CC0 | stacked crates, L22 floor |

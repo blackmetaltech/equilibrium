@@ -270,7 +270,7 @@ func _hall_props() -> void:
 			"spill":
 				_box(Vector3(1.4, 0.16, 1.4), p + Vector3(0, 0.08, 0), _flat(Color(0.72, 0.58, 0.08), 0.1, 0.6), pr)   # a yellow sump pallet
 				_box(Vector3(1.28, 0.06, 1.28), p + Vector3(0, 0.17, 0), _flat(Color(0.06, 0.06, 0.07), 0.2, 0.6), pr)
-				for k in 4: Kit.prop("Barrel_01", pr, p + Vector3(-0.32 + (k % 2) * 0.64, 0.18, -0.32 + (k / 2) * 0.64), 0.88, k * 0.9)
+				for k in 4: Kit.prop("barrel_03", pr, p + Vector3(-0.32 + (k % 2) * 0.64, 0.18, -0.32 + (k / 2) * 0.64), 0.88, k * 0.9)
 			"jack": _pallet_jack(p, yaw, pr)
 			"crates":
 				for k in 3: Kit.prop("plastic_crate_01", pr, p + Vector3(0.0, 0.0 + k * 0.3, 0.0), 0.3, yaw + k * 0.15)

@@ -1,7 +1,7 @@
 class_name Kit
 extends RefCounted
 ## CC0 props and PBR materials for the new look (docs/ASSETS.md lists every file, its source and licence).
-## Kit.prop("Barrel_01", 0.88) instances a Poly Haven model scaled so its height is 0.88 m, standing on y = 0 at its centre.
+## Kit.prop("barrel_03", 0.88) instances a Poly Haven model scaled so its height is 0.88 m, standing on y = 0 at its centre.
 ## The low tier (compatibility renderer) gets the same models; they are small (1k textures).
 const MODELS := "res://look2/assets/models/"
 const TEX := "res://look2/assets/tex/"
