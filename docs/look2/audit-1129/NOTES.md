@@ -33,3 +33,13 @@ Remaining, in order:
 6. Re-score all jobs (art director) after the holo units, library wall and library dressing; AUDIT.md scores are from before them (mean 4.9).
 7. L39 CALL IT line (#51); Career reflow and lapse (#53, #54); popovers in the hall (#55).
 8. Not checked: pad, low tier, 1280/2560/4K beyond the library wall, Cute mode, save and resume.
+
+## Pass 3 (11-29 night, close-out)
+
+Done (pushed on v0.14):
+- #48 fixed at the root: the unit pick took the nearest box entry, so a unit whose screen image sat inside a bigger one in front could not be opened (propylene's heaters behind their beds; also L06, L22, L25). The unit the click is most central in now wins. The "Esc did not drop the pipe" half was a message: an inlet with nothing free dropped the pipe at once but said "No free inlet fits H-112 in" over a lit pip. fix48_flow: every unit of 34 build jobs at four yaws, Esc with a pipe in hand; failed first.
+- #49 fixed: Inspect keys on the stop line and on every STRIKE AHEAD line; the warnings say "Press Inspect". fix49_flow failed first.
+- #45 cause found and fixed (one repeated note hid the whole open-warning line; seed-dependent). #54 fixed. #51 fixed by the fold. #53, #55 partly.
+- Library cards carry each stage's hall equipment (heat, pressure, separation) under the reactor; fit at 1280x800.
+- Result card about 28 % of the window, numbers fold under one key.
+- Board levels open on their hero view (L29 drum close).
