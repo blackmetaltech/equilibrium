@@ -330,6 +330,8 @@ func _frame(lid: String) -> Array:   # [lo, hi, yaw, frac, pitch] by level
 		"CAREER":
 			lo = GenWorld.ORIGIN + Vector3(2.4, 0, -1.6); hi = GenWorld.ORIGIN + Vector3(22.0, 9.6, 8.8); frac = 0.6; yaw = 0.12 * PI; pitch = -0.5   # 0.14 (Ingrid): down the hall's long axis, so the four plants stand in two rows and none is cut (from the front the box is wider than the hall lets the camera back off)
 		_: return []
+	# 11-29 (bug 4): face the glass wall and the dusk beyond it, never an end-wall corner, and keep the eye low (GRID's lesson: high cameras show floor)
+	yaw = clampf(yaw, -0.16 * PI, 0.16 * PI); pitch = maxf(pitch, -0.4)
 	return [lo, hi, yaw, frac, pitch]
 
 # ==== L29 Hold the Line: the drum, its level on a big gauge glass, LIC-101 on a stand, LV-101 with its stem indicator ==============================
