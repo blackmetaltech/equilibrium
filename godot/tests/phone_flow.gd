@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards"]:
 		if not only.is_empty() and not only.has(step): continue
 		await call("_" + step)
 		await frames(2)
@@ -293,6 +293,7 @@ func _scroll() -> void:
 	await _surface(ch.rack_scroll, "parts tray", false)
 	app.world.cancel_place()
 	# settings: the Layout dropdown is the one that opened under the finger on the phone
+	var scale0 := root.content_scale_factor
 	CbSettingsUI.open(app); await frames(6)
 	var best: ScrollContainer = null
 	for s in app.root.find_children("*", "ScrollContainer", true, false):
@@ -301,6 +302,7 @@ func _scroll() -> void:
 	await _surface(best, "settings (button)", false)
 	for n in app.root.get_children(): if n.name.begins_with("settings") or n.name == "dialog": n.queue_free()
 	await frames(2)
+	root.content_scale_factor = scale0; CbLayout.update(root); app._relayout(); await frames(3)   # opening Settings in a headless run re-derives the UI scale from the headless window (1.2): put the phone scale back
 	for s in _skipped: print("PHONE-FLOW scroll surface not exercised: ", s)
 	check(_skipped.size() <= 1, "at most one surface had nothing to scroll (%s)" % str(_skipped))
 
@@ -389,6 +391,30 @@ func _hall_cam() -> void:
 	check(not is_equal_approx(g.t_yaw, yaw0), "one finger still orbits the hall (yaw %.3f -> %.3f)" % [yaw0, g.t_yaw])
 	t2.pressed = false; g._unhandled_input(t2)
 	g.visible = false
+
+# ---- 16. the board worksheets (chapters 8-10 and the Career) on the phone: the whole sheet is reachable ------------------------------------------------
+func _boards() -> void:
+	OS.set_environment("CB_UNLOCK_ALL", "1")
+	OS.set_environment("CB_INSET", "76,6,14,8"); app._apply_safe_area(); app._relayout(); await frames(3)
+	for lid in ["L35", "L38", "CAREER"]:
+		await level(lid); await create_timer(0.8).timeout
+		var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+		var best: ScrollContainer = null; var best_room := -1.0
+		for s in app.root.find_children("*", "ScrollContainer", true, false):
+			var sc := s as ScrollContainer
+			if not sc.is_visible_in_tree() or sc.get_global_rect().size.x < 200.0: continue
+			var bar := sc.get_v_scroll_bar(); var room := bar.max_value - bar.page
+			if room > best_room: best_room = room; best = sc
+		check(best != null, "%s: the board has a scroller" % lid)
+		if best == null: continue
+		var br := best.get_global_rect()
+		check(br.size.y >= 120.0, "%s: the board's page has a window to scroll in, not a sliver (%.0f px high)" % [lid, br.size.y])
+		check(vp.grow(1.0).encloses(br), "%s: the board's page is inside the safe area (%s)" % [lid, str(br)])
+		if best_room > 4.0:
+			var y0 := best.scroll_vertical; var c := br.get_center()
+			await drag(c, c + Vector2(0, -120), 6); await frames(2)
+			check(best.scroll_vertical > y0 + 20, "%s: a finger drag on the board scrolls it (%d -> %d)" % [lid, y0, best.scroll_vertical])
+	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
 
 # ---- 3. the camera by touch --------------------------------------------------------------------------------------------------------------
 func _camera() -> void:

@@ -40,7 +40,7 @@ func _shrinks() -> bool: return false   # the Career board keeps the full height
 
 func _cap_pin() -> void:
 	if pin_scroll == null or pin == null: return
-	var want := minf(pin.get_combined_minimum_size().y, fit_h * PIN_MAX)
+	var want := minf(pin.get_combined_minimum_size().y, fit_h * (PIN_MAX if fit_h >= 400.0 else 0.45))   # a phone board is under 300 px tall: the pinned strip may take less than half, the cards below keep a window they can scroll in
 	if absf(pin_scroll.custom_minimum_size.y - want) > 0.5: pin_scroll.custom_minimum_size.y = want
 
 ## A handheld board (1280x800 leaves it about 570 px): plant cards fold and the pending card's long text hides behind DETAILS until asked for.
