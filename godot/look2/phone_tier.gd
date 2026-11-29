@@ -48,6 +48,33 @@ static func apply(w: Node3D, env: Environment, _t: String) -> void:
 	if old != null: old.queue_free()
 	var g := Governor.new(); g.name = "PhoneGovernor"; g.world = w; g.env = env; w.add_child(g)
 
+## Bug 118: with no touch for a few seconds the Pixel drops the panel to 30 Hz, and a static screen runs at 30 fps. The game asks the surface it draws on for 60 Hz
+## (Surface.setFrameRate, Android 11+), through Godot's AndroidRuntime singleton and JavaClassWrapper; no Java in the export template. Once per run; logged in debug builds.
+static var _asked := false
+static func ask_frame_rate(hz := 60.0) -> String:
+	if _asked or not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"): return "skip"
+	_asked = true
+	var rt = Engine.get_singleton("AndroidRuntime")
+	var act = rt.getActivity() if rt != null else null
+	if act == null: return "no activity"
+	var root_v = act.getWindow().getDecorView()
+	var sv = _find_surface(root_v, 0)
+	if sv == null: return "no surface view"
+	var surf = sv.getHolder().getSurface()
+	if surf == null: return "no surface"
+	surf.setFrameRate(hz, 0)   # FRAME_RATE_COMPATIBILITY_DEFAULT
+	return "asked %s for %.0f Hz" % [str(sv.getClass().getName()), hz]
+static func _jm(o, m: String) -> bool: return o.has_java_method(m) if o.has_method("has_java_method") else o.has_method(m)
+static func _find_surface(v, depth: int):
+	if v == null or depth > 8: return null
+	var cn := str(v.getClass().getName())
+	if cn.contains("SurfaceView") or cn.contains("GodotView") or cn.contains("GLSurface") or cn.contains("Vk"): return v if _jm(v, "getHolder") else null
+	if not _jm(v, "getChildCount"): return null
+	for i in int(v.getChildCount()):
+		var r = _find_surface(v.getChildAt(i), depth + 1)
+		if r != null: return r
+	return null
+
 ## Spends the light budget and steps the level. Lights come and go with every rebuild of the plant, so the budget is re-spent twice a second.
 class Governor extends Node:
 	var world: Node3D
@@ -61,6 +88,8 @@ class Governor extends Node:
 	var _vp := RID()
 	var _last_total := -1
 	func _ready() -> void:
+		var fr := PhoneTier.ask_frame_rate()
+		if OS.is_debug_build() and fr != "skip": print("PhoneTier frame rate: ", fr)
 		_vp = get_viewport().get_viewport_rid()
 		RenderingServer.viewport_set_measure_render_time(_vp, true)
 		var pin := int(PhoneTier.f("CB_P_LEVEL", -1.0))

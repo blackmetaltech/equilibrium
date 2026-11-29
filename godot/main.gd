@@ -258,7 +258,22 @@ const FF_MAX := 32
 const FF_PER_FRAME := 2
 var _owed := 0.0
 var _wall_us := 0
+## Phone pass 3: a landscape phone turned over keeps its window size (no resize signal) but moves the camera hole to the other side: the safe area is read again twice a second.
+var _sa_last := Rect2i()
+var _sa_t := 0.0
+func _watch_safe_area(dt: float) -> void:
+	if not CbLayout.is_mobile(): return
+	_sa_t += dt
+	if _sa_t < 0.5: return
+	_sa_t = 0.0
+	var sa := DisplayServer.get_display_safe_area()
+	if sa != _sa_last:
+		var first := _sa_last == Rect2i()
+		_sa_last = sa
+		if not first: _relayout()
+
 func _process(dt: float) -> void:
+	_watch_safe_area(dt)
 	_autosave_design()
 	_career_flush()
 	var now := Time.get_ticks_usec()

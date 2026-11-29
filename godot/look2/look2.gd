@@ -196,6 +196,8 @@ func _banner_place() -> void:
 		_banner_lbl.visible = _hint_until > 0 and Time.get_ticks_msec() < _hint_until and not OS.has_environment("CB_HINT_OFF")
 		if _flip_btn == null:
 			_flip_btn = EqTheme.key_button("", false, 19); _flip_btn.name = "HallKey"; _flip_btn.custom_minimum_size = Vector2(EqTheme.PHONE_TAP + 20.0, EqTheme.PHONE_TAP)
+			for st in ["normal", "hover", "pressed", "focus"]: _flip_btn.add_theme_stylebox_override(st, PhoneHud.glass_sb(10.0, 0.86 if st != "pressed" else 0.95))   # phone pass 3: the same glass as the rest of the top row
+			for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: _flip_btn.add_theme_color_override(c, EqTheme.TEXT)
 			_flip_btn.pressed.connect(func(): if not (gen_level in BOARD_LEVELS): gen_flip = not gen_flip; sync())
 			_banner.add_child(_flip_btn)
 		_flip_btn.visible = not (gen_level in BOARD_LEVELS)

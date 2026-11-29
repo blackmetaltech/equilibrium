@@ -128,6 +128,16 @@ func layout() -> void:
 	coach_sheet.custom_minimum_size = Vector2(minf(520.0, w * 0.46), y - GAP - top); coach_sheet.position = Vector2(GAP, top); coach_sheet.size = coach_sheet.custom_minimum_size
 	chart_drawer.custom_minimum_size = Vector2(w - GAP * 2.0, DRAWER_H); chart_drawer.position = Vector2(GAP, y - GAP - DRAWER_H); chart_drawer.size = chart_drawer.custom_minimum_size
 
+## The parts tray is as tall as its rows of tiles (one row of five tiles is not a 240 px band), standing on the thumb row.
+func _hug_tray() -> void:
+	var dr := drawer_rect()
+	var need := ch.rack_slot.get_combined_minimum_size().y + 28.0 if ch.rack_slot != null else dr.size.y
+	var h := clampf(need, TAP + 28.0, dr.size.y)
+	var r := Rect2(Vector2(dr.position.x, dr.end.y - h), Vector2(dr.size.x, h))
+	if ch._rack_float.position.distance_to(r.position) > 0.5 or absf(ch._rack_float.size.y - h) > 0.5:
+		ch._rack_float.custom_minimum_size = r.size; ch._rack_float.position = r.position; ch._rack_float.size = r.size
+		ch.rack_wrap.custom_minimum_size = r.size - Vector2(24.0, 16.0)
+
 ## The parts drawer's rect (EqConsole places its tray there): the same band as the strip chart.
 func drawer_rect() -> Rect2: return Rect2(GAP, row_y() - GAP - DRAWER_H, vw() - GAP * 2.0, DRAWER_H)
 
@@ -207,6 +217,8 @@ func _process(dt: float) -> void:
 	goal_chip.visible = playing or result
 	fit_key.visible = playing and app.plant_world != null and not app.plant_world.title_mode and app.plant_world.visible
 	if drawer == "chart" and chart_drawer.visible: _chart._pull()
+	if drawer == "parts" and not ch.rack_open: drawer = ""   # a tile was picked: the tray folded itself (EqConsole.close_rack)
+	if ch._rack_float != null and ch._rack_float.visible: _hug_tray()
 	if not playing and drawer != "": open_drawer("")
 	_sync_goal()
 	_sync_ticker()
@@ -217,7 +229,7 @@ func _process(dt: float) -> void:
 
 func _sync_goal() -> void:
 	var g := goal_state()
-	var t := "Goal met" if g == "met" else ("Goal missed" if g == "missed" else "Goal: no run")
+	var t := "Goal met" if g == "met" else ("Goal missed" if g == "missed" else "No run yet")
 	if goal_chip.text != t: goal_chip.text = t
 	goal_chip.add_theme_color_override("font_color", EqTheme.TEAL if g == "met" else (EqTheme.AMBER if g == "missed" else EqTheme.TEXT))
 

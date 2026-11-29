@@ -96,7 +96,7 @@ static func open(app, id: String) -> Faceplate:
 	var old = plates.get(id)
 	if old != null and is_instance_valid(old): (old as Faceplate).refresh(); return old
 	var fp := Faceplate.new(); fp.app = app; fp.unit_id = id; _seq += 1; fp._order = _seq
-	while plates.size() >= MAX_PLATES:   # the two-plate rule: the oldest unpinned goes (else the oldest)
+	while plates.size() >= (1 if CbLayout.phone else MAX_PLATES):   # phone pass 3: one plate at a time (two covered the plant)   # the two-plate rule: the oldest unpinned goes (else the oldest)
 		var victim := ""
 		for k in plates: if not (plates[k] as Faceplate).pinned: victim = k; break
 		if victim == "": victim = plates.keys()[0]
@@ -770,8 +770,9 @@ func _fit_scroll(avail_h: float) -> void:
 	var maxh := maxf(90.0, avail_h - _head_box.get_combined_minimum_size().y - (_foot.get_combined_minimum_size().y if _foot != null else 0.0) - 34.0)
 	var h := clampf(want.y, 60.0, maxh)
 	_scroll.custom_minimum_size = Vector2(want.x + (14.0 if want.y > maxh else 0.0), h)
+const PHONE_TOP := 81.0   ## phone pass 3: under the top row of keys (10 + 62.4 + 8)
 func _phone_pos(vr: Vector2, sz: Vector2, bottom: float, sp: Vector2) -> Vector2:
-	var top := 56.0
+	var top := PHONE_TOP
 	var y := maxf(top, minf(bottom - sz.y, vr.y))
 	var xs: Array = [vr.x - 12.0 - sz.x, 8.0] if sp.x < vr.x * 0.5 else [8.0, vr.x - 12.0 - sz.x]
 	for k in plates:   # a second plate takes the column the first one left free
@@ -794,7 +795,7 @@ func _process(_dt: float) -> void:
 	if CbLayout.phone and _scroll != null and app != null:
 		var ch = app.get("chrome")
 		var vh := _room().y
-		_fit_scroll(vh - (float(ch.console_height()) if ch != null and ch.has_method("console_height") else 100.0) - 10.0 - 56.0)
+		_fit_scroll(vh - (float(ch.console_height()) if ch != null and ch.has_method("console_height") else 100.0) - 10.0 - PHONE_TOP)
 	_place()
 	for b in _boxes: if is_instance_valid(b) and bool(b.get_meta("coach", false)): (b as Control).queue_redraw()
 

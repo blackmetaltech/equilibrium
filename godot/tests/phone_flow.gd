@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117"]:
 		if not only.is_empty() and not only.has(step): continue
 		await call("_" + step)
 		await frames(2)
@@ -131,7 +131,7 @@ func _drawer() -> void:
 	var fl: Control = ch._rack_float
 	check(fl.visible, "tapping Parts opens the drawer")
 	var r := fl.get_global_rect(); var br := pk.get_global_rect()
-	check(r.size.x >= 400.0 and r.size.y >= 200.0, "the drawer is a real sheet, not a sliver (%s)" % str(r.size))
+	check(r.size.x >= 400.0 and r.size.y >= DP + 20.0, "the drawer is a real sheet, not a sliver: at least one row of whole tiles (%s)" % str(r.size))   # pass 3: the tray hugs its rows (one row of five tiles was a 262 px band); the whole-tile checks below hold it
 	check(not r.intersects(br), "the drawer does not sit under its own button (drawer %s, button %s)" % [str(r), str(br)])
 	var vp := Rect2(Vector2.ZERO, app.get_viewport().get_visible_rect().size)
 	check(vp.encloses(r), "the drawer is on screen (%s)" % str(r))
@@ -991,7 +991,7 @@ func _state() -> void:
 	var vp := await _inset_on()
 	await level("L02"); await frames(4)
 	var ph: PhoneHud = app.chrome.get("phone_hud")
-	if ph != null: check(ph.goal_chip.text == "Goal: no run", "before a run the goal lamp says no run (%s)" % ph.goal_chip.text)
+	if ph != null: check(ph.goal_chip.text == "No run yet", "before a run the goal lamp says no run yet (%s)" % ph.goal_chip.text)
 	await _build_l02()
 	BuildKeeper.predict_done["L02"] = true
 	if ph != null and vis(ph.primary): await tap(ph.primary.get_global_rect().get_center())
@@ -1060,3 +1060,18 @@ func _build_l02() -> void:
 		app.b.act(a[0], a[1])
 	app.game_on_changed(); await frames(4)
 	BuildKeeper.predict_done["L02"] = true
+
+## Bug 117: the title's strip plate (and its dark scrim) stay inside the safe area; the two small toggles share a row so eight rows never overrun 540 px.
+func _title117() -> void:
+	var vp := await _inset_on()
+	app.started = false; app.menus.title(); await frames(8)
+	var pl := app.root.find_child("Plate", true, false) as Control
+	var sc := app.root.find_child("StripScrim", true, false) as Control
+	check(pl != null and sc != null, "the title has its strip plate and scrim")
+	if pl != null and sc != null:
+		check(vp.grow(1.0).encloses(pl.get_global_rect()), "the strip plate is inside the safe area (%s in %s)" % [str(pl.get_global_rect()), str(vp)])
+		check(vp.grow(1.0).encloses(sc.get_global_rect()), "the scrim is inside the safe area (%s)" % str(sc.get_global_rect()))
+	var tg := app.root.find_child("Toggles", true, false) as Control
+	check(tg != null and tg.find_child("Strip_cute", false, false) != null and tg.find_child("Strip_home", false, false) != null, "Cute and Home share one row on the phone")
+	for st in app.root.find_children("Strip_*", "", true, false): size_ok(st as Control, "title strip " + str(st.name))
+	await _inset_off()

@@ -47,7 +47,11 @@ static func build(app: CbApp, root: Control) -> bool:
 	cute.pressed.connect(func():
 		EqSettings.set_cute(app, not EqSettings.cute)
 		cute.set_label(T("CUTE_ON") if EqSettings.cute else T("CUTE_OFF")))
-	vb.add_child(cute)
+	var tog: BoxContainer = vb
+	if CbLayout.phone:   # bug 117: eight 48 dp rows overran 540 px; the two small toggles share one row on a phone
+		tog = HBoxContainer.new(); tog.name = "Toggles"; tog.add_theme_constant_override("separation", 8); vb.add_child(tog)
+		cute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tog.add_child(cute)
 	var homes := Strip.new(T("HOME_ON") if EqSettings.home_lab else T("HOME_OFF"), 16 if compact else int(18 * k), true); homes.name = "Strip_home"; homes.tooltip_text = T("HOME_HINT")
 	homes.pressed.connect(func():
 		EqSettings.home_lab = not EqSettings.home_lab; EqSettings.save_all()
@@ -56,7 +60,8 @@ static func build(app: CbApp, root: Control) -> bool:
 		else:
 			if LabHome.is_up(): LabHome.up.hide_home()
 			if app.get("look2") != null: app.look2.title_backdrop(true))
-	vb.add_child(homes)
+	if CbLayout.phone: homes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tog.add_child(homes)
 	strips.append(cute); strips.append(homes)   # 0.12: the pad walks every strip, the two small toggles too (they were outside the ring)
 	for i in strips.size():
 		var s2: Strip = strips[i]
@@ -71,9 +76,10 @@ static func build(app: CbApp, root: Control) -> bool:
 		var place := func() -> void:
 			var pl = instance_from_id(ids[0]); var sc = instance_from_id(ids[1])
 			if pl == null or sc == null: return
-			(pl as Control).reset_size(); (pl as Control).position = Vector2(vw - (pl as Control).size.x - 44.0, maxf(6.0, (vh - (pl as Control).size.y) * 0.5))
+			var room: Vector2 = (pl as Control).get_parent().size if (pl as Control).get_parent() is Control else Vector2(vw, vh)   # bug 117: the room at placing time (the safe area can arrive after the build)
+			(pl as Control).reset_size(); (pl as Control).position = Vector2(room.x - (pl as Control).size.x - 30.0, maxf(6.0, (room.y - (pl as Control).size.y) * 0.5))
 			(sc as Control).position = (pl as Control).position - Vector2(6, 4); (sc as Control).size = (pl as Control).size + Vector2(12, 8)
-		place.call_deferred(); root.get_tree().process_frame.connect(place, CONNECT_ONE_SHOT)
+		place.call_deferred(); root.get_tree().process_frame.connect(place, CONNECT_ONE_SHOT); root.resized.connect(place)   # (and again when the safe area moves: a phone turned over)
 	var foot := EqTheme.label(T("TITLE_FOOT"), 20, EqTheme.TEXT, "sans"); foot.name = "Foot"   # 0.13: 20 logical = 16.7 px at 1600x900; the floor was bright and the dim grey vanished on it
 	foot.label_settings = foot.label_settings.duplicate(); foot.label_settings.outline_size = 4; foot.label_settings.outline_color = Color(0, 0, 0, 0.7)
 	foot.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN; foot.grow_vertical = Control.GROW_DIRECTION_BEGIN; foot.offset_right = -20.0; foot.offset_bottom = -12.0
