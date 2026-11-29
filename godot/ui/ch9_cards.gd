@@ -55,7 +55,7 @@ func _rack_card(c: Dictionary, sop: bool) -> Control:
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(st, EqTheme.INK)
 	for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, _card_sb(Color("#F6EFD9") if st != "hover" else Color("#FFFAE8"), Color("#8A7A55") if st != "focus" else EqTheme.TEAL))
 	b.custom_minimum_size = Vector2(0, maxf(24.0, Ch9Board.tmin()))
-	if sop and str(c.get("pre", "")) != "": b.tooltip_text = str(c.pre)
+	if sop and c.get("pre") != null and str(c.get("pre")) != "": b.tooltip_text = str(c.pre)   # (a null "pre" showed a stray tooltip reading "None" on a touch hold)
 	b.pressed.connect(func(): emit_act("add", [c.id]))
 	return b
 
@@ -75,9 +75,13 @@ func _seq_card(o: Dictionary, i: int, n: int, ev: Dictionary) -> Control:
 	if kind == "hazard": h.add_child(stamp("HAZARD", STAMP_RED))
 	elif kind == "blocked": h.add_child(stamp("BLOCKED", AMBER_INK))
 	elif kind == "done": h.add_child(stamp("DONE", OKGREEN))
-	var up := key("▲", func(): emit_act("move", [i, i - 1]), false, 11); up.disabled = i == 0; up.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); h.add_child(up)
-	var dn := key("▼", func(): emit_act("move", [i, i + 1]), false, 11); dn.disabled = i == n - 1; dn.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); h.add_child(dn)
-	var rm := key("×", func(): emit_act("remove", [i]), false, 12); rm.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); h.add_child(rm)
+	var hk := h   # the move / remove keys: on a phone sheet (two columns of 290 px) they stand on a row of their own under the card's name; the name had 80 px and wrapped letter by letter
+	if CbLayout.phone:
+		hk = HBoxContainer.new(); hk.add_theme_constant_override("separation", 8); v.add_child(hk)
+		var sp2 := Control.new(); sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hk.add_child(sp2)
+	var up := key("▲", func(): emit_act("move", [i, i - 1]), false, 11); up.disabled = i == 0; up.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); hk.add_child(up)
+	var dn := key("▼", func(): emit_act("move", [i, i + 1]), false, 11); dn.disabled = i == n - 1; dn.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); hk.add_child(dn)
+	var rm := key("×", func(): emit_act("remove", [i]), false, 12); rm.custom_minimum_size = Vector2(maxf(26.0, Ch9Board.tmin()), maxf(24.0, Ch9Board.tmin())); hk.add_child(rm)
 	if str(ev.get("text", "")) != "":
 		var t := lbl("%s   (t+%d min)" % [str(ev.text), int(ev.t)], 12, STAMP_RED if kind == "hazard" else AMBER_INK, "sans"); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(t)
 	return p
@@ -102,7 +106,8 @@ func _summary() -> Control:
 	var miss: Array = view.get("missing", [])
 	if _is_sop() and not bool(view.get("ready", false)) and miss.size() > 0:
 		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); v.add_child(h)
-		var ml := lbl("NOT READY, missing: " + "; ".join(PackedStringArray(miss)), 12, AMBER_INK, "sans"); ml.name = "MissingList"; ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ml.custom_minimum_size = Vector2(240, 70); v.add_child(ml)   # three 16 px lines are reserved: the cards below never move as the list shortens
+		var shown: Array = miss.slice(0, 2) if CbLayout.phone and miss.size() > 2 else miss   # a phone sheet is 330 px of height: the first two missing steps, the rest counted
+		var ml := lbl("NOT READY, missing: " + "; ".join(PackedStringArray(shown)) + (" ... and %d more" % (miss.size() - 2) if shown.size() < miss.size() else ""), 12, AMBER_INK, "sans"); ml.name = "MissingList"; ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ml.custom_minimum_size = Vector2(240, 70 if not CbLayout.phone else 0); v.add_child(ml)   # three 16 px lines are reserved: the cards below never move as the list shortens
 		return v
 	return h
 

@@ -45,6 +45,19 @@ func setup(p_label: String, p_unit: String, p_lo: float, p_hi: float, p_coarse: 
 
 func set_value(v: float) -> void:
 	value = clampf(v, lo, hi); _f = (value - lo) / maxf(hi - lo, 1e-12); queue_redraw()
+	if CbLayout.phone: _phone_width()
+
+## Phone: the text floor is 21 px, and "600.0 kmol/h" no longer fits the 112 px column (the next knob's number ran into it). The column grows to the widest of the
+## current value and the top of the range, so it does not change width while the number moves.
+func _phone_width() -> void:
+	var f := EqTheme.font("mono_bold"); var uf := EqTheme.font("sans")
+	var worst := 0.0
+	for v in [value, hi]:
+		var nt := PaperStrings.num(v, integer)
+		worst = maxf(worst, f.get_string_size(nt, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(14)).x)
+	var uw := uf.get_string_size(" " + unit, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(13)).x if unit != "" and choices.is_empty() else 0.0
+	var want := maxf(112.0, ceilf(worst + uw) + 10.0)
+	if absf(custom_minimum_size.x - want) > 0.5: custom_minimum_size.x = want
 
 func set_off(on: bool) -> void:
 	if is_off != on: is_off = on; queue_redraw()
@@ -249,25 +262,32 @@ class KeyCatcher extends Control:
 			if bool(on_key.call(e)): get_viewport().set_input_as_handled()
 
 static func keypad(app, title: String, unit: String, initial: String, lo: float, hi: float, on_ok: Callable, integer := false, allow_range := true) -> Dictionary:
-	var d: Dictionary = app.dialog("keypad", 400.0 if CbKit.pad_mode else 340.0, 0.0, EqTheme.TEAL, 0.5)   # 0.13: a pad's hint line needs the room
+	var two: bool = CbLayout.phone and app.vs_h() < 640.0   # a phone held sideways is 526 px of room: the keys stand beside the display, not under it (the one-column pad was 650 px tall and ran off both edges)
+	var d: Dictionary = app.dialog("keypad", 660.0 if two else (400.0 if CbKit.pad_mode else 340.0), 0.0, EqTheme.TEAL, 0.5)   # 0.13: a pad's hint line needs the room
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb: VBoxContainer = d.vb
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(6, 18.0))
 	vb.add_theme_constant_override("separation", 10)
-	var head := HBoxContainer.new(); head.name = "Head"; head.custom_minimum_size = Vector2(0, 60); head.clip_contents = true; vb.add_child(head); var ttl := EqTheme.dymo(title if title != "" else "VALUE", 14); ttl.name = "Title"; ttl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; head.add_child(ttl)
+	var lv: VBoxContainer = vb
+	var rv: VBoxContainer = vb
+	if two:
+		var cols := HBoxContainer.new(); cols.add_theme_constant_override("separation", 20); vb.add_child(cols)
+		lv = VBoxContainer.new(); lv.add_theme_constant_override("separation", 10); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cols.add_child(lv)
+		rv = VBoxContainer.new(); rv.add_theme_constant_override("separation", 8); cols.add_child(rv)
+	var head := HBoxContainer.new(); head.name = "Head"; head.custom_minimum_size = Vector2(0, 60); head.clip_contents = true; lv.add_child(head); var ttl := EqTheme.dymo(title if title != "" else "VALUE", 14); ttl.name = "Title"; ttl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; head.add_child(ttl)
 	var ttl_l := ttl.get_child(0) as Label; ttl_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ttl_l.custom_minimum_size = Vector2(minf(280.0, 24.0 + 9.0 * title.length()), 0)   # a long title wraps on the tape, never truncates
 	var disp := Label.new(); disp.label_settings = EqTheme.settings(30, EqTheme.INK, "mono_bold"); disp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var field := PanelContainer.new(); var fsb := StyleBoxFlat.new(); fsb.bg_color = Color("#FFFFFF"); fsb.border_color = EqTheme.INK; fsb.set_border_width_all(2); fsb.set_corner_radius_all(3); fsb.set_content_margin_all(8)
-	field.add_theme_stylebox_override("panel", fsb); field.add_child(disp); vb.add_child(field)
+	field.add_theme_stylebox_override("panel", fsb); field.add_child(disp); lv.add_child(field)
 	var absurd := hi >= 1.0e6 or lo <= -1.0e6   # a bound nobody could type: say only what the number is in
 	var hint_t := (PaperStrings.t("KEYPAD_IN") % unit if unit != "" else "") if absurd else (PaperStrings.t("KEYPAD_RANGE") % [PaperStrings.num(lo, integer or lo == roundf(lo)), PaperStrings.num(hi, integer or hi == roundf(hi))]) + (" " + unit if unit != "" else "")
 	var hint := EqTheme.label(hint_t, 14, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.35), "sans")
 	hint.name = "Hint"; hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hint.clip_text = true; hint.custom_minimum_size = Vector2(300, 3.0 * ceilf(EqTheme.font("sans").get_height(EqTheme.fs(14))) + 2.0)   # three lines at 16 px: every keypad is the same size
 	if not allow_range: hint.text = ""
-	vb.add_child(hint)   # always there (empty when no range is shown): same height, so the pad never changes size
-	var reason := EqTheme.label("", 14, EqTheme.RED, "semi"); reason.autowrap_mode = TextServer.AUTOWRAP_OFF; reason.clip_text = true; reason.custom_minimum_size = Vector2(300, ceilf(EqTheme.font("semi").get_height(EqTheme.fs(14))) + 2.0); reason.name = "Reason"; vb.add_child(reason)   # the line is always there (empty until needed): the pad never shifts when a refusal appears
+	lv.add_child(hint)   # always there (empty when no range is shown): same height, so the pad never changes size
+	var reason := EqTheme.label("", 14, EqTheme.RED, "semi"); reason.autowrap_mode = TextServer.AUTOWRAP_OFF; reason.clip_text = true; reason.custom_minimum_size = Vector2(300, ceilf(EqTheme.font("semi").get_height(EqTheme.fs(14))) + 2.0); reason.name = "Reason"; lv.add_child(reason)   # the line is always there (empty until needed): the pad never shifts when a refusal appears
 	var padhint := EqTheme.label(PaperStrings.t("KEYPAD_PAD") if CbKit.pad_mode else "", 14, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.2), "sans"); padhint.name = "PadHint"; padhint.autowrap_mode = TextServer.AUTOWRAP_OFF; padhint.clip_text = true
 	padhint.custom_minimum_size = Vector2(300, ceilf(EqTheme.font("sans").get_height(EqTheme.fs(14))) + 2.0)   # the same height with or without a pad
-	vb.add_child(padhint)
+	lv.add_child(padhint)
 	var buf := [initial if initial != "" else ""]
 	var upd := func() -> void: disp.text = (buf[0] if buf[0] != "" else "0") + (" " + unit if unit != "" else "")
 	upd.call()
@@ -290,11 +310,12 @@ static func keypad(app, title: String, unit: String, initial: String, lo: float,
 			hint.label_settings = EqTheme.settings(14, EqTheme.RED, "semi")
 			reason.text = (PaperStrings.t("KEYPAD_REJECT1") % (PaperStrings.num(v, integer) + (" " + unit if unit != "" else "")) if allow_range else PaperStrings.t("KEYPAD_REJECT") % [PaperStrings.num(v, integer), PaperStrings.num(lo, integer or lo == roundf(lo)), PaperStrings.num(hi, integer or hi == roundf(hi))]); return
 		host.queue_free(); on_ok.call(v)
-	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); vb.add_child(grid)
+	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); rv.add_child(grid)
 	for k in ["7", "8", "9", "4", "5", "6", "1", "2", "3", "±", "0", "."]:
-		var kb := EqTheme.key_button(k, false, 22); kb.name = "Key_" + (k if k.is_valid_int() else ("dot" if k == "." else "pm")); kb.custom_minimum_size = Vector2(88, 52); kb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var kb := EqTheme.key_button(k, false, 22); kb.name = "Key_" + (k if k.is_valid_int() else ("dot" if k == "." else "pm")); kb.custom_minimum_size = Vector2(88, 63 if two else 52); kb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		kb.pressed.connect(func(): press.call(k)); grid.add_child(kb)
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); vb.add_child(row)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); (lv if two else vb).add_child(row)
+	if two: row.custom_minimum_size = Vector2(0, 63); lv.move_child(row, lv.get_child_count() - 1)
 	var kc := EqTheme.key_button(PaperStrings.t("KEYPAD_CLEAR"), false, 18); kc.name = "Clear"; kc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kc.pressed.connect(func(): press.call("C")); row.add_child(kc)
 	var kbk := EqTheme.key_button("DEL", false, 18); kbk.name = "Backspace"; kbk.tooltip_text = "Backspace"; kbk.size_flags_horizontal = Control.SIZE_EXPAND_FILL; kbk.pressed.connect(func(): press.call("B")); row.add_child(kbk)
 	var ko := EqTheme.key_button(PaperStrings.t("KEYPAD_OK"), true, 18); ko.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ko.pressed.connect(func(): enter.call()); row.add_child(ko)

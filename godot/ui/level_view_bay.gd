@@ -11,6 +11,45 @@ var _sig := ""
 var _stub = null            ## QA / tests: a view dictionary used instead of the engine's
 const OP_HEIGHTS := {}
 
+## Phone (landscape): a board sheet is a drawer with three detents, so the plant stays in view and the sheet gets the room it needs. A handle column of two 63 px keys stands
+## on the sheet's left edge: fold it away (only the keys stay; the whole hall shows) or take it tall (it runs down over the console to the bottom edge).
+##   0 folded   1 open, above the console   2 tall, over the console
+## The state is kept for the session (static): the next board opens the way the player left the last one.
+const HANDLE_W := 63.0
+const SHEET_TOP := 76.0   ## under the gear key (10 + 62 + 4)
+static var sheet_state := 1
+var _handle: VBoxContainer
+var _fold_btn: Button
+var _need_w := 0.0   ## the widest the open board's content asks for (known once the board has built its page)
+var _tall_btn: Button
+func sheet_on() -> bool:
+	return app != null and CbLayout.phone and app.vw() > app.vs_h() and kind != "" and kind != "control" and kind != "pumps"
+func folded() -> bool: return sheet_on() and sheet_state == 0
+
+func _ensure_handle() -> void:
+	if _handle != null and is_instance_valid(_handle): return
+	_handle = VBoxContainer.new(); _handle.name = "SheetHandle"; _handle.add_theme_constant_override("separation", 6); _handle.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_handle)
+	_fold_btn = EqTheme.key_button("", false, 22); _fold_btn.name = "SheetFold"; _fold_btn.custom_minimum_size = Vector2(HANDLE_W, HANDLE_W); _fold_btn.pressed.connect(func(): _set_sheet(0 if sheet_state != 0 else 1)); _handle.add_child(_fold_btn)
+	_tall_btn = EqTheme.key_button("", false, 22); _tall_btn.name = "SheetTall"; _tall_btn.custom_minimum_size = Vector2(HANDLE_W, HANDLE_W); _tall_btn.pressed.connect(func(): _set_sheet(1 if sheet_state == 2 else 2)); _handle.add_child(_tall_btn)
+
+func _set_sheet(st: int) -> void:
+	sheet_state = st
+	layout()
+	if panel != null: panel.visible = not folded()
+	_frame_world()
+
+func _sync_handle() -> void:
+	var on := sheet_on()
+	if not on:
+		if _handle != null and is_instance_valid(_handle): _handle.visible = false
+		return
+	_ensure_handle(); _handle.visible = true
+	_fold_btn.text = "\u25C2" if sheet_state == 0 else "\u25B8"   # unfold / fold
+	_fold_btn.tooltip_text = "Show the sheet" if sheet_state == 0 else "Fold the sheet away"
+	_tall_btn.visible = sheet_state != 0; _tall_btn.text = "\u25BE" if sheet_state == 2 else "\u25B4"
+	_tall_btn.tooltip_text = "Back to the short sheet" if sheet_state == 2 else "A taller sheet (over the console)"
+	_handle.position = Vector2.ZERO
+
 func build() -> void:
 	name = "LevelViewBay"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false
 	layout()
@@ -35,9 +74,22 @@ func layout() -> void:
 	var st_h := _place_station()
 	if pumps and portrait: bottom_gap += st_h + 10.0   # a portrait phone: the local panel runs under the plotter
 	var h := vh - top - bottom_gap
+	var sheet := sheet_on()
+	var total_w := w
+	if sheet:   # the phone drawer: the handle column + a sheet of at most 600 px, from under the gear to the console (open) or to the bottom edge (tall)
+		w = minf(vw - 20.0 - HANDLE_W - 8.0, maxf(600.0, _need_w))   # 600 px, or as wide as the page's content asks (the Career about 764, the planning board 700+) when the window has it
+		top = SHEET_TOP
+		var cons: float = app.chrome.console_height() if app.chrome != null else 130.0
+		h = vh - top - (6.0 if sheet_state == 2 else cons + 6.0)
+		total_w = HANDLE_W + 8.0 + w if sheet_state != 0 else HANDLE_W
 	set_anchors_preset(Control.PRESET_TOP_RIGHT); grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -10.0; offset_left = -10.0 - w; offset_top = top; offset_bottom = top + h
-	custom_minimum_size = Vector2(w, 0); size = Vector2(w, h)
+	offset_right = -10.0; offset_left = -10.0 - total_w; offset_top = top; offset_bottom = top + (h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
+	custom_minimum_size = Vector2(total_w, 0); size = Vector2(total_w, h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
+	_sync_handle()
+	if sheet and panel is Ch9Board:
+		(panel as Ch9Board).fit(w, h, false)   # 600 px is room for two columns (the rack beside the sequence); a board that cannot keep two columns reflows by its own width (the Career: under 900)
+		panel.position = Vector2(HANDLE_W + 8.0, 0.0); panel.visible = sheet_state != 0
+		return
 	if panel is Ch9Board:
 		(panel as Ch9Board).fit(w, h, portrait or w < 620.0)
 	elif panel != null:
@@ -63,7 +115,14 @@ func _place_station() -> float:
 ## A level change: the last level's panel (trace, dials, cards) is thrown away and rebuilt from the new engine view.
 ## The plant frames itself in the space the control desk leaves, so the desk never sits on the plant (once per level: the camera is not moved by opening panels).
 func _frame_world() -> void:
-	if app == null or app.world == null or (kind != "control" and kind != "pumps") or not ("board_cover" in app.world): return
+	if app == null or app.world == null or not ("board_cover" in app.world): return
+	if sheet_on():   # the phone drawer: the plant is framed left of the open sheet; folded, it has the whole window
+		var wc := 0.0 if sheet_state == 0 else size.x + 14.0
+		if absf(float(app.world.board_cover) - wc) > 4.0:
+			app.world.board_cover = wc
+			if app.world.has_method("_apply"): app.world.call("_apply")
+		return
+	if kind != "control" and kind != "pumps": return
 	var want: float = size.x + 14.0
 	if absf(float(app.world.board_cover) - want) > 4.0:
 		app.world.board_cover = want
@@ -71,10 +130,10 @@ func _frame_world() -> void:
 
 func reset() -> void:
 	if slip_panel != null: slip_panel.queue_free(); slip_panel = null; _slip_sig = ""
-	if app != null and app.world != null and "board_cover" in app.world and kind == "control": app.world.board_cover = 0.0
+	if app != null and app.world != null and "board_cover" in app.world and (kind == "control" or sheet_on()): app.world.board_cover = 0.0
 	if app != null and app.chrome != null and float(app.chrome.extra_cover) > 0.0: app.chrome.extra_cover = 0.0; app.chrome.call_deferred("_notify_height")
 	if not BuildKeeper.restarting: BuildKeeper.clear_log()
-	_sig = ""
+	_sig = ""; _need_w = 0.0
 	if panel != null: panel.queue_free(); panel = null
 	kind = ""; visible = false
 
@@ -123,7 +182,8 @@ func refresh(force := false) -> void:
 				layout()
 			_: kind = ""; visible = false; return
 	if app.bay != null: app.bay.visible = false
-	visible = true; panel.visible = true
+	visible = true; panel.visible = not folded()
+	_sync_handle()
 	_hide_rack(kind != "control")
 	_frame_world()
 	if k == "pumps" and app.world != null and app.world.has_method("deco") and app.world.deco() != null and app.world.deco().hyd != null: app.world.deco().hyd.set_view(d)   # the pump house in the plant follows every pick
@@ -132,6 +192,9 @@ func refresh(force := false) -> void:
 	if sig == _sig: return
 	_sig = sig
 	panel.set_view(d)
+	if sheet_on() and panel is Ch9Board:   # the page is built: if it asks for more width than the sheet has, the sheet widens (once) and the page is fitted again
+		var nw: float = (panel as Ch9Board).body.get_combined_minimum_size().x + 28.0
+		if absf(nw - _need_w) > 2.0: _need_w = nw; layout()
 	if not (panel is Ch9Board): panel.reset_size()
 	if panel is HydBoard: _place_station()
 
@@ -207,5 +270,6 @@ func _process(_dt: float) -> void:
 	var up: bool = eu != null and is_instance_valid(eu) and (eu as Node).is_inside_tree()   # pass 2 (bug 35, L38 result): the docked result card covered half the board; the board waits behind it
 	if panel != null and is_instance_valid(panel):
 		if up and panel.visible: panel.visible = false; _hid_for_card = true
-		elif not up and _hid_for_card: _hid_for_card = false; panel.visible = true
+		elif not up and _hid_for_card: _hid_for_card = false; panel.visible = not folded()
+	if _handle != null and is_instance_valid(_handle) and _handle.visible == up and sheet_on(): _handle.visible = not up   # the result card is up: the drawer keys wait behind it
 	if _dirty: refresh()

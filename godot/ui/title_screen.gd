@@ -26,7 +26,7 @@ static func build(app: CbApp, root: Control) -> bool:
 	var sub := EqTheme.label(T("TITLE_SUB"), 18 if compact else int(26 * k), EqTheme.TEAL.lightened(0.25), "sans"); sub.name = "tagline"; tcol.add_child(sub)
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, (8 if compact else 26 * k)); gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(gap)
 	var plate := PanelContainer.new(); plate.name = "Plate"; plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var sb := HoloTheme.box(Color(HoloTheme.GLASS, 0.62), Color(HoloTheme.TEAL, 0.35), 1, 14, int(18.0 * k)); plate.add_theme_stylebox_override("panel", sb); box.add_child(plate)   # the glass language
+	var sb := HoloTheme.box(Color(HoloTheme.GLASS, 0.9 if CbLayout.phone else 0.62), Color(HoloTheme.TEAL, 0.35), 1, 14, int(18.0 * k)); plate.add_theme_stylebox_override("panel", sb); box.add_child(plate)   # the glass language; a phone (bug 101): a darker plate, the strips are light text over the bright lab
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", int((5 if compact else 9) * k)); plate.add_child(vb)
 	var saves: Array = app.b.q("saves") if app.b.q("saves") is Array else []
 	var entries: Array = []
@@ -64,8 +64,15 @@ static func build(app: CbApp, root: Control) -> bool:
 		s2.focus_neighbor_bottom = strips[(i + 1) % strips.size()].get_path() if strips.size() > 1 else NodePath()
 	if CbLayout.phone:   # 62 px strips do not stack under the logo in 540 px: the plate takes the right-hand side, the logo keeps the left
 		box.remove_child(plate); root.add_child(plate)
+		var scrim := Panel.new(); scrim.name = "StripScrim"; scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE   # bug 101: light strip text over the bright chalkboard and desk: a dark plate of its own behind the strips
+		var ssb := StyleBoxFlat.new(); ssb.bg_color = Color(0.03, 0.06, 0.08, 0.86); ssb.set_corner_radius_all(14); scrim.add_theme_stylebox_override("panel", ssb)
+		root.add_child(scrim); root.move_child(scrim, plate.get_index())
+		var ids := [plate.get_instance_id(), scrim.get_instance_id()]   # ids, not the nodes: the title may be gone before the deferred call (a lambda holding a freed node logs an error)
 		var place := func() -> void:
-			if is_instance_valid(plate): plate.reset_size(); plate.position = Vector2(vw - plate.size.x - 44.0, maxf(6.0, (vh - plate.size.y) * 0.5))
+			var pl = instance_from_id(ids[0]); var sc = instance_from_id(ids[1])
+			if pl == null or sc == null: return
+			(pl as Control).reset_size(); (pl as Control).position = Vector2(vw - (pl as Control).size.x - 44.0, maxf(6.0, (vh - (pl as Control).size.y) * 0.5))
+			(sc as Control).position = (pl as Control).position - Vector2(6, 4); (sc as Control).size = (pl as Control).size + Vector2(12, 8)
 		place.call_deferred(); root.get_tree().process_frame.connect(place, CONNECT_ONE_SHOT)
 	var foot := EqTheme.label(T("TITLE_FOOT"), 20, EqTheme.TEXT, "sans"); foot.name = "Foot"   # 0.13: 20 logical = 16.7 px at 1600x900; the floor was bright and the dim grey vanished on it
 	foot.label_settings = foot.label_settings.duplicate(); foot.label_settings.outline_size = 4; foot.label_settings.outline_color = Color(0, 0, 0, 0.7)
@@ -146,7 +153,7 @@ class Strip extends Button:
 		draw_style_box(sb, row)
 		draw_circle(Vector2(16, size.y * 0.5), 4.0, HoloTheme.TEAL_HI if lit else Color(HoloTheme.TEAL, 0.35))
 		var y := row.position.y + row.size.y * 0.5 + sz * 0.34
-		EqTheme.ds(self, f, Vector2(32.0, y), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, (HoloTheme.MUTED if dim else (HoloTheme.INK if lit else Color(HoloTheme.INK, 0.86))))
+		EqTheme.ds(self, f, Vector2(32.0, y), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ((Color(HoloTheme.INK, 0.74) if CbLayout.phone else HoloTheme.MUTED) if dim else (HoloTheme.INK if lit else Color(HoloTheme.INK, 0.9 if CbLayout.phone else 0.86))))
 
 ## The balance-beam logo: a beam on a fulcrum with two pans. It rocks (damped), settles level and the lock lamp lights; it is kicked again every few seconds.
 class Beam extends Control:

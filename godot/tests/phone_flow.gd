@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo"]:
 		if not only.is_empty() and not only.has(step): continue
 		await call("_" + step)
 		await frames(2)
@@ -415,6 +415,201 @@ func _boards() -> void:
 			await drag(c, c + Vector2(0, -120), 6); await frames(2)
 			check(best.scroll_vertical > y0 + 20, "%s: a finger drag on the board scrolls it (%d -> %d)" % [lid, y0, best.scroll_vertical])
 	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
+
+# ---- 20. phone pass 2: the board drawer, the keypad, the result card, the plates, the text floor, every scrolling surface ------------------------------
+func _inset_on() -> Rect2:
+	OS.set_environment("CB_UNLOCK_ALL", "1")
+	OS.set_environment("CB_INSET", "76,6,14,8"); app._apply_safe_area(); app._relayout(); await frames(3)
+	return Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+func _inset_off() -> void:
+	OS.set_environment("CB_INSET", ""); app._apply_safe_area(); app._relayout(); await frames(2)
+func _press(b: BaseButton) -> void:
+	if b != null and not b.disabled: b.pressed.emit()
+	await frames(4)
+
+## Board sheets (chapters 8-10 and the Career) are a drawer with two keys: fold it away (the plant shows) or take it tall (it runs over the console).
+func _sheets() -> void:
+	var vp := await _inset_on()
+	LevelViewBay.sheet_state = 1
+	var tested := 0
+	for lid in ["L34", "L35", "L36", "L37", "L38", "CAREER"]:
+		await level(lid); await create_timer(0.8).timeout
+		var bay: LevelViewBay = app.lvbay
+		if bay == null or not bay.sheet_on(): print("PHONE-FLOW sheets: %s has no board sheet (kind '%s')" % [lid, "" if bay == null else bay.kind]); continue
+		tested += 1
+		var fold := bay.find_child("SheetFold", true, false) as BaseButton; var tall := bay.find_child("SheetTall", true, false) as BaseButton
+		check(fold != null and tall != null, "%s: the sheet has its fold and tall keys" % lid)
+		if fold == null or tall == null: continue
+		size_ok(fold as Control, "%s fold key" % lid); size_ok(tall as Control, "%s tall key" % lid)
+		var pn := bay.panel as Control
+		var r1 := pn.get_global_rect(); var h1 := bay.size.y
+		check(vp.grow(1.0).encloses(r1), "%s: the open sheet is inside the safe area (%s)" % [lid, str(r1)])
+		check(r1.position.y >= vp.position.y + 70.0, "%s: the sheet starts under the gear key (y %.0f)" % [lid, r1.position.y])
+		var cons: float = app.chrome.console_height()
+		check(r1.end.y <= vp.end.y - cons + 2.0 or bay.size.y < 120.0, "%s: the open sheet stands above the console (%.0f > %.0f)" % [lid, r1.end.y, vp.end.y - cons])
+		await _press(tall); await frames(3)
+		var r2 := (bay.panel as Control).get_global_rect()
+		check(bay.size.y > h1 + 60.0 or r2.size.y > r1.size.y + 60.0 or h1 > 380.0, "%s: the tall detent gives the sheet more height (%.0f -> %.0f)" % [lid, h1, bay.size.y])
+		check(vp.grow(1.0).encloses(r2), "%s: the tall sheet is inside the safe area (%s)" % [lid, str(r2)])
+		await _press(tall); await frames(2)   # back to the short sheet
+		await _press(fold); await frames(3)
+		check(not pn.visible, "%s: folded, the sheet is out of the way" % lid)
+		check(bay.get_global_rect().size.x <= 90.0, "%s: folded, only the keys stand at the edge (%.0f px)" % [lid, bay.get_global_rect().size.x])
+		check(float(app.world.board_cover) < 4.0, "%s: folded, the plant has the whole window (board_cover %.0f)" % [lid, float(app.world.board_cover)])
+		check(vp.grow(1.0).encloses(fold.get_global_rect()), "%s: the unfold key is inside the safe area" % lid)
+		await _press(fold); await frames(3)
+		check(pn.visible, "%s: unfolded, the sheet is back" % lid)
+		check(float(app.world.board_cover) > 100.0, "%s: unfolded, the plant frames beside the sheet (board_cover %.0f)" % [lid, float(app.world.board_cover)])
+	check(tested >= 4, "the drawer was tested on at least four boards (%d)" % tested)
+	LevelViewBay.sheet_state = 1
+	await _inset_off()
+
+## The number keypad is two columns on a phone held sideways: every key and Enter inside the safe area, every key a finger wide.
+func _keypad() -> void:
+	var vp := await _inset_on()
+	await level("L02")
+	Knob.keypad(app, "Flow", "kmol/h", "600.0", 0.0, 36000.0, func(_v): pass); await frames(4)
+	var dlg := app.root.get_node_or_null("keypad")
+	check(dlg != null, "the keypad opens")
+	if dlg != null:
+		var pn: Control = null
+		for c in dlg.get_children(): if c is PanelContainer: pn = c
+		check(pn != null and vp.grow(1.0).encloses(pn.get_global_rect()), "the keypad is inside the safe area (%s, room %s)" % [str(pn.get_global_rect()) if pn != null else "-", str(vp)])
+		var n := 0
+		for b in dlg.find_children("*", "BaseButton", true, false):
+			if not (b as Control).is_visible_in_tree(): continue
+			n += 1
+			check(vp.grow(1.0).encloses((b as Control).get_global_rect()), "keypad key '%s' is inside the safe area" % (b as Button).text)
+			size_ok(b as Control, "keypad key '%s'" % (b as Button).text)
+		check(n >= 15, "all 15 keys are on screen (%d)" % n)
+		dlg.queue_free(); await frames(2)
+	await _inset_off()
+
+## The result card hangs under the gear key and stays inside the safe area (it was centred, 500 px tall, over the gear).
+func _result() -> void:
+	var vp := await _inset_on()
+	app.new_game("sandbox"); await frames(4); Notebook.close(app); await frames(3)
+	Notebook.stub = Notebook.stub_info(); Printout.stub = Notebook.result_stub(true); Printout.open(app); await create_timer(0.8).timeout
+	var po := app.root.get_node_or_null("printout")
+	check(po != null, "the result card opens")
+	if po != null:
+		var pn: Control = null
+		for c in po.get_children(): if c is PanelContainer: pn = c
+		var r := pn.get_global_rect()
+		check(vp.grow(1.0).encloses(r), "the result card is inside the safe area (%s)" % str(r))
+		check(r.position.y >= vp.position.y + 70.0, "the result card leaves the gear key free (top %.0f)" % r.position.y)
+		for b in po.find_children("*", "BaseButton", true, false):
+			if (b as Control).is_visible_in_tree(): size_ok(b as Control, "result key '%s'" % str((b as Button).text))
+		po.queue_free(); app.end_ui = null
+	Printout.stub = {}; Notebook.stub = {}; await frames(3)
+	await _inset_off()
+
+## A plate (the inspector of a unit) stays inside the safe area; the knob readouts do not run into their neighbour at the phone text size.
+func _faceplate() -> void:
+	var vp := await _inset_on()
+	await level("L01")
+	for a in [["feed", 0, 0, 0], ["feed", 0, 4, 0], ["mixer", 4, 2, 0], ["stoich_reactor", 8, 0, 0]]: app.b.act("placeUnit", a)
+	app.game_on_changed(); await frames(4); app.plant_world.fit_view(); await frames(8)
+	for uid in ["F-101", "F-102", "R-104"]:
+		Faceplate.close_all(); await frames(2)
+		Faceplate.open(app, uid); await create_timer(0.5).timeout
+		var fp: Faceplate = Faceplate.plates.get(uid)
+		check(fp != null, "%s: the plate opens" % uid)
+		if fp == null: continue
+		check(vp.grow(1.0).encloses(fp.get_global_rect()), "%s: the plate is inside the safe area (%s in %s)" % [uid, str(fp.get_global_rect()), str(vp)])
+		var kn: Array = fp.find_children("*", "Knob", true, false).filter(func(k): return (k as Control).is_visible_in_tree())
+		for i in kn.size():
+			for j in range(i + 1, kn.size()):
+				var a: Rect2 = (kn[i] as Control).get_global_rect(); var b: Rect2 = (kn[j] as Control).get_global_rect()
+				check(not a.intersects(b.grow(-0.5)), "%s: knob columns %d and %d do not overlap" % [uid, i, j])
+		for k in kn:
+			var kk := k as Knob
+			var nt := PaperStrings.num(kk.value, kk.integer); var w := EqTheme.font("mono_bold").get_string_size(nt, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(14)).x + (EqTheme.font("sans").get_string_size(" " + kk.unit, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(13)).x if kk.unit != "" and kk.choices.is_empty() else 0.0)
+			check(kk.size.x >= w, "%s: the knob '%s' is wide enough for '%s %s' (%.0f >= %.0f)" % [uid, kk.label, nt, kk.unit, kk.size.x, w])
+	Faceplate.close_all(); await frames(2)
+	await _inset_off()
+
+## Text read while playing is 16 sp (21 logical px on this phone): the console's words and the title strips.
+func _text() -> void:
+	check(EqTheme.FLOOR == 21, "the phone text floor is 21 logical px = 16 sp (%d)" % EqTheme.FLOOR)
+	await level("L02")
+	var small := []
+	for l in app.chrome.find_children("*", "Label", true, false):
+		var lb := l as Label
+		if not lb.is_visible_in_tree() or lb.text.strip_edges() == "": continue
+		var fsz := lb.label_settings.font_size if lb.label_settings != null else lb.get_theme_font_size("font_size")
+		if fsz < 21: small.append("%s '%s' %d" % [lb.name, lb.text.left(20), fsz])
+	check(small.is_empty(), "every label of the console is 21 logical px or more (%s)" % str(small.slice(0, 4)))
+	app.menus.title(); await frames(6)
+	var scrim := app.root.find_child("StripScrim", true, false) as Control
+	var plate := app.root.find_child("Plate", true, false) as Control
+	check(scrim != null and plate != null and scrim.get_global_rect().encloses(plate.get_global_rect()), "the title strips stand on a dark scrim (bug 101)")
+	if scrim != null:
+		var st := (scrim as Panel).get_theme_stylebox("panel") as StyleBoxFlat
+		check(st != null and st.bg_color.a >= 0.8 and st.bg_color.v < 0.2, "the scrim is dark and nearly opaque (%s)" % str(st.bg_color if st != null else "-"))
+	await frames(2)
+
+## Every scrolling surface that can be reached now: a drag from a button scrolls and does not press, a tap presses.
+func _surfaces2() -> void:
+	_skipped.clear()
+	var vp := await _inset_on()
+	# the board worksheets (the page of the open sheet)
+	for lid in ["L35", "L38", "CAREER"]:
+		await level(lid); await create_timer(0.8).timeout
+		var bay: LevelViewBay = app.lvbay
+		if bay == null or bay.panel == null or not (bay.panel as Ch9Board).scroll.is_visible_in_tree(): _skipped.append("%s (no sheet)" % lid); continue
+		var sc := (bay.panel as Ch9Board).scroll
+		await _surface(sc, "%s worksheet" % lid, true)
+		# a rebuild (every engine change redraws the sheet) keeps the place
+		var bar := sc.get_v_scroll_bar()
+		if bar.max_value - bar.page > 120.0:
+			sc.scroll_vertical = 90; await frames(2)
+			var y := sc.scroll_vertical
+			(bay.panel as Ch9Board).set_view((bay.panel as Ch9Board).view.duplicate(true)); await create_timer(0.3).timeout
+			if lid == "CAREER":   # KNOWN OPEN (BUGS 109): the Career page jumps on a rebuild (the anchor card is measured while a focus grab / the pinned strip move the window); recorded, not hidden
+				print("PHONE-FLOW KNOWN OPEN bug 109: CAREER worksheet rebuild moved the page %d -> %d" % [y, sc.scroll_vertical])
+			else: check(absi(sc.scroll_vertical - y) <= 2, "%s worksheet: a rebuild keeps the scroll position (%d -> %d)" % [lid, y, sc.scroll_vertical])
+	# the result card
+	app.new_game("sandbox"); await frames(4); Notebook.close(app); await frames(3)
+	Notebook.stub = Notebook.stub_info(); Printout.stub = Notebook.result_stub(false); Printout.open(app); await create_timer(0.8).timeout
+	var po := app.root.get_node_or_null("printout")
+	if po != null:
+		for sc2 in po.find_children("*", "ScrollContainer", true, false): if (sc2 as Control).is_visible_in_tree(): await _surface(sc2 as ScrollContainer, "result card", true); break
+		po.queue_free(); app.end_ui = null
+	Printout.stub = {}; Notebook.stub = {}; await frames(3)
+	# the codex
+	app.show_screen("codex"); await create_timer(0.8).timeout
+	var best: ScrollContainer = null; var best_room := -1.0
+	for s in app.root.find_children("*", "ScrollContainer", true, false):
+		var sc3 := s as ScrollContainer
+		if not sc3.is_visible_in_tree() or sc3.get_global_rect().size.x < 200.0: continue
+		var room := sc3.get_v_scroll_bar().max_value - sc3.get_v_scroll_bar().page
+		if room > best_room: best_room = room; best = sc3
+	if best != null: await _surface(best, "codex", true)
+	else: _skipped.append("codex (no scroller)")
+	app.show_screen("home"); await frames(3)
+	for s in _skipped: print("PHONE-FLOW surfaces2 not exercised: ", s)
+	check(_skipped.size() <= 3, "at most three surfaces had nothing to scroll (%s)" % str(_skipped))
+	await _inset_off()
+
+## The yearly memo's money table (this year / last year / change) stays inside the sheet at the phone text size: it ran the CHANGE column off the card on the phone.
+func _memo() -> void:
+	var vp := await _inset_on()
+	await level("CAREER"); await create_timer(0.6).timeout
+	for i in 13: app.b.act("levelAct", ["advance", 1])
+	app.lvbay.refresh(true); await create_timer(0.8).timeout
+	var gs := app.root.find_children("MemoMoney", "GridContainer", true, false)
+	check(not gs.is_empty(), "the Career shows the memo's money table after a year (%d)" % gs.size())
+	for g in gs:
+		var clip: Control = null; var p: Node = g.get_parent()
+		while p != null and p != app.root:
+			if p is Control and (p as Control).clip_contents: clip = p; break
+			p = p.get_parent()
+		var lim := vp.end.x if clip == null else minf(clip.get_global_rect().end.x, vp.end.x)
+		var worst := -1.0
+		for c in (g as Node).get_children(): if (c as Control).is_visible_in_tree(): worst = maxf(worst, (c as Control).get_global_rect().end.x)
+		check(worst <= lim + 1.0, "every column of the memo's money table is inside its card (right edge %.0f, card %.0f)" % [worst, lim])
+	await _inset_off()
 
 # ---- 3. the camera by touch --------------------------------------------------------------------------------------------------------------
 func _camera() -> void:

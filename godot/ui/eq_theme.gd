@@ -83,9 +83,9 @@ static func font(kind: String) -> Font:
 
 ## F32 (0.9 readability): the smallest text anywhere is 16 px on screen at 1920x1080 and at 1280x800 (the desktop and handheld classes both draw at 1 px per logical px;
 ## Settings > text size only ever raises it). Every size in the game goes through `fs` (Controls, LabelSettings, Dymo tape) or `ds` (hand-drawn text), so the floor is one number.
-## Phone: 1 logical px is 0.76 dp on the test phone (the phone layout draws 540 logical px across 411 dp), so 16 logical px is only 12 dp. The phone floor is 19 logical px = 14.5 dp (the 14 sp body rule).
+## Phone: 1 logical px is 0.76 dp on the test phone (the phone layout draws 540 logical px across 411 dp), so 16 logical px is only 12 dp. The phone floor is 21 logical px = 16 sp (text read while playing: pass 2; pass 1 had 19 = 14.5 dp).
 static var FLOOR: int:
-	get: return 19 if CbLayout.phone else 16
+	get: return 21 if CbLayout.phone else 16
 ## Text size through the shell's scaling rule so Settings > text size keeps working.
 static func fs(n: int) -> int: return maxi(FLOOR, CbKit.fs(n))
 
@@ -204,6 +204,7 @@ class TapButton extends Button:
 
 static func key_button(text: String, primary := false, size := 17) -> Button:
 	var b := TapButton.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL
+	if primary: b.set_meta("no_glass", true)   # a teal primary key keeps its own colours inside a glass sheet (the glass shader turned its dark label light: "Next job", "Advance 1 month" read pale on teal, bug 110)
 	b.add_theme_font_override("font", font("semi")); b.add_theme_font_size_override("font_size", fs(size))
 	for st in ["normal", "hover", "pressed", "disabled"]: b.add_theme_stylebox_override(st, key_sb(primary, st))
 	var fstyle := key_sb(primary, "hover"); fstyle.border_color = TEAL if not primary else INK; fstyle.set_border_width_all(3)

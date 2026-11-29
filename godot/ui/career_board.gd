@@ -839,14 +839,16 @@ func _memo(y: Dictionary, title: String, prev: Dictionary = {}) -> Control:
 	v.add_child(HSeparator.new())
 	# MARGIN DRIVERS: one small table, this year against last (MUSD)
 	v.add_child(lbl("MARGIN DRIVERS (MUSD)", 11, PENCIL, "semi"))
-	var g := GridContainer.new(); g.name = "MemoMoney"; g.columns = 4; g.add_theme_constant_override("h_separation", 16); g.add_theme_constant_override("v_separation", 1); v.add_child(g)
+	var g := GridContainer.new(); g.name = "MemoMoney"; g.columns = 4; g.add_theme_constant_override("h_separation", 10 if CbLayout.phone else 16); g.add_theme_constant_override("v_separation", 1); v.add_child(g)
 	for h in ["", "THIS YEAR", "LAST YEAR", "CHANGE"]: g.add_child(lbl(h, 10, PENCIL, "semi"))
 	var op := float(y.get("opMarginUSD", float(y.rev) - float(y.cost) - float(y.pen)))   # one number: the table, the Victor line and the score all read the engine's operating margin
 	var rows := [["REVENUE", float(y.rev), float(prev.get("rev", 0.0)), false], ["OPERATING COST", float(y.cost), float(prev.get("cost", 0.0)), false], ["PENALTIES", float(y.pen), float(prev.get("pen", 0.0)), false],
 		["OPERATING MARGIN (the score)", op, float(prev.get("opMarginUSD", 0.0)), true], ["INVESTMENTS incl. catalyst (apart)", float(y.get("investmentsUSD", y.inv)), float(prev.get("inv", 0.0)), false], ["NET", float(y.get("netUSD", y.margin)), float(prev.get("margin", 0.0)), false]]
 	for r in rows:
 		var bold := bool(r[3]); var f := "mono_bold" if bold else "mono"
-		g.add_child(lbl(str(r[0]), 11, EqTheme.INK if bold else PENCIL, f))
+		var l0 := lbl(str(r[0]), 11, EqTheme.INK if bold else PENCIL, f)
+		if CbLayout.phone: l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l0.custom_minimum_size.x = 190.0; l0.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # at 21 px the long row names ran the CHANGE column off the card: the name wraps, the numbers stay
+		g.add_child(l0)
 		g.add_child(lbl("%.1f" % (float(r[1]) / 1e6), 11, EqTheme.INK, f))
 		g.add_child(lbl(("%.1f" % (float(r[2]) / 1e6)) if not prev.is_empty() else "-", 11, PENCIL, f))
 		g.add_child(lbl(("%+.1f" % ((float(r[1]) - float(r[2])) / 1e6)) if not prev.is_empty() else "-", 11, PENCIL, f))

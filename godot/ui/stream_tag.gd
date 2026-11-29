@@ -100,6 +100,6 @@ func _cell(row: HBoxContainer, key: String, cap: String, si: float, unit: String
 	readouts[key] = {"text": txt, "si": si, "unit": unit}
 
 func _place() -> void:
-	var vr := get_viewport().get_visible_rect().size
+	var vr := Vector2(app.vw(), app.vs_h()) if app != null and app.has_method("vw") else get_viewport().get_visible_rect().size   # the safe area (root is inset), not the viewport
 	var sz := get_combined_minimum_size()
 	position = Vector2(clampf(_anchor.x + 18.0, 8.0, vr.x - sz.x - 8.0), clampf(_anchor.y - sz.y - 14.0, 8.0, vr.y - sz.y - 8.0))

@@ -495,9 +495,14 @@ func _on_why() -> void:
 	app.root.add_child(pc); _why_card = pc
 	_place_why.call_deferred()
 
+## The room a plate may use: the safe area (root is inset by the camera hole and the rounded corners; the viewport is not). On a desktop both are the same.
+func _room() -> Vector2:
+	if app != null and app.has_method("vw"): return Vector2(app.vw(), app.vs_h())
+	return get_viewport().get_visible_rect().size
+
 func _place_why() -> void:
 	if _why_card == null or not is_instance_valid(_why_card): return
-	var vr := get_viewport().get_visible_rect().size
+	var vr := _room()
 	_why_card.reset_size()
 	var x := global_position.x - _why_card.size.x - 10.0
 	if x < 8.0: x = minf(global_position.x + size.x + 10.0, vr.x - _why_card.size.x - 8.0)
@@ -704,7 +709,7 @@ func _update_feed_info() -> void:
 ## The leader line from the plate to its unit is kept (`_draw`).
 func _place(force := false) -> void:
 	if app == null: return
-	var vr := get_viewport().get_visible_rect().size
+	var vr := _room()
 	var sz := get_combined_minimum_size().max(size)   # wrapped text settles a frame late: trust whichever is larger
 	var ch0 = app.get("chrome")
 	var bot0 := vr.y - (float(ch0.console_height()) if ch0 != null and ch0.has_method("console_height") else 190.0) - 10.0
@@ -788,7 +793,7 @@ func _process(_dt: float) -> void:
 	if _pad_hint != null: _pad_hint.visible = CbKit.pad_mode
 	if CbLayout.phone and _scroll != null and app != null:
 		var ch = app.get("chrome")
-		var vh := get_viewport().get_visible_rect().size.y
+		var vh := _room().y
 		_fit_scroll(vh - (float(ch.console_height()) if ch != null and ch.has_method("console_height") else 100.0) - 10.0 - 56.0)
 	_place()
 	for b in _boxes: if is_instance_valid(b) and bool(b.get_meta("coach", false)): (b as Control).queue_redraw()
@@ -930,7 +935,7 @@ class Hub extends Node:
 		var no := EqTheme.key_button(PaperStrings.t("DEL_NO"), false, 15); no.name = "No"; no.custom_minimum_size = Vector2(0, 36); no.pressed.connect(_drop_confirm); hb.add_child(no)
 		pn.set_meta("unit", id); pn.z_index = 100; pn.focus_mode = Control.FOCUS_NONE
 		app.root.add_child(pn); _confirm = pn
-		var vr := pn.get_viewport().get_visible_rect().size
+		var vr := Vector2(app.vw(), app.vs_h())
 		var ch = app.get("chrome")
 		pn.reset_size(); await pn.get_tree().process_frame
 		if not is_instance_valid(pn): return

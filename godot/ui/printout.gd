@@ -202,13 +202,19 @@ static func open(app) -> bool:
 static var _detail_open := false   ## the Numbers fold, remembered for the session
 static func dock_w(vs: Vector2) -> float: return minf(clampf(vs.x * 0.28, 460.0, 620.0), vs.x - 24.0)
 
+const PHONE_TOP := 76.0   ## logical px: under the gear key (10 + 62 + 4)
 static func dock(app, pn: Control, host: Control) -> void:
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
 	var w := dock_w(vs)
 	if pn.has_meta("cb_dlg"): pn.remove_meta("cb_dlg")   # the shell's recentre would put it back in the middle
-	pn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
-	pn.offset_top = 0; pn.offset_bottom = 0; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if CbLayout.phone:   # a phone held sideways: the card hangs from just under the gear (which stays in reach) and runs down over the console; 526 px of room, not the 500 the centred card took
+		pn.set_anchors_preset(Control.PRESET_TOP_RIGHT); pn.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pn.grow_vertical = Control.GROW_DIRECTION_END
+		pn.offset_right = -12.0; pn.offset_left = pn.offset_right - w
+		pn.offset_top = PHONE_TOP; pn.offset_bottom = PHONE_TOP
+	else:
+		pn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+		pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
+		pn.offset_top = 0; pn.offset_bottom = 0; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if app.plant_world != null:
 		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
 		if not host.tree_exiting.is_connected(_undock.bind(app)): host.tree_exiting.connect(_undock.bind(app))
@@ -254,7 +260,7 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 	# the last paragraph ran under the Retry row)
 	await tree.process_frame
 	if not is_instance_valid(pn) or not is_instance_valid(sc): return
-	var vh: float = app.get_viewport().get_visible_rect().size.y
+	var vh: float = app.vs_h()   # the safe area (the viewport is taller by the notch and corner insets)
 	var rest := pn.get_combined_minimum_size().y - sc.custom_minimum_size.y
-	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - 48.0 - rest))
+	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 if CbLayout.phone else 48.0) - rest))
 	pn.reset_size(); dock(app, pn, pn.get_parent())
