@@ -726,7 +726,8 @@ func _build_outside() -> void:
 	_outside_detail()
 	_box(Vector3(60, 9, 18), Vector3(-70, 4.5, -45), M.corr)
 	_box(Vector3(40, 12, 22), Vector3(80, 6, -50), M.corr)
-	for i in 40:   # far plant lights to the horizon
+	var night_out: bool = get_script() == LabWorld or OS.get_environment("CB_HALL_NIGHT") == "1"   # 11-29: at dusk the HDRI carries the far plant; these lamps floated in its sky as white dots
+	for i in (40 if night_out else 0):   # far plant lights to the horizon
 		var p := Vector3(-400.0 + fmod(i * 97.3, 800.0), 2.0 + fmod(i * 13.7, 18.0), -260.0 - fmod(i * 53.1, 300.0))
 		_sph(0.6, p, _flat(Color(1.0, 0.8, 0.55), 0, 0.5, Color(1.0, 0.65, 0.35) if i % 3 else Color(0.75, 0.85, 1.0), 5.0))
 	# the flare stack: derrick, tip, pilot flame, the big flame when the loop dumps
