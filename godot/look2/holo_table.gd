@@ -88,8 +88,7 @@ static func dress(pw: Node3D) -> void:
 		cam.add_child(q); q.position = Vector3(0, 0, -1.0)
 
 ## Placed units on the table are holograms too (Sigrid, sweep 2: the classic low-poly models on the table read as the old graphics): every mesh of a
-## placed unit gets the holo material (dark body, cyan rim and scan, a hint of the unit's own colour). Re-applied twice a second, because a unit model
-## swaps its materials for its live state. Placement and blueprint ghosts keep their own look; hover and selection overlays still draw on top.
+## placed unit gets the holo material as an opaque overlay (dark body, cyan rim and scan). Re-applied twice a second for new meshes. Placement and blueprint ghosts keep their own look; hover and selection overlays still draw on top.
 const UNIT_HOLO := """
 shader_type spatial;
 render_mode unshaded;
@@ -120,7 +119,7 @@ class Holo extends Node:
 		for u in (units as Dictionary).values():
 			if not is_instance_valid(u): continue
 			for mi in (u as Node).find_children("*", "MeshInstance3D", true, false):
-				if (mi as MeshInstance3D).material_override != m: (mi as MeshInstance3D).material_override = m
+				if (mi as MeshInstance3D).material_overlay == null: (mi as MeshInstance3D).material_overlay = m   # an opaque overlay covers the classic surface; the model keeps its own materials (it writes them for its live state), and a hover highlight overlay is left alone
 			for gp in (u as Node).find_children("*", "GPUParticles3D", true, false): (gp as Node3D).visible = false
 			for lt in (u as Node).find_children("*", "Light3D", true, false): (lt as Light3D).visible = false
 
