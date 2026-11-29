@@ -7,7 +7,7 @@ SHELL := /bin/bash
 
 GAME      := EQUILIBRIUM
 GODOT     ?= godot
-WIN       ?= 1000x640
+WIN       ?= 1600x900
 RUN_LOG   ?= build/run.log
 SIDECAR   := godot/sidecar/bridge.mjs
 IMPORTED  := godot/.godot/global_script_class_cache.cfg
@@ -41,13 +41,19 @@ TOUR_DIR := $(CURDIR)/build/tour-data
 ifeq ($(SAVE),tour)
 RUN_ENV += XDG_DATA_HOME=$(TOUR_DIR) CB_UNLOCK_ALL=1
 endif
+# SAVE=fresh: play from the beginning on a new empty separate save (build/fresh-data, wiped at each SAVE=fresh start); SAVE=continue goes on with it.
+FRESH_DIR := $(CURDIR)/build/fresh-data
+ifneq ($(filter $(SAVE),fresh continue),)
+RUN_ENV += XDG_DATA_HOME=$(FRESH_DIR)
+endif
 
 .PHONY: help run build test flows shots clean distclean deps import
 
 help: ## List the targets
 	@echo "$(GAME): make <target>"
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  make %-10s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
-	@echo "Options for run:  SAVE=tour (a separate save with every chapter open; yours is not touched)"
+	@echo "Options for run:  SAVE=fresh (play from the beginning on a new separate save; SAVE=continue goes on with it; yours is not touched)"
+	@echo "                  SAVE=tour (a separate save with every chapter open; yours is not touched)"
 	@echo "                  LOW=1 (compatibility renderer, integrated GPU)  CLASSIC=1 (classic look)"
 	@echo "                  LEVEL=<id> (open a level; the run does not touch your save)  WIN=WxH (window size, default $(WIN))"
 
@@ -69,7 +75,8 @@ import:
 build: $(SIDECAR) import ## Build the engine sidecar and run the Godot import
 
 run: $(SIDECAR) $(IMPORTED) ## Play the game in a window (Forward+ on the NVIDIA GPU)
-	@mkdir -p build $(if $(filter tour,$(SAVE)),$(TOUR_DIR))
+	@mkdir -p build $(if $(filter tour,$(SAVE)),$(TOUR_DIR)) $(if $(filter fresh continue,$(SAVE)),$(FRESH_DIR))
+	@if [ "$(SAVE)" = "fresh" ]; then rm -rf "$(FRESH_DIR)"; mkdir -p "$(FRESH_DIR)"; echo "New empty save in build/fresh-data (your own save is not touched)."; fi
 	@if [ -z "$(LOW)" ] && [ ! -f "$(NVIDIA_ICD)" ]; then echo "run: $(NVIDIA_ICD) not found; the game will use whatever GPU Vulkan finds"; fi
 	@echo "starting $(GAME) ($(RENDER)); log: $(RUN_LOG)"
 	cd godot && env $(GPU_ENV) DISPLAY=$${DISPLAY:-:0.0} $(RUN_ENV) $(GODOT) --path . --rendering-method $(RENDER) --windowed --resolution $(WIN) 2>&1 | tee ../$(RUN_LOG)
@@ -87,7 +94,7 @@ shots: $(SIDECAR) $(IMPORTED) ## Contact sheets of every chapter and the Career 
 	zsh scripts/sheets.sh build/shots $(CH)
 
 clean: ## Remove build outputs (sidecar, logs, shots, the tour save). Your own saves and the Godot import stay
-	rm -rf $(SIDECAR) build/run.log build/import.log build/shots build/flows build/tour-data
+	rm -rf $(SIDECAR) build/run.log build/import.log build/shots build/flows build/tour-data build/fresh-data
 
 distclean: clean ## clean, and also remove the Godot import cache
 	rm -rf godot/.godot
