@@ -16,11 +16,11 @@ export const L35_MINS_STAR = L35_MINS_REF * 1.03;
 export const L35_BUDGET = Math.round((L35_MINS_REF / 60) * L35_LOSS_PER_H * 1.1);
 export const L35_CALL_TOL = 0.05;
 export const L35_HEAT_MIN = ((SOP.tReduce - SOP.tCold) / SOP.rampMax) * 60;
-const KEYS = ['mins', 'sev', 'ready', 'blocked', 'cards', 'loss', 'explosion', 'shock', 'release', 'o2', 'p', 't', 'ramp', 'rampMax', 'rise', 'hours'];
+const KEYS = ['mins', 'sev', 'ready', 'blocked', 'cards', 'loss', 'explosion', 'shock', 'hotspot', 'release', 'o2', 'p', 't', 'ramp', 'rampMax', 'rise', 'hours'];
 const f = (s: { region: string }, x: number): string => fmtNumber(x, s.region);
 const orderOf = (s: S): string[] => listOf<string>(s, 'order');
 const codes = (r: SopOut): Set<string> => new Set(r.events.filter((e) => e.kind === 'hazard').map((e) => e.code));
-const RELEASE = ['leak', 'vent', 'flare', 'cold', 'hotspot', 'nearmiss'];
+const RELEASE = ['leak', 'vent', 'flare', 'cold', 'nearmiss'];   // bug 25: hot spots (heating with no circulation) are a heating fault, not a hydrogen release
 
 const card = (id: string): string => t(`lv.L35.card.${id}`);
 /** What stops the loop being READY, named: each requirement, the card that provides it, and whether that card is missing from the sequence or in it but without effect. */
@@ -43,7 +43,7 @@ function measures(s: S): Measures {
   const base = { rampMax: SOP.rampMax, rise: SOP.tReduce - SOP.tCold, ramp: SOP.rampMax };
   if (!solvedOk(s)) return mNone(KEYS, base);
   const loss = (r.mins / 60) * L35_LOSS_PER_H;
-  return { ok: true, v: { ...base, mins: r.mins, hours: r.mins / 60, sev: r.maxSev, ready: r.ready ? 1 : 0, blocked: r.blocked, cards: order.length, loss, explosion: c.has('explosion') ? 1 : 0, shock: c.has('shock') ? 1 : 0, release: RELEASE.some((k) => c.has(k)) ? 1 : 0, o2: r.state.o2!, p: r.state.p!, t: r.state.t! } };
+  return { ok: true, v: { ...base, mins: r.mins, hours: r.mins / 60, sev: r.maxSev, ready: r.ready ? 1 : 0, blocked: r.blocked, cards: order.length, loss, explosion: c.has('explosion') ? 1 : 0, shock: c.has('shock') ? 1 : 0, hotspot: c.has('hotspot') ? 1 : 0, release: RELEASE.some((k) => c.has(k)) ? 1 : 0, o2: r.state.o2!, p: r.state.p!, t: r.state.t! } };
 }
 
 export const L35: LevelSpec = {
@@ -67,7 +67,7 @@ export const L35: LevelSpec = {
   secondary: (_s, m) => ({ key: 'loss', unit: 'USD', value: m.v.loss ?? 0, limit: L35_BUDGET }),
   annunciators: (_s, m, g): Annunciator[] => [
     { key: 'o2', legend: t('lv.L35.ann.o2'), state: !m.ok ? 'off' : m.v.explosion === 1 ? 'critical' : 'normal' },
-    { key: 'shock', legend: t('lv.L35.ann.shock'), state: lit(m.ok, m.v.shock === 0) },
+    { key: 'shock', legend: t('lv.L35.ann.shock'), state: lit(m.ok, m.v.shock === 0 && m.v.hotspot === 0) },
     { key: 'release', legend: t('lv.L35.ann.release'), state: lit(m.ok, m.v.release === 0, 'critical') },
     { key: 'ready', legend: t('lv.L35.ann.ready'), state: lit(m.ok, m.v.ready === 1) },
     { key: 'budget', legend: t('lv.L35.ann.budget'), state: !m.ok ? 'off' : m.v.loss! > L35_BUDGET ? 'high' : 'normal' },
@@ -85,6 +85,7 @@ export const L35: LevelSpec = {
     const vars = { o2: f(s, m.v.o2!), loc: f(s, SOP.o2Loc), safe: f(s, SOP.o2Safe), ramp: f(s, 150), rampMax: f(s, SOP.rampMax), mins: f(s, m.v.mins!), loss: f(s, m.v.loss ?? 0), budget: f(s, L35_BUDGET), pmax: f(s, SOP.pFlareMax), p: f(s, m.v.p!) };
     if (m.v.explosion === 1) return { key: 'explosion', cause: t('lv.L35.cause.explosion', vars) };
     if (m.v.shock === 1) return { key: 'shock', cause: t('lv.L35.cause.shock', vars) };
+    if (m.v.hotspot === 1) return { key: 'hotspot', cause: t('lv.L35.cause.hotspot', vars) };
     if (m.v.release === 1) return { key: 'release', cause: t('lv.L35.cause.release', vars) };
     if (m.v.blocked! > 0) return { key: 'blocked', cause: t('lv.L35.cause.blocked', vars) };
     if (m.v.ready !== 1) return { key: 'notready', cause: t('lv.L35.cause.notready', { ...vars, missing: missingList(orderOf(s), runSop(orderOf(s)).state as Record<string, number>).join('; ') }) };

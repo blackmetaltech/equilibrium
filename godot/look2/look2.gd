@@ -130,6 +130,8 @@ func _gen_sync(lid: String) -> void:
 	if show: gen.set_snapshot(g)   # 0.14: the hall is rebuilt only while it shows; every edit on the drafting table rebuilt the hidden hall (fix10_flow: 772 s, 768 placements on L26)
 	if show != _rack_off and app.chrome != null:   # 0.12 (Sigrid): the parts rack is a drafting-table tool; it covered the plant in the hall
 		_rack_off = show; app.chrome.hall_hold = show; app.chrome.layout()
+	if show and not _hall_shown and app.plant_world != null and str(app.plant_world.selected_id) != "": app.plant_world.selected_id = ""   # bug 27: a part picked on the drafting table kept its big name tag floating over the hall
+	_hall_shown = show
 	if show:
 		gen.visible = true; app.plant_world.visible = false; app.plant_world.hold_back()
 		if _parked.is_empty(): _park_env(true)
@@ -149,6 +151,7 @@ func _gen_sync(lid: String) -> void:
 
 ## 0.13: the banner over the hall: short and plain, and it says what the camera does (LabWorld: right or middle drag orbits, the wheel zooms; pad: right stick orbits, LT/RT zoom).
 var _b_state := ""
+var _hall_shown := false
 static func banner_text(state: String, pad: bool) -> String:
 	var flip := "X" if pad else "B"
 	match state:
@@ -307,7 +310,8 @@ func camera(spec: String) -> bool:
 
 func key(e: InputEventKey) -> bool:
 	if gen != null:
-		if e.keycode == KEY_B and not (gen_level in BOARD_LEVELS): gen_flip = not gen_flip; sync(); return true   # pass 2: board levels have no classic view to flip to
+		if e.keycode == KEY_B and gen_level in BOARD_LEVELS: return true   # pass 2: board levels have no classic view to flip to (CLASSIC=1 is the developer switch)
+		if e.keycode == KEY_B: gen_flip = not gen_flip; sync(); return true
 		if gen.visible: return gen.key(e)
 		return false
 	if not on: return false

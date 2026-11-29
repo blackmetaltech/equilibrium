@@ -105,6 +105,17 @@ describe('solvability and failure', () => {
     expect(card(naive('L37', { mode: 'engineer' })).verdictKey).toBe('wrong');
     expect(card(naive('L38', { mode: 'engineer' })).verdictKey).toBe('late');
   });
+  it('L35 (bug 25): heating before the circulator is a hot-spot fault, not a hydrogen release; the H2 release lamp stays dark when no hydrogen went in', () => {
+    const e = start('L35');
+    lact(e, 'add', 'heat_slow'); lact(e, 'add', 'cool_on'); act(e, 'commission'); for (let i = 0; i < 5; i++) act(e, 'tick', 1);
+    const ann = (e.engine.q('levelInfo') as any).annunciators as { key: string; state: string }[];
+    expect(ann.find((a) => a.key === 'release')!.state).toBe('normal');
+    expect(ann.find((a) => a.key === 'shock')!.state).not.toBe('normal');
+    const rc = card(e);
+    expect(rc.verdictKey).toBe('hotspot');
+    expect(String(rc.cause)).toMatch(/circulat/i);
+    expect(String(rc.cause)).not.toMatch(/hydrogen/i);
+  });
   it('the learner defaults alone (commission without touching anything) do not win any level', () => {
     for (const id of IDS) { const e = start(id); act(e, 'commission'); for (let i = 0; i < 40; i++) act(e, 'tick', 1); expect(e.state.status, id).toBe('playing'); }
   });
