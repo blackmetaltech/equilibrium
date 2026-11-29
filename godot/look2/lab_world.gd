@@ -121,6 +121,7 @@ func set_quality(t: String) -> void:
 	vp.msaa_3d = Viewport.MSAA_2X if (ultra or compat) else Viewport.MSAA_DISABLED
 	vp.use_taa = ultra
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if compat else Viewport.SCREEN_SPACE_AA_DISABLED
+	PhoneTier.apply(self, env, t)   # a phone trims further (look2/phone_tier.gd); every other device returns at once
 
 # ---- materials -------------------------------------------------------------------------------------------------------------------------------
 const TEX := "res://look2/assets/tex/"
