@@ -175,7 +175,7 @@ func _strike_banner(sz: Vector2i) -> void:
 	check(lines.size() == 4, "one short line per plant (%d)%s" % [lines.size(), tag])
 	check(b.find_children("StrikeDetail*", "Label", true, false).is_empty(), "the paragraphs are behind more" + tag)
 	var box := b.find_child("StrikeWarnBox", true, false) as Control
-	check(box != null and box.size.y < 150.0, "the banner is short (%.0f px)%s" % [box.size.y if box != null else -1.0, tag])
+	check(box != null and box.size.y < 150.0, "the banner is short (%.0f px w %.0f; head %.0f; lines %s)%s" % [box.size.y if box != null else -1.0, box.size.x if box != null else -1.0, head.size.y if head != null else -1.0, str(lines.map(func(l): return l.size)), tag])
 	var a1 := b.find_child("Advance1", true, false) as Control
 	check(a1 != null and a1.get_global_rect().end.y <= float(root.size.y), "ADVANCE 1 MONTH is on screen" + tag)
 	await press("StrikeWarnMore")

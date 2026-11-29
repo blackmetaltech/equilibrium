@@ -230,11 +230,12 @@ func _hold_layout() -> void:
 		if c != null and is_instance_valid(c): _hold_h[id] = maxf(float(_hold_h.get(id, 0.0)), (c as Control).size.y)
 
 ## One advance: show WORKING, let it draw, run the months, then keep ignoring input for a few frames so keys pressed during a long advance are dropped, not replayed.
+var _lapse_armed := false   ## the lapse warning came from an armed (unconfirmed) choice, not from a decision left alone
 func advance_months(n: int) -> void:
 	if _busy: return
 	if n > 1: _last_run = "3"
-	if not _lapse_warn and _choice_armed():   # an armed Choose is not an answer: say so instead of lapsing it to B without a word
-		_armed.clear(); _lapse_warn = true; _refresh_keep(); return
+	if not _lapse_warn and (_choice_armed() or _decision_pending()):   # an armed Choose is not an answer, and an unanswered decision must not lapse to B without a word (bug 54): say so first
+		_lapse_armed = _choice_armed(); _armed.clear(); _lapse_warn = true; _refresh_keep(); return
 	_lapse_warn = false
 	_armed.clear()
 	var rv0 := (view.get("review", []) as Array).size()
@@ -325,7 +326,7 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 		var ef := lbl(str(o.effectText), 13, STAMP_RED if float(o.effectUSD) < 0.0 else PENCIL, "semi"); ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(420 if str(o.get("commitShort", "")) != "" else 200, 0); ef.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ef)
 		var ot := lbl(("%s: " % str(o.label) if pending else "") + str(o.text), 12, PENCIL, "sans"); ot.name = "OptionText_%s" % str(o.label); ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; (dv if pending else v).add_child(ot)
 	if pending and (_choice_armed() or _lapse_warn):
-		var aw := lbl("Not answered yet: press the key again to confirm, or Cancel." if not _lapse_warn else "Advance did not run: your choice is not confirmed. Press Choose again to confirm it, or Advance again and the decision lapses to B.", 12, AMBER_INK, "mono_bold")
+		var aw := lbl("Not answered yet: press the key again to confirm, or Cancel." if not _lapse_warn else ("Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." if not _lapse_armed else "Advance did not run: your choice is not confirmed. Press Choose again to confirm it, or Advance again and the decision lapses to B."), 12, AMBER_INK, "mono_bold")
 		aw.name = "DecisionLapseWarn" if _lapse_warn else "DecisionArmed"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); aw.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(aw)
 	if pending:
 		if bool(dc.get("learner", false)):
@@ -340,6 +341,10 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 			sc.custom_minimum_size.y = minf(dv.get_combined_minimum_size().y, room)
 		dv.minimum_size_changed.connect(fit); dv.resized.connect(fit); fit.call_deferred()
 	return _paper(v, Color("#F6E7B8") if pending else Color("#F4EEDC"))
+
+func _decision_pending() -> bool:
+	var dcv: Variant = view.get("dashboard", {}).get("decision", null)
+	return dcv is Dictionary and bool((dcv as Dictionary).get("pending", false))
 
 func _choice_armed() -> bool:
 	for k in _armed.keys():
@@ -394,9 +399,9 @@ func _go_plant(ic: Dictionary) -> void:
 func _musd_short(x: float) -> String: return "%s%.1f MUSD" % ["+" if x >= 0.0 else "-", absf(x) / 1e6]
 
 ## A warning banner. On a handheld it is cut at two lines with the full text in its tooltip and a "more" key that opens it in full (and "less" to fold it again); on a desktop it is shown whole.
-func _banner(nm: String, text: String, col: Color, kind := "mono_bold", size := 12) -> Control:
+func _banner(nm: String, text: String, col: Color, kind := "mono_bold", size := 12, dedupe := true) -> Control:
 	var core := text.trim_prefix("Stopped: ").trim_prefix("Open warning: ").strip_edges()
-	var named := nm == "EmWarn" or nm == "EndAhead"
+	var named := nm == "EmWarn" or nm == "EndAhead" or not dedupe
 	for prev in ([] if named else _shown_warn):   # BUG 20: the same warning came as "Stopped: ...", "Open warning: ..." and the banner itself, pushing the keys down: the first one stays
 		if str(prev).contains(core.left(60)) or core.contains(str(prev).left(60)):
 			var dup := Control.new(); dup.name = nm + "Dup"; dup.visible = false; return dup
@@ -418,13 +423,23 @@ func _strike_banner(d: Dictionary, full: Array) -> Control:
 	var v := VBoxContainer.new(); v.name = "StrikeWarnBox"; v.add_theme_constant_override("separation", 1)
 	var open := _more.has("StrikeWarn")
 	var head_l := lbl(str(d.get("strikeHead", "")), 12, STAMP_RED, "semi"); head_l.name = "StrikeWarn"; head_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; head_l.custom_minimum_size = Vector2(200, 0); head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head_l.tooltip_text = "\n".join(PackedStringArray(full)); head_l.mouse_filter = Control.MOUSE_FILTER_PASS; v.add_child(head_l)
+	head_l.tooltip_text = "\n".join(PackedStringArray(full)); head_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	var hrow := HBoxContainer.new(); hrow.add_theme_constant_override("separation", 8); v.add_child(hrow); hrow.add_child(head_l)   # pass 3: "more" sits beside the headline, so the plant lines (with their Inspect keys) get the full width
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); v.add_child(row)
 	var lines := VBoxContainer.new(); lines.add_theme_constant_override("separation", 0); lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(lines)
-	for ln in d.get("strikeLines", []):
-		var l := lbl("•  " + str(ln), 12, STAMP_RED, "semi"); l.name = "StrikeLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(200, 0); lines.add_child(l, true)
+	var sp: Array = d.get("strikePlants", [])
+	var sl: Array = d.get("strikeLines", [])
+	for i in sl.size():
+		var ln := str(sl[i])
+		if i < sp.size():   # bug 49: the fix sits on the warning itself, not on a card far down the scroll: the plant's line starts with its Inspect key (the key names the plant)
+			var lr := HBoxContainer.new(); lr.add_theme_constant_override("separation", 6); lines.add_child(lr)
+			var ik := _insp_key(str(sp[i]), d, "StrikeInspect_", true, true); ik.custom_minimum_size = Vector2(0, 22); lr.add_child(ik)
+			var rest := ln.substr(ln.find(":") + 1).strip_edges() if ln.find(":") >= 0 else ln
+			var l := lbl(rest, 12, STAMP_RED, "semi"); l.name = "StrikeLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(160, 0); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ln; l.mouse_filter = Control.MOUSE_FILTER_PASS; lr.add_child(l, true)
+		else:
+			var l := lbl("•  " + ln, 12, STAMP_RED, "semi"); l.name = "StrikeLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(200, 0); lines.add_child(l, true)
 	var k := key("less ▴" if open else "more ▾", func(): _toggle_more("StrikeWarn"), false, 11); k.name = "StrikeWarnMore"; k.custom_minimum_size = Vector2(maxf(78.0, _tw("less ▴", 11)), 24); k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	k.tooltip_text = "The full explanation of each strike warning."; row.add_child(k)
+	k.tooltip_text = "The full explanation of each strike warning."; hrow.add_child(k)
 	if open:
 		for para in full:
 			var pl := lbl(str(para), 11, STAMP_RED, "sans"); pl.name = "StrikeDetail"; pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.custom_minimum_size = Vector2(200, 0); v.add_child(pl, true)
@@ -464,12 +479,42 @@ func _advance_row(d: Dictionary) -> Control:
 	if _busy:
 		var w := lbl("WORKING... running the months, input is paused", 13, AMBER_INK, "mono_bold"); w.name = "Working"; h.add_child(w)
 	var wn := str(d.get("whyNote", ""))
+	var icv: Variant = d.get("incident", null); var inc_up := icv is Dictionary and bool((icv as Dictionary).get("pending", false))
 	if wn != "" and not over:
 		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12))
 	var sn: Array = d.get("stoppedNotes", [])
-	if ack and not over:
-		v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(sn)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12))
+	var sn_noinc: Array = d.get("stoppedNotesNoInc", sn)
+	if ack and not over and not sn.is_empty():
+		# bug 45: the dedupe used to run on the whole joined line, so ONE note that repeated a banner above (the emissions warning) hid every other open
+		# warning with it (seen 4 runs in 9: the Career seed decides whether emissions are lit). Each note is checked on its own; a repeated one is named short.
+		var items: Array = []
+		for n in sn:
+			var nt := str(n); var dup := false
+			for prev in _shown_warn: if str(prev).contains(nt.left(60)) or nt.contains(str(prev).left(60)): dup = true
+			if inc_up and not sn_noinc.has(n): items.append(nt.get_slice(":", 0) + " incident (see its card)"); continue   # bug 53: the incident card carries the whole text
+			items.append((nt.get_slice(":", 0) + " (see above)") if dup else nt)
+		v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(items)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12, false))
+		var ik := HFlowContainer.new(); ik.name = "StoppedInspect"; ik.add_theme_constant_override("h_separation", 6); ik.add_theme_constant_override("v_separation", 4)
+		var shown := {}
+		for sk in d.get("stoppedKeys", []):   # bug 49: an inspection coming due stops the run, and its INSPECT key stands right under the stop line
+			var parts := str(sk).split(":")
+			if parts.size() >= 2 and parts[0] == "insp" and not shown.has(parts[1]) and not (d.get("strikePlants", []) as Array).has(parts[1]): shown[parts[1]] = true; ik.add_child(_insp_key(parts[1], d, "StopInspect_"))
+		if ik.get_child_count() > 0: v.add_child(ik)
+		else: ik.free()
 	return v
+
+## INSPECT for one plant, away from its card (the strike banner, the stop line): the same two-press key as the card's, sharing its armed state.
+func _insp_key(pid: String, d: Dictionary, prefix: String, named := true, bare := false) -> Button:
+	var pl := {}
+	for p in view.get("plants", []): if str(p.id) == pid: pl = p
+	var nm := str(pl.get("label", pid)); var arm := _armed.has("inspect:" + pid)
+	var who := (" " + nm.to_lower()) if named else ""
+	var txt := (("Press again: inspect%s $150k" % who) if arm else ("Inspect%s $150k" % who)) if not bare else ("Press again: $150k" if arm else ("Inspect %s" % nm.to_lower()))
+	var k := key(txt, func(): _confirm("inspect:" + pid, "inspect", [pid]), arm, 11)
+	k.name = prefix + pid; k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	k.disabled = bool(d.get("over", false)) or _busy or str(pl.get("inspectionState", "ok")) == "locked"
+	k.tooltip_text = "Inspect this plant now: $150k, one day down; it resets the inspection clock. It pays, so the key asks twice."
+	return k
 
 ## The notes that go with the keys but need not stay in view: what NEXT DECISION will stop at, last month, the flags +3 MONTHS stops at.
 func _advance_notes(d: Dictionary) -> Control:

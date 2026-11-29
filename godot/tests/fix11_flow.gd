@@ -87,7 +87,8 @@ func _cards() -> void:
 	act("advance", [1]); await refresh()
 	var t2 := all_text(app.lvbay.panel)
 	check(t2.contains("DUE in 2 month"), "two months before the inspection is due the card says so")
-	check(t2.contains("Open warning") or t2.contains("+3 months stops here"), "and the board says the +3 MONTHS key will not run past it unacknowledged")
+	var diag := "needsAck %s notes %s why %s nodes %s month %d" % [str(view().dashboard.get("needsAck")), str(view().dashboard.get("stoppedNotes")).left(120), str(view().dashboard.get("whyNote")).left(80), str(app.lvbay.panel.find_children("Stopped*", "", true, false).map(func(n): return n.name)), int(view().dashboard.month)]
+	check(t2.contains("Open warning") or t2.contains("+3 months stops here"), "and the board says the +3 MONTHS key will not run past it unacknowledged (%s)" % diag)
 	var m0 := int(view().dashboard.month)
 	act("ackWarning", []); act("advance", [3]); await refresh()
 	check(int(view().dashboard.month) - m0 >= 1 and int(view().dashboard.month) - m0 <= 3, "+3 MONTHS advances at most three months (%d)" % (int(view().dashboard.month) - m0))

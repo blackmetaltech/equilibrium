@@ -98,7 +98,7 @@ func _advance_lock() -> void:
 	check(k3 != null and k3.disabled, "+3 MONTHS is dark right after the stop")
 	var ca := b.find_child("ContinueAnyway", true, false) as Button
 	check(ca != null and ca.disabled, "CONTINUE ANYWAY is dark for the first second too")
-	check(b.find_child("Stopped", true, false) != null, "the stop is named on the board")
+	check(b.find_child("Stopped", true, false) != null, "the stop is named on the board (keys %s why %s nodes %s)" % [str(view().dashboard.get("stoppedKeys")), str(view().dashboard.get("whyNote")).left(80), str(b.find_children("Stopped*", "", true, false).map(func(n): return n.name))])
 	await create_timer(1.3).timeout; await frames(3)
 	b = board(); ca = b.find_child("ContinueAnyway", true, false) as Button
 	check(ca != null and not ca.disabled, "after about a second CONTINUE ANYWAY opens")
