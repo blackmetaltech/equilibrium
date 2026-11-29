@@ -28,7 +28,7 @@ static func _write(p: String, text: String) -> bool:
 
 ## Save the run in progress now (the engine writes its autosave slot; the file is copied). A finished run deletes the file instead. Returns true when the file holds the run.
 static func store(app: CbApp) -> bool:
-	if not is_career(app): return false
+	if EqDebugSession.active or not is_career(app): return false   # a debug session never writes the engine's slot (the owner's Continue)
 	if str(app.b.g.get("status", "playing")) != "playing": clear(); return false
 	var q: bool = app.quiet; app.quiet = true
 	var r: Dictionary = app.b.act("save", ["auto"])

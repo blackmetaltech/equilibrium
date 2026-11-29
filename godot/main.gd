@@ -10,6 +10,7 @@ var bay: InstrumentBay   ## the hero instrument of the plant (ui/instrument_bay.
 var audio_eq: EqAudio
 var look2: Look2   ## LOOK2 phase A: the slice level (L00) in the new look (look2/look2.gd); CB_LOOK2=0 turns it off
 var _chrome_on := false
+func _init() -> void: EqDebugSession.begin()   ## debug builds: a session that leaves the save alone (ui/eq_debug_session.gd); before CbApp._ready reads the environment
 func chrome_shown() -> bool: return _chrome_on
 
 ## Every level start draws its seed here. A Retry / restart pins the seed of the attempt it replaces, so the level's random draw (L03's unknown fuel) is the same fuel again.
@@ -41,6 +42,7 @@ func _lift_node(n: Node) -> void:
 
 func game_build_world(parent: Node) -> Node:
 	EqSettings.load_all()
+	if OS.has_feature("debug") and OS.has_feature("android") and get_node_or_null("FpsLog") == null: var f := FpsLog.new(); f.name = "FpsLog"; add_child(f)
 	get_tree().node_added.connect(_lift_node)   # F32: text the shell builds (Settings) never draws under the 16 px floor
 	plant_world = PlantWorld.new(); plant_world.app = self; parent.add_child(plant_world)
 	plant_world.set_cute.call_deferred(EqSettings.cute)
@@ -219,7 +221,6 @@ func game_coach(step: Dictionary, index: int, total: int) -> bool:
 func game_title(r: Control) -> bool: _eq_touch(); return TitleScreen.build(self, r)
 ## Touch phones: the game's finger-scroll node (ui/eq_touch_scroll.gd) replaces core's older one. A drag that starts on a button scrolls and never presses it.
 func _eq_touch() -> void:
-	if OS.has_feature("debug") and OS.has_feature("android") and get_node_or_null("FpsLog") == null: var f := FpsLog.new(); f.name = "FpsLog"; add_child(f)
 	if not CbLayout.touch: return
 	if touch_scroll != null and touch_scroll is EqTouchScroll: return
 	var at := touch_scroll.get_index() if touch_scroll != null else -1   # input goes to the LAST node first: the new node keeps the old one's place, so the sheets' own swipe handlers still see the finger before it
