@@ -66,10 +66,12 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117", "card107"]:
 		if not only.is_empty() and not only.has(step): continue
+		var c0 := checks
 		await call("_" + step)
 		await frames(2)
+		print("PHONE-FLOW step %s: %d checks" % [step, checks - c0])
 	print("PHONE-FLOW checks=%d" % checks)
 	print("PHONE-FLOW OK" if fails == 0 else "PHONE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -1074,4 +1076,27 @@ func _title117() -> void:
 	var tg := app.root.find_child("Toggles", true, false) as Control
 	check(tg != null and tg.find_child("Strip_cute", false, false) != null and tg.find_child("Strip_home", false, false) != null, "Cute and Home share one row on the phone")
 	for st in app.root.find_children("Strip_*", "", true, false): size_ok(st as Control, "title strip " + str(st.name))
+	await _inset_off()
+
+## Bug 107: the lab-home briefing card (Make it on a library chemical, a job from the map with Lab home on) fits a phone: heading at the top, Start work on screen.
+func _card107() -> void:
+	var vp := await _inset_on()
+	var was := EqSettings.home_lab; EqSettings.home_lab = true
+	app.started = false; app.menus.title(); await frames(10)
+	if not LabHome.is_up(): LabHome.show(app, "title"); await frames(6)
+	for lid in ["LIB_ETHYL_ACETATE", "L28"]:
+		var ok := LabHome.brief(app, null, lid); await frames(8)
+		var card := app.root.get_node_or_null("homecard")
+		check(ok and card != null, "%s: the lab card opens (%s)" % [lid, str(ok)])
+		if card == null: continue
+		var pn: Control = null
+		for c in card.get_children(): if c is PanelContainer: pn = c
+		check(pn != null and vp.grow(1.0).encloses(pn.get_global_rect()), "%s: the card is inside the safe area (%s in %s)" % [lid, str(pn.get_global_rect()) if pn != null else "-", str(vp)])
+		var st := card.find_child("CardStart", true, false) as Control
+		check(st != null and vp.encloses(st.get_global_rect()), "%s: Start work is on screen (%s)" % [lid, str(st.get_global_rect()) if st != null else "-"])
+		var ti := card.find_child("CardTitle", true, false) as Control
+		check(ti != null and ti.get_global_rect().position.y >= vp.position.y - 1.0, "%s: the heading is not cut at the top (%s)" % [lid, str(ti.get_global_rect()) if ti != null else "-"])
+		if st != null: size_ok(st, "%s: Start work" % lid)
+		card.queue_free(); await frames(4)
+	EqSettings.home_lab = was
 	await _inset_off()

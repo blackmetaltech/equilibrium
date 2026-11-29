@@ -22,7 +22,7 @@ static func build(app: CbApp, root: Control) -> bool:
 	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", int(18 * k)); head.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(head)
 	var beam := Beam.new(); beam.name = "Beam"; beam.custom_minimum_size = Vector2(150, 96) * (0.7 if compact else k); head.add_child(beam)
 	var tcol := VBoxContainer.new(); tcol.add_theme_constant_override("separation", 0); tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE; head.add_child(tcol)
-	var logo := EqTheme.label(str(app.cfg.title).to_upper(), 60 if compact else int(92 * k), EqTheme.TEXT, "title"); logo.name = "logo"; logo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5)); tcol.add_child(logo)
+	var logo := EqTheme.label(str(app.cfg.title).to_upper(), (52 if CbLayout.phone else 60) if compact else int(92 * k), EqTheme.TEXT, "title"); logo.name = "logo"; logo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5)); tcol.add_child(logo)
 	var sub := EqTheme.label(T("TITLE_SUB"), 18 if compact else int(26 * k), EqTheme.TEAL.lightened(0.25), "sans"); sub.name = "tagline"; tcol.add_child(sub)
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, (8 if compact else 26 * k)); gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(gap)
 	var plate := PanelContainer.new(); plate.name = "Plate"; plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

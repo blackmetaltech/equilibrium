@@ -167,6 +167,7 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
 	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 18); go.name = "CardStart"; row.add_child(go)
 	var back := EqTheme.key_button(WorksMap.T("CARD_BACK"), false, 18); back.name = "CardBack"; row.add_child(back)
+	if CbLayout.phone: _phone_scroll(vb, row, vh)   # bug 107: the card was taller than a phone (the heading and Start work ran off the top and the bottom)
 	var host := card_host
 	go.pressed.connect(func(): _begin(app, map_host, id, li))
 	back.pressed.connect(func(): host.queue_free())
@@ -178,6 +179,15 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 			var nb = map_host.find_child("Level_" + id, true, false)   # the map's own first focus
 			if nb is Control: (nb as Control).grab_focus.call_deferred())
 	if CbKit.pad_mode: go.call_deferred("grab_focus")
+
+## Phone: everything above the key row scrolls (the paper is as tall as the screen at most); Start work and Back stay in view under it.
+static func _phone_scroll(vb: VBoxContainer, row: Control, vh: float) -> void:
+	var sc := ScrollContainer.new(); sc.name = "CardScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var body := VBoxContainer.new(); body.add_theme_constant_override("separation", 10); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(body)
+	for c in vb.get_children():
+		if c != row: c.reparent(body, false)
+	vb.add_child(sc); vb.move_child(sc, 0)
+	sc.custom_minimum_size.y = maxf(160.0, vh - 26.0 * 2.0 - 63.0 - 10.0 - 24.0)
 
 ## BUG 28: the Call it line has its answer box on the card itself (the notebook is not opened by Start work, so a card without it left the first job unanswerable and Start work
 ## then said "You haven't predicted yet"). Tap the line, type on the keypad; the engine locks the answer like the notebook's.

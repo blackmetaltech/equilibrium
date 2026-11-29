@@ -192,7 +192,8 @@ func _process(dt: float) -> void:
 	if not on: return
 	var modal := app.modal()
 	var result := _result_open()
-	var playing := modal == null
+	var tall: bool = app.lvbay != null and app.lvbay.sheet_on() and LevelViewBay.sheet_state == 2   # a board sheet taken tall runs to the bottom edge: the thumb row stands down until it is short again
+	var playing := modal == null and not tall
 	# primary
 	var ps := primary_state()
 	primary.visible = ps[0] != "" and playing and not result
@@ -214,12 +215,13 @@ func _process(dt: float) -> void:
 	tool_key.visible = tool != "" and playing
 	tool_key.text = ("Parts" if tool == "parts" else "Chart") + (" ▾" if drawer == tool else " ▴")
 	ticker.visible = playing or result
-	goal_chip.visible = playing or result
+	goal_chip.visible = playing or result or tall
 	fit_key.visible = playing and app.plant_world != null and not app.plant_world.title_mode and app.plant_world.visible
 	if drawer == "chart" and chart_drawer.visible: _chart._pull()
 	if drawer == "parts" and not ch.rack_open: drawer = ""   # a tile was picked: the tray folded itself (EqConsole.close_rack)
 	if ch._rack_float != null and ch._rack_float.visible: _hug_tray()
 	if not playing and drawer != "": open_drawer("")
+	if tall: fit_key.visible = false
 	if result and not Faceplate.plates.is_empty(): Faceplate.close_all()   # the result card is the one sheet: a unit plate left open from the build went on standing over the hall
 	_sync_goal()
 	_sync_ticker()
