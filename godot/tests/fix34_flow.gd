@@ -2,6 +2,7 @@ extends SceneTree
 ## Round 4 (Lena's mouse playtest, BUGS 18-35). One flow, one section per bug:
 ##  #18 a key's tooltip wraps inside a narrow box (the Career's Choose A strip ran past both screen edges);
 ##  #21 the notebook's "more below" tag has its own strip: it never overlaps the page scroll or its text;
+##  #22 name tags and exchanger nozzle tags never overlap on screen (Tag3D.declutter);
 ##  #19 an armed Choose key says so, and Advance never lapses an armed choice without saying so first.
 ## Run: godot --headless --path godot --script res://tests/fix34_flow.gd
 var fails := 0
@@ -28,6 +29,7 @@ func _initialize() -> void:
 		root.size = sz; await frames(4)
 		await _career_choose(sz)
 		await _notebook_hint(sz)
+		await _tags(sz)
 	print("FIX34-FLOW checks=%d" % checks)
 	print("FIX34-FLOW OK" if fails == 0 else "FIX34-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -93,3 +95,27 @@ func _notebook_hint(sz: Vector2i) -> void:
 		check(under == 0, "no label is under the tag (%d)%s" % [under, tag])
 		check(hr.end.y <= float(sz.y) and hr.position.x >= 0.0 and hr.end.x <= float(sz.x), "the tag is on screen" + tag)
 	check(seen >= 1 or sz.y > 1000, "at least one of the levels needs the tag at %dx%d (%d)" % [sz.x, sz.y, seen])
+
+## #22: a crowded sandbox (two exchangers side by side, a splitter, a stack, a vent): no two visible tags share a pixel.
+func _tags(sz: Vector2i) -> void:
+	var tag := " (%dx%d)" % [sz.x, sz.y]
+	app.new_game("sandbox"); await frames(4); Notebook.close(app); await frames(2)
+	app.b.act("setSpecies", [["N2", "H2", "Ar", "NH3"]])
+	for u in [["hx", 6, 6, 0], ["hx", 10, 6, 0], ["hx", 8, 9, 0], ["splitter", 13, 6, 0], ["stack", 14, 9, 0], ["mixer", 4, 9, 0], ["feed", 2, 6, 0]]:
+		app.b.act("placeUnit", u)
+	app.game_on_changed(); await frames(6); app.plant_world.fit_view(); await frames(8)
+	var w: PlantWorld = app.plant_world; var cam := w.cam
+	var tags: Array = []
+	for n in root.get_tree().get_nodes_in_group(Tag3D.GROUP):
+		var lb := n as Label3D
+		if lb != null and lb.is_visible_in_tree() and not cam.is_position_behind(lb.global_position): tags.append(lb)
+	check(tags.size() >= 8, "the crowded scene has tags to test (%d)%s" % [tags.size(), tag])
+	var bad := 0; var first := ""
+	for i in tags.size():
+		var ri := Tag3D.screen_rect(tags[i], cam, root)
+		for j in range(i + 1, tags.size()):
+			if ri.intersects(Tag3D.screen_rect(tags[j], cam, root)):
+				bad += 1
+				if first == "": first = "%s / %s" % [(tags[i] as Label3D).text, (tags[j] as Label3D).text]
+	check(bad == 0, "no two tags overlap on screen (%d pairs, first: %s)%s" % [bad, first, tag])
+

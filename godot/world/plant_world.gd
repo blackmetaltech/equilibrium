@@ -1028,7 +1028,7 @@ func _pulse_hot(snap: int) -> void:
 		n.scale = Vector3.ONE * far * (beat if i != snap else 1.9)
 
 func _process(dt: float) -> void:
-	Tag3D.refit(get_tree(), get_viewport())
+	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport())
 	_coach_tick(); _tick_ghost(); _hover_caps()
 	if _btn_layer != null:
 		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started
