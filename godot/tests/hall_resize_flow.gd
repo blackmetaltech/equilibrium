@@ -21,6 +21,7 @@ func _initialize() -> void:
 	await frames(6)
 	await _run()
 	await _dock()
+	await _tags()
 	print("HALL_RESIZE-FLOW checks=%d" % checks)
 	print("HALL_RESIZE-FLOW OK" if fails == 0 else "HALL_RESIZE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -82,3 +83,23 @@ func _dock() -> void:
 	host.queue_free(); app.end_ui = null; await frames(4)
 	check(app.plant_world.end_cover == 0.0, "dock: closing the card gives the width back")
 	check(gw.t_focus.distance_to(f_dock) > 0.3, "dock: the camera stood %.1f m to the right of its free view, so the hero sits in the free left part" % gw.t_focus.distance_to(f_dock))
+
+## Round 3: the bed's thermowell readouts (L15-L17) are name-tag class text on 3D: hidden until the bed is hovered or selected.
+func _tags() -> void:
+	for lid in ["L15", "L16", "L17"]:
+		app.start_level(lid, true); await frames(4)
+		app.look2.sync(); await frames(6)
+		var gw: GenWorld = app.look2.gen
+		if gw == null or gw._beds.is_empty(): check(false, "%s: the hall bed is up" % lid); continue
+		var id: String = gw._beds.keys()[0]; var b: Dictionary = gw._beds[id]
+		await frames(3)
+		var shown := 0
+		for t in b.tags: if (t as Label3D).visible: shown += 1
+		for q in b.plates: if (q as MeshInstance3D).visible: shown += 1
+		check(shown == 0 and (b.tags as Array).size() == 5, "%s: no floating readout without a hover (%d shown)" % [lid, shown])
+		gw.visible = true   # the hall shows after the commission; the check is about the tags, so show it here
+		app.plant_world.selected_id = id; await frames(3)
+		shown = 0
+		for t in b.tags: if (t as Label3D).visible: shown += 1
+		check(shown == 5, "%s: the selected bed shows its five readouts (%d)" % [lid, shown])
+		app.plant_world.selected_id = ""; await frames(3)

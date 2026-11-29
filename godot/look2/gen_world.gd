@@ -1016,7 +1016,7 @@ func _packed_bed(id: String, c: Vector3, u: Dictionary) -> void:
 	# nozzles: feed in at the top head, product out of the bottom through the skirt's side
 	_seg(Vector3(c.x, y0 + h + r * 0.45, c.z), Vector3(c.x, y0 + h + r * 0.45 + 0.35, c.z), 0.07, M.steel_dull, plant); _flange(Vector3(c.x, y0 + h + r * 0.45 + 0.35, c.z), Vector3.UP, 0.07, plant)
 	# thermowells down the far side of the window, each with a small readout plate: the bed's profile in numbers
-	var tags: Array = []
+	var tags: Array = []; var plates: Array = []
 	for k in 5:
 		var ty := yb1 - depth * (0.1 + 0.9 * float(k) / 4.0)   # wells from 10 % depth down to the outlet; the last reads T_out, as the recorder does
 		var a2 := PI * 0.5 + wa + 0.32
@@ -1028,7 +1028,7 @@ func _packed_bed(id: String, c: Vector3, u: Dictionary) -> void:
 		_seg(p0 + d * 0.21, p0 + d * 0.36, 0.01, M.steel_dull, plant, 6)   # the lead to the readout, ending short of the plate
 		var pq := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(0.34, 0.15) * (1.0 if tier != "compat" else 1.35); pq.mesh = qm
 		var pm := _flat(Color(0.05, 0.05, 0.06, 0.8), 0.0, 0.6); pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; pm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		pq.material_override = pm; pq.position = t.position; plant.add_child(pq)   # the readout plate: dark, so the number reads against the shell and the glow
+		pq.material_override = pm; pq.position = t.position; plant.add_child(pq); plates.append(pq); t.visible = false; pq.visible = false   # round 3: the thermowell numbers show only on hover or selection, like the name tags   # the readout plate: dark, so the number reads against the shell and the glow
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 2.5; l.position = c + Vector3(0, (yb0 + yb1) * 0.5, r + 0.7); plant.add_child(l)
 	# the sight-glass lamp: a small flood on a bracket over the window, lighting the charge from outside, as plants light their sight glasses
 	var lp := c + Vector3(0, wy1 + 0.25, r + 0.45)
@@ -1036,7 +1036,7 @@ func _packed_bed(id: String, c: Vector3, u: Dictionary) -> void:
 	var sl := SpotLight3D.new(); sl.light_color = Color(1.0, 0.94, 0.85); sl.light_energy = 2.2 if tier != "compat" else 1.2; sl.spot_range = wy1 - wy0 + 1.2; sl.spot_angle = 26.0; sl.light_specular = 0.2; sl.spot_attenuation = 0.4
 	# 0.13 (Sigrid): the lamp washed the cold top layer brighter than the hot ones below; it is dimmer now and aimed at the lower part, so the glow sets the brightness
 	sl.position = lp + Vector3(0, -0.05, 0); plant.add_child(sl); sl.look_at(c + Vector3(0, wy0 + (wy1 - wy0) * 0.3, 0.0), Vector3.UP)
-	_beds[id] = {"mats": mats, "tags": tags, "light": l, "depth": depth, "h": y0 + h + r * 0.45 + 0.4, "r": r}
+	_beds[id] = {"mats": mats, "tags": tags, "plates": plates, "light": l, "depth": depth, "h": y0 + h + r * 0.45 + 0.4, "r": r}
 
 ## The bed's temperatures from the engine: T(depth) from T_in to T_out, the steep part near the inlet (an adiabatic bed converts most where it is coldest and
 ## the rate is still far from the ceiling). Below 450 C the pellets show their own colour; above it they glow (the hall's blackbody ramp).
@@ -1719,6 +1719,10 @@ func _process(dt: float) -> void:
 	_cam_step(dt)
 	var hid := _hover_id()
 	_hov.visible = hid != ""
+	for bid in _beds:   # the bed's thermowell readouts (L15-L17) show for the hovered or selected bed only
+		var show_t: bool = bid == hid
+		for tg in (_beds[bid].tags as Array): if (tg as Label3D).visible != show_t: (tg as Label3D).visible = show_t
+		for pl in (_beds[bid].plates as Array): if (pl as MeshInstance3D).visible != show_t: (pl as MeshInstance3D).visible = show_t
 	if hid != "": _hov.text = hid; _hov.position = (_at[hid] as Vector3) + Vector3(0, _height(str(_types.get(hid, ""))) + 0.6, 0)
 	for id in _glow:   # a sintering bed does not glow steadily: a slow throb, never above the cap
 		var gw: Dictionary = _glow[id]
