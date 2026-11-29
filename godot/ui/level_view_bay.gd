@@ -44,6 +44,9 @@ func layout() -> void:
 		panel.fit(h, w, portrait)
 		panel.custom_minimum_size = Vector2(w, 0); panel.size = Vector2(w, 0)
 		panel.position = Vector2.ZERO
+		if kind == "control" and GlassSkin.on() and not portrait:   # pass 2 (manager review, ch8): the loop panel is as tall as its content, docked at the right edge, not a block down the window
+			var ch := panel.get_combined_minimum_size().y
+			if ch > 40.0 and ch < h: offset_bottom = top + ch; size = Vector2(w, ch)
 
 ## F33: L39's local panel of selectors at the bottom left, standing on the console; the camera frames the pump house above it. Returns its height (0 when there is none).
 func _place_station() -> float:

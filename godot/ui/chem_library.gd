@@ -163,7 +163,7 @@ class LibBlocks extends Control:
 		var a: Array = []; var u: Array = []
 		for t in tiles: (u if UTIL.has(str(t.role)) else a).append(t)
 		return [a, u]
-	func _tw() -> float: return clampf((size.x - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 150.0, TW) if size.x > 1.0 else TW
+	func _tw() -> float: return clampf((size.x - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 176.0, TW) if size.x > 1.0 else TW
 	func _per_row() -> int: return maxi(1, int((maxf(size.x, _tw()) + GAP) / (_tw() + GAP)))
 	func _layout() -> Array:   # one rect per tile, in tile order; the util tiles under the chain
 		var rs := _rows(); var tw := _tw(); var n := _per_row(); var out := {}
