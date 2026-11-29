@@ -68,21 +68,13 @@ func hero(gw: GenWorld, lid: String) -> Dictionary:
 func shift(gw: GenWorld) -> void:
 	_g = gw
 	var cover := _cover_px()
-	if gw.cam != null and cover > 0.0:
-		var vp := gw.get_viewport().get_visible_rect().size
-		if vp.x > 1.0 and vp.y > 1.0:
-			var wd := 2.0 * gw.t_dist * tan(deg_to_rad(gw.cam.fov * 0.5)) * (vp.x / vp.y)   # world width of the frame at the focus
-			var dir := Basis(Vector3.UP, gw.t_yaw) * Basis(Vector3.RIGHT, gw.t_pitch) * Vector3(0, 0, 1)
-			var eye := gw.t_focus + dir * gw.t_dist
-			var foc := gw.t_focus + (Basis(Vector3.UP, gw.t_yaw) * Vector3.RIGHT) * (cover * 0.5 / vp.x) * wd
-			var v := eye - foc
-			gw.t_focus = foc; gw.t_dist = v.length(); gw.t_yaw = atan2(v.x, v.z); gw.t_pitch = -asin(clampf(v.y / maxf(v.length(), 0.001), -1.0, 1.0))
+	gw.pan_for_cover(cover)
 	_cover = cover
 	_fr = [gw.t_focus, gw.t_yaw, gw.t_dist]
 
 func _cover_px() -> float:
 	if _g == null or _g.app == null or _g.app.plant_world == null: return 0.0
-	return float(_g.app.plant_world.board_cover)
+	return maxf(float(_g.app.plant_world.board_cover), float(_g.app.plant_world.end_cover))   # the worksheet, or the docked result card
 
 func _hfrac() -> float:
 	var vp := _g.get_viewport().get_visible_rect().size if _g != null and _g.is_inside_tree() else Vector2(1600, 900)

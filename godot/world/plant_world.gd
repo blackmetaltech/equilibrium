@@ -32,6 +32,7 @@ var app
 var cover := 0.0
 var cover_left := 0.0
 var cover_bottom := 0.0
+var end_cover := 0.0                # px of the right side the docked result card covers (the camera frames the subject in the rest)
 var board_cover := 0.0              # px of the right side a board level's worksheet covers (the display scene frames itself in the rest)
 var fp_table := {}                  # unit type -> Vector2i (engine footprint, rot 0): the grid follows the engine, models scale to fit
 var place_ignore := ""              # a unit being moved does not block its own ghost
@@ -1047,7 +1048,7 @@ func _process(dt: float) -> void:
 func _apply() -> void:
 	if cam_rig == null: return
 	var vr := get_viewport().get_visible_rect().size
-	cam_rig.h_shift_px = -vr.x * 0.2 if title_mode else (cover + board_cover - cover_left) * 0.5   # the title menu sits on the left; a drawer covers the right
+	cam_rig.h_shift_px = -vr.x * 0.2 if title_mode else (cover + board_cover + end_cover - cover_left) * 0.5   # the title menu sits on the left; a drawer covers the right
 	cam_rig.v_shift_px = 0.0 if title_mode else cover_bottom
 	cam_rig.apply()
 

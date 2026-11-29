@@ -20,6 +20,7 @@ func _initialize() -> void:
 	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
 	await frames(6)
 	await _run()
+	await _dock()
 	print("HALL_RESIZE-FLOW checks=%d" % checks)
 	print("HALL_RESIZE-FLOW OK" if fails == 0 else "HALL_RESIZE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -45,3 +46,39 @@ func _run() -> void:
 			root.size = sz; await frames(6)
 			app._on_resized(CbLayout.kind); await frames(2)   # headless windows may not emit size_changed: run the handler the window would
 			_classic_hidden("%s at %dx%d" % [lid, sz.x, sz.y])
+
+## Round 3: the result printout is docked on the right (at most ~35 % of a 1920 window, every text >= 16 px), the hall is dimmed only lightly, and the
+## hall camera stands the hero in the free left part (the focus pans right by half the card).
+func _dock() -> void:
+	root.size = Vector2i(1920, 1080); await frames(4); app._on_resized(CbLayout.kind); await frames(2)
+	app.start_level("L35", true); await frames(4)
+	app.b.env("autoplay", ["expert", 4000]); app._on_changed(); await frames(4)
+	app.look2.sync(); await frames(6)
+	var gw: GenWorld = app.look2.gen
+	check(gw != null, "dock: the hall is up")
+	var opened: bool = app.end_ui != null and is_instance_valid(app.end_ui)   # the shell opens the printout itself when the expert wins
+	if not opened: opened = Printout.open(app)
+	await frames(8)
+	var f_dock: Vector3 = gw.t_focus
+	check(opened, "dock: the printout opens")
+	var host: Control = app.end_ui
+	check(host != null and is_instance_valid(host), "dock: the card host exists")
+	if host == null: return
+	var pn: PanelContainer = null
+	for c in host.get_children(): if c is PanelContainer: pn = c
+	check(pn != null, "dock: the card panel exists")
+	if pn == null: return
+	var r := pn.get_global_rect(); var vs := Vector2(1920, 1080)
+	check(r.size.x <= vs.x * 0.36, "dock: the card is at most 36 %% of the width (%.0f of %.0f)" % [r.size.x, vs.x])
+	check(r.position.x >= vs.x * 0.6 and r.end.x <= vs.x + 0.5, "dock: the card stands at the right (x %.0f..%.0f)" % [r.position.x, r.end.x])
+	var dim := 1.0
+	for c in host.get_children(): if c is ColorRect: dim = (c as ColorRect).color.a
+	check(dim <= 0.25, "dock: the hall is dimmed lightly (%.2f)" % dim)
+	check(app.plant_world.end_cover > 100.0, "dock: the world knows the card's cover")
+	var small := 0
+	for l in host.find_children("*", "Label", true, false):
+		if (l as Label).is_visible_in_tree() and (l as Label).get_theme_font_size("font_size") < 16: small += 1
+	check(small == 0, "dock: no card text under 16 px (%d)" % small)
+	host.queue_free(); app.end_ui = null; await frames(4)
+	check(app.plant_world.end_cover == 0.0, "dock: closing the card gives the width back")
+	check(gw.t_focus.distance_to(f_dock) > 0.3, "dock: the camera stood %.1f m to the right of its free view, so the hero sits in the free left part" % gw.t_focus.distance_to(f_dock))

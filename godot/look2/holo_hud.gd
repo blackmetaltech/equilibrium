@@ -308,7 +308,7 @@ func _pos_fixed() -> void:
 	_cmd.pos = Vector2(m if _fl != null else (vp.x - _cmd.size.x) * 0.5, vp.y - _cmd.size.y - m)   # owner review: on L14 the panel sits bottom-left, off the rig
 	_brief.pos = Vector2(m, vp.y - _brief.size.y - m)   # lower left: the hero stays in view
 	if _brief.pos.x + _brief.size.x > _cmd.pos.x - 8.0: _brief.pos.y = maxf(m, _cmd.pos.y - _brief.size.y - 12.0)   # narrow screens: sit above the command panel, never on it
-	if _end != null: _end.pos = (vp - _end.size) * 0.5
+	if _end != null: _end.pos = Vector2(vp.x - _end.size.x - m, (vp.y - _end.size.y) * 0.5)   # round 3: docked right, the apparatus stays in view
 	for p in [_alarm, _cmd, _brief, _coach, _dg_panel] + ([_end] if _end != null else []): if p != null: p.fit()
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -715,11 +715,31 @@ func end_card() -> bool:
 	_end = HoloPanel.new(vb, 24); _end.solid(); _end.name = "EndCard"; add_child(_end)
 	_end.set_edge(HoloTheme.TEAL if (won and key != "tripped") else (HoloTheme.AMBER if won else HoloTheme.RED))
 	_end.fit(); layout(); _end.appear()
-	_dim.visible = true; create_tween().tween_property(_dim, "color:a", 0.45, 0.5)
+	_dim.visible = true; create_tween().tween_property(_dim, "color:a", 0.16, 0.5)   # round 3: the card is docked right; the apparatus stays lit and in view
+	_pan_for_end(true)
 	(row.get_child(row.get_child_count() - 2) as Button).grab_focus.call_deferred()
 	return true
 
+## Round 3: the card stands at the right, so the camera pans (the eye stays) to put the apparatus in the free left part; closing the card gives the view back.
+var _pan_saved: Array = []
+func _pan_for_end(on: bool) -> void:
+	if lab == null or lab.cam == null: return
+	if not on:
+		if _pan_saved.size() == 4: lab.t_focus = _pan_saved[0]; lab.t_yaw = _pan_saved[1]; lab.t_pitch = _pan_saved[2]; lab.t_dist = _pan_saved[3]
+		_pan_saved = []; return
+	if _pan_saved.size() == 4 or _end == null: return
+	var vp := _vp()
+	if vp.x <= 1.0 or vp.y <= 1.0: return
+	_pan_saved = [lab.t_focus, lab.t_yaw, lab.t_pitch, lab.t_dist]
+	var wd: float = 2.0 * float(lab.t_dist) * tan(deg_to_rad(float(lab.cam.fov) * 0.5)) * (vp.x / vp.y)
+	var dir := Basis(Vector3.UP, lab.t_yaw) * Basis(Vector3.RIGHT, lab.t_pitch) * Vector3(0, 0, 1)
+	var eye: Vector3 = lab.t_focus + dir * lab.t_dist
+	var foc: Vector3 = lab.t_focus + (Basis(Vector3.UP, lab.t_yaw) * Vector3.RIGHT) * (_end.size.x * 0.5 / vp.x) * wd
+	var v: Vector3 = eye - foc
+	lab.t_focus = foc; lab.t_dist = v.length(); lab.t_yaw = atan2(v.x, v.z); lab.t_pitch = -asin(clampf(v.y / maxf(v.length(), 0.001), -1.0, 1.0))
+
 func _close_end() -> void:
+	_pan_for_end(false)
 	if _end != null: _end.vanish()
 	var tw := create_tween(); tw.tween_property(_dim, "color:a", 0.0, 0.25); tw.tween_callback(func(): _dim.visible = false)
 

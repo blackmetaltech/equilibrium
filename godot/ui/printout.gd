@@ -67,16 +67,17 @@ static func open(app) -> bool:
 	var li := Notebook.info(app)
 	var won := bool(rc.get("won", ed.get("won", false)))
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
-	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.6)
+	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.16)   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
 	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
-	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 62); mg.add_theme_constant_override("margin_right", 62); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
+	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 50); mg.add_theme_constant_override("margin_right", 50); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
 	vb0.reparent(mg); pn.add_child(mg)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb0.add_child(sc)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 3); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.custom_minimum_size.x = 620.0; sc.add_child(vb)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 3); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.custom_minimum_size.x = dock_w(vs) - 100.0; sc.add_child(vb)
 	var max_h := vs.y - 150.0
+	dock(app, pn, host)
 	var lid := str(ed.get("level_id", ""))
 	if lid == "": lid = str(li.get("id", ""))
 	var runs = PaperStrings.q(app, "runs")
@@ -162,7 +163,7 @@ static func open(app) -> bool:
 	var code := str(rc.get("designCode", ""))   # the full code goes to the clipboard; the sheet prints a short fingerprint
 	if code != "": _line(vb, "CODE %s…%s  (%d chars)" % [code.substr(0, 10), code.substr(code.length() - 6), code.length()], INKC.lerp(Color.WHITE, 0.4), 16, "Code")
 	# buttons on the paper edge
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); vb0.add_child(row)
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 10); row.add_theme_constant_override("v_separation", 6); vb0.add_child(row)
 	var retry := EqTheme.key_button(PaperStrings.t("PR_RETRY"), not won, 18); retry.name = "Retry"
 	retry.pressed.connect(func(): _retry(app, host)); row.add_child(retry)
 	if won:   # keep the build and chase the remaining flasks: a fresh attempt on the same plant (stars only ever go up)
@@ -186,6 +187,26 @@ static func open(app) -> bool:
 	_fit.call_deferred(app, pn, sc, vb, max_h)
 	app.focus_dialog()
 	return true
+
+## Round 3: the card is a strip on the right side (about 35 % of the window, wider on a narrow one), so the plant stays in view on the left.
+static func dock_w(vs: Vector2) -> float: return minf(maxf(vs.x * 0.35, 560.0), vs.x - 24.0)
+
+static func dock(app, pn: Control, host: Control) -> void:
+	var vs: Vector2 = app.get_viewport().get_visible_rect().size
+	var w := dock_w(vs)
+	if pn.has_meta("cb_dlg"): pn.remove_meta("cb_dlg")   # the shell's recentre would put it back in the middle
+	pn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
+	pn.offset_top = 0; pn.offset_bottom = 0; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
+	if app.plant_world != null:
+		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
+		if not host.tree_exiting.is_connected(_undock.bind(app)): host.tree_exiting.connect(_undock.bind(app))
+		var vp: Viewport = app.get_viewport()
+		var again := func(): if is_instance_valid(pn) and not pn.is_queued_for_deletion(): dock(app, pn, host)
+		if not vp.size_changed.is_connected(again): vp.size_changed.connect(again, CONNECT_ONE_SHOT)
+
+static func _undock(app) -> void:
+	if app != null and is_instance_valid(app) and app.plant_world != null: app.plant_world.end_cover = 0.0; app.plant_world._apply()
 
 ## A metric value with its unit. Money units (USD, USD/h, USD/t, USD/yr, $) read the way the rest of the game writes money: "$84,200", "$14.90 /t".
 static func metric_text(v: float, unit: String) -> String:
@@ -211,4 +232,4 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 		if not is_instance_valid(pn): return   # the card was closed before it was fitted
 	if not is_instance_valid(sc) or not is_instance_valid(vb): return
 	sc.custom_minimum_size.y = clampf(vb.get_combined_minimum_size().y + 4.0, 160.0, max_h)
-	pn.reset_size(); app.center(pn, 760.0, 0.0)
+	pn.reset_size(); dock(app, pn, pn.get_parent())

@@ -1713,6 +1713,7 @@ func set_snapshot(g: Dictionary) -> void:
 		else: ps.emitting = running
 
 func _process(dt: float) -> void:
+	_cover_watch()
 	_t += dt
 	if cam != null and not cam.current and visible: cam.make_current()
 	_cam_step(dt)
@@ -1888,7 +1889,7 @@ func _frame_hero() -> void:
 	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
 	for i in cands.size():
 		var yw: float = cands[i][0]
-		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.58), float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86)), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
+		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.58), _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86))), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
 		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
 		for si in sides.size():
 			var sd: float = sides[si]
@@ -1911,6 +1912,40 @@ func _frame_hero() -> void:
 	if OS.get_environment("CB_CAMDBG") == "1":
 		var dir2 := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
 		print("CAMDBG hero=%s lid=%s yaw=%.2f pen=%.2f focus=%s dist=%.2f eye=%s" % [str(h.ids), _lid, by / PI, best, str(t_focus), bd, str(t_focus + dir2 * bd)])
+
+## The camera pans (the eye stays, the focus moves right) by half of `cover` px, so the subject stands in the part of the window a worksheet or the result card
+## leaves free. A pan moves near and far things alike on the screen; sliding the camera sideways would push the near ones off the edge.
+func pan_for_cover(cover: float) -> void:
+	if cam == null or cover <= 0.0: return
+	var vp := get_viewport().get_visible_rect().size
+	if vp.x <= 1.0 or vp.y <= 1.0: return
+	var wd := 2.0 * t_dist * tan(deg_to_rad(cam.fov * 0.5)) * (vp.x / vp.y)   # world width of the frame at the focus
+	var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
+	var eye := t_focus + dir * t_dist
+	var foc := t_focus + (Basis(Vector3.UP, t_yaw) * Vector3.RIGHT) * (cover * 0.5 / vp.x) * wd
+	var v := eye - foc
+	t_focus = foc; t_dist = v.length(); t_yaw = atan2(v.x, v.z); t_pitch = -asin(clampf(v.y / maxf(v.length(), 0.001), -1.0, 1.0))
+
+## A hero that must fit left of the result card uses only the free share of the width (a board level's own hfrac already does).
+func _hfrac_cap(hf: float) -> float:
+	var c := _cover_px(); var w := get_viewport().get_visible_rect().size.x
+	return hf if c <= 0.0 or _board != null or w <= 1.0 else minf(hf, clampf((1.0 - c / w) * 0.9, 0.3, 0.86))
+
+## Px of the right side the worksheet or the result card covers.
+func _cover_px() -> float:
+	if app == null or app.plant_world == null: return 0.0
+	return maxf(float(app.plant_world.board_cover), float(app.plant_world.end_cover))
+
+var _fr_seen: Array = []     ## the hero frame of a build level, to tell an untouched camera
+var _cov_seen := 0.0
+## The result card docked (or left): frame the hero again in the free part, unless the player has moved the camera.
+func _cover_watch() -> void:
+	var c := _cover_px() if _board == null else float(app.plant_world.end_cover)
+	if absf(c - _cov_seen) < 4.0: return
+	_cov_seen = c
+	if (_board != null and _preset == "plant") or _fr_seen.size() < 3: return   # a board level's hero re-frames in hall_boards.gd
+	var untouched: bool = t_focus.distance_to(_fr_seen[0]) < 0.05 and absf(t_yaw - float(_fr_seen[1])) < 0.01 and absf(t_dist - float(_fr_seen[2])) < 0.05
+	if untouched: set_camera(_preset)
 
 const GEN_PRESETS := {
 	"wide": [Vector3(0.0, 2.5, -4.0), PI * 0.12, -0.26, 24.0],
@@ -1940,6 +1975,8 @@ func set_camera(spec: String) -> void:
 		t_dist = _fit(rp + Vector3(0, hr * 0.5, 0), cs, t_yaw, t_pitch, 0.45, 0.9, 1.6)
 		var tf := tan(deg_to_rad((cam.fov if cam != null else 50.0) * 0.5))
 		t_focus = rp + Vector3(0, hr * 0.5 + 0.03 * t_dist, 0) + Vector3(cos(t_yaw), 0, -sin(t_yaw)) * 0.34 * t_dist * tf * 1.6
+	if _board == null or _preset != "plant":   # round 3: the view stands left of the result card (a board level's hero already stands left of its worksheet, in _frame_hero)
+		pan_for_cover(_cover_px() if _board == null else float(app.plant_world.end_cover)); _fr_seen = [t_focus, t_yaw, t_dist]
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")
