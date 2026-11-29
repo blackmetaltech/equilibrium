@@ -12,7 +12,7 @@ const S := {
 static func T(k: String) -> String: return S.get(k, k)
 static var sel_id := ""
 const INK := Color("#1D2330")
-const DIM := Color("#555C6A")
+const DIM := Color("#3F4654")   ## 8:1 on the paper (Sigrid: the grey labels were too faint)
 const BLUE := Color("#124E78")
 const PAPER := Color("#EFE9D8")
 
@@ -94,7 +94,7 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 4); dv.add_child(box)
 		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(20), INK); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(rn)
 		for rx in rd.get("reactions", []):
-			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(19), BLUE, "semi"); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(eq)
+			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(19), INK); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(eq)   # the UI sans has the subscript digits (the semi face left a gap in C8H10); ink, not link blue
 		var flow := VBoxContainer.new(); flow.name = "Blocks"; flow.add_theme_constant_override("separation", 2); box.add_child(flow)
 		var by_role := {}; var order: Array = []
 		for bl in rd.get("blocks", []):
@@ -105,11 +105,19 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			if not (by_role[rk] as Array).has(un): (by_role[rk] as Array).append(un)
 		for rk in order:
 			var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 10); flow.add_child(line)
-			var rl := EqTheme.label(str(rk), EqTheme.fs(16), DIM); rl.custom_minimum_size.x = 130.0; line.add_child(rl)
+			var rl := EqTheme.label(str(rk), EqTheme.fs(16), DIM); rl.custom_minimum_size.x = 190.0; line.add_child(rl)
 			var ul := EqTheme.label(", ".join(PackedStringArray(by_role[rk])), EqTheme.fs(17), INK); ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ul.size_flags_horizontal = Control.SIZE_EXPAND_FILL; line.add_child(ul)
+		var chain: Array = []   # the plant in one line, in the order the blocks are listed: Feed -> Mixer -> Equilibrium reactor -> Product tank
+		for bl in rd.get("blocks", []):
+			var un := str((bl as Dictionary).get("unitText", ""))
+			if un != "" and not chain.has(un): chain.append(un)
+		if chain.size() > 1:
+			var fl := EqTheme.label("  →  ".join(PackedStringArray(chain)), EqTheme.fs(17), INK); fl.name = "Chain"; fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(fl)
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); box.add_child(row)
 		var exists := bool(rd.get("stageExists", false))
-		var stl := EqTheme.label(T("LIB_STAGE") % (str(rd.get("stageTitle", "")) if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM)
+		var title := str(rd.get("stageTitle", ""))
+		var same := title.to_lower() == str(cd.get("name", "")).to_lower()   # a library stage is named after its chemical: do not say it twice
+		var stl := EqTheme.label("" if (exists and same) else T("LIB_STAGE") % (title if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM)
 		stl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; stl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(stl)
 		if exists:
 			var mk := EqTheme.key_button(T("LIB_MAKE"), true); mk.name = "Make_" + str(rd.get("stage", "")); row.add_child(mk)
