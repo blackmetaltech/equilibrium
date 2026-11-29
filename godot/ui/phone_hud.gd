@@ -220,6 +220,7 @@ func _process(dt: float) -> void:
 	if drawer == "parts" and not ch.rack_open: drawer = ""   # a tile was picked: the tray folded itself (EqConsole.close_rack)
 	if ch._rack_float != null and ch._rack_float.visible: _hug_tray()
 	if not playing and drawer != "": open_drawer("")
+	if result and not Faceplate.plates.is_empty(): Faceplate.close_all()   # the result card is the one sheet: a unit plate left open from the build went on standing over the hall
 	_sync_goal()
 	_sync_ticker()
 	if drawer == "coach": _fill_sheet()

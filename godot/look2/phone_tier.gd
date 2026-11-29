@@ -59,18 +59,19 @@ static func ask_frame_rate(hz := 60.0) -> String:
 	if act == null: return "no activity"
 	var root_v = act.getWindow().getDecorView()
 	var sv = _find_surface(root_v, 0)
-	if sv == null: return "no surface view"
+	if sv == null: return "no surface view (%s)" % ", ".join(PackedStringArray(trail.slice(0, 8)))
 	var surf = sv.getHolder().getSurface()
 	if surf == null: return "no surface"
 	surf.setFrameRate(hz, 0)   # FRAME_RATE_COMPATIBILITY_DEFAULT
 	return "asked %s for %.0f Hz" % [str(sv.getClass().getName()), hz]
-static func _jm(o, m: String) -> bool: return o.has_java_method(m) if o.has_method("has_java_method") else o.has_method(m)
+static var trail: Array = []   ## debug: the view classes walked
 static func _find_surface(v, depth: int):
-	if v == null or depth > 8: return null
+	if v == null or depth > 10: return null
 	var cn := str(v.getClass().getName())
-	if cn.contains("SurfaceView") or cn.contains("GodotView") or cn.contains("GLSurface") or cn.contains("Vk"): return v if _jm(v, "getHolder") else null
-	if not _jm(v, "getChildCount"): return null
-	for i in int(v.getChildCount()):
+	trail.append(cn)
+	if cn.contains("SurfaceView") or cn.contains("GodotView") or cn.contains("RenderView"): return v
+	var n = v.getChildCount() if (cn.contains("Layout") or cn.contains("DecorView") or cn.contains("ViewGroup") or cn.contains("Frame") or cn.contains("Content")) else 0
+	for i in int(n if n != null else 0):
 		var r = _find_surface(v.getChildAt(i), depth + 1)
 		if r != null: return r
 	return null

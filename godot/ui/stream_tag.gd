@@ -102,4 +102,6 @@ func _cell(row: HBoxContainer, key: String, cap: String, si: float, unit: String
 func _place() -> void:
 	var vr := Vector2(app.vw(), app.vs_h()) if app != null and app.has_method("vw") else get_viewport().get_visible_rect().size   # the safe area (root is inset), not the viewport
 	var sz := get_combined_minimum_size()
-	position = Vector2(clampf(_anchor.x + 18.0, 8.0, vr.x - sz.x - 8.0), clampf(_anchor.y - sz.y - 14.0, 8.0, vr.y - sz.y - 8.0))
+	var top := 8.0; var bot := 8.0
+	if CbLayout.phone: top = Faceplate.PHONE_TOP; bot = PhoneHud.TAP + PhoneHud.GAP * 2.0   # phone pass 3: between the top row of keys and the thumb row
+	position = Vector2(clampf(_anchor.x + 18.0, 8.0, vr.x - sz.x - 8.0), clampf(_anchor.y - sz.y - 14.0, top, maxf(top, vr.y - sz.y - bot)))
