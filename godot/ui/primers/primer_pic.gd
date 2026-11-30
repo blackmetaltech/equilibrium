@@ -18,6 +18,11 @@ var _rects: Array = []  ## every label drawn this frame (tests: apart and inside
 
 static func qcol(q: String) -> Color: return Q.get(q, INK)
 
+## A species colour lifted for the dark glass (the game's palette has dark greys for CO and CO2 that vanish on it); the hue stays.
+static func sp(id: String) -> Color:
+	var c := EqTheme.species(id)
+	return c.lightened(0.45) if c.get_luminance() < 0.42 else c
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
@@ -103,7 +108,7 @@ func _dots() -> void:
 			var rad := clampf(minf(cw, ch) * 0.36, 4.0, 18.0)
 			var k := 0
 			for d in dl:
-				var col := EqTheme.species(str(d.sp))
+				var col := sp(str(d.sp))
 				for m in int(d.n):
 					var cx := r.position.x + 8.0 + (k % cols + 0.5) * cw; var cy := r.position.y + 8.0 + (k / cols + 0.5) * ch
 					draw_circle(Vector2(cx, cy), rad, col); draw_arc(Vector2(cx, cy), rad, 0.0, TAU, 20, Color(0, 0, 0, 0.45), 1.2, true)
@@ -114,7 +119,7 @@ func _dots() -> void:
 			var t := "%s ×%d" % [str(d.name), int(d.n)]
 			var w := _font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x + 26.0
 			if kx + w > r.end.x + gap * 0.5 and kx > r.position.x + 4.0: kx = r.position.x + 4.0; ky += 22.0
-			draw_circle(Vector2(kx + 7.0, ky + 11.0), 6.0, EqTheme.species(str(d.sp)))
+			draw_circle(Vector2(kx + 7.0, ky + 11.0), 6.0, sp(str(d.sp)))
 			_label(Vector2(kx + 17.0, ky), t, INK, fsz, HORIZONTAL_ALIGNMENT_LEFT, "sans")
 			kx += w
 		if str(b.get("note", "")) != "": _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), qcol(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
@@ -145,7 +150,9 @@ func _bars() -> void:
 		for s in g.get("segs", []):
 			var h := pl.size.y * float(s.v) / top
 			var rr := Rect2(cx - bw * 0.5, yb - h, bw, h)
-			draw_rect(rr, Color(EqTheme.species(str(s.sp)), 0.92), true); draw_rect(rr, Color(0, 0, 0, 0.5), false, 1.0)
+			var single := (g.get("segs", []) as Array).size() == 1   # one quantity per bar: its own colour (the group's name says which species)
+			var fc := Color(qc, 0.88 if str(g.get("q", "")) != "" else 0.5) if single else Color(sp(str(s.sp)), 0.92)
+			draw_rect(rr, fc, true); draw_rect(rr, Color(0, 0, 0, 0.5), false, 1.0)
 			if h >= 24.0 and (g.get("segs", []) as Array).size() > 1: _label(Vector2(cx, yb - h * 0.5 - 11.0), str(s.name), INK, fsz, HORIZONTAL_ALIGNMENT_CENTER, "semi")
 			yb -= h
 		var sel := str(g.get("q", "")) != ""
@@ -158,7 +165,7 @@ func _xy() -> void:
 	var xa: Dictionary = scene.get("x", {}); var ya: Dictionary = scene.get("y", {})
 	var x0 := float(xa.get("min", 0.0)); var x1 := float(xa.get("max", 1.0)); var y0 := float(ya.get("min", 0.0)); var y1 := float(ya.get("max", 1.0))
 	if x1 <= x0 or y1 <= y0: return
-	var pl := Rect2(64.0, 34.0, size.x - 64.0 - 18.0, size.y - 34.0 - 50.0)
+	var pl := Rect2(64.0, 34.0, size.x - 64.0 - 18.0, size.y - 34.0 - 60.0)
 	var P := func(px: float, py: float) -> Vector2: return Vector2(pl.position.x + pl.size.x * (px - x0) / (x1 - x0), pl.end.y - pl.size.y * (py - y0) / (y1 - y0))
 	# bands first (shaded, hatched, a label at the top)
 	for b in scene.get("bands", []):
@@ -173,7 +180,7 @@ func _xy() -> void:
 			_dash(Vector2(a.x, a.y), Vector2(a.x, c.y), Color(INK, 0.55), 1.5)
 			_label(Vector2(a.x + 6.0, a.y + 4.0), str(b.label), MUTED, fsz)
 	# axes, their titles, then the ticks (a tick label that would cover a title is left out)
-	_label(Vector2(pl.end.x, size.y - 22.0), _axis(xa), qcol(str(xa.get("q", ""))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)
+	_label(Vector2(pl.end.x, size.y - 24.0), _axis(xa), qcol(str(xa.get("q", ""))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)
 	_label(Vector2(4.0, 4.0), _axis(ya), qcol(str(ya.get("q", ""))), fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
 	draw_line(Vector2(pl.position.x, pl.end.y), pl.end, Color(INK, 0.55), 1.5); draw_line(pl.position, Vector2(pl.position.x, pl.end.y), Color(INK, 0.55), 1.5)
 	for tv in _nice(y0, y1, 4):

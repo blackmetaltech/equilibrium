@@ -152,7 +152,7 @@ export const primers: Record<string, string> = {
   'pr.stop.side.feed': 'CO and H₂', 'pr.stop.side.product': 'Methanol',
 
   // ---- demo readouts ----
-  'pr.read.temp_reactor': 'Reactor', 'pr.read.conversion_eq': 'Ceiling (conversion)', 'pr.read.mass_of': '{sp}', 'pr.read.molar_mass': 'Molar mass', 'pr.read.amount_of': '{sp}',
+  'pr.read.temp_reactor': 'Reactor', 'pr.read.conversion_eq': 'Ceiling (conversion)', 'pr.read.mass_of': 'Mass of {sp}', 'pr.read.molar_mass': 'Molar mass', 'pr.read.amount_of': 'Amount of {sp}',
   'pr.read.mol_in': 'Moles in', 'pr.read.mol_out': 'Moles out', 'pr.read.mass_in': 'Mass in', 'pr.read.mass_out': 'Mass out', 'pr.read.left_of': '{sp} left over',
   'pr.read.o2_needed': 'O₂ the flame needs', 'pr.read.air_fed': 'Air fed', 'pr.read.frac_of': '{sp} in the gas out', 'pr.read.flue_of': '{sp} out',
   'pr.read.o2_used': 'O₂ used', 'pr.read.made_of': '{sp} made', 'pr.read.left_of_kg': '{sp} left over', 'pr.read.dh': 'ΔH', 'pr.read.feed_of': '{sp} reacting',

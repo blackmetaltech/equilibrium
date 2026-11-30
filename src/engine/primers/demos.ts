@@ -355,7 +355,7 @@ function bed(i: number): DemoOut {
   const tout = r.value.out.T - C0, X = r.value.info['X'] ?? 0;
   return { ok: true, kind: 'bed', controls: [ctl('tin', s.tin.map((x) => `${x} °C`), k)],
     read: [rd('temp', 'bed_in', tin, '°C', 0), rd('temp', 'bed_out', tout, '°C', 0), rd('eq', 'conversion_of', 100 * X, '%', 1, { sp: nm('CO') })],
-    scene: { kind: 'xy', x: { label: t('pr.axis.T'), min: 150, max: 400, unit: '°C', q: 'temp' }, y: { label: t('pr.axis.X'), min: 0, max: 60, unit: '%', q: 'eq' },
+    scene: { kind: 'xy', x: { label: t('pr.axis.T'), min: 150, max: 400, unit: '°C', q: 'temp' }, y: { label: t('pr.axis.X'), min: 0, max: 100, unit: '%', q: 'eq' },
       series: [{ q: 'eq', label: t('pr.ser.ceiling'), pts: meohCurve(s.P, n0, 150, 400) }, { q: 'temp', label: t('pr.ser.bed_line'), pts: [[tin, 0], [tout, 100 * X]], arrow: true }],
       points: [{ x: tout, y: 100 * X, q: 'temp', label: `${fmt(tout)} °C` }], bands: [{ x0: 150, x1: w.lo, label: t('pr.band.asleep') }, { x0: w.hi, x1: 400, label: t('pr.band.sinter') }] } };
 }
