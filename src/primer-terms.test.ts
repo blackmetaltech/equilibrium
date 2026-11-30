@@ -1,12 +1,14 @@
 // Concept primers, term order (owner 11-30; the GRID rule): a technical word never reaches the player before the card that teaches it.
 //  - A card may use a word only if it teaches it itself or a card it needs (directly or further back) teaches it: the gate always shows those first.
 //  - A campaign stage's text (brief, goals, coach lines, Call it, stars, alarms, lesson) may use a word only if its card opens at that stage or earlier.
-//  - A Chemical library stage can be opened at any time, so its words must be taught by the cards its own gate shows on a fresh save.
+//  - A Chemical library stage can be opened at any time, so its words must be taught by the cards its own gate offers on a fresh save. A card is
+//    offered when it opens in full or is listed on the stage's "Basics this job uses" screen (a stage that owes more than two cards lists the
+//    older ones there); either way it is offered before the stage that uses its words.
 // TERMS is the educator's map: word (regular expression) -> the card that first teaches it. The card text must contain the word.
 import { describe, expect, it } from 'vitest';
 import { en } from './locales/en';
 import { SPECS } from './levels/registry';
-import { CARDS, CARD_BY_ID, dueCards } from './engine/primers/cards';
+import { CARDS, CARD_BY_ID, offerPlan } from './engine/primers/cards';
 
 export const TERMS: [RegExp, string][] = [
   [/\bmol(e|es)?\b|\bkmol\b|\bkilomoles?\b/i, 'moles'],
@@ -71,11 +73,17 @@ describe('technical words wait for their concept card', () => {
     }
     expect(bad).toEqual([]);
   });
-  it('a Chemical library stage uses only words its own gate teaches on a fresh save', () => {
+  it('a card is offered (in full or as a basics row) at the stage where it first opens in the campaign, never later', () => {
+    const seen: string[] = [], at: Record<string, number> = {};
+    ORDER.forEach((id, i) => { const p = offerPlan(id, seen); for (const c of [...p.basics, ...p.cards]) at[c] = i; seen.push(...p.basics, ...p.cards); });
+    for (const c of CARDS) expect(at[c.id], `${c.id} is offered in the campaign at ${ORDER[campaignAt(c.id)]}`).toBe(campaignAt(c.id));
+  });
+  it('a Chemical library stage uses only words its own gate offers (card or basics row) on a fresh save', () => {
     const bad: string[] = [];
     for (const s of SPECS.filter((x) => x.id.startsWith('LIB_'))) {
-      const due = new Set(dueCards(s.id, []));
-      for (const [re, card] of TERMS) if (!due.has(card)) for (const [k, v] of stageTexts(s.id)) if (re.test(v)) bad.push(`${k}: "${v.match(re)![0]}" needs the ${card} card, not in ${s.id}'s gate`);
+      const p = offerPlan(s.id, []);
+      const due = new Set([...p.basics, ...p.cards]);
+      for (const [re, card] of TERMS) if (!due.has(card)) for (const [k, v] of stageTexts(s.id)) if (re.test(v)) bad.push(`${k}: "${v.match(re)![0]}" needs the ${card} card, not offered by ${s.id}'s gate`);
     }
     expect(bad).toEqual([]);
   });
