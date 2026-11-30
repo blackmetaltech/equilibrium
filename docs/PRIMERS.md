@@ -25,6 +25,7 @@ each card teaches, which stage it opens before, what it needs first, and the ord
   up by itself again; a card that was only listed and never opened is marked "unread" in the Concepts list (`primers_read` in the settings
   file; a save from before counts every offered card as read). "Concepts for this job" follows the same rule. `offerPlan` / `ownPlan` in
   `src/engine/primers/cards.ts`; the stage's own cards kept in full are the last two in play order (the ones closest to the stage).
+- Reopened (Concepts list, "Concepts for this job"): the left key says Close until the last step, where it goes and the right key says Close, so there is one Close; Back and Next keep their places.
 - Skip (or Esc / pad B) closes it; Back and Next walk the steps (Left / Right, Page Up / Down, pad LB / RB). The last key says "To the job".
 - Opened again from the briefing card and the notebook ("Concepts for this job") and from the pause menu (Concepts: every card, by chapter).
 - Seen (offered) cards are kept with the settings (`eq_settings.cfg`, keys `primers` and `primers_read`); `make run SAVE=fresh` starts with none seen. The cards do not open by

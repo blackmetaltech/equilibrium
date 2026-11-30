@@ -293,10 +293,11 @@ static func _foot(app, body: Control, had: String) -> void:
 	var phone := CbLayout.phone
 	var foot := HBoxContainer.new(); foot.name = "PrimerFoot"; foot.add_theme_constant_override("separation", 12); body.add_child(foot)
 	var ks := 19 if not phone else 20
+	var last_key := is_last(app)
 	var skip := _key(ui(app, "close") if replay else ui(app, "skip"), false, ks); skip.name = "PrimerSkip"; skip.custom_minimum_size = Vector2(140, 48); skip.pressed.connect(func(): close(app)); foot.add_child(skip)
+	skip.visible = not (replay and last_key)   # reopened, last step: the right key already says Close, so one Close, not two (the spacer keeps Back and Next where they are)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var bk := _key(ui(app, "back"), false, ks); bk.name = "PrimerBack"; bk.custom_minimum_size = Vector2(140, 48); bk.disabled = page == 0 and step == 0; bk.pressed.connect(func(): back(app)); foot.add_child(bk)
-	var last_key := is_last(app)
 	var label := (ui(app, "close") if replay else ui(app, "go")) if last_key else (ui(app, "continue") if str(ids[page]) == BASICS else ui(app, "next"))
 	var nx := _key(label, true, ks + 1); nx.name = "PrimerNext"; nx.custom_minimum_size = Vector2(210, 48)
 	nx.pressed.connect(func(): next(app)); foot.add_child(nx)

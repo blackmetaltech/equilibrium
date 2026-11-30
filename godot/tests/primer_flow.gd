@@ -18,6 +18,7 @@ extends SceneTree
 ##    not drawn before the press and is drawn after, asked of the node (answer_all / answer_drawn), not by pixels.
 ##  - the demo: every chip of every control, pressed, puts the engine's own answer (primerDemo) on the card: each readout's text is the engine's
 ##    number at the engine's decimals, and the chosen chip is the lit one.
+##  - a card reopened (replay) shows one Close: the left key is gone on the last step, Back and Next do not move; no two visible keys share a label.
 ##  - a readout's name is never cut with an ellipsis (it wraps), at every size.
 ## Run: godot --headless --path godot --script res://tests/primer_flow.gd
 var fails := 0
@@ -76,6 +77,7 @@ func _initialize() -> void:
 	await _library(); print("PRIMER-FLOW library: %d checks" % (checks - t0)); t0 = checks
 	await _keys(); print("PRIMER-FLOW keys: %d checks" % (checks - t0)); t0 = checks
 	await _list(); print("PRIMER-FLOW list: %d checks" % (checks - t0)); t0 = checks
+	await _reopen(); print("PRIMER-FLOW reopen: %d checks" % (checks - t0)); t0 = checks
 	await _demos(); print("PRIMER-FLOW demos: %d checks" % (checks - t0)); t0 = checks
 	for sz in [[Vector2i(1920, 1080), "desktop"], [Vector2i(1280, 800), "handheld"], [Vector2i(2560, 1440), "desktop"], [Vector2i(2424, 1080), "phone"]]:
 		await _layout(sz[0], sz[1]); print("PRIMER-FLOW layout %s %s: %d checks" % [str(sz[0]), sz[1], checks - t0]); t0 = checks
@@ -303,6 +305,44 @@ func _list() -> void:
 	await press(btn(PrimerList._host, "ListClose"))
 	check(not PrimerList.is_open(), "list: Close closes it")
 
+# ---- a reopened card (Concepts list, "Concepts for this job"): one Close, and the keys stay put ---------------------------------------------------
+## The visible buttons on the card that are keys (not the demo's chips): their labels, in order.
+func _key_labels() -> Array:
+	var nodes: Array = []; _find(PrimerCard.host_node(), func(n): return n is Button and (n as Button).is_visible_in_tree() and not str(n.name).begins_with("PrimerChip_"), nodes)
+	return nodes.map(func(b): return (b as Button).text)
+
+func _dup_labels() -> Array:
+	var seen := {}; var dup: Array = []
+	for t in _key_labels():
+		if t == "": continue
+		if seen.has(t) and not dup.has(t): dup.append(t)
+		seen[t] = true
+	return dup
+
+func _reopen() -> void:
+	for id in card_ids():
+		PrimerCard.open(app, [str(id)], Callable(), true); await frames(3)
+		var host := PrimerCard.host_node()
+		var back0: Rect2 = btn(host, "PrimerBack").get_global_rect(); var next0: Rect2 = btn(host, "PrimerNext").get_global_rect()
+		var n := steps_of(str(id))
+		for st in n:
+			if st > 0: await press(btn(PrimerCard.host_node(), "PrimerNext"))
+			host = PrimerCard.host_node()
+			var last := st == n - 1
+			var sk := btn(host, "PrimerSkip"); var nx := btn(host, "PrimerNext"); var bk := btn(host, "PrimerBack")
+			check(_dup_labels().is_empty(), "reopen %s step %d: no two visible buttons share a label (%s)" % [id, st + 1, str(_key_labels())])
+			check(sk.is_visible_in_tree() != last, "reopen %s step %d: the left Close is %s" % [id, st + 1, "gone on the last step" if last else "there"])
+			check(nx.text == PrimerCard.ui(app, "close") if last else nx.text != PrimerCard.ui(app, "close"), "reopen %s step %d: the right key says %s" % [id, st + 1, "Close on the last step" if last else "Next"])
+			check(bk.get_global_rect().is_equal_approx(back0) and nx.get_global_rect().is_equal_approx(next0), "reopen %s step %d: Back and Next did not move" % [id, st + 1])
+		await press(btn(PrimerCard.host_node(), "PrimerNext"))
+		check(not PrimerCard.is_open(), "reopen %s: the one Close closes the card" % id)
+		PrimerCard.close_now(); await frames(2)
+	# a first showing keeps both of its keys: Skip and "To the job" are different words
+	PrimerCard.open(app, [str(card_ids()[0])], Callable(), false); await frames(3)
+	for i in steps_of(str(card_ids()[0])) - 1: await press(btn(PrimerCard.host_node(), "PrimerNext"))
+	check(btn(PrimerCard.host_node(), "PrimerSkip").is_visible_in_tree() and _dup_labels().is_empty(), "reopen: a first showing keeps Skip beside its last key (%s)" % str(_key_labels()))
+	PrimerCard.close_now(); await frames(2)
+
 # ---- the demos: every chip puts the engine's own numbers on the card --------------------------------------------------------------------
 func _demos() -> void:
 	for id in card_ids():
@@ -472,6 +512,7 @@ func _check_layout(tag: String, kind: String, keys0: Dictionary) -> void:
 			for j in range(i + 1, rs.size()): if (rs[i] as Rect2).grow(-1.0).intersects((rs[j] as Rect2).grow(-1.0)): bad += 1
 		check(bad == 0, "%s: the picture's %d labels are apart and inside (%d clashes)" % [tag, rs.size(), bad])
 		check(pic.size.y >= 120.0, "%s: the picture has room (%.0f px)" % [tag, pic.size.y])
+	check(_dup_labels().is_empty(), "%s: no two visible buttons share a label (%s)" % [tag, str(_key_labels())])
 	for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]:
 		var b := btn(host, nm)
 		check(b != null and b.is_visible_in_tree(), "%s: %s is there" % [tag, nm])
