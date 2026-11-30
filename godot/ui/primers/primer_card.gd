@@ -16,7 +16,9 @@ const MUTED := Color(0.74, 0.85, 0.88, 0.86)
 
 static var auto := _auto_default()   ## open by itself before a stage (off under test scripts and shot runs unless CB_PRIMERS=1)
 static var _d := {}                  ## the open card: host, panel, body parts
-static var ids: Array = []
+const BASICS := "@basics"            ## the id of the "Basics this job uses" screen, page 0 of a gate that owes more than two cards
+static var ids: Array = []           ## the pages: BASICS first when there is a basics screen, then the cards in full
+static var basics_ids: Array = []    ## the cards listed as rows on the basics screen
 static var page := 0
 static var step := 0
 static var replay := false
@@ -60,19 +62,31 @@ static func own(app, stage: String) -> Array:
 	var r = app.b.q("primerDue", [stage, []])
 	return (r.get("own", []) as Array) if r is Dictionary else []
 
-## The cards to show before `stage` now: its own and whatever they need, minus those already seen on this save.
-static func due(app, stage: String) -> Array:
-	if app == null or app.b == null or stage == "": return []
+## The stage's own cards, open again ("Concepts for this job"): the same rule as the gate, at most two in full and the older one as a basics row.
+static func open_own(app, stage: String, on_done: Callable = Callable()) -> void:
+	if app == null or app.b == null or stage == "": return
+	var r = app.b.q("primerDue", [stage, []])
+	if not (r is Dictionary): return
+	var p: Dictionary = r.get("ownPlan", {})
+	open(app, p.get("cards", []), on_done, true, p.get("basics", []))
+
+## What to offer before `stage` now (the engine's `primerDue`, minus the cards already offered on this save): `due` is every owed card, foundations
+## first; `cards` open in full (at most two: the stage's own newest) and `basics` are listed on one screen before them.
+static func plan(app, stage: String) -> Dictionary:
+	if app == null or app.b == null or stage == "": return {"due": [], "cards": [], "basics": []}
 	EqSettings.load_all()
 	var r = app.b.q("primerDue", [stage, EqSettings.primers_seen.duplicate()])
-	return (r.get("due", []) as Array) if r is Dictionary else []
+	return r if r is Dictionary else {"due": [], "cards": [], "basics": []}
 
-## Before a stage: open its due cards and run `then` when they close (skipped or read). False when nothing is due (the caller goes on itself).
+static func due(app, stage: String) -> Array: return plan(app, stage).get("due", [])
+
+## Before a stage: offer what it owes (its newest cards in full, the older ones as basics rows) and run `then` when that closes. False when
+## nothing is owed (the caller goes on itself).
 static func gate(app, stage: String, then: Callable) -> bool:
 	if not auto or is_open(): return false
-	var list := due(app, stage)
-	if list.is_empty(): return false
-	open(app, list, then)
+	var p := plan(app, stage)
+	if (p.get("cards", []) as Array).is_empty() and (p.get("basics", []) as Array).is_empty(): return false
+	open(app, p.cards, then, false, p.basics)
 	return true
 
 static func is_open() -> bool:
@@ -82,14 +96,15 @@ static func host_node() -> Control: return _d.host if is_open() else null
 static func panel() -> Control: return _d.panel if is_open() else null
 
 # ---- open / close --------------------------------------------------------------------------------------------------------------------------
-static func open(app, list: Array, on_done: Callable = Callable(), again := false) -> void:
-	if list.is_empty():
+static func open(app, list: Array, on_done: Callable = Callable(), again := false, basics: Array = []) -> void:
+	if list.is_empty() and basics.is_empty():
 		if on_done.is_valid(): on_done.call()
 		return
 	if is_open(): close_now()
-	ids = list.duplicate(); page = 0; step = 0; replay = again; _done = on_done
-	if not again:
-		for id in ids: EqSettings.mark_primer(str(id))
+	basics_ids = basics.duplicate()
+	ids = ([BASICS] if not basics.is_empty() else []) + list; page = 0; step = 0; replay = again; _done = on_done
+	if not again:   # offered: never shown by itself again (the Concepts list keeps every one; those not opened stay unread)
+		for id in list + basics: EqSettings.mark_primer(str(id))
 	var d: Dictionary = app.dialog("primer", 900.0, 600.0, HoloTheme.TEAL, 0.62)
 	_d = d
 	var host: Control = d.host
@@ -161,7 +176,7 @@ static func close_now() -> void:
 	h.get_parent().remove_child(h); h.free()
 	_closing = false; _d = {}; _done = Callable()
 
-static func steps_of(app, id: String) -> int: return (card(app, id).get("steps", []) as Array).size()
+static func steps_of(app, id: String) -> int: return 1 if id == BASICS else (card(app, id).get("steps", []) as Array).size()
 static func is_last(app) -> bool: return page >= ids.size() - 1 and step >= steps_of(app, str(ids[page])) - 1
 
 static func next(app) -> void:
@@ -211,7 +226,10 @@ static func _page(app) -> void:
 	var had := str(fo.name) if fo != null and pn.is_ancestor_of(fo) else ""
 	var old = _d.get("body")
 	if old != null and is_instance_valid(old): pn.remove_child(old); (old as Node).queue_free()
-	var id := str(ids[page]); var c := card(app, id)
+	var id := str(ids[page])
+	if id == BASICS: _basics_page(app, pn, had); return
+	EqSettings.mark_primer_read(id)
+	var c := card(app, id)
 	var phone := CbLayout.phone
 	var r: Rect2 = _d.get("rect", rect(app))
 	var compact := phone or r.size.y < 640.0
@@ -223,7 +241,8 @@ static func _page(app) -> void:
 	var kick := ui(app, "kicker.again") if replay else (ui(app, "kicker.basics") if bool(c.get("found", false)) else ui(app, "kicker"))
 	var k := _lbl(kick, 16, HoloTheme.TEAL_HI, "mono"); k.name = "PrimerKicker"; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(k)
 	var cnt := ""
-	if ids.size() > 1: cnt = ui(app, "page").replace("{n}", str(page + 1)).replace("{of}", str(ids.size())) + "   "
+	var off := 1 if ids[0] == BASICS else 0
+	if ids.size() - off > 1: cnt = ui(app, "page").replace("{n}", str(page + 1 - off)).replace("{of}", str(ids.size() - off)) + "   "
 	cnt += ui(app, "step").replace("{n}", str(step + 1)).replace("{of}", str(steps_of(app, id)))
 	var cl := _lbl(cnt, 16, MUTED, "mono"); cl.name = "PrimerCount"; head.add_child(cl)
 	var title := _lbl(str(c.get("title", id)), (22 if tight else 24) if compact else 32, INK, "title", true); title.name = "PrimerTitle"; body.add_child(title)
@@ -264,17 +283,76 @@ static func _page(app) -> void:
 	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id
 	_build_controls(app, id, str(c.get("demo", "")), live)
 	_refresh(app)
-	# foot: Skip | Back, Next. Fixed widths, so the keys stand still between steps and pages.
+	_foot(app, body, had)
+
+## Foot: Skip | Back, Next. Fixed widths, so the keys stand still between steps and pages.
+static func _foot(app, body: Control, had: String) -> void:
+	var phone := CbLayout.phone
 	var foot := HBoxContainer.new(); foot.name = "PrimerFoot"; foot.add_theme_constant_override("separation", 12); body.add_child(foot)
 	var ks := 19 if not phone else 20
 	var skip := _key(ui(app, "close") if replay else ui(app, "skip"), false, ks); skip.name = "PrimerSkip"; skip.custom_minimum_size = Vector2(140, 48); skip.pressed.connect(func(): close(app)); foot.add_child(skip)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var bk := _key(ui(app, "back"), false, ks); bk.name = "PrimerBack"; bk.custom_minimum_size = Vector2(140, 48); bk.disabled = page == 0 and step == 0; bk.pressed.connect(func(): back(app)); foot.add_child(bk)
 	var last_key := is_last(app)
-	var nx := _key((ui(app, "close") if replay else ui(app, "go")) if last_key else ui(app, "next"), true, ks + 1); nx.name = "PrimerNext"; nx.custom_minimum_size = Vector2(210, 48)
+	var label := (ui(app, "close") if replay else ui(app, "go")) if last_key else (ui(app, "continue") if str(ids[page]) == BASICS else ui(app, "next"))
+	var nx := _key(label, true, ks + 1); nx.name = "PrimerNext"; nx.custom_minimum_size = Vector2(210, 48)
 	nx.pressed.connect(func(): next(app)); foot.add_child(nx)
 	if had == "PrimerBack" and not bk.disabled: bk.call_deferred("grab_focus")
 	elif CbKit.pad_mode or had != "": nx.call_deferred("grab_focus")
+
+## The basics screen: the cards this job builds on, one row each (title and a one-line summary), in the same card frame. A row opens its
+## card and comes back here; Continue goes on to the stage's own cards. Being listed here is being offered; a card stays unread until opened.
+static func _basics_page(app, pn: PanelContainer, had: String) -> void:
+	var phone := CbLayout.phone
+	var r: Rect2 = _d.get("rect", rect(app))
+	var compact := phone or r.size.y < 640.0
+	var body := VBoxContainer.new(); body.name = "Body"; body.add_theme_constant_override("separation", 4 if compact else 10); pn.add_child(body)
+	_d["body"] = body; _d["pic"] = null
+	var k := _lbl(ui(app, "kicker"), 16, HoloTheme.TEAL_HI, "mono"); k.name = "PrimerKicker"; body.add_child(k)
+	var inline := compact and not phone   # a short wide card: the title and its note share a line, so nine rows still fit
+	var title := _lbl(ui(app, "basics.title"), 24 if compact else 32, INK, "title", not inline); title.name = "PrimerTitle"
+	var sub := _lbl(ui(app, "basics.sub"), 17 if compact else 19, MUTED, "sans", true); sub.name = "PrimerBasicsSub"; sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if inline:
+		var tl_row := HBoxContainer.new(); tl_row.add_theme_constant_override("separation", 18); body.add_child(tl_row)
+		tl_row.add_child(title); tl_row.add_child(sub)
+	else:
+		body.add_child(title); body.add_child(sub)
+	var rows := VBoxContainer.new(); rows.name = "BasicsRows"; rows.add_theme_constant_override("separation", 3 if compact else 5); rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sc := ScrollContainer.new(); sc.name = "BasicsScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(rows); body.add_child(sc)
+	for id in basics_ids: rows.add_child(_basics_row(app, str(id), compact))
+	_foot(app, body, had)
+	var first = rows.get_child(0).find_child("BasicsRow_*", true, false) if rows.get_child_count() > 0 else null
+	if CbKit.pad_mode and first is Control and had == "": (first as Control).call_deferred("grab_focus")
+
+static func _basics_row(app, id: String, compact: bool) -> Control:
+	var c := card(app, id)
+	var pc := PanelContainer.new(); pc.name = "BasicsItem_" + id; pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.06, 0.16, 0.20, 0.92); sb.border_color = Color(HoloTheme.TEAL, 0.45); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 2 if compact else 4; sb.content_margin_bottom = 2 if compact else 4
+	pc.add_theme_stylebox_override("panel", sb)
+	var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 16); pc.add_child(line)
+	var tl := _lbl(str(c.get("title", id)), 18, INK, "semi", true); tl.name = "RowTitle"; tl.size_flags_stretch_ratio = 1.0; tl.custom_minimum_size = Vector2(0, 0); line.add_child(tl)
+	var sm := _lbl(str(c.get("summary", "")), 16, MUTED, "sans", true); sm.name = "RowSummary"; sm.size_flags_stretch_ratio = 1.3; line.add_child(sm)
+	for l in [tl, sm]: l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var b := Button.new(); b.name = "BasicsRow_" + id; b.focus_mode = Control.FOCUS_ALL; b.flat = false; b.text = ""
+	var hov := StyleBoxFlat.new(); hov.bg_color = Color(HoloTheme.TEAL, 0.14); hov.set_corner_radius_all(6)
+	var foc := StyleBoxFlat.new(); foc.bg_color = Color(0, 0, 0, 0); foc.border_color = HoloTheme.TEAL_HI; foc.set_border_width_all(3); foc.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new()); b.add_theme_stylebox_override("hover", hov); b.add_theme_stylebox_override("pressed", hov)
+	b.add_theme_stylebox_override("focus", foc); b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+	b.set_meta("no_glass", true)
+	pc.add_child(b)
+	pc.custom_minimum_size = Vector2(0, EqTheme.PHONE_TAP if CbLayout.phone else (30 if compact else 40))
+	b.pressed.connect(func(): _open_row.call_deferred(app, id))   # deferred: the screen is dropped and rebuilt, not under this key's own signal
+	return pc
+
+## A basics row: its card opens in full (as a replay), and closing it brings the basics screen back, on its first page.
+static func _open_row(app, id: String) -> void:
+	if not is_open(): return
+	var keep := {"cards": ids.slice(1), "basics": basics_ids.duplicate(), "done": _done, "again": replay}
+	close_now()
+	app.sfx("click")
+	open(app, [id], func(): if is_instance_valid(app): open(app, keep.cards, keep.done, keep.again, keep.basics), true)
 
 # ---- the live demo ------------------------------------------------------------------------------------------------------------------------
 static func _build_controls(app, id: String, kind: String, live: bool) -> void:

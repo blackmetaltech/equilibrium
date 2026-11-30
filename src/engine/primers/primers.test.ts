@@ -5,7 +5,7 @@ import { GAME } from '../../game';
 import { en } from '../../locales/en';
 import { SPECS, SPEC_BY_ID } from '../../levels/registry';
 import type { EqState } from '../../state';
-import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan } from './cards';
+import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from './cards';
 import { DEMOS, demo } from './demos';
 import { Engine } from '@core/kit';
 
@@ -108,6 +108,11 @@ describe('primer cards: the offer (no card wall)', () => {
     expect(offerPlan('L10', ['night', 'moles', 'recipe', 'air', 'heat'])).toEqual({ cards: ['partial', 'shift'], basics: ['ceiling'] });
     expect(offerPlan('LIB_PROPYLENE', [])).toEqual({ cards: ['shift', 'bed'], basics: ['night', 'moles', 'recipe', 'air', 'heat', 'duty', 'flame', 'ceiling', 'partial'] });
     expect(offerPlan('LIB_ETHYL_ACETATE', []).cards).toEqual(['shift', 'excess']);
+  });
+  it('opening a stage’s own cards again follows the same rule: at most two in full, the older one as a basics row', () => {
+    for (const s of SPECS) { const p = ownPlan(s.id); expect(p.cards.length, s.id).toBeLessThanOrEqual(MAX_FULL_CARDS); expect([...p.basics, ...p.cards].sort(), s.id).toEqual([...cardsOfStage(s.id)].sort()); }
+    expect(ownPlan('L10')).toEqual({ cards: ['partial', 'shift'], basics: ['ceiling'] });
+    expect(ownPlan('L05')).toEqual({ cards: ['heat', 'duty'], basics: [] });
   });
   it('a card already offered is not offered again', () => {
     expect(offerPlan('L10', ['night', 'moles', 'recipe', 'air', 'heat', 'ceiling', 'partial', 'shift'])).toEqual({ cards: [], basics: [] });

@@ -1,7 +1,7 @@
 class_name PrimerList
 extends RefCounted
 ## The Concepts list (pause menu, "Concepts"): every concept card in play order, grouped by chapter, each one opens again; closing a card comes
-## back here. A line says which chapters have no cards yet and that the Chemical library stages use the cards of chapters one to three.
+## back here. A card that was offered only as a basics row and never opened says "unread". A line says which chapters have no cards yet and that the Chemical library stages use the cards of chapters one to three.
 
 static var _host: Control = null
 
@@ -33,7 +33,8 @@ static func open(app) -> void:
 			var head := PrimerCard.ui(app, "list.ch0") if ch == 0 else PrimerCard.ui(app, "list.ch").replace("{n}", str(ch))
 			rows.add_child(PrimerCard._lbl(head, 16, HoloTheme.TEAL_HI, "mono"))
 		var id := str(c.id)
-		var b := PrimerCard._key(str(c.title), false, 18); b.name = "List_" + id; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var unread := EqSettings.primers_seen.has(id) and not EqSettings.primers_read.has(id)   # offered on a basics screen, never opened
+		var b := PrimerCard._key(str(c.title) + (("   ·   " + PrimerCard.ui(app, "list.unread")) if unread else ""), false, 18); b.name = "List_" + id; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():
 			close_now()
 			PrimerCard.open(app, [id], func(): open(app), true))

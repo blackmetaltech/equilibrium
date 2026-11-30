@@ -3,7 +3,10 @@ extends SceneTree
 ##  - the gate: every campaign stage with cards, played in order on a fresh save, opens its cards on top before the notebook; Skip closes them and the
 ##    notebook follows; the cards are marked seen; the same stage again goes straight to the notebook; the notebook's "Concepts for this job" opens them
 ##    again and the last Next comes back to the notebook. The lab path: a job picked in the lab opens its cards before the briefing card, and the
-##    briefing card opens them again. A Chemical library stage on a fresh save opens its cards and every card they need, foundations first.
+##    briefing card opens them again. A Chemical library stage on a fresh save owes its cards and every card they need: it opens its own newest
+##    two in full and, before them, one "Basics this job uses" screen that lists the rest as rows (title and summary); a row opens its card and
+##    comes back; Continue goes on; every owed card is marked offered, the unopened ones stay unread in the Concepts list. No stage on any path
+##    opens more than two full cards plus one basics screen, and the basics screen fits at every size.
 ##  - Esc closes a card and what follows it still opens; Right / Left walk the steps.
 ##  - the Concepts list (pause menu) lists every card and opens each; closing the card comes back to the list.
 ##  - every card, every step, at 1920x1080, 1280x800, 2560x1440 and on the phone layout (2424x1080): the card fits the safe area, stays above the
@@ -79,15 +82,19 @@ func _initialize() -> void:
 
 # ---- the gate on the classic path: cards before the notebook, once; the notebook opens them again --------------------------------------------
 func _gate() -> void:
-	EqSettings.primers_seen.clear()
+	EqSettings.primers_seen.clear(); EqSettings.primers_read.clear()
 	var seen: Array = []
+	var basics_stages: Array = []
 	var stages: Array = []
 	for c in cat().cards:
 		for st in c.stages: if not str(st).begins_with("LIB_") and not stages.has(str(st)): stages.append(str(st))
 	stages.sort_custom(func(a, b): return a < b)
 	check(stages.size() >= 15, "the campaign stages with cards (%d): %s" % [stages.size(), str(stages)])
 	for id in stages:
-		var want: Array = (app.b.q("primerDue", [id, seen.duplicate()]) as Dictionary).due
+		var pl: Dictionary = app.b.q("primerDue", [id, seen.duplicate()])
+		var want: Array = pl.due
+		var expect_ids: Array = (["@basics"] if not (pl.basics as Array).is_empty() else []) + (pl.cards as Array)
+		if not (pl.basics as Array).is_empty(): basics_stages.append(id)
 		app.start_level(id, true); await frames(10)
 		if want.is_empty() and Look2.LEVELS.has(id) and app.look2 != null and app.look2.hud != null:
 			for i in 60:
@@ -101,11 +108,14 @@ func _gate() -> void:
 			Notebook.close(app); await frames(2)
 			continue
 		check(PrimerCard.is_open() and app.modal() == PrimerCard.host_node(), "%s: a fresh stage opens its concept cards on top" % id)
-		check(PrimerCard.ids == want, "%s: the card holds %s (%s)" % [id, str(want), str(PrimerCard.ids)])
+		check(PrimerCard.ids == expect_ids, "%s: the card holds %s (%s)" % [id, str(expect_ids), str(PrimerCard.ids)])
+		check(PrimerCard.ids.filter(func(x): return x != "@basics").size() <= 2 and PrimerCard.ids.count("@basics") <= 1, "%s: at most two full cards and one basics screen (%s)" % [id, str(PrimerCard.ids)])
 		check(nb() == null, "%s: the notebook waits under the cards" % id)
 		var title: Label = PrimerCard.host_node().find_child("PrimerTitle", true, false) if PrimerCard.is_open() else null
-		var c0 := PrimerCard.card(app, str(want[0]))
-		check(title != null and title.text == str(c0.get("title", "?")), "%s: the first page shows its title" % id)
+		var c0 := PrimerCard.card(app, str(expect_ids[0]))
+		var t0 := PrimerCard.ui(app, "basics.title") if str(expect_ids[0]) == "@basics" else str(c0.get("title", "?"))
+		check(title != null and title.text == t0, "%s: the first page shows its title (%s)" % [id, t0])
+		if str(expect_ids[0]) == "@basics": await _basics_walk(id, pl)
 		await press(btn(PrimerCard.host_node(), "PrimerSkip")); await frames(4)
 		for w in want: check(EqSettings.primers_seen.has(str(w)), "%s: %s is marked seen" % [id, w])
 		seen.append_array(want)
@@ -121,20 +131,51 @@ func _gate() -> void:
 		Notebook._seen.clear()   # the watcher opens the notebook for a level start it has not seen
 		app.start_level(id, true); await frames(10); await wait_notebook()
 		check(not PrimerCard.is_open() and nb() != null, "%s: the same stage again goes straight to the notebook" % id)
-		var own: Array = (app.b.q("primerDue", [id, []]) as Dictionary).own
+		var opl: Dictionary = (app.b.q("primerDue", [id, []]) as Dictionary).ownPlan
+		var own: Array = (["@basics"] if not (opl.basics as Array).is_empty() else []) + (opl.cards as Array)
 		var again := btn(nb(), "Concepts")
 		check(again != null, "%s: the notebook has Concepts for this job" % id)
 		if again != null:
 			await press(again)
 			check(PrimerCard.is_open() and PrimerCard.ids == own and PrimerCard.replay, "%s: the notebook's key opens the job's cards again (%s)" % [id, str(PrimerCard.ids)])
 			var total := 0
-			for o in own: total += steps_of(str(o))
+			for o in own: total += 1 if str(o) == "@basics" else steps_of(str(o))
 			for k in total:
 				var nx := btn(PrimerCard.host_node(), "PrimerNext")
 				if nx != null: await press(nx)
 			check(not PrimerCard.is_open() and nb() != null, "%s: the last Next closes the cards and the notebook is still there" % id)
 		Notebook.close(app); await frames(2)
+	check(basics_stages == ["L10"], "the campaign in order has one basics screen, at L10 (%s)" % str(basics_stages))
 	app.to_title(); await frames(10)
+
+## The basics screen on the card now: its rows are the plan's basics (title and summary each), a row opens its card and the screen comes back,
+## Continue goes to the next page. Leaves the screen open on its first page.
+func _basics_walk(id: String, pl: Dictionary) -> void:
+	var host := PrimerCard.host_node()
+	var basics: Array = pl.basics
+	check(PrimerCard.basics_ids == basics, "%s: the screen lists %s (%s)" % [id, str(basics), str(PrimerCard.basics_ids)])
+	var next_b := btn(host, "PrimerNext")
+	check(next_b != null and next_b.text == PrimerCard.ui(app, "continue"), "%s: the one key to go on says Continue" % id)
+	var bk := btn(host, "PrimerBack")
+	check(bk != null and bk.disabled, "%s: Back is off on the basics screen" % id)
+	for b in basics:
+		var row := btn(host, "BasicsRow_" + str(b))
+		check(row != null, "%s: a row for %s" % [id, b])
+		if row == null: continue
+		var item: Node = row.get_parent()
+		var tl: Label = item.find_child("RowTitle", true, false); var sm: Label = item.find_child("RowSummary", true, false)
+		check(tl != null and tl.text == str(PrimerCard.card(app, str(b)).title) and sm != null and sm.text == str(PrimerCard.card(app, str(b)).summary) and sm.text != "", "%s: row %s says its title and its one-line summary" % [id, b])
+	var rows_before := PrimerCard.basics_ids.size()
+	var pick := str(basics[basics.size() - 1])
+	var read_before := EqSettings.primers_read.has(pick)
+	await press(btn(host, "BasicsRow_" + pick))
+	check(PrimerCard.is_open() and PrimerCard.ids == [pick] and PrimerCard.replay, "%s: row %s opens its card in full (%s)" % [id, pick, str(PrimerCard.ids)])
+	check(EqSettings.primers_read.has(pick), "%s: opening %s marks it read" % [id, pick])
+	check(not read_before, "%s: %s was unread before the row was opened" % [id, pick])
+	for i in steps_of(pick): await press(btn(PrimerCard.host_node(), "PrimerNext"))
+	await frames(4)
+	check(PrimerCard.is_open() and PrimerCard.ids[0] == "@basics" and PrimerCard.page == 0 and PrimerCard.basics_ids.size() == rows_before, "%s: closing the card comes back to the basics screen (%s)" % [id, str(PrimerCard.ids)])
+	check(PrimerCard.ids.slice(1) == pl.cards, "%s: the stage's own cards still follow (%s)" % [id, str(PrimerCard.ids)])
 
 # ---- the lab path: a job picked in the lab opens its cards before the briefing card; the briefing card opens them again ----------------------------
 func _lab() -> void:
@@ -143,7 +184,7 @@ func _lab() -> void:
 		await frames(1)
 	check(LabHome.is_up(), "the lab is up behind the title")
 	if not LabHome.is_up(): return
-	EqSettings.primers_seen.clear()
+	EqSettings.primers_seen.clear(); EqSettings.primers_read.clear()
 	EqSettings.primers_seen.append_array(["night", "moles", "recipe"])   # chapter 1 under way: L02 brings air
 	LabHome.brief(app, null, "L02"); await frames(8)
 	check(PrimerCard.is_open() and PrimerCard.ids == ["air"] and app.root.get_node_or_null("homecard") == null, "lab: L02 opens its card (air) before the briefing card (%s)" % str(PrimerCard.ids))
@@ -162,21 +203,60 @@ func _lab() -> void:
 
 # ---- a Chemical library stage on a fresh save: its cards and every card they need, foundations first -----------------------------------------
 func _library() -> void:
-	EqSettings.primers_seen.clear()
+	EqSettings.primers_seen.clear(); EqSettings.primers_read.clear()
 	var sid := "LIB_ETHYL_ACETATE"
-	var want: Array = (app.b.q("primerDue", [sid, []]) as Dictionary).due
-	var own: Array = (app.b.q("primerDue", [sid, []]) as Dictionary).own
-	check(want.size() > own.size(), "library: a fresh save adds the foundations (%s) to %s's own cards (%s)" % [str(want), sid, str(own)])
+	var pl: Dictionary = app.b.q("primerDue", [sid, []])
+	var want: Array = pl.due
+	var own: Array = pl.own
+	check(want.size() > own.size(), "library: a fresh save owes the foundations (%s) as well as %s's own cards (%s)" % [str(want), sid, str(own)])
 	var order := card_ids()
 	var sorted_ok := true
 	for i in range(1, want.size()): sorted_ok = sorted_ok and order.find(want[i]) > order.find(want[i - 1])
 	check(sorted_ok, "library: foundations first (play order)")
+	check((pl.cards as Array).size() == 2 and (pl.basics as Array).size() == want.size() - 2, "library: two full cards (%s) and the rest as basics rows (%s)" % [str(pl.cards), str(pl.basics)])
+	for lid in lib_stages():
+		var q: Dictionary = app.b.q("primerDue", [str(lid), []])
+		check((q.cards as Array).size() <= 2 and ((q.cards as Array) + (q.basics as Array)).size() == (q.due as Array).size(), "library: %s opens at most two full cards (%s) and lists the rest (%d rows)" % [lid, str(q.cards), (q.basics as Array).size()])
 	LabHome.brief(app, null, sid); await frames(8)
-	check(PrimerCard.is_open() and PrimerCard.ids == want, "library: %s opens %s (%s)" % [sid, str(want), str(PrimerCard.ids)])
+	var expect_ids: Array = ["@basics"] + (pl.cards as Array)
+	check(PrimerCard.is_open() and PrimerCard.ids == expect_ids, "library: %s opens the basics screen and %s (%s)" % [sid, str(pl.cards), str(PrimerCard.ids)])
+	check(app.root.get_node_or_null("homecard") == null, "library: the stage's briefing card waits behind the cards")
+	for w in want: check(EqSettings.primers_seen.has(str(w)), "library: %s is marked offered as soon as the screen is up" % w)
+	check(EqSettings.primers_read.is_empty(), "library: nothing is read yet (%s)" % str(EqSettings.primers_read))
+	await _basics_walk(sid, pl)
+	# open a second row too, then go on: Continue shows the stage's own first card
+	var second := str(pl.basics[0])
+	await press(btn(PrimerCard.host_node(), "BasicsRow_" + second))
+	check(PrimerCard.ids == [second], "library: a second row opens %s" % second)
+	await press(btn(PrimerCard.host_node(), "PrimerSkip")); await frames(4)
+	check(PrimerCard.is_open() and PrimerCard.ids[0] == "@basics", "library: Skip on a row's card comes back to the basics screen as well")
+	await press(btn(PrimerCard.host_node(), "PrimerNext"))
+	check(PrimerCard.page == 1 and PrimerCard.ids[1] == str(pl.cards[0]) and PrimerCard.step == 0, "library: Continue goes to the stage's first full card (%s)" % str(PrimerCard.ids[PrimerCard.page]))
 	await press(btn(PrimerCard.host_node(), "PrimerSkip")); await frames(6)
 	check(app.root.get_node_or_null("homecard") != null, "library: Skip and the stage's briefing card follows")
 	if app.root.get_node_or_null("homecard") != null: app.root.get_node("homecard").queue_free()
 	await frames(6)
+	# the Concepts list: the cards that were only listed say unread, the two opened do not
+	PrimerList.open(app); await frames(4)
+	var unread := 0
+	for b in pl.basics:
+		var lb := btn(PrimerList._host, "List_" + str(b))
+		var has_mark := lb != null and lb.text.contains(PrimerCard.ui(app, "list.unread"))
+		var opened := EqSettings.primers_read.has(str(b))
+		check(lb != null and has_mark == (not opened), "library: the list marks %s %s" % [b, "read" if opened else "unread"])
+		if not opened: unread += 1
+	check(unread == (pl.basics as Array).size() - 2, "library: %d of the basics rows are still unread" % unread)
+	PrimerList.close_now(); await frames(2)
+	LabHome.brief(app, null, sid); await frames(8)
+	check(not PrimerCard.is_open(), "library: the same stage again opens no cards (all offered)")
+	if app.root.get_node_or_null("homecard") != null: app.root.get_node("homecard").queue_free()
+	await frames(4)
+
+func lib_stages() -> Array:
+	var out: Array = []
+	for c in cat().cards:
+		for st in c.stages: if str(st).begins_with("LIB_") and not out.has(str(st)): out.append(str(st))
+	return out
 
 # ---- keys: Right / Left walk the steps, Esc skips and what follows still opens ---------------------------------------------------------------
 func _keys() -> void:
@@ -282,6 +362,13 @@ func _layout(sz: Vector2i, kind: String) -> void:
 			await frames(2)
 			_check_layout("%s %s step %d" % [tag, id, st + 1], kind, keys0)
 		PrimerCard.close_now(); await frames(2)
+	# the basics screen at its fullest (the library stage with the most owed cards) fits, and every row is there, whole and reachable
+	var bp: Dictionary = app.b.q("primerDue", ["LIB_PROPYLENE", []])
+	PrimerCard.open(app, bp.cards, Callable(), false, bp.basics); await frames(4)
+	check(PrimerCard.is_open() and PrimerCard.ids[0] == "@basics", "%s: the basics screen is up (%s)" % [tag, str(PrimerCard.ids)])
+	_check_layout("%s basics" % tag, kind, keys0)
+	await _check_basics("%s basics" % tag, kind, (bp.basics as Array).size())
+	PrimerCard.close_now(); await frames(2)
 	# the Concepts list fits too
 	PrimerList.open(app); await frames(4)
 	if PrimerList.is_open():
@@ -304,7 +391,7 @@ func _check_layout(tag: String, kind: String, keys0: Dictionary) -> void:
 		check(pr.end.y <= band.position.y + 0.5, "%s: the card ends above the console band (%.0f <= %.0f)" % [tag, pr.end.y, band.position.y])
 	check(app.modal() == host, "%s: nothing is over the card (it is the top modal)" % tag)
 	var small: Array = []; var out: Array = []
-	var nodes: Array = []; _find(host, func(n): return (n is Label or n is Button) and (n as Control).is_visible_in_tree(), nodes)
+	var nodes: Array = []; _find(host, func(n): return (n is Label or n is Button) and (n as Control).is_visible_in_tree() and not _in_scroll(n), nodes)   # a scrolling list is checked by its own test (_check_basics)
 	for l in nodes:
 		var fs := 0
 		if l is Label: fs = (l as Label).label_settings.font_size if (l as Label).label_settings != null else (l as Label).get_theme_font_size("font_size")
@@ -330,3 +417,45 @@ func _check_layout(tag: String, kind: String, keys0: Dictionary) -> void:
 		if not keys0.has(nm): keys0[nm] = r
 		check((keys0[nm] as Rect2).is_equal_approx(r), "%s: %s stays in place (%s, first %s)" % [tag, nm, str(r), str(keys0[nm])])
 		if kind == "phone": check(r.size.y >= EqTheme.PHONE_TAP - 0.5, "%s: %s is a thumb-size key (%.0f px)" % [tag, nm, r.size.y])
+
+func _in_scroll(n: Node) -> bool:
+	var p := n.get_parent()
+	while p != null:
+		if p is ScrollContainer: return true
+		p = p.get_parent()
+	return false
+
+## The basics screen: the list is on the card; every row is reachable (scrolled into view it sits inside the list), whole text (no ellipsis), a phone
+## row is a thumb-size target; on the desktop and handheld sizes every row is in view without scrolling.
+func _check_basics(tag: String, kind: String, n: int) -> void:
+	var host := PrimerCard.host_node()
+	if host == null: check(false, "%s: no screen" % tag); return
+	var pn := PrimerCard.panel().get_global_rect()
+	var sc: ScrollContainer = host.find_child("BasicsScroll", true, false)
+	var rows: Node = host.find_child("BasicsRows", true, false)
+	check(sc != null and rows != null and rows.get_child_count() == n, "%s: %d rows (%d)" % [tag, n, rows.get_child_count() if rows != null else -1])
+	if sc == null or rows == null: return
+	var vis := sc.get_global_rect()
+	check(pn.grow(2.0).encloses(vis) and vis.size.y >= 120.0, "%s: the list is on the card and has room (%s on %s)" % [tag, str(vis), str(pn)])
+	var cut: Array = []
+	for r in rows.get_children():
+		if not vis.grow(1.0).encloses((r as Control).get_global_rect()): cut.append(r.name)
+	if kind != "phone": check(cut.is_empty(), "%s: every row is in view without scrolling (%d of %d cut: %s; list %s)" % [tag, cut.size(), n, str(cut), str(vis)])
+	var unreached: Array = []
+	for r in rows.get_children():
+		sc.ensure_control_visible(r as Control); await frames(2)
+		if not vis.grow(1.0).encloses((r as Control).get_global_rect()): unreached.append(r.name)
+	sc.scroll_vertical = 0; await frames(2)
+	check(unreached.is_empty(), "%s: every row can be scrolled into view %s" % [tag, str(unreached)])
+	var trimmed: Array = []
+	for l in _all_labels(rows): if (l as Label).get_line_count() > (l as Label).get_visible_line_count(): trimmed.append((l as Label).text.left(20))
+	check(trimmed.is_empty(), "%s: no row text is cut %s" % [tag, str(trimmed)])
+	if kind == "phone":
+		var small: Array = []
+		for r in rows.get_children(): if (r as Control).size.y < EqTheme.PHONE_TAP - 0.5: small.append(r.name)
+		check(small.is_empty(), "%s: every row is a thumb-size target %s" % [tag, str(small)])
+
+func _all_labels(n: Node) -> Array:
+	var out: Array = []
+	_find(n, func(x): return x is Label, out)
+	return out

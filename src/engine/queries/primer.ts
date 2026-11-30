@@ -2,7 +2,7 @@
 // Pure: reads the card table, the locale and the demo functions; never touches the state except to name the stage order.
 import type { QueryFn } from '@core/kit';
 import { t } from '../../i18n';
-import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan } from '../primers/cards';
+import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from '../primers/cards';
 import { STOPS, demo } from '../primers/demos';
 import { SPECS } from '../../levels/registry';
 import type { EqState } from '../../state';
@@ -37,7 +37,7 @@ export const primerQueries: Record<string, QueryFn<EqState>> = {
    *  `cards` in full and `basics` as the rows of one screen before them (when more than two are owed). */
   primerDue: (_s, stage: unknown, seen: unknown) => {
     const sn = Array.isArray(seen) ? seen.map(String) : [];
-    return { own: cardsOfStage(String(stage)), due: dueCards(String(stage), sn), ...offerPlan(String(stage), sn) };
+    return { own: cardsOfStage(String(stage)), due: dueCards(String(stage), sn), ...offerPlan(String(stage), sn), ownPlan: ownPlan(String(stage)) };
   },
   /** A live demo at a stop: primerDemo(kind, i, j) with control stop indices (-1 = the demo's default). */
   primerDemo: (_s, kind: unknown, i: unknown, j: unknown) => demo(String(kind), i === undefined ? -1 : Number(i), j === undefined ? -1 : Number(j)),

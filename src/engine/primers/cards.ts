@@ -74,9 +74,17 @@ export const MAX_FULL_CARDS = 2;
  *  screen that comes first (foundations first). Every owed card is in exactly one of the two, so a card is always offered before the stage
  *  that uses its words. A stage that owes at most MAX_FULL_CARDS shows them all in full, as before. */
 export function offerPlan(stage: string, seen: readonly string[]): { cards: string[]; basics: string[] } {
-  const due = dueCards(stage, seen);
-  if (due.length <= MAX_FULL_CARDS) return { cards: due, basics: [] };
-  const own = due.filter((id) => cardsOfStage(stage).includes(id));
+  return split(stage, dueCards(stage, seen));
+}
+
+/** The same split for opening a stage's own cards again ("Concepts for this job"): never more than two in full. */
+export function ownPlan(stage: string): { cards: string[]; basics: string[] } {
+  return split(stage, cardsOfStage(stage));
+}
+
+function split(stage: string, list: string[]): { cards: string[]; basics: string[] } {
+  if (list.length <= MAX_FULL_CARDS) return { cards: list, basics: [] };
+  const own = list.filter((id) => cardsOfStage(stage).includes(id));
   const cards = own.slice(-MAX_FULL_CARDS);
-  return { cards, basics: due.filter((id) => !cards.includes(id)) };
+  return { cards, basics: list.filter((id) => !cards.includes(id)) };
 }

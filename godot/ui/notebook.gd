@@ -344,7 +344,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	var own := PrimerCard.own(app, str(li.get("id", "")))
 	if not own.is_empty():   # the concept cards of this job, open again (they open over the notebook; closing them comes back here)
 		var pc := EqTheme.key_button(PrimerCard.ui(app, "again"), false, 16); pc.name = "Concepts"; pc.custom_minimum_size = Vector2(0, 44)
-		pc.pressed.connect(func(): PrimerCard.open(app, own, Callable(), true)); foot.add_child(pc)
+		pc.pressed.connect(func(): PrimerCard.open_own(app, str(li.get("id", "")))); foot.add_child(pc)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var go := EqTheme.key_button(PaperStrings.t("NB_RESUME") if (bool(started.get(str(li.get("id", "")), false)) or str(li.get("phase", "design")) != "design" or int(app.b.g.get("tick", 0)) > 0 or (PaperStrings.q(app, "runs") is Array and not (PaperStrings.q(app, "runs") as Array).is_empty())) else PaperStrings.t("NB_START"), true, 20); go.name = "Start"; go.custom_minimum_size = Vector2(190, 50)
 	go.pressed.connect(func(): host.queue_free()); foot.add_child(go)

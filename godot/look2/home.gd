@@ -173,7 +173,7 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	var own := PrimerCard.own(app, id)
 	if not own.is_empty():   # the job's concept cards, open again over the briefing
 		var pc := EqTheme.key_button(PrimerCard.ui(app, "again"), false, 18); pc.name = "CardConcepts"; row.add_child(pc)
-		pc.pressed.connect(func(): PrimerCard.open(app, own, Callable(), true))
+		pc.pressed.connect(func(): PrimerCard.open_own(app, id))
 	if CbLayout.phone: _phone_scroll(vb, row, vh)   # bug 107: the card was taller than a phone (the heading and Start work ran off the top and the bottom)
 	var host := card_host
 	go.pressed.connect(func(): _begin(app, map_host, id, li))

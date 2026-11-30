@@ -6,6 +6,7 @@ extends RefCounted
 static var cute := true
 static var home_lab := true    ## 0.12: the title, the chapter map and the briefing live in the private lab (look2/home.gd). Off: the classic screens. CB_HOME=0 forces off for one run.
 static var primers_seen: Array = []   ## concept cards already shown on this save (PrimerCard); in memory only when settings do not persist (tests, smoke)
+static var primers_read: Array = []   ## concept cards actually opened (a card page shown, or a basics row opened); an offered card not in here is "unread" in the Concepts list
 static var path := "user://eq_settings.cfg"
 static var _loaded := false
 
@@ -17,6 +18,7 @@ static func load_all() -> void:
 		if c.load(path) == OK:
 			cute = bool(c.get_value("a", "cute", true)); home_lab = bool(c.get_value("a", "home_lab", true))
 			primers_seen = Array(c.get_value("a", "primers", PackedStringArray()))
+			primers_read = Array(c.get_value("a", "primers_read", PackedStringArray())) if c.has_section_key("a", "primers_read") else primers_seen.duplicate()   # a save from before the basics screen: every card it offered was shown
 	var env := OS.get_environment("CB_CUTE")
 	if env != "": cute = env != "0"
 	if OS.get_environment("CB_HOME") == "0": home_lab = false
@@ -27,6 +29,7 @@ static func save_all() -> void:
 	c.set_value("a", "cute", cute)
 	c.set_value("a", "home_lab", home_lab)
 	c.set_value("a", "primers", PackedStringArray(primers_seen))
+	c.set_value("a", "primers_read", PackedStringArray(primers_read))
 	c.save(path)
 
 ## A concept card has been shown: it does not open by itself again on this save (the Concepts list still has it).
@@ -34,6 +37,12 @@ static func mark_primer(id: String) -> void:
 	load_all()
 	if primers_seen.has(id): return
 	primers_seen.append(id); save_all()
+
+## A concept card has been opened (shown on screen): it is read. An offered card that was only listed on a basics screen stays unread.
+static func mark_primer_read(id: String) -> void:
+	load_all()
+	if primers_read.has(id): return
+	primers_read.append(id); save_all()
 
 ## Flip Cute mode, persist it and tell the world (duck-typed: any world node with `cute` or `set_cute`).
 static func set_cute(app: CbApp, on: bool) -> void:
