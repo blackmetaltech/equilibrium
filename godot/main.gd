@@ -321,6 +321,7 @@ func _run_env() -> void:
 	if OS.get_environment("CB_PRIMER") != "": _primer_env()
 
 ## CB_PRIMER=<card>[:<step>] (stills): open a concept card as a replay over whatever the launch shows, on that step (1-based), after the scene settles.
+## CB_PRIMER_SHOW=1 presses Show for it (the demo step after the first press).
 func _primer_env() -> void:
 	var v := OS.get_environment("CB_PRIMER")
 	await get_tree().create_timer(float(OS.get_environment("CB_PRIMER_AT")) if OS.get_environment("CB_PRIMER_AT") != "" else 2.5).timeout
@@ -328,6 +329,7 @@ func _primer_env() -> void:
 	Notebook.close(self)
 	PrimerCard.open(self, [id], Callable(), false)
 	for i in maxi(0, st - 1): PrimerCard.next(self)
+	if OS.get_environment("CB_PRIMER_SHOW") != "": PrimerCard._reveal(self, id)   # stills: the same step after the first press (guess first answered)
 
 func start_level(id: String, force := false) -> void:
 	var rid: String = LEVEL_ALIAS.get(id.strip_edges().to_upper(), id)

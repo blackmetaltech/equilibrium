@@ -13,7 +13,11 @@ each card teaches, which stage it opens before, what it needs first, and the ord
   `src/engine/primers/demos.ts`). Before the demo step its chips are shown dimmed, so the card keeps one size and the keys never move.
 - Guess first: on the demo step the card asks one short question (`pr.<id>.q`, one per card) under the picture, and the readout values (and the
   picture's numerals: bar totals, mass notes, point and arrow values) are dashes until a chip or the Show key is pressed. After that everything
-  is as before and the numbers are the engine's. The shapes (curves, dots, bars) stay: they are the demo. Skip, Back and Next do not move.
+  is as before and the numbers are the engine's. What the picture itself would answer is left off until then too (`PrimerPic.GUESS`, one rule per demo):
+  the curves and the point (night, flame, gibbs, shift, inerts, excess, bed's own line), the bars' heights (moles, air's gas out, limiting, partial),
+  the "after" box's molecules (recipe, atoms, reactions run both ways), a ladder's later levels and its arrows (heat, hess, bomb). Axes, titles, labels
+  and the start state stay; a hidden bar or level is an empty dashed outline. Duty, hx and kp keep their picture: their answer (steam, heat moved,
+  Kp) is a readout only. `primer_flow` asks the node (`answer_all`, `answer_drawn`), never pixels. Skip, Back and Next do not move.
   `src/engine/primers/primers.test.ts` holds each question's answer against the demo's numbers.
 - No card wall: a stage that owes more than two cards (a first Chemical library stage on a fresh save) opens its own newest two in full and,
   before them, one "Basics this job uses" screen in the same frame. It lists the other owed cards as rows (title and one-line summary,

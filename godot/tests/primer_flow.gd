@@ -14,6 +14,8 @@ extends SceneTree
 ##    and Skip, Back and Next keep the same place on every step of every card.
 ##  - guess first: on a card's demo step the card asks its question and the readouts are dashes (names stay) until a chip or Show is pressed; Skip,
 ##    Back and Next do not move; after the press the numbers are the engine's.
+##    The picture too: what answers the question (the ceiling curves, the "after" molecules, a bar's height, a ladder's later levels; PrimerPic.GUESS) is
+##    not drawn before the press and is drawn after, asked of the node (answer_all / answer_drawn), not by pixels.
 ##  - the demo: every chip of every control, pressed, puts the engine's own answer (primerDemo) on the card: each readout's text is the engine's
 ##    number at the engine's decimals, and the chosen chip is the lit one.
 ##  - a readout's name is never cut with an ellipsis (it wraps), at every size.
@@ -317,9 +319,16 @@ func _demos() -> void:
 		check(_dashes(base), "demo %s: the readouts are dashes before the first press (%s)" % [id, _txt()])
 		var pic0: PrimerPic = host.find_child("PrimerPic", true, false)
 		check(pic0 != null and pic0.hide_nums, "demo %s: the picture leaves its numerals off before the first press" % id)
+		# guess first, the picture too: what answers the question is not drawn before the first press (a query on the node, no pixels)
+		var ans_all: Array = pic0.answer_all(); ans_all.sort()
+		if kind in ["duty", "hx", "kp"]: check(ans_all.is_empty(), "demo %s: the question is answered by a readout, the picture draws nothing that answers it (%s)" % [id, str(ans_all)])
+		else: check(not ans_all.is_empty(), "demo %s: the picture has answer-bearing elements to hide" % id)
+		check(pic0.answer_drawn().is_empty(), "demo %s: no answer-bearing element is drawn before the first press (%s)" % [id, str(pic0.answer_drawn())])
 		var foot0 := {}
 		for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]: foot0[nm] = btn(host, nm).get_global_rect()
 		await press(btn(host, "PrimerShow"))
+		var ans_after: Array = pic0.answer_drawn(); ans_after.sort()
+		check(ans_after == ans_all, "demo %s: after Show every answer-bearing element is drawn (%s of %s)" % [id, str(ans_after), str(ans_all)])
 		check(host.find_child("PrimerGuess", true, false) == null, "demo %s: Show takes the question away" % id)
 		check(_same(PrimerCard.last, base) and _shown(base), "demo %s: after Show the card shows the engine's answer at the default stops (%s)" % [id, _txt()])
 		check(not pic0.hide_nums, "demo %s: after Show the picture has its numerals" % id)

@@ -77,7 +77,57 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 
-var hide_nums := false   ## guess first: the numerals the readouts would give (bar totals, mass notes, point and arrow values) are left off until the first press
+var hide_nums := false   ## guess first: the numerals the readouts would give (bar totals, mass notes, point and arrow values) AND the shapes that answer the card's question (GUESS) are left off until the first press
+var demo := ""           ## the demo's kind (the engine's `kind`), which picks the card's GUESS rule
+var _answered: Array = [] ## the answer-bearing elements drawn this frame, as "series:0", "bar:1" ... (tests: answer_drawn)
+
+## What on each card's picture answers its question (docs/PRIMERS.md, "Guess first"). Until the first press these are not drawn: a curve, a point, a bar's
+## height, the "after" box's molecules, a ladder's later levels and its arrows. Axes, titles, labels and the start state stay. Keys: series, point,
+## band (xy), bar (bars), box (dots), level, arrow (ladder); "all" or the indexes. A stub marks where a hidden series starts.
+## duty, hx and kp are not here on purpose: their question is answered by a readout (steam, heat moved, Kp), which the picture never draws.
+const GUESS := {
+	"night": {"series": "all", "point": "all"},
+	"moles": {"bar": "all"},
+	"recipe": {"box": [1]},
+	"air": {"bar": [1]},
+	"atoms": {"box": [1]},
+	"limiting": {"bar": "all"},
+	"heat": {"level": [1], "arrow": "all"},
+	"flame": {"series": "all", "point": "all"},
+	"hess": {"level": [1, 2], "arrow": "all"},
+	"bomb": {"level": [1, 2], "arrow": "all"},
+	"gibbs": {"series": "all", "point": "all", "band": "all"},
+	"both": {"box": [1]},
+	"partial": {"bar": "all"},
+	"equil": {"series": "all", "point": "all"},
+	"inerts": {"series": "all", "point": "all"},
+	"excess": {"series": "all", "point": "all"},
+	"bed": {"series": [1], "point": "all", "stub": true},
+}
+
+## True when element `i` of kind `k` answers this card's question (whether or not it is hidden now).
+func _ruled(k: String, i: int) -> bool:
+	var spec = (GUESS.get(demo, {}) as Dictionary).get(k, null)
+	if spec == null: return false
+	return str(spec) == "all" or (spec is Array and (spec as Array).has(i))
+
+## True when it is left off this frame (guess first, before the first press).
+func _hid(k: String, i: int) -> bool: return hide_nums and _ruled(k, i)
+
+## Note an answer-bearing element as drawn.
+func _ans(k: String, i: int) -> void:
+	if _ruled(k, i): _answered.append("%s:%d" % [k, i])
+
+## Test query: every element of the scene that answers the card's question (drawn or not), as "series:0" ...
+func answer_all() -> Array:
+	var out: Array = []
+	for pair in [["series", "series"], ["point", "points"], ["band", "bands"], ["bar", "groups"], ["box", "boxes"], ["level", "levels"], ["arrow", "arrows"]]:
+		var n := (scene.get(pair[1], []) as Array).size()
+		for i in n: if _ruled(pair[0], i): out.append("%s:%d" % [pair[0], i])
+	return out
+
+## Test query: the answer-bearing elements actually drawn in the last frame.
+func answer_drawn() -> Array: return _answered.duplicate()
 
 static func _has_digit(t: String) -> bool:
 	for ch in t: if ch >= "0" and ch <= "9": return true
@@ -128,7 +178,7 @@ static func num(v: float, dp: int) -> String:
 	return s
 
 func _draw() -> void:
-	_rects.clear(); _lines.clear(); _curves.clear()
+	_rects.clear(); _lines.clear(); _curves.clear(); _answered.clear()
 	var before := used.duplicate(); used.clear()
 	_draw_scene()
 	if before != used: drawn.emit(used.duplicate())
@@ -159,6 +209,8 @@ func _dots() -> void:
 		draw_rect(r, Color(0.05, 0.16, 0.20, 0.55), true); draw_rect(r, Color(HoloTheme.TEAL, 0.45), false, 1.5)
 		_label(Vector2(r.get_center().x, 6.0), str(b.get("label", "")), INK, 18, HORIZONTAL_ALIGNMENT_CENTER, "semi")
 		var dl: Array = b.get("dots", [])
+		if _hid("box", i): dl = []   # guess first: the box stays as an empty outline
+		else: _ans("box", i)
 		var total := 0
 		for d in dl: total += int(d.n)
 		if total > 0:
@@ -181,7 +233,7 @@ func _dots() -> void:
 			_spot(Vector2(kx + 7.0, ky + 11.0), 7.0, str(d.sp))
 			_label(Vector2(kx + 17.0, ky), t, INK, fsz, HORIZONTAL_ALIGNMENT_LEFT, "sans")
 			kx += w
-		if str(b.get("note", "")) != "" and not (hide_nums and _has_digit(str(b.note))): _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), _q(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
+		if str(b.get("note", "")) != "" and not _hid("box", i) and not (hide_nums and _has_digit(str(b.note))): _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), _q(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
 		if i < n - 1:
 			var ax := r.end.x + gap * 0.5; var ay := r.get_center().y
 			_label(Vector2(ax, ay - 16.0), str(scene.get("arrow", "→")), INK, 28, HORIZONTAL_ALIGNMENT_CENTER, "semi", false)
@@ -206,6 +258,12 @@ func _bars() -> void:
 	for i in n:
 		var g: Dictionary = gs[i]
 		var cx := pl.position.x + slot * (i + 0.5); var yb := pl.end.y
+		if _hid("bar", i):   # guess first: an empty dashed slot of the same height for every bar, so its own height tells nothing
+			var slot_r := Rect2(cx - bw * 0.5, pl.position.y + pl.size.y * 0.1, bw, pl.size.y * 0.9)
+			for e in [[slot_r.position, Vector2(slot_r.end.x, slot_r.position.y)], [Vector2(slot_r.end.x, slot_r.position.y), slot_r.end], [slot_r.end, Vector2(slot_r.position.x, slot_r.end.y)], [Vector2(slot_r.position.x, slot_r.end.y), slot_r.position]]: _dash(e[0], e[1], Color(qc, 0.5), 1.5)
+			_label(Vector2(cx, pl.end.y + 8.0), str(g.get("label", "")), MUTED, fsz, HORIZONTAL_ALIGNMENT_CENTER, "sans")
+			continue
+		_ans("bar", i)
 		for s in g.get("segs", []):
 			var h := pl.size.y * float(s.v) / top
 			var rr := Rect2(cx - bw * 0.5, yb - h, bw, h)
@@ -227,7 +285,11 @@ func _xy() -> void:
 	var pl := Rect2(64.0, 34.0, size.x - 64.0 - 18.0, size.y - 34.0 - 60.0)
 	var P := func(px: float, py: float) -> Vector2: return Vector2(pl.position.x + pl.size.x * (px - x0) / (x1 - x0), pl.end.y - pl.size.y * (py - y0) / (y1 - y0))
 	# bands first (shaded, hatched, a label at the top)
+	var bi := -1
 	for b in scene.get("bands", []):
+		bi += 1
+		if _hid("band", bi): continue
+		_ans("band", bi)
 		var bx0 := clampf(float(b.x0), x0, x1); var bx1 := clampf(float(b.x1), x0, x1)
 		var a: Vector2 = P.call(bx0, y1); var c: Vector2 = P.call(bx1, y0)
 		if c.x - a.x > 1.0:
@@ -253,11 +315,17 @@ func _xy() -> void:
 			_label(Vector2(xx, pl.end.y + 6.0), _tick(float(tv)), MUTED, fsz, HORIZONTAL_ALIGNMENT_CENTER, "mono", "skip")
 	# series: the chosen ones solid, the others dashed and dimmer
 	var ends: Array = []
+	var si := -1
 	for s in scene.get("series", []):
+		si += 1
 		var col := _q(str(s.q)); var dash := bool(s.get("dash", false))
 		var pts := PackedVector2Array()
 		for p in s.get("pts", []): pts.append(P.call(clampf(float(p[0]), x0, x1), clampf(float(p[1]), y0, y1)))
 		if pts.size() < 2: continue
+		if _hid("series", si):   # guess first: only where it starts (a ring), when the card has a start state to show
+			if bool((GUESS.get(demo, {}) as Dictionary).get("stub", false)): draw_arc(pts[0], 8.0, 0.0, TAU, 24, Color(col, 0.8), 2.0, true)
+			continue
+		_ans("series", si)
 		if dash:
 			for k in pts.size() - 1: _dash(pts[k], pts[k + 1], Color(col, 0.55), 2.0)
 		else:
@@ -266,7 +334,11 @@ func _xy() -> void:
 		_poly(pts); _curves.append(pts)
 		var lc := _q(str(s.lq)) if s.has("lq") else col
 		ends.append([pts, str(s.get("label", "")), Color(lc, 0.8) if dash else lc, _curves.size() - 1])
+	var pi := -1
 	for p in scene.get("points", []):
+		pi += 1
+		if _hid("point", pi): continue
+		_ans("point", pi)
 		var v: Vector2 = P.call(clampf(float(p.x), x0, x1), clampf(float(p.y), y0, y1))
 		var col := _q(str(p.q))
 		draw_circle(v, 13.0, Color(col, 0.18)); draw_circle(v, 8.0, col); draw_circle(v, 4.0, Color.WHITE)
@@ -338,8 +410,12 @@ func _ladder() -> void:
 	var lv: Array = scene.get("levels", [])
 	if lv.is_empty(): return
 	var lo := 0.0; var hi := 0.0
-	for l in lv: lo = minf(lo, float(l.h)); hi = maxf(hi, float(l.h))
+	var any_hid := false
+	for i in lv.size():
+		if _hid("level", i): any_hid = true; continue
+		lo = minf(lo, float(lv[i].h)); hi = maxf(hi, float(lv[i].h))
 	var span := maxf(hi - lo, 1.0); lo -= span * 0.12; hi += span * 0.18
+	if any_hid: lo = -1.0; hi = 1.0   # a fixed scale: where the start sits must not tell the sign of what comes next
 	var pl := Rect2(24.0, 40.0, size.x - 48.0, size.y - 40.0 - 40.0)
 	var Y := func(h: float) -> float: return pl.end.y - pl.size.y * (h - lo) / (hi - lo)
 	var n := lv.size(); var slot := pl.size.x / n; var lw := slot * 0.62
@@ -347,16 +423,26 @@ func _ladder() -> void:
 	var xs: Array = []
 	for i in n:
 		var cx := pl.position.x + slot * (i + 0.5); xs.append(cx)
+		if _hid("level", i):   # guess first: an empty dashed level at the start's height, named
+			var y0h: float = Y.call(0.0)
+			_dash(Vector2(cx - lw * 0.5, y0h), Vector2(cx + lw * 0.5, y0h), Color(INK, 0.45), 3.0); _line(Vector2(cx - lw * 0.5, y0h), Vector2(cx + lw * 0.5, y0h))
+			_label(Vector2(cx, y0h + 8.0), str(lv[i].label), MUTED, fsz, HORIZONTAL_ALIGNMENT_CENTER, "sans")
+			continue
+		_ans("level", i)
 		var yy: float = Y.call(float(lv[i].h))
 		draw_line(Vector2(cx - lw * 0.5, yy), Vector2(cx + lw * 0.5, yy), INK, 4.0, true); _line(Vector2(cx - lw * 0.5, yy), Vector2(cx + lw * 0.5, yy))
 		_label(Vector2(cx, yy + 8.0), str(lv[i].label), INK, fsz, HORIZONTAL_ALIGNMENT_CENTER, "semi")
+	var ai := -1
 	for a in scene.get("arrows", []):
+		ai += 1
+		if _hid("arrow", ai): continue
 		var f := int(a.from); var t := int(a.to)
 		if f < 0 or t < 0 or f >= n or t >= n: continue
 		var col := _q(str(a.q))
 		var p0 := Vector2(float(xs[f]) + lw * 0.5 * (1.0 if t > f else -1.0) * 0.6, Y.call(float(lv[f].h)))
 		var p1 := Vector2(float(xs[t]) - lw * 0.5 * (1.0 if t > f else -1.0) * 0.6, Y.call(float(lv[t].h)))
 		if f == t: continue
+		_ans("arrow", ai)
 		if bool(a.get("dash", false)): _dash(p0, p1, Color(col, 0.8), 2.5)
 		else: draw_line(p0, p1, col, 3.0, true)
 		_head(p0, p1, col); _line(p0, p1)

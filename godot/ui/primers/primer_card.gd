@@ -449,6 +449,7 @@ static func _refresh(app) -> void:
 		var vl := _lbl("–" if hide else value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)) if not hide else MUTED, "mono"); vl.name = "Value"; row.add_child(vl)
 	var sc: Dictionary = last.get("scene", {})
 	pic.fsz = 16
+	pic.demo = str(last.get("kind", ""))
 	pic.hide_nums = hide
 	pic.set_scene(sc)
 	_legend(pic.used)
