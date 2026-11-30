@@ -1,0 +1,67 @@
+// Concept primer cards: which idea opens before which stage, what each card needs first, and which live demo it carries.
+// Text lives in src/locales/en/primers.ts (pr.<id>.title, pr.<id>.s1..sN, optional pr.<id>.cap and pr.<id>.f). docs/PRIMERS.md is the map for people.
+//
+// Rules (tested in primers.test.ts and src/primer-terms.test.ts):
+//  - A card opens before the first stage that needs it, once per save; it can be opened again from the stage and from the Concepts list.
+//  - Foundations first: every card a card needs opens before it (in play order, or in the same gate for a Library stage), and a technical word
+//    never reaches the player, on a card or in a stage's text, before the card that teaches it (TERMS).
+//  - Two to four steps; the live demo comes in at `demoAt` (default: the last step) and is shown from the first step with its controls dimmed.
+//  - Every number on a card comes from the demo (src/engine/primers/demos.ts); the step text carries no digits.
+
+export interface CardDef {
+  id: string;
+  chapter: number;
+  /** The stages this card opens before (the first time one of them starts on this save). */
+  stages: readonly string[];
+  /** Cards that must have opened before this one (the gate adds any not yet seen, in order). */
+  needs: readonly string[];
+  demo: string;
+  steps: number;
+  demoAt?: number;
+  /** A foundation card (kicker "The basics"). */
+  found?: boolean;
+}
+
+export const CARDS: readonly CardDef[] = [
+  { id: 'night', chapter: 0, stages: ['L00'], needs: [], demo: 'night', steps: 3, found: true },
+  { id: 'moles', chapter: 1, stages: ['L01'], needs: [], demo: 'moles', steps: 3, found: true },
+  { id: 'recipe', chapter: 1, stages: ['L01'], needs: ['moles'], demo: 'recipe', steps: 3, found: true },
+  { id: 'air', chapter: 1, stages: ['L02'], needs: ['recipe'], demo: 'air', steps: 3 },
+  { id: 'atoms', chapter: 1, stages: ['L03'], needs: ['air'], demo: 'atoms', steps: 3 },
+  { id: 'limiting', chapter: 1, stages: ['L04'], needs: ['air'], demo: 'limiting', steps: 3 },
+  { id: 'heat', chapter: 2, stages: ['L05'], needs: ['recipe'], demo: 'heat', steps: 3 },
+  { id: 'duty', chapter: 2, stages: ['L05'], needs: ['heat'], demo: 'duty', steps: 3 },
+  { id: 'flame', chapter: 2, stages: ['L06'], needs: ['duty', 'air'], demo: 'flame', steps: 3 },
+  { id: 'hess', chapter: 2, stages: ['L07'], needs: ['heat'], demo: 'hess', steps: 3 },
+  { id: 'hx', chapter: 2, stages: ['L08'], needs: ['duty'], demo: 'hx', steps: 3 },
+  { id: 'bomb', chapter: 2, stages: ['L09'], needs: ['heat'], demo: 'bomb', steps: 3 },
+  { id: 'gibbs', chapter: 2, stages: ['L09'], needs: ['heat'], demo: 'gibbs', steps: 3 },
+  { id: 'ceiling', chapter: 3, stages: ['L10', 'LIB_ETHYL_ACETATE', 'LIB_STYRENE', 'LIB_DME', 'LIB_CYCLOHEXANE', 'LIB_ETHYLBENZENE', 'LIB_PROPYLENE', 'LIB_ETHYLENE', 'LIB_ISOBUTENE'], needs: ['night', 'recipe'], demo: 'both', steps: 3 },
+  { id: 'partial', chapter: 3, stages: ['L10', 'LIB_STYRENE', 'LIB_CYCLOHEXANE', 'LIB_PROPYLENE', 'LIB_ETHYLENE', 'LIB_ISOBUTENE', 'LIB_ETHYLBENZENE'], needs: ['air', 'ceiling'], demo: 'partial', steps: 3 },
+  { id: 'shift', chapter: 3, stages: ['L10', 'LIB_ETHYL_ACETATE', 'LIB_STYRENE', 'LIB_DME', 'LIB_CYCLOHEXANE', 'LIB_PROPYLENE', 'LIB_ETHYLENE', 'LIB_ISOBUTENE', 'LIB_ETHYLBENZENE'], needs: ['ceiling', 'partial', 'heat'], demo: 'equil', steps: 3 },
+  { id: 'inerts', chapter: 3, stages: ['L11', 'LIB_STYRENE'], needs: ['shift'], demo: 'inerts', steps: 3 },
+  { id: 'excess', chapter: 3, stages: ['L12', 'LIB_ETHYL_ACETATE', 'LIB_ETHYLBENZENE'], needs: ['ceiling'], demo: 'excess', steps: 3 },
+  { id: 'kp', chapter: 3, stages: ['L12', 'L14'], needs: ['partial', 'ceiling'], demo: 'kp', steps: 3 },
+  { id: 'bed', chapter: 3, stages: ['L13', 'LIB_PROPYLENE'], needs: ['shift', 'flame'], demo: 'bed', steps: 3 },
+];
+
+export const CARD_BY_ID: Readonly<Record<string, CardDef>> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+
+/** Chapters whose stages all have their cards (docs/PRIMERS.md lists the ones still to write). */
+export const PRIMER_CHAPTERS: readonly number[] = [0, 1, 2, 3];
+
+/** The cards a stage introduces, in card order. */
+export const cardsOfStage = (stage: string): string[] => CARDS.filter((c) => c.stages.includes(stage)).map((c) => c.id);
+
+/** The cards to show before `stage` given the cards already seen: the stage's own cards and every card they need that has not been seen,
+ *  foundations first (catalogue order, which is play order). */
+export function dueCards(stage: string, seen: readonly string[]): string[] {
+  const want = new Set<string>();
+  const add = (id: string): void => {
+    if (want.has(id) || seen.includes(id)) return;
+    want.add(id);
+    for (const n of CARD_BY_ID[id]?.needs ?? []) add(n);
+  };
+  for (const id of cardsOfStage(stage)) add(id);
+  return CARDS.map((c) => c.id).filter((id) => want.has(id));
+}

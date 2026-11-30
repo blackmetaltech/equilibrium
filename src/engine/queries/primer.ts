@@ -1,0 +1,41 @@
+// The concept primer queries (src/engine/primers): the card catalogue with its text, the cards a stage should show, and one live demo.
+// Pure: reads the card table, the locale and the demo functions; never touches the state except to name the stage order.
+import type { QueryFn } from '@core/kit';
+import { t } from '../../i18n';
+import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards } from '../primers/cards';
+import { STOPS, demo } from '../primers/demos';
+import { SPECS } from '../../levels/registry';
+import type { EqState } from '../../state';
+
+const has = (k: string): boolean => t(k) !== k;
+/** Values a card's caption may name (the demo's own setup, so no number on a card is typed in the text). */
+const CAP_VARS: Record<string, Record<string, number>> = {
+  night: { P: STOPS.night.P }, duty: { bar: 10 }, ceiling: { P: STOPS.both.P, T: STOPS.both.T }, partial: { T: STOPS.kp.T },
+  inerts: { P: STOPS.inerts.P, T: STOPS.inerts.T }, excess: { P: STOPS.excess.P, T: STOPS.excess.T }, bed: { P: STOPS.bed.P }, kp: { T: STOPS.kp.T },
+};
+
+function cardOut(id: string) {
+  const c = CARD_BY_ID[id];
+  if (c === undefined) return null;
+  const steps = Array.from({ length: c.steps }, (_, i) => t(`pr.${id}.s${i + 1}`));
+  const first = SPECS.find((s) => c.stages.includes(s.id));
+  return {
+    id, chapter: c.chapter, title: t(`pr.${id}.title`), steps, demo: c.demo, demoAt: c.demoAt ?? c.steps - 1, found: c.found === true, needs: [...c.needs],
+    stages: [...c.stages], firstStage: first?.id ?? c.stages[0] ?? '',
+    caption: has(`pr.${id}.cap`) ? t(`pr.${id}.cap`, CAP_VARS[id] ?? {}) : '', formula: has(`pr.${id}.f`) ? t(`pr.${id}.f`) : '',
+  };
+}
+
+export const primerQueries: Record<string, QueryFn<EqState>> = {
+  /** Every card in play order with its text, the chapters that have cards, and the card chrome strings. */
+  primers: () => ({ cards: CARDS.map((c) => cardOut(c.id)), chapters: [...PRIMER_CHAPTERS] }),
+  /** One card (null when unknown). */
+  primerCard: (_s, id: unknown) => cardOut(String(id)),
+  /** The cards a stage brings in (`own`) and the cards to show now given those already seen (`due`, foundations first). */
+  primerDue: (_s, stage: unknown, seen: unknown) => {
+    const sn = Array.isArray(seen) ? seen.map(String) : [];
+    return { own: cardsOfStage(String(stage)), due: dueCards(String(stage), sn) };
+  },
+  /** A live demo at a stop: primerDemo(kind, i, j) with control stop indices (-1 = the demo's default). */
+  primerDemo: (_s, kind: unknown, i: unknown, j: unknown) => demo(String(kind), i === undefined ? -1 : Number(i), j === undefined ? -1 : Number(j)),
+};
