@@ -21,6 +21,8 @@ const S := {
 	"HOME_ON": "Lab home: on", "HOME_OFF": "Lab home: off", "HOME_HINT": "The title, the chapter map and the briefings are in the private lab. Off: the plain screens.", "CUTE_ON": "Cute mode: on", "CUTE_OFF": "Cute mode: off", "CUTE_HINT": "Molecules become little critters. The count, size and speed still follow the physics.",
 	"GEAR_TIP": "Menu (Esc)", "PARTS_TAB": "Parts", "PARTS_TIP": "Show or hide the parts rack",
 	# --- keys of other workers below this line ---
+	"PR_Q_AMOUNT": "amount (moles)", "PR_Q_MASS": "mass", "PR_Q_TEMP": "temperature", "PR_Q_HEAT": "heat", "PR_Q_PRESSURE": "pressure", "PR_Q_EQ": "conversion",
+	"PAUSE_CONCEPTS": "Concepts",
 }
 
 static var _loaded := false

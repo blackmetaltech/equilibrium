@@ -166,7 +166,7 @@ export const primers: Record<string, string> = {
 
   // ---- picture labels ----
   'pr.axis.T': 'Temperature', 'pr.axis.TK': 'Temperature', 'pr.axis.X': 'Conversion', 'pr.axis.along': 'Along the exchanger', 'pr.axis.excess': 'Excess air',
-  'pr.axis.dG': 'ΔG', 'pr.axis.inert': 'Argon in the feed', 'pr.axis.ratio': 'H₂ per CO',
+  'pr.axis.dG': 'ΔG', 'pr.axis.energy': 'Energy', 'pr.axis.inert': 'Argon in the feed', 'pr.axis.ratio': 'H₂ per CO',
   'pr.ser.ceiling': 'ceiling', 'pr.ser.gas': 'gas', 'pr.ser.steam_side': 'boiling water', 'pr.ser.flame': 'flame', 'pr.ser.hot': 'hot gas', 'pr.ser.cold': 'cold air',
   'pr.ser.co_conv': 'CO conversion', 'pr.ser.bed_line': 'the bed',
   'pr.pt.converter': 'converter',

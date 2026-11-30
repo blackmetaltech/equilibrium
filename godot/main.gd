@@ -318,6 +318,16 @@ var _from_env := false   ## true while _run_env starts CB_LEVEL: a launch resume
 func _run_env() -> void:
 	_from_env = true; super(); _from_env = false
 	if (OS.get_environment("CB_HOME") in ["title", "map", "brief"] or OS.get_environment("CB_HOME").begins_with("library")) and started: to_title()   # 0.12 captures: the harness always starts a level; CB_HOME brings the lab home views up instead
+	if OS.get_environment("CB_PRIMER") != "": _primer_env()
+
+## CB_PRIMER=<card>[:<step>] (stills): open a concept card as a replay over whatever the launch shows, on that step (1-based), after the scene settles.
+func _primer_env() -> void:
+	var v := OS.get_environment("CB_PRIMER")
+	await get_tree().create_timer(float(OS.get_environment("CB_PRIMER_AT")) if OS.get_environment("CB_PRIMER_AT") != "" else 2.5).timeout
+	var id := v.get_slice(":", 0); var st := int(v.get_slice(":", 1)) if v.contains(":") else 1
+	Notebook.close(self)
+	PrimerCard.open(self, [id], Callable(), false)
+	for i in maxi(0, st - 1): PrimerCard.next(self)
 
 func start_level(id: String, force := false) -> void:
 	var rid: String = LEVEL_ALIAS.get(id.strip_edges().to_upper(), id)

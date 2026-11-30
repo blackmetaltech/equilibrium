@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends RefCounted
 ## The pause menu (cfg game_menu -> true): an enamel plate with Dymo-tape strips as plain lines (not a grid of bordered buttons): Resume, Restart job,
-## Notebook, Settings, Works map, Title; and the Cute mode switch (persisted in user://eq_settings.cfg, read through `EqSettings.cute`).
+## Notebook, Concepts (the concept cards, ui/primers/primer_list.gd), Settings, Works map, Title; and the Cute mode switch (persisted in user://eq_settings.cfg, read through `EqSettings.cute`).
 ## Esc toggles it (the shell's modal discipline: the host is `app.menu_ui`, so Esc / pad B / Android Back close it).
 
 static func T(key: String) -> String: return EqStrings.T(key)
@@ -22,6 +22,7 @@ static func toggle(app: CbApp) -> bool:
 	var entries: Array = [["resume", "PAUSE_RESUME", func(): app.menus.close_menu()]]
 	if app.started: entries.append(["restart", "PAUSE_RESTART", func(): app.menus.close_menu(); _restart(app)])
 	if in_level and app.get("chrome") != null: entries.append(["notebook", "PAUSE_NOTEBOOK", func(): app.menus.close_menu(); app.chrome.notebook_requested.emit()])
+	entries.append(["concepts", "PAUSE_CONCEPTS", func(): app.menus.close_menu(); PrimerList.open(app)])
 	entries.append(["settings", "PAUSE_SETTINGS", func(): app.menus.close_menu(); app.open_settings()])
 	entries.append(["map", "PAUSE_MAP", func(): app.menus.close_menu(); WorksMap.open(app)])
 	entries.append(["title", "PAUSE_TITLE_BTN", func(): app.menus.close_menu(); app.to_title()])

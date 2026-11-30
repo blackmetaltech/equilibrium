@@ -654,7 +654,18 @@ func _commit_dial(k: float) -> void:
 	else: _pending_k = k; if lab != null: lab.set_control_value("T", k)
 	refresh()
 
+var _opening := false   ## _open_brief is running (choose_speed inside it refreshes the HUD, which must not open the brief a second time)
+
 func _open_brief() -> void:
+	if _opening or PrimerCard.is_open(): return   # a concept card is up: the brief waits under it (the card's close opens it)
+	_opening = true
+	_open_brief_now()
+	_opening = false
+
+func _open_brief_now() -> void:
+	if PrimerCard.gate(app, str(_li.get("id", "")), func(): if is_instance_valid(self) and not _brief_done and not _brief.shown: _open_brief()):   # concept cards first, with the clock held; the brief follows
+		if _fl == null and int(app.speed) != 0: choose_speed(0)
+		return
 	_brief_done = false
 	var v: VBoxContainer = _brief.content
 	(v.get_child(0) as Label).text = str(_li.get("place", ""))

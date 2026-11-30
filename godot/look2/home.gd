@@ -136,6 +136,9 @@ static func brief(app, map_host: Control, id: String) -> bool:
 	if not (li is Dictionary) or (li as Dictionary).is_empty(): return false
 	up.set_view("card")
 	if map_host != null and is_instance_valid(map_host): map_host.visible = false
+	# concept cards first (PrimerCard): the briefing card follows when they close (skipped or read), if the lab still waits on this job
+	var lab = up
+	if PrimerCard.gate(app, id, func(): if is_instance_valid(lab) and is_up() and not app.started and app.root.get_node_or_null("homecard") == null: lab._build_card(app, map_host, id, li)): return true
 	up._build_card(app, map_host, id, li)
 	return true
 
@@ -167,6 +170,10 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
 	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 18); go.name = "CardStart"; row.add_child(go)
 	var back := EqTheme.key_button(WorksMap.T("CARD_BACK"), false, 18); back.name = "CardBack"; row.add_child(back)
+	var own := PrimerCard.own(app, id)
+	if not own.is_empty():   # the job's concept cards, open again over the briefing
+		var pc := EqTheme.key_button(PrimerCard.ui(app, "again"), false, 18); pc.name = "CardConcepts"; row.add_child(pc)
+		pc.pressed.connect(func(): PrimerCard.open(app, own, Callable(), true))
 	if CbLayout.phone: _phone_scroll(vb, row, vh)   # bug 107: the card was taller than a phone (the heading and Start work ran off the top and the bottom)
 	var host := card_host
 	go.pressed.connect(func(): _begin(app, map_host, id, li))

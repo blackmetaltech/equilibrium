@@ -341,6 +341,10 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 			var on: bool = str(li.get("mode", "learner")) == m
 			var b := EqTheme.key_button(PaperStrings.t("NB_" + m.to_upper()), on, 15); b.name = "Mode_" + m; b.custom_minimum_size = Vector2(0, 36)
 			b.pressed.connect(func(): app.b.act("setMode", [m]); _rebuild(app, host, vb)); foot.add_child(b)
+	var own := PrimerCard.own(app, str(li.get("id", "")))
+	if not own.is_empty():   # the concept cards of this job, open again (they open over the notebook; closing them comes back here)
+		var pc := EqTheme.key_button(PrimerCard.ui(app, "again"), false, 16); pc.name = "Concepts"; pc.custom_minimum_size = Vector2(0, 44)
+		pc.pressed.connect(func(): PrimerCard.open(app, own, Callable(), true)); foot.add_child(pc)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var go := EqTheme.key_button(PaperStrings.t("NB_RESUME") if (bool(started.get(str(li.get("id", "")), false)) or str(li.get("phase", "design")) != "design" or int(app.b.g.get("tick", 0)) > 0 or (PaperStrings.q(app, "runs") is Array and not (PaperStrings.q(app, "runs") as Array).is_empty())) else PaperStrings.t("NB_START"), true, 20); go.name = "Start"; go.custom_minimum_size = Vector2(190, 50)
 	go.pressed.connect(func(): host.queue_free()); foot.add_child(go)
@@ -401,7 +405,9 @@ class Watch extends Node:
 		# once per level start (a fresh campaign, "Next job", a direct launch): a level that presets parts (L03+) has spent money before the player did anything, so the test is "nothing run yet", not "nothing spent"
 		var runs = PaperStrings.q(app, "runs")
 		if Notebook.qa_hold: Notebook.qa_hold = false; Notebook.close(app); return
-		if str(li.get("phase", "design")) == "design" and int(app.b.g.get("tick", 0)) == 0 and not (runs is Array and not (runs as Array).is_empty()) and not bool(Notebook.started.get(str(li.id), false)): Notebook.open(app)
+		if str(li.get("phase", "design")) == "design" and int(app.b.g.get("tick", 0)) == 0 and not (runs is Array and not (runs as Array).is_empty()) and not bool(Notebook.started.get(str(li.id), false)):
+			var lid := str(li.id)   # concept cards first (PrimerCard): the notebook follows when they close, if the same job is still open
+			if not PrimerCard.gate(app, lid, func(): if is_instance_valid(app) and app.started and str(Notebook.info(app).get("id", "")) == lid: Notebook.open(app)): Notebook.open(app)
 
 static func attach(app) -> void:
 	if app.root.get_node_or_null("NotebookWatch") != null: return

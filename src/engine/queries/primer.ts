@@ -8,6 +8,8 @@ import { SPECS } from '../../levels/registry';
 import type { EqState } from '../../state';
 
 const has = (k: string): boolean => t(k) !== k;
+/** The card chrome (pr.<key>): kickers, page counters, the keys, the Concepts list. */
+const UI_KEYS = ['kicker', 'kicker.basics', 'kicker.again', 'page', 'step', 'skip', 'back', 'next', 'go', 'close', 'try', 'list.title', 'list.sub', 'list.ch', 'list.ch0', 'list.lib', 'list.later', 'again', 'err.solve'];
 /** Values a card's caption may name (the demo's own setup, so no number on a card is typed in the text). */
 const CAP_VARS: Record<string, Record<string, number>> = {
   night: { P: STOPS.night.P }, duty: { bar: 10 }, ceiling: { P: STOPS.both.P, T: STOPS.both.T }, partial: { T: STOPS.kp.T },
@@ -28,7 +30,7 @@ function cardOut(id: string) {
 
 export const primerQueries: Record<string, QueryFn<EqState>> = {
   /** Every card in play order with its text, the chapters that have cards, and the card chrome strings. */
-  primers: () => ({ cards: CARDS.map((c) => cardOut(c.id)), chapters: [...PRIMER_CHAPTERS] }),
+  primers: () => ({ cards: CARDS.map((c) => cardOut(c.id)), chapters: [...PRIMER_CHAPTERS], ui: Object.fromEntries(UI_KEYS.map((k) => [k, t(`pr.${k}`, { n: '{n}', of: '{of}' })])) }),
   /** One card (null when unknown). */
   primerCard: (_s, id: unknown) => cardOut(String(id)),
   /** The cards a stage brings in (`own`) and the cards to show now given those already seen (`due`, foundations first). */

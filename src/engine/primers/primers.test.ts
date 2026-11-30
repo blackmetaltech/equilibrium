@@ -128,7 +128,7 @@ describe('primer demos', () => {
     for (let k = 1; k < q.length; k++) { expect(q[k]!).toBeGreaterThan(q[k - 1]!); if (k > 1) expect(q[k]! - q[k - 1]!).toBeLessThan((q[k - 1]! - q[k - 2]!) * 2.01); }
     const f = allStops('flame').map(([i]) => demo('flame', i).read[1]!.v);
     for (let k = 1; k < f.length; k++) expect(f[k]!).toBeLessThan(f[k - 1]!);
-    const e = allStops('equil').filter(([, j]) => j === 3).map(([i, j]) => demo('equil', i, j).read[2]!.v);
+    const e = allStops('equil').filter(([, j]) => j === 2).map(([i, j]) => demo('equil', i, j).read[2]!.v);
     for (let k = 1; k < e.length; k++) expect(e[k]!).toBeGreaterThan(e[k - 1]!);   // fewer molecules: higher pressure, higher ceiling
     expect(demo('bed', 0).read[2]!.v).toBe(0);   // below light-off the catalyst is asleep
   });

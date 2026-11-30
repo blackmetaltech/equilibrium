@@ -35,7 +35,7 @@ export interface XyScene {
   series: Series[]; points: { x: number; y: number; q: Quantity; label: string }[]; bands: { x0: number; x1: number; label: string }[];
 }
 export interface Level { label: string; h: number }
-export interface LadderScene { kind: 'ladder'; unit: string; levels: Level[]; arrows: { from: number; to: number; label: string; v: number; q: Quantity; dash?: boolean }[] }
+export interface LadderScene { kind: 'ladder'; title: string; unit: string; levels: Level[]; arrows: { from: number; to: number; label: string; v: number; q: Quantity; dash?: boolean }[] }
 export type Scene = DotsScene | BarsScene | XyScene | LadderScene;
 export interface DemoOut { ok: boolean; kind: string; controls: Control[]; read: Readout[]; scene: Scene; reason?: string }
 
@@ -65,7 +65,7 @@ export const STOPS = {
   hx: { area: [25, 50, 100, 200, 400], hot: { kmol: 120, T: 600 }, cold: { kmol: 100, T: 30 } },
   bomb: { rx: ['R15', 'H2', 'C2H6', 'R10'] },
   gibbs: { rx: 'R6', T: [500, 700, 800, 900, 1000, 1100] },   // K
-  meoh: { P: [25, 50, 100], T: [180, 200, 220, 240, 260, 275, 295, 315] },   // the demo converter: CO + 2 H2 <=> CH3OH
+  meoh: { P: [25, 50, 100], T: [200, 220, 240, 260, 275, 295] },   // the demo converter: CO + 2 H2 <=> CH3OH
   inerts: { pct: [0, 10, 20, 40], P: 50, T: 240 },
   excess: { ratio: [1.5, 2, 3, 4], P: 50, T: 240 },
   bed: { tin: [190, 200, 215, 230], P: 75, h2: 300, ar: 600 },   // an inert-rich gas, as a converter sees it
@@ -106,7 +106,7 @@ function night(i: number): DemoOut {
   if (p === null || curve.length < 3) return bad('night');
   return { ok: true, kind: 'night', controls: [ctl('night', s.at.map((j) => t(`pr.stop.night.${j}`)), k)],
     read: [rd('temp', 'temp_reactor', T, '°C', 0), rd('eq', 'conversion_eq', 100 * p.X, '%', 0)],
-    scene: { kind: 'xy', ...meohAxes(), series: [{ q: 'eq', label: t('pr.ser.ceiling'), pts: curve }], points: [{ x: T, y: 100 * p.X, q: 'temp', label: t('pr.pt.converter') }], bands: [] } };
+    scene: { kind: 'xy', ...meohAxes(), series: [{ q: 'eq', label: t('pr.ser.ceiling'), pts: curve }], points: [{ x: T, y: 100 * p.X, q: 'eq', label: t('pr.pt.converter') }], bands: [] } };
 }
 
 // ---- chapter 1 ----
@@ -180,10 +180,9 @@ function limiting(i: number): DemoOut {
 }
 
 // ---- chapter 2 ----
-const nuText = (nu: Nu): string => {
-  const side = (sg: number): string => Object.entries(nu).filter(([, v]) => v * sg > 0).map(([k, v]) => `${Math.abs(v) === 1 ? '' : `${Math.abs(v)} `}${nm(k)}`).join(' + ');
-  return `${side(-1)} → ${side(1)}`;
-};
+const HALF: Record<string, string> = { '0.5': '½', '1.5': '1½', '2.5': '2½', '3.5': '3½' };
+/** One side of an equation in player names: "CO + ½ O₂" (sg -1: the reactants, +1: the products). */
+const sideText = (nu: Nu, sg: number): string => Object.entries(nu).filter(([, v]) => v * sg > 0).map(([k, v]) => { const a = Math.abs(v); return `${a === 1 ? '' : `${HALF[String(a)] ?? a} `}${nm(k)}`; }).join(' + ');
 const firstReactant = (nu: Nu): string => Object.entries(nu).find(([, v]) => v < 0)![0];
 
 /** "heat": the heat of a reaction (kJ per mole, at 25 °C, engine thermo) times the moles an hour gives the heat rate. */
@@ -192,9 +191,9 @@ function heat(i: number, j: number): DemoOut {
   const dh = rxnDH(nu, 298.15, 'rigorous') / 1000;             // kJ/mol
   const fr = firstReactant(nu), per = -nu[fr]!;
   const mw = ((n / per) * 1000 * dh) / 3600 / 1000;            // kmol/h -> mol/s, x kJ/mol = kW, /1000 = MW
-  return { ok: true, kind: 'heat', controls: [ctl('reaction', s.rx.map((r) => nuText(reactionOf(r).nu)), k), ctl('kmol', s.kmol.map((x) => `${x}`), kn)],
+  return { ok: true, kind: 'heat', controls: [ctl('reaction', s.rx.map((r) => sideText(reactionOf(r).nu, -1)), k), ctl('kmol', s.kmol.map((x) => `${x}`), kn)],
     read: [rd('heat', 'dh', dh, 'kJ/mol', 0), rd('amount', 'feed_of', n, 'kmol/h', 0, { sp: nm(fr) }), rd('heat', dh < 0 ? 'heat_out' : 'heat_in', Math.abs(mw), 'MW', 2)],
-    scene: { kind: 'ladder', unit: 'kJ/mol', levels: [{ label: t('pr.lvl.reactants'), h: 0 }, { label: t('pr.lvl.products'), h: dh }], arrows: [{ from: 0, to: 1, label: 'ΔH', v: dh, q: 'heat' }] } };
+    scene: { kind: 'ladder', title: t('pr.axis.energy'), unit: 'kJ/mol', levels: [{ label: sideText(nu, -1), h: 0 }, { label: sideText(nu, 1), h: dh }], arrows: [{ from: 0, to: 1, label: 'ΔH', v: dh, q: 'heat' }] } };
 }
 
 /** "duty": hot air cooled in a boiler; the heat taken out is the duty, and it boils 10 bar steam from feed water. */
@@ -239,7 +238,7 @@ function hess(i: number): DemoOut {
     : [{ from: 0, to: 2, label: 'ΔH', v: direct, q: 'heat' as Quantity }];
   return { ok: true, kind: 'hess', controls: [ctl('road', STOPS.hess.roads.map((r) => t(`pr.stop.road.${r}`)), k)],
     read: k === 0 ? [rd('heat', 'step1', a, 'kJ/mol', 1), rd('heat', 'step2', b, 'kJ/mol', 1), rd('heat', 'sum', a + b, 'kJ/mol', 1)] : [rd('heat', 'direct', direct, 'kJ/mol', 1)],
-    scene: { kind: 'ladder', unit: 'kJ/mol', levels, arrows } };
+    scene: { kind: 'ladder', title: t('pr.axis.energy'), unit: 'kJ/mol', levels, arrows } };
 }
 
 /** "hx": hot flue gas and cold air in a counter-current exchanger (gas-gas U from the engine table); more area moves more heat, by less each time. */
@@ -268,9 +267,9 @@ function bomb(i: number): DemoOut {
   const gas = (id: string): boolean => !id.endsWith('(l)') && id !== 'S' && id !== 'C';
   const dn = Object.entries(nu).filter(([id]) => gas(id)).reduce((a, [, v]) => a + v, 0);
   const du = dh - (dn * R * T) / 1000;
-  return { ok: true, kind: 'bomb', controls: [ctl('reaction', s.rx.map((r) => nuText(NU[r]!)), k)],
+  return { ok: true, kind: 'bomb', controls: [ctl('reaction', s.rx.map((r) => sideText(NU[r]!, -1)), k)],
     read: [rd('heat', 'dh_open', dh, 'kJ/mol', 1), rd('amount', 'dn_gas', dn, 'mol', 1), rd('heat', 'du_sealed', du, 'kJ/mol', 1)],
-    scene: { kind: 'ladder', unit: 'kJ/mol', levels: [{ label: t('pr.lvl.reactants'), h: 0 }, { label: t('pr.lvl.open'), h: dh }, { label: t('pr.lvl.sealed'), h: du }],
+    scene: { kind: 'ladder', title: t('pr.axis.energy'), unit: 'kJ/mol', levels: [{ label: sideText(nu, -1), h: 0 }, { label: `${sideText(nu, 1)}, ${t('pr.lvl.open')}`, h: dh }, { label: `${sideText(nu, 1)}, ${t('pr.lvl.sealed')}`, h: du }],
       arrows: [{ from: 0, to: 1, label: 'ΔH', v: dh, q: 'heat' }, { from: 0, to: 2, label: 'ΔU', v: du, q: 'heat', dash: true }] } };
 }
 
@@ -291,13 +290,13 @@ function gibbs(i: number): DemoOut {
 // ---- chapter 3: the demo converter, CO + 2 H2 <=> CH3OH ----
 /** "equil": the ceiling of the demo converter against temperature at a chosen pressure; the slider puts the reactor on it. */
 function equil(i: number, j: number): DemoOut {
-  const s = STOPS.meoh, pk = idx(s.P, i < 0 ? 1 : i), tk = idx(s.T, j < 0 ? 3 : j), P = s.P[pk]!, T = s.T[tk]!, n0 = meohFeed();
+  const s = STOPS.meoh, pk = idx(s.P, i < 0 ? 1 : i), tk = idx(s.T, j < 0 ? 2 : j), P = s.P[pk]!, T = s.T[tk]!, n0 = meohFeed();
   const p = meohAt(T, P, n0);
   if (p === null) return bad('equil');
   const series: Series[] = s.P.map((pp) => ({ q: 'eq' as Quantity, label: `${pp} bar`, pts: meohCurve(pp, n0), dash: pp !== P }));
   return { ok: true, kind: 'equil', controls: [ctl('P', s.P.map((x) => `${x} bar`), pk), ctl('T', s.T.map((x) => `${x} °C`), tk)],
     read: [rd('temp', 'temp_reactor', T, '°C', 0), rd('pressure', 'pressure', P, 'bar', 0), rd('eq', 'conversion_eq', 100 * p.X, '%', 1)],
-    scene: { kind: 'xy', ...meohAxes(), series, points: [{ x: T, y: 100 * p.X, q: 'temp', label: `${fmt(100 * p.X, 1)} %` }], bands: [] } };
+    scene: { kind: 'xy', ...meohAxes(), series, points: [{ x: T, y: 100 * p.X, q: 'eq', label: `${fmt(100 * p.X, 1)} %` }], bands: [] } };
 }
 
 /** "both": the demo converter at 50 bar and 240 °C started from either side (carbon monoxide and hydrogen, or the same atoms as methanol): one mixture at the end. */

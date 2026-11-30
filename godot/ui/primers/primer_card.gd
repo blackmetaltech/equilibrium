@@ -1,0 +1,390 @@
+class_name PrimerCard
+extends RefCounted
+## Concept primer card (owner 11-30: "the chapters needed some theoretical understanding building before the stages introducing new concepts start,
+## or maybe a popup with diagrams or demonstrations"). Before a stage that brings in an idea, the card opens once on this save, ahead of the
+## briefing (the lab's briefing card, or the notebook when the job starts without the lab), with every card that idea needs first.
+## A holo-table worksheet: smoked glass with the table's grid, the live demo on the left (PrimerPic: the engine's numbers, never typed ones), the
+## step on the right with the engine's readouts under it, Skip | Back, Next at the bottom. The card keeps one size for all its steps and all its
+## pages, so the keys never move. Esc / pad B skip; Right, Page Down, pad RB = Next; Left, Page Up, pad LB = Back.
+## Opened again from the briefing card and the notebook ("Concepts for this job") and from the pause menu's Concepts list (PrimerList).
+## Data: the engine's `primers`, `primerCard`, `primerDue`, `primerDemo` queries (src/engine/queries/primer.ts). Seen cards: EqSettings.primers_seen.
+
+const Pic := preload("res://ui/primers/primer_pic.gd")
+const GLASS := Color("#0B1A21")
+const INK := Color("#F6FCFB")
+const MUTED := Color(0.74, 0.85, 0.88, 0.86)
+
+static var auto := _auto_default()   ## open by itself before a stage (off under test scripts and shot runs unless CB_PRIMERS=1)
+static var _d := {}                  ## the open card: host, panel, body parts
+static var ids: Array = []
+static var page := 0
+static var step := 0
+static var replay := false
+static var _done: Callable
+static var _closing := false
+static var _cat := {}                ## the engine's `primers` answer, once per run
+static var stops := {}               ## card id -> [i, j] the demo's chosen stops
+static var last := {}                ## the engine's demo answer now on screen (tests read it)
+static var _app = null
+static var _hooked := false
+
+static func _auto_default() -> bool:
+	var e := OS.get_environment("CB_PRIMERS")
+	if e != "": return e != "0"
+	if OS.get_environment("CB_SHOT") != "": return false
+	for a in OS.get_cmdline_args(): if str(a) == "--script" or str(a).ends_with("_flow.gd"): return false
+	return true
+
+# ---- data ----------------------------------------------------------------------------------------------------------------------------------
+static func catalogue(app) -> Dictionary:
+	if _cat.is_empty() and app != null and app.b != null:
+		var r = app.b.q("primers")
+		if r is Dictionary: _cat = r
+	return _cat
+
+static func ui(app, key: String) -> String:
+	var u: Dictionary = catalogue(app).get("ui", {})
+	return str(u.get(key, key))
+
+static func card(app, id: String) -> Dictionary:
+	for c in catalogue(app).get("cards", []):
+		if c is Dictionary and str(c.id) == id: return c
+	return {}
+
+static func all_ids(app) -> Array:
+	return (catalogue(app).get("cards", []) as Array).map(func(c): return str(c.id))
+
+## The cards a stage brings in (to open again from its briefing or notebook).
+static func own(app, stage: String) -> Array:
+	if app == null or app.b == null or stage == "": return []
+	var r = app.b.q("primerDue", [stage, []])
+	return (r.get("own", []) as Array) if r is Dictionary else []
+
+## The cards to show before `stage` now: its own and whatever they need, minus those already seen on this save.
+static func due(app, stage: String) -> Array:
+	if app == null or app.b == null or stage == "": return []
+	EqSettings.load_all()
+	var r = app.b.q("primerDue", [stage, EqSettings.primers_seen.duplicate()])
+	return (r.get("due", []) as Array) if r is Dictionary else []
+
+## Before a stage: open its due cards and run `then` when they close (skipped or read). False when nothing is due (the caller goes on itself).
+static func gate(app, stage: String, then: Callable) -> bool:
+	if not auto or is_open(): return false
+	var list := due(app, stage)
+	if list.is_empty(): return false
+	open(app, list, then)
+	return true
+
+static func is_open() -> bool:
+	return not _d.is_empty() and is_instance_valid(_d.get("host")) and not (_d.host as Node).is_queued_for_deletion()
+
+static func host_node() -> Control: return _d.host if is_open() else null
+static func panel() -> Control: return _d.panel if is_open() else null
+
+# ---- open / close --------------------------------------------------------------------------------------------------------------------------
+static func open(app, list: Array, on_done: Callable = Callable(), again := false) -> void:
+	if list.is_empty():
+		if on_done.is_valid(): on_done.call()
+		return
+	if is_open(): close_now()
+	ids = list.duplicate(); page = 0; step = 0; replay = again; _done = on_done
+	if not again:
+		for id in ids: EqSettings.mark_primer(str(id))
+	var d: Dictionary = app.dialog("primer", 900.0, 600.0, HoloTheme.TEAL, 0.62)
+	_d = d
+	var host: Control = d.host
+	var pn: PanelContainer = d.panel
+	pn.add_theme_stylebox_override("panel", _panel_sb())
+	pn.clip_contents = true
+	var grid := Grid.new(); grid.name = "Grid"; pn.add_child(grid); pn.move_child(grid, 0)
+	var keys := Keys.new(); keys.name = "PrimerKeys"; keys.app = app; host.add_child(keys)
+	host.tree_exiting.connect(_gone)
+	_app = app
+	if not _hooked: _hooked = true; app.get_viewport().size_changed.connect(_on_resize)
+	_place(app)
+	_page(app)
+	app.sfx("open")
+	app.focus_dialog()
+	pn.modulate.a = 0.0
+	var tw := pn.create_tween(); tw.tween_property(pn, "modulate:a", 1.0, 0.16)
+
+## The card's box: the visible area less the safe-area insets, the console band in a level (the card stays above the toolbar) and a margin;
+## at most 1180 x 800. One size for every step and page, so Skip, Back and Next keep their places.
+static func rect(app) -> Rect2:
+	var vs: Vector2 = app.get_viewport().get_visible_rect().size
+	var ins: Vector4 = app.inset
+	var phone := CbLayout.phone
+	var m := 8.0 if phone else 20.0
+	var top := ins.y + m
+	var bottom := vs.y - ins.w - m
+	var ch = app.get("chrome")
+	if ch != null and is_instance_valid(ch) and app.started and ch.visible and ch.get("panel") != null and (ch.panel as Control).is_visible_in_tree():
+		bottom = minf(bottom, (ch.panel as Control).get_global_rect().position.y - 10.0)
+	var left := ins.x + m; var right := vs.x - ins.z - m
+	var w := minf(right - left, 1180.0); var h := minf(bottom - top, 800.0)
+	return Rect2(left + (right - left - w) * 0.5, top + (bottom - top - h) * 0.5, w, h)
+
+static func _place(app) -> void:
+	if not is_open(): return
+	var r := rect(app)
+	var pn: Control = _d.panel
+	pn.set_anchors_preset(Control.PRESET_TOP_LEFT); pn.remove_meta("cb_dlg")   # placed here, not by the shell's centring
+	pn.position = r.position; pn.size = r.size; pn.custom_minimum_size = r.size
+	_d["rect"] = r
+
+static func _on_resize() -> void:
+	if not is_open() or _app == null or not is_instance_valid(_app): return
+	_place(_app); _page(_app)
+
+static func _gone() -> void:
+	var cb := _done
+	_d = {}; _done = Callable()
+	if _closing: return
+	if cb.is_valid(): cb.call_deferred()
+
+## Close the card and run what follows it (the briefing, the notebook, the Concepts list).
+static func close(app) -> void:
+	if not is_open(): return
+	if app != null: app.sfx("back")
+	(_d.host as Node).queue_free()   # _gone runs the follow-up
+
+## Drop the card without its follow-up (a new job started under it).
+static func close_now() -> void:
+	if not is_open(): _d = {}; return
+	_closing = true
+	var h: Node = _d.host
+	h.get_parent().remove_child(h); h.free()
+	_closing = false; _d = {}; _done = Callable()
+
+static func steps_of(app, id: String) -> int: return (card(app, id).get("steps", []) as Array).size()
+static func is_last(app) -> bool: return page >= ids.size() - 1 and step >= steps_of(app, str(ids[page])) - 1
+
+static func next(app) -> void:
+	if not is_open(): return
+	if step < steps_of(app, str(ids[page])) - 1: step += 1
+	elif page < ids.size() - 1: page += 1; step = 0
+	else: close(app); return
+	_page(app)
+
+static func back(app) -> void:
+	if not is_open(): return
+	if step > 0: step -= 1
+	elif page > 0: page -= 1; step = steps_of(app, str(ids[page])) - 1
+	else: return
+	_page(app)
+
+# ---- the page ------------------------------------------------------------------------------------------------------------------------------
+static func _panel_sb() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new(); s.bg_color = Color(GLASS, 0.95); s.border_color = Color(HoloTheme.TEAL, 0.7); s.set_border_width_all(2); s.set_corner_radius_all(12)
+	s.shadow_color = Color(0.0, 0.85, 0.8, 0.10); s.shadow_size = 18
+	var pad := 10.0 if CbLayout.phone else 22.0
+	s.content_margin_left = pad + 4.0; s.content_margin_right = pad + 4.0; s.content_margin_top = pad; s.content_margin_bottom = pad - 4.0
+	return s
+
+static func _lbl(text: String, size: int, col: Color, kind := "sans", wrap := false) -> Label:
+	var l := EqTheme.label(text, size, col, kind)
+	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+static func _key(text: String, primary: bool, size: int) -> Button:
+	var b := EqTheme.key_button(text, primary, size)
+	if not primary:   # secondary keys in the glass language: dark glass, a teal edge, light text
+		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var s := StyleBoxFlat.new(); s.bg_color = Color(0.06, 0.16, 0.20, 0.92) if st != "hover" else Color(0.09, 0.24, 0.28, 0.95)
+			s.border_color = Color(HoloTheme.TEAL, 0.55 if st != "focus" else 1.0); s.set_border_width_all(1 if st != "focus" else 3); s.set_corner_radius_all(6)
+			s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6
+			if st == "disabled": s.bg_color = Color(0.06, 0.12, 0.14, 0.5); s.border_color = Color(HoloTheme.TEAL, 0.2)
+			b.add_theme_stylebox_override(st, s)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, INK)
+		b.add_theme_color_override("font_disabled_color", Color(INK, 0.35))
+	return b
+
+static func _page(app) -> void:
+	if not is_open(): return
+	var pn: PanelContainer = _d.panel
+	var fo: Control = app.get_viewport().gui_get_focus_owner()
+	var had := str(fo.name) if fo != null and pn.is_ancestor_of(fo) else ""
+	var old = _d.get("body")
+	if old != null and is_instance_valid(old): pn.remove_child(old); (old as Node).queue_free()
+	var id := str(ids[page]); var c := card(app, id)
+	var phone := CbLayout.phone
+	var r: Rect2 = _d.get("rect", rect(app))
+	var compact := phone or r.size.y < 640.0
+	var tight := r.size.y < 600.0   ## a phone: the demo's keys go to the right column, under the step, so the picture keeps its height
+	var body := VBoxContainer.new(); body.name = "Body"; body.add_theme_constant_override("separation", (2 if tight else 6) if compact else 10); pn.add_child(body)
+	_d["body"] = body
+	# head: kicker, the counters
+	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 12); body.add_child(head)
+	var kick := ui(app, "kicker.again") if replay else (ui(app, "kicker.basics") if bool(c.get("found", false)) else ui(app, "kicker"))
+	var k := _lbl(kick, 16, HoloTheme.TEAL_HI, "mono"); k.name = "PrimerKicker"; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(k)
+	var cnt := ""
+	if ids.size() > 1: cnt = ui(app, "page").replace("{n}", str(page + 1)).replace("{of}", str(ids.size())) + "   "
+	cnt += ui(app, "step").replace("{n}", str(step + 1)).replace("{of}", str(steps_of(app, id)))
+	var cl := _lbl(cnt, 16, MUTED, "mono"); cl.name = "PrimerCount"; head.add_child(cl)
+	var title := _lbl(str(c.get("title", id)), (22 if tight else 24) if compact else 32, INK, "title", true); title.name = "PrimerTitle"; body.add_child(title)
+	# main: the demo on the left, the step on the right
+	var main := HBoxContainer.new(); main.name = "Main"; main.size_flags_vertical = Control.SIZE_EXPAND_FILL; main.add_theme_constant_override("separation", 14 if compact else 22); body.add_child(main)
+	var left := VBoxContainer.new(); left.name = "Left"; left.size_flags_horizontal = Control.SIZE_EXPAND_FILL; left.size_flags_stretch_ratio = 1.45; left.add_theme_constant_override("separation", 6); main.add_child(left)
+	var right := VBoxContainer.new(); right.name = "Right"; right.size_flags_horizontal = Control.SIZE_EXPAND_FILL; right.size_flags_stretch_ratio = 1.0; right.add_theme_constant_override("separation", 6 if compact else 10); main.add_child(right)
+	var pic: PrimerPic = Pic.new(); pic.name = "PrimerPic"; pic.size_flags_vertical = Control.SIZE_EXPAND_FILL; pic.custom_minimum_size = Vector2(0, 120); left.add_child(pic)
+	if str(c.get("caption", "")) != "":
+		var cap := _lbl(str(c.caption), 16, MUTED, "sans", true); cap.name = "PrimerCaption"; left.add_child(cap)
+		if tight: cap.max_lines_visible = 2
+	var legend := HFlowContainer.new(); legend.name = "PrimerLegend"; legend.add_theme_constant_override("h_separation", 14); left.add_child(legend)
+	var ctl := VBoxContainer.new(); ctl.name = "PrimerControls"; ctl.add_theme_constant_override("separation", 4)
+	if not tight: left.add_child(ctl)
+	# right: step pips, the step, the formula on the last step, the readouts, the caption
+	var pips := HBoxContainer.new(); pips.name = "PrimerPips"; pips.add_theme_constant_override("separation", 8); right.add_child(pips)
+	var n := steps_of(app, id)
+	for i in n:
+		var p := Pip.new(); p.on = i == step; p.done = i < step; pips.add_child(p)
+	var steps: Array = c.get("steps", [])
+	var st := _lbl(str(steps[step]) if step < steps.size() else "", 19 if compact else 21, INK, "sans", true); st.name = "PrimerStep"; right.add_child(st)
+	var demo_at := int(c.get("demoAt", n - 1))
+	var live := step >= demo_at
+	if str(c.get("formula", "")) != "" and step == n - 1:
+		var f := _lbl(str(c.formula), 18, HoloTheme.TEAL_HI, "mono", true); f.name = "PrimerFormula"; right.add_child(f)
+	if tight: right.add_child(ctl)
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 4 if compact else 10); right.add_child(gap)
+	var reads: Container
+	if tight:   # a phone: the readouts in two columns under the picture
+		var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 18); gr.add_theme_constant_override("v_separation", 0); reads = gr; left.add_child(reads)
+	else:
+		var vr := VBoxContainer.new(); vr.add_theme_constant_override("separation", 2); reads = vr; right.add_child(reads)
+	reads.name = "PrimerReadouts"
+	var fill := Control.new(); fill.size_flags_vertical = Control.SIZE_EXPAND_FILL; right.add_child(fill)
+	if live and not compact:
+		var tr := _lbl(ui(app, "try"), 16, HoloTheme.TEAL_HI, "semi"); tr.name = "PrimerTry"; ctl.add_child(tr)
+	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id
+	_build_controls(app, id, str(c.get("demo", "")), live)
+	_refresh(app)
+	# foot: Skip | Back, Next. Fixed widths, so the keys stand still between steps and pages.
+	var foot := HBoxContainer.new(); foot.name = "PrimerFoot"; foot.add_theme_constant_override("separation", 12); body.add_child(foot)
+	var ks := 19 if not phone else 20
+	var skip := _key(ui(app, "close") if replay else ui(app, "skip"), false, ks); skip.name = "PrimerSkip"; skip.custom_minimum_size = Vector2(140, 48); skip.pressed.connect(func(): close(app)); foot.add_child(skip)
+	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
+	var bk := _key(ui(app, "back"), false, ks); bk.name = "PrimerBack"; bk.custom_minimum_size = Vector2(140, 48); bk.disabled = page == 0 and step == 0; bk.pressed.connect(func(): back(app)); foot.add_child(bk)
+	var last_key := is_last(app)
+	var nx := _key((ui(app, "close") if replay else ui(app, "go")) if last_key else ui(app, "next"), true, ks + 1); nx.name = "PrimerNext"; nx.custom_minimum_size = Vector2(210, 48)
+	nx.pressed.connect(func(): next(app)); foot.add_child(nx)
+	if had == "PrimerBack" and not bk.disabled: bk.call_deferred("grab_focus")
+	elif CbKit.pad_mode or had != "": nx.call_deferred("grab_focus")
+
+# ---- the live demo ------------------------------------------------------------------------------------------------------------------------
+static func _build_controls(app, id: String, kind: String, live: bool) -> void:
+	var ctl: VBoxContainer = _d.ctl
+	var s: Array = stops.get(id, [-1, -1])
+	var ans = app.b.q("primerDemo", [kind, int(s[0]), int(s[1])])
+	if not (ans is Dictionary): return
+	last = ans
+	var phone := CbLayout.phone
+	var cs: Array = ans.get("controls", [])
+	for ci in cs.size():
+		var cdef: Dictionary = cs[ci]
+		var row := HFlowContainer.new(); row.name = "PrimerCtl_" + str(cdef.id); row.add_theme_constant_override("h_separation", 6); row.add_theme_constant_override("v_separation", 4); ctl.add_child(row)
+		var lab := _lbl(str(cdef.label), 16, MUTED, "semi"); lab.custom_minimum_size = Vector2(0, 40); lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; row.add_child(lab)
+		var stl: Array = cdef.get("stops", [])
+		for k in stl.size():
+			var on := k == int(cdef.get("at", 0))
+			var b := _key(str(stl[k]), on, 16 if not phone else 18); b.name = "PrimerChip_%s_%d" % [str(cdef.id), k]
+			b.custom_minimum_size = Vector2(0, 40); b.toggle_mode = false
+			var cidx := ci; var kk := k
+			b.pressed.connect(func(): _pick(app, id, kind, cidx, kk))
+			if not live: b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(b)
+		if not live: row.modulate.a = 0.38
+
+static func _pick(app, id: String, kind: String, ci: int, k: int) -> void:
+	if not is_open(): return
+	var s: Array = stops.get(id, [-1, -1]).duplicate()
+	s[ci] = k
+	stops[id] = s
+	var ctl: VBoxContainer = _d.ctl
+	var foc: Control = app.get_viewport().gui_get_focus_owner()
+	var fname := str(foc.name) if foc != null else ""
+	for ch in ctl.get_children(): ctl.remove_child(ch); ch.queue_free()
+	if not CbLayout.phone and (_d.get("rect", Rect2()) as Rect2).size.y >= 640.0:
+		var tr := _lbl(ui(app, "try"), 16, HoloTheme.TEAL_HI, "semi"); tr.name = "PrimerTry"; ctl.add_child(tr)
+	_build_controls(app, id, kind, true)
+	_refresh(app)
+	if fname.begins_with("PrimerChip_"):
+		var nb := ctl.find_child(fname, true, false)
+		if nb is Control: (nb as Control).call_deferred("grab_focus")
+	app.sfx("click")
+
+## Readouts, legend and picture from the engine's answer now in `last`.
+static func _refresh(app) -> void:
+	if not is_open(): return
+	var pic: PrimerPic = _d.pic; var reads: Container = _d.reads; var legend: HFlowContainer = _d.legend
+	for ch in reads.get_children(): reads.remove_child(ch); ch.queue_free()
+	for ch in legend.get_children(): legend.remove_child(ch); ch.queue_free()
+	if not bool(last.get("ok", false)):
+		reads.add_child(_lbl(ui(app, "err.solve"), 16, HoloTheme.RED, "semi", true)); pic.set_scene({}); return
+	var compact := CbLayout.phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
+	var qs := {}
+	var rl: Array = last.get("read", [])
+	for i in rl.size():
+		var rd: Dictionary = rl[i]
+		var row := HBoxContainer.new(); row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
+		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans"); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nl.clip_text = true; row.add_child(nl)
+		var vl := _lbl(value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)), "mono"); vl.name = "Value"; row.add_child(vl)
+		qs[str(rd.q)] = true
+	var sc: Dictionary = last.get("scene", {})
+	for s in sc.get("series", []): qs[str(s.q)] = true
+	for a in sc.get("arrows", []): qs[str(a.q)] = true
+	if sc.has("q"): qs[str(sc.q)] = true
+	for q in ["amount", "mass", "temp", "heat", "pressure", "eq"]:
+		if not qs.has(q): continue
+		var it := HBoxContainer.new(); it.name = "Legend_" + q; it.add_theme_constant_override("separation", 6)
+		var sw := Swatch.new(); sw.col = PrimerPic.qcol(q); it.add_child(sw)
+		it.add_child(_lbl(EqStrings.T("PR_Q_" + q.to_upper()), 16, MUTED, "sans")); legend.add_child(it)
+	pic.fsz = 16
+	pic.set_scene(sc)
+
+## A readout as the card prints it: the engine's number at the engine's decimals, then its unit.
+static func value_text(rd: Dictionary) -> String:
+	var u := str(rd.get("unit", ""))
+	return PrimerPic.num(float(rd.v), int(rd.dp)) + ((" " + u) if u != "" else "")
+
+# ---- small parts ----------------------------------------------------------------------------------------------------------------------------
+class Grid extends Control:
+	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; set_anchors_preset(Control.PRESET_FULL_RECT)
+	func _draw() -> void:
+		var c := Color(0.55, 0.85, 0.95, 0.045)
+		var x := 0.0
+		while x < size.x: draw_line(Vector2(x, 0), Vector2(x, size.y), c, 1.0); x += 28.0
+		var y := 0.0
+		while y < size.y: draw_line(Vector2(0, y), Vector2(size.x, y), c, 1.0); y += 28.0
+
+class Pip extends Control:
+	var on := false
+	var done := false
+	func _init() -> void: custom_minimum_size = Vector2(34, 8); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := HoloTheme.TEAL_HI if on else (Color(HoloTheme.TEAL, 0.65) if done else Color(1, 1, 1, 0.18))
+		draw_rect(Rect2(0, 2, size.x, 4), c, true)
+
+class Swatch extends Control:
+	var col := Color.WHITE
+	func _init() -> void: custom_minimum_size = Vector2(22, 22); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void: draw_rect(Rect2(2, 7, 18, 8), col, true)
+
+## Keyboard and pad on the card: Right / Page Down / pad RB = Next, Left / Page Up / pad LB = Back (when no focused control used the arrow).
+class Keys extends Node:
+	var app
+	func _unhandled_input(e: InputEvent) -> void:
+		if app == null or not PrimerCard.is_open(): return
+		var d := 0
+		if e is InputEventKey and e.pressed and not e.echo:
+			match (e as InputEventKey).keycode:
+				KEY_RIGHT, KEY_PAGEDOWN: d = 1
+				KEY_LEFT, KEY_PAGEUP: d = -1
+				KEY_ENTER, KEY_KP_ENTER: if get_viewport().gui_get_focus_owner() == null: d = 1
+		elif e is InputEventJoypadButton and e.pressed:
+			match (e as InputEventJoypadButton).button_index:
+				JOY_BUTTON_RIGHT_SHOULDER: d = 1
+				JOY_BUTTON_LEFT_SHOULDER: d = -1
+		if d == 0: return
+		get_viewport().set_input_as_handled()
+		if d > 0: PrimerCard.next(app)
+		else: PrimerCard.back(app)
