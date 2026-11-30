@@ -11,9 +11,19 @@ each card teaches, which stage it opens before, what it needs first, and the ord
   (a Chemical library stage opened early), those open first, in play order.
 - Two to four short steps on the right; a live demonstration on the left whose every number is computed by the engine (`primerDemo` query,
   `src/engine/primers/demos.ts`). Before the demo step its chips are shown dimmed, so the card keeps one size and the keys never move.
+- Guess first: on the demo step the card asks one short question (`pr.<id>.q`, one per card) under the picture, and the readout values (and the
+  picture's numerals: bar totals, mass notes, point and arrow values) are dashes until a chip or the Show key is pressed. After that everything
+  is as before and the numbers are the engine's. The shapes (curves, dots, bars) stay: they are the demo. Skip, Back and Next do not move.
+  `src/engine/primers/primers.test.ts` holds each question's answer against the demo's numbers.
+- No card wall: a stage that owes more than two cards (a first Chemical library stage on a fresh save) opens its own newest two in full and,
+  before them, one "Basics this job uses" screen in the same frame. It lists the other owed cards as rows (title and one-line summary,
+  `pr.<id>.sum`); a row opens its card and comes back; Continue goes on. Everything owed is marked offered when the screen opens, so none comes
+  up by itself again; a card that was only listed and never opened is marked "unread" in the Concepts list (`primers_read` in the settings
+  file; a save from before counts every offered card as read). "Concepts for this job" follows the same rule. `offerPlan` / `ownPlan` in
+  `src/engine/primers/cards.ts`; the stage's own cards kept in full are the last two in play order (the ones closest to the stage).
 - Skip (or Esc / pad B) closes it; Back and Next walk the steps (Left / Right, Page Up / Down, pad LB / RB). The last key says "To the job".
 - Opened again from the briefing card and the notebook ("Concepts for this job") and from the pause menu (Concepts: every card, by chapter).
-- Seen cards are kept with the settings (`eq_settings.cfg`, key `primers`); `make run SAVE=fresh` starts with none seen. The cards do not open by
+- Seen (offered) cards are kept with the settings (`eq_settings.cfg`, keys `primers` and `primers_read`); `make run SAVE=fresh` starts with none seen. The cards do not open by
   themselves under test scripts or shot runs (`CB_PRIMERS=1` forces them on, `CB_PRIMERS=0` off).
 - Code: `src/engine/primers/cards.ts` (table), `demos.ts` (demos), `src/engine/queries/primer.ts` (queries), `src/locales/en/primers.ts` (text),
   `godot/ui/primers/primer_card.gd`, `primer_pic.gd`, `primer_list.gd`.
@@ -65,29 +75,31 @@ Amber and red stay reserved for alarms.
 | 19 | `kp` | K written with pressures | L12 (and L14) | partial, ceiling | partial pressures at three pressures, Kp from the gas against the tables | Kp; one value at one temperature; check a book against data |
 | 20 | `bed` | A bed that heats itself | L13 | shift, flame | one insulated bed, four inlet temperatures (190 °C: asleep) | the adiabatic line meets the ceiling; staircase; light-off and sintering; a bed that takes heat in cools |
 
-Played in order, each stage shows only its own cards: L00 1, L01 2, L02 1, L03 1, L04 1, L05 2, L06 1, L07 1, L08 1, L09 2, L10 3, L11 1,
-L12 2, L13 1. L14 brings nothing new (its Kp card opened at L12, where the stage's lesson first says K_p); its notebook still opens the card.
+Played in order, each stage shows only its own cards: L00 1, L01 2, L02 1, L03 1, L04 1, L05 2, L06 1, L07 1, L08 1, L09 2, L10 3 (two in
+full, the ceiling card as a basics row), L11 1, L12 2, L13 1. L14 brings nothing new (its Kp card opened at L12, where the stage's lesson first says K_p); its notebook still opens the card.
 
 ### Chemical library stages
 
-A library stage can be opened at any time from the title, so on a fresh save its gate shows every card its words need, foundations first:
+A library stage can be opened at any time from the title, so on a fresh save it owes every card its words need, foundations first. It opens
+its own newest two in full; the rest are rows on the basics screen:
 
-| stage | its own cards | on a fresh save |
+| stage | in full | basics rows (fresh save) |
 |---|---|---|
-| Ethyl acetate | ceiling, shift, excess | night, moles, recipe, air, heat, ceiling, partial, shift, excess (9) |
-| Styrene | ceiling, partial, shift, inerts | night, moles, recipe, air, heat, ceiling, partial, shift, inerts (9) |
-| Dimethyl ether, Ethylene | ceiling, shift | night, moles, recipe, air, heat, ceiling, partial, shift (8) |
-| Cyclohexane, Isobutene | ceiling, partial, shift | the same 8 |
-| Ethylbenzene | ceiling, partial, shift, excess | 9 |
-| Propylene | ceiling, partial, shift, bed | night, moles, recipe, air, heat, duty, flame, ceiling, partial, shift, bed (11) |
+| Ethyl acetate | shift, excess | night, moles, recipe, air, heat, ceiling, partial (7) |
+| Styrene | shift, inerts | night, moles, recipe, air, heat, ceiling, partial (7) |
+| Dimethyl ether | ceiling, shift | night, moles, recipe, air, heat, partial (6) |
+| Cyclohexane, Ethylene, Isobutene | partial, shift | night, moles, recipe, air, heat, ceiling (6) |
+| Ethylbenzene | shift, excess | night, moles, recipe, air, heat, ceiling, partial (7) |
+| Propylene | shift, bed | night, moles, recipe, air, heat, duty, flame, ceiling, partial (9) |
 
-Known rough: eight to eleven cards before a first library stage is a lot. They can all be skipped and opened later from the list.
+(The test pins the exact split: `offerPlan` in `src/engine/primers/primers.test.ts`.)
 
 ## Term order
 
-A word never reaches the player before the card that teaches it. `src/primer-terms.test.ts` holds the map (word → card) and checks three things:
-a card uses only its own words and those of the cards it needs; a campaign stage's text (brief, goals, coach lines, Call it, stars, alarms,
-lesson) uses a word only at or after its card's stage; a library stage uses only words its own fresh-save gate teaches.
+A word never reaches the player before the card that teaches it. `src/primer-terms.test.ts` holds the map (word → card) and checks: a card uses
+only its own words and those of the cards it needs; a campaign stage's text (brief, goals, coach lines, Call it, stars, alarms, lesson) uses a
+word only at or after its card's stage; a card is offered at the stage where it first opens, never later; a library stage uses only words its
+own fresh-save gate offers (in full or as a basics row; the test said "teaches" before the basics screen, 11-30).
 
 | word (regular expression, abridged) | taught by |
 |---|---|
@@ -121,14 +133,18 @@ Call it answer of chapters 0 to 3 or the library stages (`src/engine/primers/pri
 - Chapters 4 to 10 and the Career have no cards yet (kinetics, recycle and purge, safety, control, operations, line sizing). The Concepts list
   says so. A chapter gets cards whole or not at all.
 - L00 and L14's glass briefs have no "Concepts for this job" key (their cards are in the Concepts list).
-- No demo asks for a guess before it shows its numbers (educator, top finding). Next: hide the readouts on the demo step until a chip is pressed.
-- A first library stage on a fresh save shows its whole closure (8 to 11 cards). Next: one screen listing the basics as optional keys.
+- Guess first hides the readouts and the picture's numerals on the demo step only. The earlier steps still show the demo's default numbers
+  (chips are dimmed there), and the picture's shapes show the default state. A player who wants a blind guess still sees the first step's
+  numbers. Next, if wanted: hide the numbers on every step until the first press.
+- The basics screen scrolls on a phone with nine rows (the card is short there); at 1280x800 and above every row is in view.
 - Species on cards use four neutrals with a mark (filled, ring, core dot), not the game's species colours, so no quantity colour means two things.
 
 ## Tests
 
 - `src/engine/primers/primers.test.ts`: the table, the gate's order, text rules, every demo at every stop, physics checks, no answer leaks.
 - `src/primer-terms.test.ts`: term order.
-- `godot/tests/primer_flow.gd`: the gate on every stage in order, the lab and library paths, keys, the Concepts list, every chip of every demo
-  against the engine, and every card's every step at 1920x1080, 1280x800, 2560x1440 and the phone layout (fits, above the console band, text at
+- `godot/tests/primer_flow.gd`: the gate on every stage in order (no stage opens more than two full cards plus one basics screen), the lab and
+  library paths, the basics screen (rows, a row opens its card and returns, unread marks, fits at four sizes), keys, the Concepts list, the
+  guess-first state (dashes on entry, Skip/Back/Next still, numbers the engine's after Show or a chip), every chip of every demo against the
+  engine, no readout name cut, the view plate hidden under a card, and every card's every step at 1920x1080, 1280x800, 2560x1440 and the phone layout (fits, above the console band, text at
   16 px or more, picture labels apart, Skip / Back / Next in place). Minimum in `flow-min.txt`.
