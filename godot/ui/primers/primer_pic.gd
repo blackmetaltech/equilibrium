@@ -77,6 +77,12 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
 
+var hide_nums := false   ## guess first: the numerals the readouts would give (bar totals, mass notes, point and arrow values) are left off until the first press
+
+static func _has_digit(t: String) -> bool:
+	for ch in t: if ch >= "0" and ch <= "9": return true
+	return false
+
 func set_scene(s: Dictionary) -> void:
 	scene = s; queue_redraw()
 
@@ -175,7 +181,7 @@ func _dots() -> void:
 			_spot(Vector2(kx + 7.0, ky + 11.0), 7.0, str(d.sp))
 			_label(Vector2(kx + 17.0, ky), t, INK, fsz, HORIZONTAL_ALIGNMENT_LEFT, "sans")
 			kx += w
-		if str(b.get("note", "")) != "": _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), _q(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
+		if str(b.get("note", "")) != "" and not (hide_nums and _has_digit(str(b.note))): _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), _q(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
 		if i < n - 1:
 			var ax := r.end.x + gap * 0.5; var ay := r.get_center().y
 			_label(Vector2(ax, ay - 16.0), str(scene.get("arrow", "→")), INK, 28, HORIZONTAL_ALIGNMENT_CENTER, "semi", false)
@@ -210,7 +216,7 @@ func _bars() -> void:
 			yb -= h
 		var sel := str(g.get("q", "")) != ""
 		if sel: draw_rect(Rect2(cx - bw * 0.5 - 4.0, yb - 4.0, bw + 8.0, pl.end.y - yb + 4.0), qc, false, 2.5)
-		_label(Vector2(cx, yb - 26.0), "%s %s" % [_val(float(g.total)), str(scene.get("unit", ""))] if str(scene.get("unit", "")) != "" else _val(float(g.total)), qc, fsz, HORIZONTAL_ALIGNMENT_CENTER, "mono")
+		if not hide_nums: _label(Vector2(cx, yb - 26.0), "%s %s" % [_val(float(g.total)), str(scene.get("unit", ""))] if str(scene.get("unit", "")) != "" else _val(float(g.total)), qc, fsz, HORIZONTAL_ALIGNMENT_CENTER, "mono")
 		_label(Vector2(cx, pl.end.y + 8.0), str(g.get("label", "")), INK if sel else MUTED, fsz + (1 if sel else 0), HORIZONTAL_ALIGNMENT_CENTER, "semi" if sel else "sans")
 
 # ---- xy ----
@@ -265,7 +271,7 @@ func _xy() -> void:
 		var col := _q(str(p.q))
 		draw_circle(v, 13.0, Color(col, 0.18)); draw_circle(v, 8.0, col); draw_circle(v, 4.0, Color.WHITE)
 		_line(v - Vector2(13, 0), v + Vector2(13, 0)); _line(v - Vector2(0, 13), v + Vector2(0, 13))   # the marker: labels keep off it
-		_place([v + Vector2(18.0, -36.0), v + Vector2(18.0, 12.0), v + Vector2(-18.0, -36.0), v + Vector2(-18.0, 12.0)], [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT, HORIZONTAL_ALIGNMENT_RIGHT], str(p.label), col, fsz + 1, "mono")
+		if not (hide_nums and _has_digit(str(p.label))): _place([v + Vector2(18.0, -36.0), v + Vector2(18.0, 12.0), v + Vector2(-18.0, -36.0), v + Vector2(-18.0, 12.0)], [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT, HORIZONTAL_ALIGNMENT_RIGHT], str(p.label), col, fsz + 1, "mono")
 	for e in ends:   # series names last: above the line at 80 % of its run (where curves have not met yet), else at another point of it
 		var pts: PackedVector2Array = e[0]
 		var at: Array = []; var al: Array = []
@@ -355,7 +361,7 @@ func _ladder() -> void:
 		else: draw_line(p0, p1, col, 3.0, true)
 		_head(p0, p1, col); _line(p0, p1)
 		var mid := (p0 + p1) * 0.5
-		var txt := "%s  %s %s" % [str(a.label), num(float(a.v), 1), str(scene.get("unit", ""))]
+		var txt := str(a.label) if hide_nums else "%s  %s %s" % [str(a.label), num(float(a.v), 1), str(scene.get("unit", ""))]
 		_place([mid + Vector2(16.0, -12.0), mid + Vector2(-16.0, -12.0), mid + Vector2(16.0, -40.0), mid + Vector2(-16.0, 16.0)], [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT], txt, col, fsz, "mono")
 
 # ---- helpers ----

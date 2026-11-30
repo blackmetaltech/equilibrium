@@ -315,11 +315,14 @@ func _demos() -> void:
 		var ql: Label = host.find_child("PrimerQuestion", true, false)
 		check(g != null and ql != null and qtxt != "" and ql.text == qtxt and btn(host, "PrimerShow") != null, "demo %s: the demo step asks its question (%s) and has a Show key" % [id, qtxt])
 		check(_dashes(base), "demo %s: the readouts are dashes before the first press (%s)" % [id, _txt()])
+		var pic0: PrimerPic = host.find_child("PrimerPic", true, false)
+		check(pic0 != null and pic0.hide_nums, "demo %s: the picture leaves its numerals off before the first press" % id)
 		var foot0 := {}
 		for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]: foot0[nm] = btn(host, nm).get_global_rect()
 		await press(btn(host, "PrimerShow"))
 		check(host.find_child("PrimerGuess", true, false) == null, "demo %s: Show takes the question away" % id)
 		check(_same(PrimerCard.last, base) and _shown(base), "demo %s: after Show the card shows the engine's answer at the default stops (%s)" % [id, _txt()])
+		check(not pic0.hide_nums, "demo %s: after Show the picture has its numerals" % id)
 		var still := true
 		for nm in foot0.keys(): still = still and (foot0[nm] as Rect2).is_equal_approx(btn(host, nm).get_global_rect())
 		check(still, "demo %s: Skip, Back and Next did not move" % id)
