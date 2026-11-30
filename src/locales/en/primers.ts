@@ -9,10 +9,13 @@ export const primers: Record<string, string> = {
   'pr.try': 'Try it', 'pr.list.title': 'Concepts', 'pr.list.sub': 'Every concept card, in the order the jobs bring them in. Open any one again.',
   'pr.list.ch': 'Chapter {n}', 'pr.list.ch0': 'Night shift', 'pr.list.lib': 'Chemical library stages use cards from chapters one to three.',
   'pr.list.later': 'Chapters four to ten have no concept cards yet.', 'pr.again': 'Concepts for this job',
-  'pr.err.solve': 'The engine could not solve this demo.', 'pr.err.unknown': 'Unknown demo.',
+  'pr.err.solve': 'The engine could not solve this demo.',
+  'pr.basics.title': 'Basics this job uses', 'pr.basics.sub': 'Short cards on ideas this job builds on. Open any, or continue. They stay in Concepts.',
+  'pr.continue': 'Continue', 'pr.list.unread': 'unread', 'pr.err.unknown': 'Unknown demo.',
 
   // ---- chapter 0 ----
   'pr.night.title': 'A converter and its ceiling',
+  'pr.night.sum': 'A converter reacts gas up to a ceiling and stops there.',
   'pr.night.s1': 'A converter is a tall steel vessel packed with catalyst: small pellets that help gases react without being used up. Hot gas goes in, and part of it comes out as product.',
   'pr.night.s2': 'Not all of it reacts, because the product also breaks back down. The gas stops changing at a ceiling, the most it can make. That balance is called equilibrium.',
   'pr.night.s3': 'Hotter gas reacts faster, but for this converter the ceiling is lower when hotter, so the cooler before it matters. Below its light-off temperature the catalyst falls asleep.',
@@ -20,6 +23,7 @@ export const primers: Record<string, string> = {
 
   // ---- chapter 1 ----
   'pr.moles.title': 'Count molecules, not kilograms',
+  'pr.moles.sum': 'Count molecules in moles, not mass in kilograms.',
   'pr.moles.s1': 'Gases react molecule by molecule. A hydrogen molecule is very light; a carbon dioxide molecule is much heavier.',
   'pr.moles.s2': 'So chemists count molecules in moles. A mole is always the same huge number of molecules. Plants count in kilomoles (kmol): a thousand moles.',
   'pr.moles.s3': 'The molar mass is the mass of one mole. Divide kilograms by the molar mass and you get kilomoles. Pick a gas: the same kilograms are a very different count.',
@@ -27,6 +31,7 @@ export const primers: Record<string, string> = {
   'pr.moles.cap': 'Bars: kilomoles in the same mass of each gas.',
 
   'pr.recipe.title': 'A reaction is a recipe in moles',
+  'pr.recipe.sum': 'An equation is a ratio of moles; one feed runs out first.',
   'pr.recipe.s1': 'A reaction equation says which molecules meet and how many of each. Two carbon monoxide and one oxygen make two carbon dioxide.',
   'pr.recipe.s2': 'Atoms are only rearranged, never made or lost, so the mass that goes in comes out. The number of molecules can change.',
   'pr.recipe.s3': 'The numbers are a ratio of moles, not of kilograms. Feed too little of one and it runs out first: that one is the limiting reagent, and the rest of the other comes out unreacted.',
@@ -34,12 +39,14 @@ export const primers: Record<string, string> = {
   'pr.recipe.cap': 'One dot per kilomole.',
 
   'pr.air.title': 'Air, mole fractions and excess air',
+  'pr.air.sum': 'Air is a fifth oxygen; mole fractions and excess air.',
   'pr.air.s1': 'Air is a mixture. About a fifth of its molecules are oxygen and nearly all the rest are nitrogen. The nitrogen does not burn, but it is warmed and carried out with the gas.',
   'pr.air.s2': 'A mole fraction is one gas’s share of the molecules in a mixture. Times a hundred, it is a mole percent.',
   'pr.air.s3': 'A flame needs a set amount of oxygen. Air beyond that is excess air, counted as a percentage of what the flame needs. More excess air dilutes the gas that leaves.',
   'pr.air.cap': 'Carbon monoxide burned with air.',
 
   'pr.atoms.title': 'Atoms in, atoms out',
+  'pr.atoms.sum': 'Atoms in equal atoms out when a fuel burns.',
   'pr.atoms.s1': 'When a fuel burns completely, every carbon atom ends up in carbon dioxide and every hydrogen atom ends up in water.',
   'pr.atoms.s2': 'So the gas that leaves tells you what burned: the carbon dioxide counts the carbon, and twice the water counts the hydrogen.',
   'pr.atoms.s3': 'The oxygen used is one for each carbon dioxide plus a half for each water. Pick a fuel and check the count.',
@@ -47,6 +54,7 @@ export const primers: Record<string, string> = {
   'pr.atoms.cap': 'One kilomole of fuel an hour, burned completely. One dot per half kilomole.',
 
   'pr.limiting.title': 'Which one runs out first',
+  'pr.limiting.sum': 'Mass to moles, then the smallest share runs out first.',
   'pr.limiting.s1': 'Feeds often come by mass. First turn each one into moles with its molar mass.',
   'pr.limiting.s2': 'Then divide each by its number in the equation. The smallest share runs out first: that is the limiting reagent.',
   'pr.limiting.s3': 'Everything made is set by the limiting reagent. The other feed is partly left over; plants call that the excess.',
@@ -54,6 +62,7 @@ export const primers: Record<string, string> = {
 
   // ---- chapter 2 ----
   'pr.heat.title': 'Reactions give off or take in heat',
+  'pr.heat.sum': 'ΔH is the heat a reaction gives off or takes in.',
   'pr.heat.s1': 'Burning gives off heat: the products hold less energy than the reactants did. Some reactions take heat in instead.',
   'pr.heat.s2': 'The heat of reaction, ΔH, is that energy for the equation as written, in kilojoules per mole. Negative means heat given off; positive means heat taken in.',
   'pr.heat.s3': 'Divide the moles reacting each second by their number in the equation, then multiply by ΔH. That is the heat rate, in kilowatts or megawatts.',
@@ -61,36 +70,42 @@ export const primers: Record<string, string> = {
   'pr.heat.cap': 'Heat of reaction at room temperature, from the game’s data tables.',
 
   'pr.duty.title': 'Heat duty and steam',
+  'pr.duty.sum': 'The heat moved each second, and the steam it makes.',
   'pr.duty.s1': 'Cooling a hot gas takes heat out of it. The heat moved each second is the duty, in megawatts.',
   'pr.duty.s2': 'A boiler puts that heat into water and makes steam. Each kilogram of steam needs a set amount of heat, so the duty sets how much steam you make.',
   'pr.duty.s3': 'The gas can never be cooled below the boiling water on the other side. The colder you take it, the more steam, until it gets close to that line.',
   'pr.duty.cap': 'Hot air cooled in a boiler that raises steam at {bar} bar.',
 
   'pr.flame.title': 'Where the heat goes',
+  'pr.flame.sum': 'With no cooling, more gas means a cooler flame.',
   'pr.flame.s1': 'In a burner with no cooling, all the heat of reaction stays in the gas and warms it. No heat in or out through the walls is called adiabatic.',
   'pr.flame.s2': 'How hot it gets depends on how much gas shares the heat. More air means more gas to warm, so a cooler flame.',
   'pr.flame.s3': 'Pick the excess air and watch the flame temperature. With little excess air the flame runs hottest and can damage the lining; too much air carries the heat out of the stack.',
   'pr.flame.cap': 'Methane burned with air that starts at room temperature.',
 
   'pr.hess.title': 'Heat depends only on start and end',
+  'pr.hess.sum': 'Heat depends on start and end, not on the road.',
   'pr.hess.s1': 'Sulfur can burn to sulfur trioxide in one go, or first to sulfur dioxide and then on to sulfur trioxide.',
   'pr.hess.s2': 'Both roads start and end in the same place, so their heats add up to the same total. This is Hess’s law.',
   'pr.hess.s3': 'So you can add the heats of steps you know to get the heat of a road you cannot measure directly. Flip the chips to compare the roads.',
   'pr.hess.f': 'ΔH(one road) = ΔH₁ + ΔH₂',
 
   'pr.hx.title': 'Buy the heat once',
+  'pr.hx.sum': 'Heat flows from hot to cold; more area gives less each time.',
   'pr.hx.s1': 'A heat exchanger lets a hot stream and a cold stream flow past each other through metal walls. Heat moves from hot to cold; the streams never mix.',
   'pr.hx.s2': 'Flowing in opposite directions works best. The smallest gap between the two temperature lines is the approach. Heat never flows from cold to hot, so the gap cannot close.',
   'pr.hx.s3': 'More area moves more heat, but each extra square metre moves less than the one before. A small approach needs a lot of area, and area costs money.',
   'pr.hx.cap': 'Hot gas and cold air flowing in opposite directions.',
 
   'pr.bomb.title': 'Sealed or open: ΔU and ΔH',
+  'pr.bomb.sum': 'ΔU in a sealed bomb differs from ΔH by the work of the gas.',
   'pr.bomb.s1': 'In an open burner the gases push the air back as they grow, or let it in as they shrink. In a sealed steel bomb they cannot.',
   'pr.bomb.s2': 'The heat measured in the open, at constant pressure, is ΔH. In the sealed bomb, at constant volume, it is ΔU.',
   'pr.bomb.s3': 'They differ by the work the gas does: the change in moles of gas, Δn, times R times the temperature in kelvin. No change in gas moles, no difference.',
   'pr.bomb.f': 'ΔU = ΔH − Δn × R × T',
 
   'pr.gibbs.title': 'Which way a reaction wants to go',
+  'pr.gibbs.sum': 'ΔG weighs heat and spreading out; negative favours products.',
   'pr.gibbs.s1': 'Heat is not the whole story. A reaction that makes more gas molecules also spreads out, and that spreading is measured by the entropy change, ΔS.',
   'pr.gibbs.s2': 'The Gibbs energy weighs both. The more negative ΔG is, the further the reaction goes before it stops. When it is positive, a little product still forms.',
   'pr.gibbs.s3': 'Steam reforming takes in heat but makes more molecules. Cold, ΔG is positive; hot enough, it turns negative. Move the temperature and find where it turns.',
@@ -99,12 +114,14 @@ export const primers: Record<string, string> = {
 
   // ---- chapter 3 ----
   'pr.ceiling.title': 'Reactions run both ways',
+  'pr.ceiling.sum': 'Reactions run both ways; conversion stops at equilibrium.',
   'pr.ceiling.s1': 'Many reactions run both ways at once: reactants make products, and products fall back into reactants.',
   'pr.ceiling.s2': 'When both run at the same pace, the mixture stops changing: equilibrium. The share of a feed that has reacted is its conversion, and waiting longer does not raise it.',
   'pr.ceiling.s3': 'Start from either side and you reach the same mixture. The equilibrium constant, K, says where that mixture lies, and K depends on temperature only.',
   'pr.ceiling.cap': 'The demo converter at {P} bar and {T} °C: carbon monoxide and hydrogen make methanol. One dot per kilomole.',
 
   'pr.partial.title': 'Partial pressure',
+  'pr.partial.sum': 'Partial pressure is mole fraction times total pressure.',
   'pr.partial.s1': 'In a gas mixture each gas pushes on the walls as if it were alone. Its share of the pressure is its partial pressure.',
   'pr.partial.s2': 'A partial pressure is the gas’s mole fraction times the total pressure, and the partial pressures add up to the total.',
   'pr.partial.s3': 'For these sums the pressure is absolute, counted from vacuum, written bar(a). A gauge reads how far above the room it is, about one bar less.',
@@ -112,30 +129,35 @@ export const primers: Record<string, string> = {
   'pr.partial.cap': 'The demo converter’s gas at equilibrium, {T} °C.',
 
   'pr.shift.title': 'Heat and pressure move the ceiling',
+  'pr.shift.sum': 'Heat and pressure move the ceiling; a catalyst does not.',
   'pr.shift.s1': 'A reaction that gives off heat goes less far when hotter: its K falls as the temperature rises. One that takes heat in goes further when hotter.',
   'pr.shift.s2': 'If the products have fewer gas molecules, a higher pressure pushes the mixture forward. K does not change; the partial pressures rearrange around it. Equal numbers: pressure does nothing.',
   'pr.shift.s3': 'Push on an equilibrium and it shifts to ease the push: Le Chatelier’s principle. A catalyst only gets you to the ceiling faster; it never moves it.',
   'pr.shift.cap': 'Three molecules become one, and heat is given off. Solid line: the pressure you picked.',
 
   'pr.inerts.title': 'Gas that only takes up room',
+  'pr.inerts.sum': 'Inerts take up room and lower the partial pressures.',
   'pr.inerts.s1': 'Inerts are gases that do not react, such as argon in a feed. They still take part of the pressure.',
   'pr.inerts.s2': 'At the same total pressure the reactants then have lower partial pressures. For a reaction that makes fewer molecules, that lowers the ceiling.',
   'pr.inerts.s3': 'Keep two percentages apart. Conversion is the share of the limiting feed that reacted; the mole fraction is the product’s share of the gas that leaves. Inerts lower both.',
   'pr.inerts.cap': 'The demo converter at {P} bar and {T} °C with argon in the feed.',
 
   'pr.excess.title': 'More of one reactant',
+  'pr.excess.sum': 'More of one reactant pushes the other further.',
   'pr.excess.s1': 'Feed more of the cheaper reactant and the other one is pushed further toward product.',
   'pr.excess.s2': 'The extra comes out unreacted, so a plant separates it and sends it back. Watch the two conversions move apart.',
   'pr.excess.s3': 'Analysers often take the water out before they read a gas. A percentage on a dry basis is counted without the water.',
   'pr.excess.cap': 'The demo converter at {P} bar and {T} °C: hydrogen per carbon monoxide.',
 
   'pr.bed.title': 'A bed that heats itself',
+  'pr.bed.sum': 'An insulated bed climbs a line until it meets the ceiling.',
   'pr.bed.s1': 'In an insulated catalyst bed the heat of reaction warms the gas. On a chart of conversion against temperature, the gas climbs a straight line as it reacts.',
   'pr.bed.s2': 'It stops where that line meets the ceiling. To go further, cool the gas and send it through another bed: each bed climbs again, like a staircase.',
   'pr.bed.s3': 'Below its light-off temperature the catalyst is asleep; too hot and it sinters, and is ruined. A reaction that takes heat in cools its own bed, so its gas is heated between beds.',
   'pr.bed.cap': 'One insulated bed of the demo converter at {P} bar. Shaded: where the catalyst is asleep or sinters.',
 
   'pr.kp.title': 'K written with pressures',
+  'pr.kp.sum': 'Kp is K written with partial pressures in bar.',
   'pr.kp.s1': 'For a gas reaction, K can be written with partial pressures in bar: products on top, reactants below, each to the power of its number in the equation. That is Kp.',
   'pr.kp.s2': 'At one temperature Kp has one value. Change the pressure and the partial pressures change, but they always rearrange so that Kp stays the same.',
   'pr.kp.s3': 'Work Kp out from the gas and compare it with the data tables at the same temperature. If a book disagrees, find out which temperature and which data it used.',

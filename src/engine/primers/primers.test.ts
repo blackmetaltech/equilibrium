@@ -5,7 +5,7 @@ import { GAME } from '../../game';
 import { en } from '../../locales/en';
 import { SPECS, SPEC_BY_ID } from '../../levels/registry';
 import type { EqState } from '../../state';
-import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards } from './cards';
+import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan } from './cards';
 import { DEMOS, demo } from './demos';
 import { Engine } from '@core/kit';
 
@@ -76,6 +76,51 @@ describe('primer cards: the gate', () => {
   it('a card already seen is not shown again; a stage with nothing new shows nothing', () => {
     expect(dueCards('L01', ['moles', 'recipe'])).toEqual([]);
     expect(dueCards('L19', [])).toEqual([]);
+  });
+});
+
+describe('primer cards: the offer (no card wall)', () => {
+  it('every owed card is offered exactly once, as a card or as a basics row; at most two cards; foundations first in each part', () => {
+    for (const s of SPECS) {
+      const due = dueCards(s.id, []), p = offerPlan(s.id, []);
+      expect(p.cards.length, s.id).toBeLessThanOrEqual(MAX_FULL_CARDS);
+      expect([...p.cards, ...p.basics].sort(), `${s.id}: offered = owed`).toEqual([...due].sort());
+      expect(new Set([...p.cards, ...p.basics]).size, s.id).toBe(due.length);
+      for (const part of [p.cards, p.basics]) expect(part, `${s.id}: play order`).toEqual(due.filter((id) => part.includes(id)));
+    }
+  });
+  it('a stage that owes one or two cards shows them all in full and has no basics screen', () => {
+    for (const s of SPECS) if (dueCards(s.id, []).length <= MAX_FULL_CARDS) expect(offerPlan(s.id, [])).toEqual({ cards: dueCards(s.id, []), basics: [] });
+  });
+  it('the campaign in order: every stage offers only its own cards, with a basics screen only where it owns three (L10)', () => {
+    const seen: string[] = [];
+    const wall: string[] = [];
+    for (const s of SPECS.filter((x) => !x.id.startsWith('LIB_'))) {
+      const p = offerPlan(s.id, seen);
+      expect(p.cards.length, s.id).toBeLessThanOrEqual(MAX_FULL_CARDS);
+      expect([...p.basics, ...p.cards].every((id) => cardsOfStage(s.id).includes(id)), `${s.id} offers only its own cards`).toBe(true);
+      if (p.basics.length > 0) wall.push(s.id);
+      seen.push(...p.basics, ...p.cards);
+    }
+    expect(wall).toEqual(['L10']);
+  });
+  it('a stage’s own newest cards open in full, the older ones go to the basics screen', () => {
+    expect(offerPlan('L10', ['night', 'moles', 'recipe', 'air', 'heat'])).toEqual({ cards: ['partial', 'shift'], basics: ['ceiling'] });
+    expect(offerPlan('LIB_PROPYLENE', [])).toEqual({ cards: ['shift', 'bed'], basics: ['night', 'moles', 'recipe', 'air', 'heat', 'duty', 'flame', 'ceiling', 'partial'] });
+    expect(offerPlan('LIB_ETHYL_ACETATE', []).cards).toEqual(['shift', 'excess']);
+  });
+  it('a card already offered is not offered again', () => {
+    expect(offerPlan('L10', ['night', 'moles', 'recipe', 'air', 'heat', 'ceiling', 'partial', 'shift'])).toEqual({ cards: [], basics: [] });
+  });
+  it('every card has a one-line summary: short, plain, no digits, ends with a full stop', () => {
+    for (const c of CARDS) {
+      const v = en[`pr.${c.id}.sum`];
+      expect(v, c.id).toBeTypeOf('string');
+      expect(v!.length, `${c.id} summary is one short line`).toBeLessThanOrEqual(70);
+      expect(/[0-9!]/.test(v!), c.id).toBe(false);
+      expect(/\breal\s+\w+/i.test(v!), c.id).toBe(false);
+      expect(v!.endsWith('.'), c.id).toBe(true);
+    }
   });
 });
 
@@ -163,6 +208,9 @@ describe('primer queries', () => {
     expect(all.cards.map((c) => c.id)).toEqual(CARDS.map((c) => c.id));
     expect(all.cards.every((c) => c.steps.every((x) => !x.startsWith('pr.')))).toBe(true);
     expect((e.q('primerDue', ['L01', []]) as { due: string[] }).due).toEqual(['moles', 'recipe']);
+    const lib = e.q('primerDue', ['LIB_STYRENE', []]) as { due: string[]; cards: string[]; basics: string[] };
+    expect(lib.cards).toEqual(['shift', 'inerts']);
+    expect([...lib.basics, ...lib.cards].sort()).toEqual([...lib.due].sort());
     expect((e.q('primerDemo', ['moles', 0, 2]) as { ok: boolean }).ok).toBe(true);
     expect((e.q('primerDemo', ['nope']) as { ok: boolean }).ok).toBe(false);
     const cap = (e.q('primerCard', ['ceiling']) as { caption: string }).caption;

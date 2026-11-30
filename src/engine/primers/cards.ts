@@ -65,3 +65,18 @@ export function dueCards(stage: string, seen: readonly string[]): string[] {
   for (const id of cardsOfStage(stage)) add(id);
   return CARDS.map((c) => c.id).filter((id) => want.has(id));
 }
+
+/** Most full cards one stage opens. A stage that owes more shows its own newest cards (the last of them in play order, the ones closest to
+ *  the stage) and lists the rest as one "Basics this job uses" screen before them. */
+export const MAX_FULL_CARDS = 2;
+
+/** What to offer before `stage` given the cards already offered: `cards` open in full, in play order; `basics` are listed as rows on one
+ *  screen that comes first (foundations first). Every owed card is in exactly one of the two, so a card is always offered before the stage
+ *  that uses its words. A stage that owes at most MAX_FULL_CARDS shows them all in full, as before. */
+export function offerPlan(stage: string, seen: readonly string[]): { cards: string[]; basics: string[] } {
+  const due = dueCards(stage, seen);
+  if (due.length <= MAX_FULL_CARDS) return { cards: due, basics: [] };
+  const own = due.filter((id) => cardsOfStage(stage).includes(id));
+  const cards = own.slice(-MAX_FULL_CARDS);
+  return { cards, basics: due.filter((id) => !cards.includes(id)) };
+}
