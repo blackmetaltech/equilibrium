@@ -12,8 +12,11 @@ extends SceneTree
 ##  - every card, every step, at 1920x1080, 1280x800, 2560x1440 and on the phone layout (2424x1080): the card fits the safe area, stays above the
 ##    console band in a level, every text is on the card at 16 px or more, the picture's labels are apart and inside, nothing is over the card,
 ##    and Skip, Back and Next keep the same place on every step of every card.
+##  - guess first: on a card's demo step the card asks its question and the readouts are dashes (names stay) until a chip or Show is pressed; Skip,
+##    Back and Next do not move; after the press the numbers are the engine's.
 ##  - the demo: every chip of every control, pressed, puts the engine's own answer (primerDemo) on the card: each readout's text is the engine's
 ##    number at the engine's decimals, and the chosen chip is the lit one.
+##  - a readout's name is never cut with an ellipsis (it wraps), at every size.
 ## Run: godot --headless --path godot --script res://tests/primer_flow.gd
 var fails := 0
 var checks := 0
@@ -306,7 +309,20 @@ func _demos() -> void:
 		for i in steps_of(str(id)) - 1: await press(btn(PrimerCard.host_node(), "PrimerNext"))
 		var kind := demo_of(str(id))
 		var base: Dictionary = app.b.q("primerDemo", [kind, -1, -1])
-		check(_same(PrimerCard.last, base) and _shown(base), "demo %s: the card shows the engine's answer at the default stops" % id)
+		var host := PrimerCard.host_node()
+		var qtxt := str(PrimerCard.card(app, str(id)).get("question", ""))
+		var g: Node = host.find_child("PrimerGuess", true, false)
+		var ql: Label = host.find_child("PrimerQuestion", true, false)
+		check(g != null and ql != null and qtxt != "" and ql.text == qtxt and btn(host, "PrimerShow") != null, "demo %s: the demo step asks its question (%s) and has a Show key" % [id, qtxt])
+		check(_dashes(base), "demo %s: the readouts are dashes before the first press (%s)" % [id, _txt()])
+		var foot0 := {}
+		for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]: foot0[nm] = btn(host, nm).get_global_rect()
+		await press(btn(host, "PrimerShow"))
+		check(host.find_child("PrimerGuess", true, false) == null, "demo %s: Show takes the question away" % id)
+		check(_same(PrimerCard.last, base) and _shown(base), "demo %s: after Show the card shows the engine's answer at the default stops (%s)" % [id, _txt()])
+		var still := true
+		for nm in foot0.keys(): still = still and (foot0[nm] as Rect2).is_equal_approx(btn(host, nm).get_global_rect())
+		check(still, "demo %s: Skip, Back and Next did not move" % id)
 		var ctls: Array = base.get("controls", [])
 		for ci in ctls.size():
 			var cd: Dictionary = ctls[ci]
@@ -323,8 +339,33 @@ func _demos() -> void:
 				check(lit != null and lit.has_meta("no_glass"), "demo %s: the chosen chip is the lit one" % id)
 		PrimerCard.close_now(); await frames(2)
 		PrimerCard.stops.erase(str(id))
+		# a chip is a first press too: the question goes and the numbers are the engine's at that stop
+		PrimerCard.open(app, [str(id)], Callable(), true); await frames(3)
+		for i in steps_of(str(id)) - 1: await press(btn(PrimerCard.host_node(), "PrimerNext"))
+		check(_dashes(base) and PrimerCard.host_node().find_child("PrimerGuess", true, false) != null, "demo %s: asked again on a new opening, dashes again" % id)
+		var c0: Dictionary = ctls[0]
+		var last_stop: int = (c0.stops as Array).size() - 1
+		await press(btn(PrimerCard.host_node(), "PrimerChip_%s_%d" % [str(c0.id), last_stop]))
+		var s0: Array = PrimerCard.stops.get(str(id), [-1, -1])
+		var e0: Dictionary = app.b.q("primerDemo", [kind, int(s0[0]), int(s0[1])])
+		check(PrimerCard.host_node().find_child("PrimerGuess", true, false) == null and _same(PrimerCard.last, e0) and _shown(e0), "demo %s: a chip pressed first shows the engine's numbers at that stop (%s)" % [id, _txt()])
+		PrimerCard.close_now(); await frames(2)
+		PrimerCard.stops.erase(str(id))
 
 func _same(a: Dictionary, b: Dictionary) -> bool: return JSON.stringify(a) == JSON.stringify(b)
+
+## Every readout row shows the engine's name and a dash for its number (the demo step before the first press).
+func _dashes(eng: Dictionary) -> bool:
+	var reads: Node = PrimerCard.host_node().find_child("PrimerReadouts", true, false) if PrimerCard.is_open() else null
+	if reads == null: return false
+	var rl: Array = eng.get("read", [])
+	if reads.get_child_count() != rl.size(): return false
+	for i in rl.size():
+		var row: Node = reads.get_node_or_null("PrimerRead%d" % i)
+		if row == null: return false
+		var v: Label = row.find_child("Value", true, false); var n: Label = row.find_child("Name", true, false)
+		if v == null or v.text != "–" or n == null or n.text != str(rl[i].label): return false
+	return true
 
 ## Every readout row on the card says the engine's label and value.
 func _shown(eng: Dictionary) -> bool:
@@ -355,13 +396,19 @@ func _layout(sz: Vector2i, kind: String) -> void:
 	app.start_level("L10", true); await frames(10); await wait_notebook(); Notebook.close(app); await frames(4)
 	var tag := "%dx%d %s" % [sz.x, sz.y, kind]
 	var keys0 := {}
+	var plate = app.look2._banner_lbl if app.look2 != null and "_banner_lbl" in app.look2 else null   # the view plate ("Drafting table · B: the hall") above the level
+	check(plate != null, "%s: the level has its view plate" % tag)
+	if plate != null and kind != "phone": check((plate as Label).is_visible_in_tree(), "%s: the view plate shows while no card is open" % tag)
 	for id in card_ids():
 		PrimerCard.open(app, [str(id)], Callable(), false); await frames(4)
+		if plate != null: check(not (plate as Label).is_visible_in_tree(), "%s %s: the view plate is hidden while the card is open" % [tag, id])
 		for st in steps_of(str(id)):
 			if st > 0: await press(btn(PrimerCard.host_node(), "PrimerNext"))
 			await frames(2)
 			_check_layout("%s %s step %d" % [tag, id, st + 1], kind, keys0)
 		PrimerCard.close_now(); await frames(2)
+	await frames(3)
+	if plate != null and kind != "phone": check((plate as Label).is_visible_in_tree(), "%s: the view plate is back when the card is closed" % tag)
 	# the basics screen at its fullest (the library stage with the most owed cards) fits, and every row is there, whole and reachable
 	var bp: Dictionary = app.b.q("primerDue", ["LIB_PROPYLENE", []])
 	PrimerCard.open(app, bp.cards, Callable(), false, bp.basics); await frames(4)
@@ -400,6 +447,10 @@ func _check_layout(tag: String, kind: String, keys0: Dictionary) -> void:
 		if str(l.text) != "" and not pr.grow(2.0).encloses((l as Control).get_global_rect()): out.append(str(l.text).left(24))
 	check(small.is_empty(), "%s: no text under 16 px %s" % [tag, str(small)])
 	check(out.is_empty(), "%s: every text is on the card %s" % [tag, str(out)])
+	var cut: Array = []
+	var rd: Node = host.find_child("PrimerReadouts", true, false)
+	if rd != null: for l in _all_labels(rd): if (l as Label).get_line_count() > (l as Label).get_visible_line_count() or (l as Label).text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS: cut.append((l as Label).text.left(24))
+	check(cut.is_empty(), "%s: no readout name is cut %s" % [tag, str(cut)])
 	var pic: PrimerPic = host.find_child("PrimerPic", true, false)
 	if pic != null:
 		var rs: Array = pic.label_rects(); var box := Rect2(Vector2.ZERO, pic.size)

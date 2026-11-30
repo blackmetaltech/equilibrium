@@ -26,6 +26,7 @@ static var _done: Callable
 static var _closing := false
 static var _cat := {}                ## the engine's `primers` answer, once per run
 static var stops := {}               ## card id -> [i, j] the demo's chosen stops
+static var revealed := {}            ## card id -> true once a chip or Show was pressed on this opening: before that the demo step asks a question and the readouts are dashes
 static var last := {}                ## the engine's demo answer now on screen (tests read it)
 static var _app = null
 static var _hooked := false
@@ -101,7 +102,7 @@ static func open(app, list: Array, on_done: Callable = Callable(), again := fals
 		if on_done.is_valid(): on_done.call()
 		return
 	if is_open(): close_now()
-	basics_ids = basics.duplicate()
+	basics_ids = basics.duplicate(); revealed = {}
 	ids = ([BASICS] if not basics.is_empty() else []) + list; page = 0; step = 0; replay = again; _done = on_done
 	if not again:   # offered: never shown by itself again (the Concepts list keeps every one; those not opened stay unread)
 		for id in list + basics: EqSettings.mark_primer(str(id))
@@ -268,6 +269,8 @@ static func _page(app) -> void:
 	if str(c.get("formula", "")) != "" and step == n - 1:
 		var f := _lbl(_nobreak(str(c.formula)), 19 if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
 	if tight: right.add_child(ctl)
+	var q := str(c.get("question", ""))
+	if live and q != "" and not revealed.has(id): left.add_child(_guess_block(app, id, q))   # under the picture: the picture gives way, the card keeps its size
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 4 if compact else 10); right.add_child(gap)
 	var reads: Container
 	if tight:   # a phone: the readouts side by side under the picture, each name over its value
@@ -378,8 +381,39 @@ static func _build_controls(app, id: String, kind: String, live: bool) -> void:
 			row.add_child(b)
 		if not live: row.modulate.a = 0.38
 
+## Guess first: one question for the demo step, and a Show key for a player who wants the numbers without pressing a chip.
+static func _guess_block(app, id: String, q: String) -> Control:
+	var phone := CbLayout.phone
+	var compact := phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
+	var g := VBoxContainer.new(); g.name = "PrimerGuess"; g.add_theme_constant_override("separation", 2 if compact else 4)
+	if not compact: g.add_child(_lbl(ui(app, "guess"), 16, HoloTheme.TEAL_HI, "mono"))
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); g.add_child(row)   # compact: the question and its key share a line, so the card keeps its size
+	var ql := _lbl(q, 17 if compact else 20, INK, "semi", true); ql.name = "PrimerQuestion"; row.add_child(ql)
+	var sh := _key(ui(app, "show"), false, 18 if not phone else 20); sh.name = "PrimerShow"; sh.custom_minimum_size = Vector2(110 if compact else 120, 40 if not phone else EqTheme.PHONE_TAP)
+	sh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sh.pressed.connect(func(): _reveal.call_deferred(app, id))
+	row.add_child(sh)
+	return g
+
+## The first press (a chip or Show): the question goes and the readouts show the engine's numbers. The keys at the foot do not move.
+static func _reveal(app, id: String) -> void:
+	if not is_open() or revealed.has(id): return
+	revealed[id] = true
+	var g = _d.panel.find_child("PrimerGuess", true, false)
+	if g != null: g.get_parent().remove_child(g); g.queue_free()
+	_refresh(app)
+	if CbKit.pad_mode:
+		var chip = _d.ctl.find_child("PrimerChip_*", true, false)
+		if chip is Control: (chip as Control).call_deferred("grab_focus")
+
+static func _hidden() -> bool: return bool(_d.get("live", false)) and not revealed.has(str(_d.get("id", "")))
+
 static func _pick(app, id: String, kind: String, ci: int, k: int) -> void:
 	if not is_open(): return
+	if not revealed.has(id):
+		revealed[id] = true
+		var g = _d.panel.find_child("PrimerGuess", true, false)
+		if g != null: g.get_parent().remove_child(g); g.queue_free()
 	var s: Array = stops.get(id, [-1, -1]).duplicate()
 	s[ci] = k
 	stops[id] = s
@@ -405,13 +439,14 @@ static func _refresh(app) -> void:
 		reads.add_child(_lbl(ui(app, "err.solve"), 16, HoloTheme.RED, "semi", true)); pic.set_scene({}); return
 	var compact := CbLayout.phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
 	var rl: Array = last.get("read", [])
+	var hide := _hidden()   # the demo step before the first press: the names stay, the numbers are dashes
 	for i in rl.size():
 		var rd: Dictionary = rl[i]
 		var cell := reads is GridContainer
 		var row: BoxContainer = VBoxContainer.new() if cell else HBoxContainer.new()
 		row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 0 if cell else 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
-		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans"); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nl.clip_text = true; nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; row.add_child(nl)
-		var vl := _lbl(value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)), "mono"); vl.name = "Value"; row.add_child(vl)
+		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans", true); nl.name = "Name"; row.add_child(nl)   # a long name wraps, it is never cut with "..."
+		var vl := _lbl("–" if hide else value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)) if not hide else MUTED, "mono"); vl.name = "Value"; row.add_child(vl)
 	var sc: Dictionary = last.get("scene", {})
 	pic.fsz = 16
 	pic.set_scene(sc)

@@ -129,6 +129,51 @@ describe('primer cards: the offer (no card wall)', () => {
   });
 });
 
+describe('primer cards: the guess-first question', () => {
+  it('every card has one short plain question for its demo step: sentence case, ends with a question mark, no digits', () => {
+    for (const c of CARDS) {
+      const v = en[`pr.${c.id}.q`];
+      expect(v, c.id).toBeTypeOf('string');
+      expect(v!.length, `${c.id}: one line`).toBeLessThanOrEqual(90);
+      expect(v![0], c.id).toBe(v![0]!.toUpperCase());
+      expect(v!.endsWith('?'), c.id).toBe(true);
+      expect(/[0-9!]/.test(v!), c.id).toBe(false);
+      expect(/\breal\s+\w+|switch(es)? on|switch(es)? off/i.test(v!), `${c.id}: no "real X", no "switches on"`).toBe(false);
+    }
+  });
+  it('the engine’s demo gives each question the answer the card teaches', () => {
+    const v = (kind: string, i: number, r: number, j = -1): number => demo(kind, i, j).read[r]!.v;
+    expect(v('night', 2, 1)).toBeGreaterThan(v('night', 0, 1));                       // a cooler converter: the ceiling goes up
+    expect(v('moles', 0, 2)).toBeGreaterThan(v('moles', 4, 2));                       // the same mass: hydrogen is far more kilomoles than carbon dioxide
+    for (const [i] of allStops('recipe')) expect(v('recipe', i, 1)).not.toBeCloseTo(v('recipe', i, 0), 6);   // moles out are never the moles in
+    expect(v('air', 4, 2)).toBeLessThan(v('air', 0, 2));                              // more excess air: less CO2 in the gas out
+    expect(v('atoms', 4, 1)).toBe(Math.max(...allStops('atoms').map(([i]) => v('atoms', i, 1))));   // butane makes the most water
+    expect(v('limiting', 4, 2)).toBeCloseTo(v('limiting', 2, 2), 6);                  // past the limit, more oxygen makes no more product
+    expect(allStops('heat').some(([i]) => v('heat', i, 0) > 0)).toBe(true);           // not all four give off heat
+    expect(v('duty', 3, 3)).toBeGreaterThan(v('duty', 0, 3));                         // cooler gas out: more steam
+    expect(v('flame', 4, 1)).toBeLessThan(v('flame', 0, 1));                          // more excess air: a cooler flame
+    expect(v('hess', 0, 2)).toBeCloseTo(v('hess', 1, 0), 6);                          // one step or two: the same total
+    const q = allStops('hx').map(([i]) => v('hx', i, 0)), area = [25, 50, 100, 200, 400];
+    for (let k = 2; k < q.length; k++) expect((q[k]! - q[k - 1]!) / (area[k]! - area[k - 1]!)).toBeLessThan((q[k - 1]! - q[k - 2]!) / (area[k - 1]! - area[k - 2]!));   // each extra m2 moves less
+    for (const [i] of allStops('bomb')) { const dn = v('bomb', i, 1); if (dn < 0) expect(v('bomb', i, 2)).toBeGreaterThan(v('bomb', i, 0)); }   // gas moles fall: the bomb gives off less heat
+    expect(v('gibbs', 5, 2)).toBeLessThan(v('gibbs', 0, 2));                          // hotter: ΔG falls
+    expect(v('both', 0, 3)).toBeCloseTo(v('both', 1, 3), 6);                          // either start, the same mixture
+    expect(v('partial', 2, 4)).toBeGreaterThan(v('partial', 0, 4));                   // more pressure: more methanol partial pressure
+    expect(v('equil', 1, 2, 5)).toBeLessThan(v('equil', 1, 2, 0));                    // hotter, the same pressure: the ceiling goes down
+    expect(v('inerts', 3, 0)).toBeLessThan(v('inerts', 0, 0));                        // more argon: less conversion
+    expect(v('excess', 3, 0)).toBeGreaterThan(v('excess', 0, 0));                     // more hydrogen: more CO conversion
+    expect(v('kp', 2, 3)).toBeCloseTo(v('kp', 0, 3), 6);                              // Kp does not move with pressure
+    expect(v('bed', 0, 2)).toBe(0);                                                   // below light-off nothing reacts
+  });
+  it('the engine hands the question and the two keys to the card', () => {
+    const e = new Engine(GAME);
+    const all = e.q('primers') as { cards: { id: string; question: string }[]; ui: Record<string, string> };
+    expect(all.cards.every((c) => c.question.length > 0 && !c.question.startsWith('pr.'))).toBe(true);
+    expect(all.ui['guess']).toBe('Guess first');
+    expect(all.ui['show']).toBe('Show');
+  });
+});
+
 describe('primer cards: text rules', () => {
   const steps = Object.entries(en).filter(([k]) => /^pr\.\w+\.s\d$/.test(k));
   it('steps have no digits (numbers come from the demo), no exclamation marks, no "real X", no sarcasm markers', () => {
