@@ -54,3 +54,25 @@ Remaining, in order (next pass):
 3. #60 holo-table re-frames after Commission/Retry; #58 isobutene pressure knob steps; #36 tags over pipes on L28; #63, #64.
 4. #74 catalyst wear right after a turnaround: domain engineer.
 5. Not checked: pad, touch, Cute mode off, Career years 4-5, resize while playing, 3840 shots came out 3840x2054 (window height capped by the desktop), fix29_flow failed once under suite load (passed alone 4 of 4 and in the final suite).
+
+## Concept cards (11-30, owner request after GRID)
+
+Owner: "it seems like the chapters needed some theoretical understanding building before the stages introducing new concepts start, or maybe a
+popup with diagrams or demonstrations". Built on v0.14 (6635a93 engine side, 53c5b33 game side, ace3f37 and 420b799 art rounds):
+- 20 cards: night shift 1, chapter 1 five, chapter 2 seven, chapter 3 seven; the eight library stages use them. Map and term order: docs/PRIMERS.md.
+- Every demo number comes from the engine (`primerDemo`); no demo readout equals a Call it answer (primers.test). Term-order test: no stage or
+  card text uses a word before its card (primer-terms.test).
+- primer_flow (3841 checks): the gate on every stage in order, lab and library paths, keys, Concepts list, every chip against the engine, every
+  step of every card at 1920x1080, 1280x800, 2560x1440 and the phone layout.
+- Art director (Sigrid): r3 6/10 (species in quantity colours, legends listing undrawn colours, labels on lines, empty right column, card over
+  the rack); one fix round; r4 7/10. Then labels to their own curve, ring marks, breadcrumb clearance. Open: dead band in the right column on
+  some cards, no ticks on the heat ladder, the breadcrumb peeks above the card at 1280x800.
+- Educator (Naledi): 6/10 on the sequence. Fixed in text: ΔG as a measure of how far, not an on/off switch (gibbs.s2); pressure does not change K
+  (shift.s2); ΔH for the equation as written, with the heat rate divided by the coefficient (heat.s2, s3, f); nitrogen is warmed, not inert to
+  heat (air.s1); little excess air means the hottest flame (flame.s3); night caption and rate-versus-ceiling (night.s3, cap); a Kp check that
+  can fail (kp.s3). Declined: moving "limiting" to the limiting card, because lv.L02.ann.air and lv.L02.cause.fume use the word at L02 (term
+  test). Cut, written down: predict-before-reveal on the demo step (a mechanic change; her top finding); gating library stages on their own
+  cards only (the term test requires the closure); a K readout on the shift demo; lv.L09.lesson still says the reaction "switches on" when
+  ΔH − TΔS goes negative (stage text, not a card). Not re-scored after the fixes.
+- Not done: chapters 4 to 10 and the Career (no cards; the list says so). No hand play of the cards on the GPU; no pad-only or touch pass
+  beyond the flow's keys; the phone layout checked by flow and one still, not on the phone.

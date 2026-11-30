@@ -26,8 +26,8 @@ converter many times instead of a new one on every card. The night-shift card sa
 
 ## One colour per quantity
 
-The same colour means the same quantity on every card: in the picture, the readouts and the legend under the picture. Species keep the game's own
-species colours (`EqTheme.SPECIES`) and always carry a name.
+The same colour means the same quantity on every card: in the picture, the readouts and the legend under the picture. Species use none of these:
+four neutrals (bone, slate, sage, warm grey) with a mark (filled, ring, core dot), and always a name.
 
 | quantity | colour | where |
 |---|---|---|
@@ -121,6 +121,9 @@ Call it answer of chapters 0 to 3 or the library stages (`src/engine/primers/pri
 - Chapters 4 to 10 and the Career have no cards yet (kinetics, recycle and purge, safety, control, operations, line sizing). The Concepts list
   says so. A chapter gets cards whole or not at all.
 - L00 and L14's glass briefs have no "Concepts for this job" key (their cards are in the Concepts list).
+- No demo asks for a guess before it shows its numbers (educator, top finding). Next: hide the readouts on the demo step until a chip is pressed.
+- A first library stage on a fresh save shows its whole closure (8 to 11 cards). Next: one screen listing the basics as optional keys.
+- Species on cards use four neutrals with a mark (filled, ring, core dot), not the game's species colours, so no quantity colour means two things.
 
 ## Tests
 

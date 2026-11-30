@@ -332,7 +332,7 @@ static func _refresh(app) -> void:
 		var cell := reads is GridContainer
 		var row: BoxContainer = VBoxContainer.new() if cell else HBoxContainer.new()
 		row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 0 if cell else 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
-		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans"); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nl.clip_text = true; row.add_child(nl)
+		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans"); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nl.clip_text = true; nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; row.add_child(nl)
 		var vl := _lbl(value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)), "mono"); vl.name = "Value"; row.add_child(vl)
 	var sc: Dictionary = last.get("scene", {})
 	pic.fsz = 16
