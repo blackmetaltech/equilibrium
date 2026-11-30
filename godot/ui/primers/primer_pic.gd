@@ -6,7 +6,9 @@ extends Control
 ##   xy      a chart: axes with ticks, series in their quantity's colour (dashed = the other choices), operating points, shaded bands
 ##   ladder  energy levels with the heat of each step as an arrow
 ## One colour per quantity (Q), the same on every card and in the readouts: amount sky, mass brass, temperature coral, heat pink, pressure lavender,
-## conversion and the equilibrium ceiling teal (the game's equilibrium colour). Every label is placed so it does not overlap another (label_rects()).
+## conversion and the equilibrium ceiling teal (the game's equilibrium colour). Species never use those colours: they are told apart by four quiet
+## neutrals and a mark (filled, ring, or a core dot), always with their name. Every label is placed so it does not overlap another label
+## (label_rects()) and, where it can, no drawn line. `drawn` reports which quantity colours the frame used, so the card's legend lists only those.
 
 const Q := {"amount": Color("#7FD4FF"), "mass": Color("#E0B05C"), "temp": Color("#FF8A65"), "heat": Color("#FF6FB5"), "pressure": Color("#B9A6FF"), "eq": Color("#3FE0CF")}
 const INK := Color("#F6FCFB")
@@ -15,13 +17,60 @@ const LINE := Color(0.70, 0.85, 0.90, 0.30)
 var scene: Dictionary = {}
 var fsz := 16           ## the smallest label size (the layout floor is 16 px)
 var _rects: Array = []  ## every label drawn this frame (tests: apart and inside)
+var _lines: Array = []  ## every line drawn this frame, as [a, b] pairs (labels keep off them where they can)
+var used: Array = []    ## the quantity colours drawn this frame
+signal drawn(used: Array)
+const NEUTRAL := [Color("#ECE6D6"), Color("#8E9AAD"), Color("#A4B48E"), Color("#BDA995")]   ## bone, slate, sage, warm grey
+const SPP := {"H2": [0, "fill"], "N2": [1, "fill"], "O2": [2, "fill"], "CO": [3, "fill"], "CO2": [3, "ring"], "H2O": [1, "ring"], "CH4": [2, "ring"],
+	"CH3OH": [0, "ring"], "Ar": [1, "core"], "C2H6": [0, "core"], "C2H4": [2, "core"], "C4H10": [3, "core"], "C3H8": [0, "core"], "SO2": [2, "core"], "SO3": [3, "core"]}
 
 static func qcol(q: String) -> Color: return Q.get(q, INK)
 
-## A species colour lifted for the dark glass (the game's palette has dark greys for CO and CO2 that vanish on it); the hue stays.
-static func sp(id: String) -> Color:
-	var c := EqTheme.species(id)
-	return c.lightened(0.45) if c.get_luminance() < 0.42 else c
+## A species on a card: one of the four neutrals and a mark ("fill", "ring", "core"); unknown ids get a stable pick.
+static func spp(id: String) -> Array:
+	if SPP.has(id): return [NEUTRAL[int(SPP[id][0])], str(SPP[id][1])]
+	var h := absi(hash(id))
+	return [NEUTRAL[h % 4], ["fill", "ring", "core"][(h / 4) % 3]]
+
+static func sp(id: String) -> Color: return spp(id)[0]
+
+## A quantity's colour, noted as used this frame (the legend).
+func _q(q: String) -> Color:
+	if Q.has(q) and not used.has(q): used.append(q)
+	return qcol(q)
+
+## A species dot with its mark.
+func _spot(c: Vector2, r: float, id: String) -> void:
+	var st: Array = spp(id); var col: Color = st[0]
+	match str(st[1]):
+		"ring": draw_circle(c, r, Color(col, 0.18)); draw_arc(c, r - 1.5, 0.0, TAU, 28, col, 3.0, true)
+		"core": draw_circle(c, r, col); draw_circle(c, r * 0.38, Color(0.03, 0.08, 0.10, 0.95))
+		_: draw_circle(c, r, col)
+	draw_arc(c, r, 0.0, TAU, 28, Color(0, 0, 0, 0.45), 1.2, true)
+
+## A bar segment of one species with its mark (ring: an outline over a faint fill; core: a dark stripe down the middle).
+func _seg(rr: Rect2, id: String) -> void:
+	var st: Array = spp(id); var col: Color = st[0]
+	match str(st[1]):
+		"ring": draw_rect(rr, Color(col, 0.2), true); draw_rect(rr.grow(-1.5), col, false, 3.0)
+		"core": draw_rect(rr, Color(col, 0.92), true); draw_rect(Rect2(rr.get_center().x - rr.size.x * 0.12, rr.position.y, rr.size.x * 0.24, rr.size.y), Color(0.03, 0.08, 0.10, 0.9), true)
+		_: draw_rect(rr, Color(col, 0.92), true)
+	draw_rect(rr, Color(0, 0, 0, 0.5), false, 1.0)
+
+func _line(a: Vector2, b: Vector2) -> void: _lines.append([a, b])
+
+func _poly(pts: PackedVector2Array) -> void:
+	for k in pts.size() - 1: _lines.append([pts[k], pts[k + 1]])
+
+func _on_line(r: Rect2) -> bool:
+	var rr := r.grow(3.0)
+	var cs := [rr.position, Vector2(rr.end.x, rr.position.y), rr.end, Vector2(rr.position.x, rr.end.y)]
+	for l in _lines:
+		var a: Vector2 = l[0]; var b: Vector2 = l[1]
+		if rr.has_point(a) or rr.has_point(b): return true
+		for i in 4:
+			if Geometry2D.segment_intersects_segment(a, b, cs[i], cs[(i + 1) % 4]) != null: return true
+	return false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -45,20 +94,19 @@ func _label(p: Vector2, text: String, col: Color, sz := -1, align := HORIZONTAL_
 	var r: Rect2 = fit.call(Rect2(x, p.y, w, h))
 	if str(nudge) == "skip":
 		if _hits(r): return Rect2()
-	elif nudge == true and _hits(r):
+	elif nudge == true and (_hits(r) or _on_line(r)):
+		var cands: Array = []
+		for k in range(1, 9):
+			for d in [Vector2(0, k * h * 0.6), Vector2(0, -k * h * 0.6), Vector2(k * 18.0, 0), Vector2(-k * 18.0, 0)]: cands.append(fit.call(Rect2(x + d.x, p.y + d.y, w, h)))
 		var found := false
-		for k in range(1, 13):
-			for dy in [k * h * 0.6, -k * h * 0.6]:
-				var c: Rect2 = fit.call(Rect2(x, p.y + dy, w, h))
-				if not _hits(c): r = c; found = true; break
+		for pass_i in 2:   # first a place clear of labels and lines, then one clear of labels only
 			if found: break
-			for dx in [k * 18.0, -k * 18.0]:
-				var c2: Rect2 = fit.call(Rect2(x + dx, p.y, w, h))
-				if not _hits(c2): r = c2; found = true; break
-			if found: break
+			if pass_i == 1 and not _hits(r): found = true; break
+			for c in cands:
+				if not _hits(c) and (pass_i == 1 or not _on_line(c)): r = c; found = true; break
 		if not found: return Rect2()   # nowhere free: leave the label out rather than print it over another
 	# a dark halo behind the text so it reads over lines
-	draw_rect(r.grow(2.0), Color(0.03, 0.08, 0.10, 0.72), true)
+	draw_rect(r.grow(4.0), Color(0.03, 0.08, 0.10, 0.80), true)
 	draw_string(f, Vector2(r.position.x, r.position.y + f.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	_rects.append(r)
 	return r
@@ -73,7 +121,12 @@ static func num(v: float, dp: int) -> String:
 	return s
 
 func _draw() -> void:
-	_rects.clear()
+	_rects.clear(); _lines.clear()
+	var before := used.duplicate(); used.clear()
+	_draw_scene()
+	if before != used: drawn.emit(used.duplicate())
+
+func _draw_scene() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.07, 0.09, 0.55), true)
 	var g := 24.0; var c := Color(0.55, 0.85, 0.95, 0.06)   # the holo-table grid under the picture
 	var x := 0.0
@@ -108,10 +161,9 @@ func _dots() -> void:
 			var rad := clampf(minf(cw, ch) * 0.36, 4.0, 18.0)
 			var k := 0
 			for d in dl:
-				var col := sp(str(d.sp))
 				for m in int(d.n):
 					var cx := r.position.x + 8.0 + (k % cols + 0.5) * cw; var cy := r.position.y + 8.0 + (k / cols + 0.5) * ch
-					draw_circle(Vector2(cx, cy), rad, col); draw_arc(Vector2(cx, cy), rad, 0.0, TAU, 20, Color(0, 0, 0, 0.45), 1.2, true)
+					_spot(Vector2(cx, cy), rad, str(d.sp))
 					k += 1
 		# the species key under the box: a dot and "name × count"
 		var kx := r.position.x + 4.0; var ky := r.end.y + 6.0
@@ -119,10 +171,10 @@ func _dots() -> void:
 			var t := "%s ×%d" % [str(d.name), int(d.n)]
 			var w := _font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x + 26.0
 			if kx + w > r.end.x + gap * 0.5 and kx > r.position.x + 4.0: kx = r.position.x + 4.0; ky += 22.0
-			draw_circle(Vector2(kx + 7.0, ky + 11.0), 6.0, sp(str(d.sp)))
+			_spot(Vector2(kx + 7.0, ky + 11.0), 7.0, str(d.sp))
 			_label(Vector2(kx + 17.0, ky), t, INK, fsz, HORIZONTAL_ALIGNMENT_LEFT, "sans")
 			kx += w
-		if str(b.get("note", "")) != "": _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), qcol(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
+		if str(b.get("note", "")) != "": _label(Vector2(r.end.x - 4.0, r.end.y + 30.0), str(b.note), _q(str(b.get("q", "mass"))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "mono")
 		if i < n - 1:
 			var ax := r.end.x + gap * 0.5; var ay := r.get_center().y
 			_label(Vector2(ax, ay - 16.0), str(scene.get("arrow", "→")), INK, 28, HORIZONTAL_ALIGNMENT_CENTER, "semi", false)
@@ -131,7 +183,7 @@ func _dots() -> void:
 func _bars() -> void:
 	var gs: Array = scene.get("groups", [])
 	if gs.is_empty(): return
-	var qc := qcol(str(scene.get("q", "amount")))
+	var qc := _q(str(scene.get("q", "amount")))
 	var mx := 0.0
 	for g in gs: mx = maxf(mx, float(g.total))
 	if mx <= 0.0: return
@@ -151,8 +203,8 @@ func _bars() -> void:
 			var h := pl.size.y * float(s.v) / top
 			var rr := Rect2(cx - bw * 0.5, yb - h, bw, h)
 			var single := (g.get("segs", []) as Array).size() == 1   # one quantity per bar: its own colour (the group's name says which species)
-			var fc := Color(qc, 0.88 if str(g.get("q", "")) != "" else 0.5) if single else Color(sp(str(s.sp)), 0.92)
-			draw_rect(rr, fc, true); draw_rect(rr, Color(0, 0, 0, 0.5), false, 1.0)
+			if single: draw_rect(rr, Color(qc, 0.88 if str(g.get("q", "")) != "" else 0.5), true); draw_rect(rr, Color(0, 0, 0, 0.5), false, 1.0)
+			else: _seg(rr, str(s.sp))
 			if h >= 24.0 and (g.get("segs", []) as Array).size() > 1: _label(Vector2(cx, yb - h * 0.5 - 11.0), str(s.name), INK, fsz, HORIZONTAL_ALIGNMENT_CENTER, "semi")
 			yb -= h
 		var sel := str(g.get("q", "")) != ""
@@ -175,13 +227,13 @@ func _xy() -> void:
 			draw_rect(Rect2(a, c - a), Color(1, 1, 1, 0.05), true)
 			var hx := a.x
 			while hx < c.x: draw_line(Vector2(hx, c.y), Vector2(minf(hx + 18.0, c.x), c.y - minf(18.0, c.x - hx)), Color(1, 1, 1, 0.06), 1.0); hx += 10.0
-			_label(Vector2((a.x + c.x) * 0.5, a.y + 4.0), str(b.label), MUTED, fsz, HORIZONTAL_ALIGNMENT_CENTER)
+			_label(Vector2((a.x + c.x) * 0.5, a.y + 4.0), str(b.label), MUTED, fsz, HORIZONTAL_ALIGNMENT_CENTER, "sans", false)
 		else:
 			_dash(Vector2(a.x, a.y), Vector2(a.x, c.y), Color(INK, 0.55), 1.5)
 			_label(Vector2(a.x + 6.0, a.y + 4.0), str(b.label), MUTED, fsz)
 	# axes, their titles, then the ticks (a tick label that would cover a title is left out)
-	_label(Vector2(pl.end.x, size.y - 24.0), _axis(xa), qcol(str(xa.get("q", ""))), fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)
-	_label(Vector2(4.0, 4.0), _axis(ya), qcol(str(ya.get("q", ""))), fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
+	_label(Vector2(pl.end.x, size.y - 24.0), _axis(xa), _q(str(xa.get("q", ""))) if Q.has(str(xa.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)
+	_label(Vector2(4.0, 4.0), _axis(ya), _q(str(ya.get("q", ""))) if Q.has(str(ya.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
 	draw_line(Vector2(pl.position.x, pl.end.y), pl.end, Color(INK, 0.55), 1.5); draw_line(pl.position, Vector2(pl.position.x, pl.end.y), Color(INK, 0.55), 1.5)
 	for tv in _nice(y0, y1, 4):
 		var yy: float = (P.call(x0, float(tv)) as Vector2).y
@@ -195,7 +247,7 @@ func _xy() -> void:
 	# series: the chosen ones solid, the others dashed and dimmer
 	var ends: Array = []
 	for s in scene.get("series", []):
-		var col := qcol(str(s.q)); var dash := bool(s.get("dash", false))
+		var col := _q(str(s.q)); var dash := bool(s.get("dash", false))
 		var pts := PackedVector2Array()
 		for p in s.get("pts", []): pts.append(P.call(clampf(float(p[0]), x0, x1), clampf(float(p[1]), y0, y1)))
 		if pts.size() < 2: continue
@@ -204,18 +256,50 @@ func _xy() -> void:
 		else:
 			draw_polyline(pts, Color(col, 0.16), 9.0, true); draw_polyline(pts, col, 3.0, true)
 		if bool(s.get("arrow", false)): _head(pts[pts.size() - 2], pts[pts.size() - 1], Color(col, 0.55) if dash else col)
-		ends.append([pts, str(s.get("label", "")), Color(col, 0.75) if dash else col])
+		_poly(pts)
+		var lc := _q(str(s.lq)) if s.has("lq") else col
+		ends.append([pts, str(s.get("label", "")), Color(lc, 0.8) if dash else lc])
 	for p in scene.get("points", []):
 		var v: Vector2 = P.call(clampf(float(p.x), x0, x1), clampf(float(p.y), y0, y1))
-		var col := qcol(str(p.q))
+		var col := _q(str(p.q))
 		draw_circle(v, 13.0, Color(col, 0.18)); draw_circle(v, 8.0, col); draw_circle(v, 4.0, Color.WHITE)
-		_label(v + Vector2(12.0, -30.0), str(p.label), col, fsz + 1, HORIZONTAL_ALIGNMENT_LEFT, "mono")
-	for e in ends:   # series names last, next to the line's right end (or its middle when the end is crowded)
+		_line(v - Vector2(13, 0), v + Vector2(13, 0)); _line(v - Vector2(0, 13), v + Vector2(0, 13))   # the marker: labels keep off it
+		_place([v + Vector2(18.0, -36.0), v + Vector2(18.0, 12.0), v + Vector2(-18.0, -36.0), v + Vector2(-18.0, 12.0)], [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT, HORIZONTAL_ALIGNMENT_RIGHT], str(p.label), col, fsz + 1, "mono")
+	for e in ends:   # series names last: above the line at 80 % of its run (where curves have not met yet), else at another point of it
 		var pts: PackedVector2Array = e[0]
-		var last := pts[pts.size() - 1]
-		var at := last + Vector2(-6.0, -24.0)
-		var r := _label(at, str(e[1]), e[2], fsz, HORIZONTAL_ALIGNMENT_RIGHT if last.x > pl.get_center().x else HORIZONTAL_ALIGNMENT_LEFT)
-		if r.size == Vector2.ZERO: continue
+		var at: Array = []; var al: Array = []
+		for f in [0.8, 0.7, 0.6, 0.5, 0.9, 0.4, 0.3, 0.2, 1.0]:
+			var q := _along(pts, f)
+			at.append(q + Vector2(-6.0, -30.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
+			at.append(q + Vector2(14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(-14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
+			at.append(q + Vector2(8.0, 6.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+		_place(at, al, str(e[1]), e[2], fsz, "sans")
+
+## The point a fraction `f` of the way along a polyline (by x, the chart's run).
+func _along(pts: PackedVector2Array, f: float) -> Vector2:
+	if absf(pts[pts.size() - 1].x - pts[0].x) < 1.0: return pts[0].lerp(pts[pts.size() - 1], f)
+	var x := pts[0].x + (pts[pts.size() - 1].x - pts[0].x) * f
+	for k in pts.size() - 1:
+		var a := pts[k]; var b := pts[k + 1]
+		if (x - a.x) * (x - b.x) <= 0.0 and absf(b.x - a.x) > 0.001: return a.lerp(b, (x - a.x) / (b.x - a.x))
+	return pts[pts.size() - 1]
+
+## A label at the first candidate place clear of labels and lines, else the first clear of labels, else left out.
+func _place(at: Array, al: Array, text: String, col: Color, sz: int, kind: String) -> Rect2:
+	if text == "": return Rect2()
+	var f := _font(kind); var fs := maxi(sz, 16)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var h := f.get_height(fs)
+	var rs: Array = []
+	for i in at.size():
+		var p: Vector2 = at[i]; var a: int = al[i]
+		var x := p.x - (w * 0.5 if a == HORIZONTAL_ALIGNMENT_CENTER else (w if a == HORIZONTAL_ALIGNMENT_RIGHT else 0.0))
+		rs.append(Rect2(clampf(x, 2.0, maxf(2.0, size.x - w - 2.0)), clampf(p.y, 1.0, maxf(1.0, size.y - h - 1.0)), w, h))
+	for pass_i in 2:
+		for c in rs:
+			if not _hits(c) and (pass_i == 1 or not _on_line(c)):
+				return _label((c as Rect2).position, text, col, sz, HORIZONTAL_ALIGNMENT_LEFT, kind, false)
+	return Rect2()
 
 func _axis(a: Dictionary) -> String:
 	var u := str(a.get("unit", ""))
@@ -241,25 +325,26 @@ func _ladder() -> void:
 	var pl := Rect2(24.0, 40.0, size.x - 48.0, size.y - 40.0 - 40.0)
 	var Y := func(h: float) -> float: return pl.end.y - pl.size.y * (h - lo) / (hi - lo)
 	var n := lv.size(); var slot := pl.size.x / n; var lw := slot * 0.62
-	_label(Vector2(4.0, 4.0), "%s, %s" % [str(scene.get("title", "")), str(scene.get("unit", ""))], qcol("heat"), fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
+	_label(Vector2(4.0, 4.0), "%s, %s" % [str(scene.get("title", "")), str(scene.get("unit", ""))], _q("heat"), fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
 	var xs: Array = []
 	for i in n:
 		var cx := pl.position.x + slot * (i + 0.5); xs.append(cx)
 		var yy: float = Y.call(float(lv[i].h))
-		draw_line(Vector2(cx - lw * 0.5, yy), Vector2(cx + lw * 0.5, yy), INK, 4.0, true)
+		draw_line(Vector2(cx - lw * 0.5, yy), Vector2(cx + lw * 0.5, yy), INK, 4.0, true); _line(Vector2(cx - lw * 0.5, yy), Vector2(cx + lw * 0.5, yy))
 		_label(Vector2(cx, yy + 8.0), str(lv[i].label), INK, fsz, HORIZONTAL_ALIGNMENT_CENTER, "semi")
 	for a in scene.get("arrows", []):
 		var f := int(a.from); var t := int(a.to)
 		if f < 0 or t < 0 or f >= n or t >= n: continue
-		var col := qcol(str(a.q))
+		var col := _q(str(a.q))
 		var p0 := Vector2(float(xs[f]) + lw * 0.5 * (1.0 if t > f else -1.0) * 0.6, Y.call(float(lv[f].h)))
 		var p1 := Vector2(float(xs[t]) - lw * 0.5 * (1.0 if t > f else -1.0) * 0.6, Y.call(float(lv[t].h)))
 		if f == t: continue
 		if bool(a.get("dash", false)): _dash(p0, p1, Color(col, 0.8), 2.5)
 		else: draw_line(p0, p1, col, 3.0, true)
-		_head(p0, p1, col)
+		_head(p0, p1, col); _line(p0, p1)
 		var mid := (p0 + p1) * 0.5
-		_label(mid + Vector2(10.0, -12.0), "%s  %s %s" % [str(a.label), num(float(a.v), 1), str(scene.get("unit", ""))], col, fsz, HORIZONTAL_ALIGNMENT_LEFT, "mono")
+		var txt := "%s  %s %s" % [str(a.label), num(float(a.v), 1), str(scene.get("unit", ""))]
+		_place([mid + Vector2(16.0, -12.0), mid + Vector2(-16.0, -12.0), mid + Vector2(16.0, -40.0), mid + Vector2(-16.0, 16.0)], [HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT, HORIZONTAL_ALIGNMENT_LEFT, HORIZONTAL_ALIGNMENT_RIGHT], txt, col, fsz, "mono")
 
 # ---- helpers ----
 static func _nice(a: float, b: float, n: int) -> Array:

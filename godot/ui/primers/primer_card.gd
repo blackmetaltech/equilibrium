@@ -120,6 +120,10 @@ static func rect(app) -> Rect2:
 	var ch = app.get("chrome")
 	if ch != null and is_instance_valid(ch) and app.started and ch.visible and ch.get("panel") != null and (ch.panel as Control).is_visible_in_tree():
 		bottom = minf(bottom, (ch.panel as Control).get_global_rect().position.y - 10.0)
+		var rack = app.root.find_child("PartsRack", true, false)   # keep off the parts rack too when that still leaves a full-size card
+		if rack is Control and (rack as Control).is_visible_in_tree():
+			var rt := (rack as Control).get_global_rect().position.y - 10.0
+			if rt - top >= 680.0: bottom = minf(bottom, rt)
 	var left := ins.x + m; var right := vs.x - ins.z - m
 	var w := minf(right - left, 1180.0); var h := minf(bottom - top, 800.0)
 	return Rect2(left + (right - left - w) * 0.5, top + (bottom - top - h) * 0.5, w, h)
@@ -232,7 +236,6 @@ static func _page(app) -> void:
 		if tight: cap.max_lines_visible = 2
 	var legend := HFlowContainer.new(); legend.name = "PrimerLegend"; legend.add_theme_constant_override("h_separation", 14); left.add_child(legend)
 	var ctl := VBoxContainer.new(); ctl.name = "PrimerControls"; ctl.add_theme_constant_override("separation", 4)
-	if not tight: left.add_child(ctl)
 	# right: step pips, the step, the formula on the last step, the readouts, the caption
 	var pips := HBoxContainer.new(); pips.name = "PrimerPips"; pips.add_theme_constant_override("separation", 8); right.add_child(pips)
 	var n := steps_of(app, id)
@@ -243,18 +246,20 @@ static func _page(app) -> void:
 	var demo_at := int(c.get("demoAt", n - 1))
 	var live := step >= demo_at
 	if str(c.get("formula", "")) != "" and step == n - 1:
-		var f := _lbl(str(c.formula), 18, HoloTheme.TEAL_HI, "mono", true); f.name = "PrimerFormula"; right.add_child(f)
+		var f := _lbl(_nobreak(str(c.formula)), 19 if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
 	if tight: right.add_child(ctl)
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 4 if compact else 10); right.add_child(gap)
 	var reads: Container
-	if tight:   # a phone: the readouts in two columns under the picture
-		var gr := GridContainer.new(); gr.columns = 2; gr.add_theme_constant_override("h_separation", 18); gr.add_theme_constant_override("v_separation", 0); reads = gr; left.add_child(reads)
+	if tight:   # a phone: the readouts side by side under the picture, each name over its value
+		var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 22); gr.add_theme_constant_override("v_separation", 2); reads = gr; left.add_child(reads)
 	else:
 		var vr := VBoxContainer.new(); vr.add_theme_constant_override("separation", 2); reads = vr; right.add_child(reads)
 	reads.name = "PrimerReadouts"
 	var fill := Control.new(); fill.size_flags_vertical = Control.SIZE_EXPAND_FILL; right.add_child(fill)
+	if not tight: right.add_child(ctl)   # the demo's keys at the foot of the right column, over Back and Next
 	if live and not compact:
 		var tr := _lbl(ui(app, "try"), 16, HoloTheme.TEAL_HI, "semi"); tr.name = "PrimerTry"; ctl.add_child(tr)
+	pic.drawn.connect(func(u: Array): _legend(u))
 	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id
 	_build_controls(app, id, str(c.get("demo", "")), live)
 	_refresh(app)
@@ -315,31 +320,45 @@ static func _pick(app, id: String, kind: String, ci: int, k: int) -> void:
 ## Readouts, legend and picture from the engine's answer now in `last`.
 static func _refresh(app) -> void:
 	if not is_open(): return
-	var pic: PrimerPic = _d.pic; var reads: Container = _d.reads; var legend: HFlowContainer = _d.legend
+	var pic: PrimerPic = _d.pic; var reads: Container = _d.reads
 	for ch in reads.get_children(): reads.remove_child(ch); ch.queue_free()
-	for ch in legend.get_children(): legend.remove_child(ch); ch.queue_free()
 	if not bool(last.get("ok", false)):
 		reads.add_child(_lbl(ui(app, "err.solve"), 16, HoloTheme.RED, "semi", true)); pic.set_scene({}); return
 	var compact := CbLayout.phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
-	var qs := {}
 	var rl: Array = last.get("read", [])
 	for i in rl.size():
 		var rd: Dictionary = rl[i]
-		var row := HBoxContainer.new(); row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
+		var cell := reads is GridContainer
+		var row: BoxContainer = VBoxContainer.new() if cell else HBoxContainer.new()
+		row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 0 if cell else 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
 		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans"); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nl.clip_text = true; row.add_child(nl)
 		var vl := _lbl(value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)), "mono"); vl.name = "Value"; row.add_child(vl)
-		qs[str(rd.q)] = true
 	var sc: Dictionary = last.get("scene", {})
-	for s in sc.get("series", []): qs[str(s.q)] = true
-	for a in sc.get("arrows", []): qs[str(a.q)] = true
-	if sc.has("q"): qs[str(sc.q)] = true
-	for q in ["amount", "mass", "temp", "heat", "pressure", "eq"]:
-		if not qs.has(q): continue
+	pic.fsz = 16
+	pic.set_scene(sc)
+	_legend(pic.used)
+
+## The legend under the picture: the quantity colours the picture drew, in the fixed order; none when it would name a single colour.
+static func _legend(u: Array) -> void:
+	if not is_open() or _d.get("legend") == null or not is_instance_valid(_d.legend): return
+	var legend: HFlowContainer = _d.legend
+	for ch in legend.get_children(): legend.remove_child(ch); ch.queue_free()
+	var qs: Array = []
+	for q in ["amount", "mass", "temp", "heat", "pressure", "eq"]: if u.has(q): qs.append(q)
+	if qs.size() < 2: return
+	for q in qs:
 		var it := HBoxContainer.new(); it.name = "Legend_" + q; it.add_theme_constant_override("separation", 6)
 		var sw := Swatch.new(); sw.col = PrimerPic.qcol(q); it.add_child(sw)
 		it.add_child(_lbl(EqStrings.T("PR_Q_" + q.to_upper()), 16, MUTED, "sans")); legend.add_child(it)
-	pic.fsz = 16
-	pic.set_scene(sc)
+
+## A formula that wraps only at its "=" and "×" (no break inside "moles per second").
+static func _nobreak(f: String) -> String:
+	var parts := f.split(" ")
+	var out := ""
+	for i in parts.size():
+		if i > 0: out += " " if parts[i] in ["=", "×", "+", "−"] or parts[i - 1] in ["=", "×"] else "\u00A0"
+		out += parts[i]
+	return out
 
 ## A readout as the card prints it: the engine's number at the engine's decimals, then its unit.
 static func value_text(rd: Dictionary) -> String:

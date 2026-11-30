@@ -29,9 +29,10 @@ export interface Dot { sp: string; name: string; n: number }
 export interface DotsScene { kind: 'dots'; boxes: { label: string; dots: Dot[]; note?: string; q?: Quantity }[]; arrow?: string }
 export interface BarSeg { sp: string; name: string; v: number }
 export interface BarsScene { kind: 'bars'; q: Quantity; unit: string; groups: { label: string; segs: BarSeg[]; total: number; q?: Quantity }[] }
-export interface Series { q: Quantity; label: string; pts: [number, number][]; dash?: boolean; arrow?: boolean }
+/** `lq`: the quantity the series' name is (a curve of conversion named by its pressure: lq 'pressure'); defaults to q. */
+export interface Series { q: Quantity; label: string; pts: [number, number][]; dash?: boolean; arrow?: boolean; lq?: Quantity }
 export interface XyScene {
-  kind: 'xy'; x: { label: string; min: number; max: number; unit: string; q: Quantity }; y: { label: string; min: number; max: number; unit: string; q: Quantity };
+  kind: 'xy'; x: { label: string; min: number; max: number; unit: string; q: Quantity | 'none' }; y: { label: string; min: number; max: number; unit: string; q: Quantity | 'none' };
   series: Series[]; points: { x: number; y: number; q: Quantity; label: string }[]; bands: { x0: number; x1: number; label: string }[];
 }
 export interface Level { label: string; h: number }
@@ -206,8 +207,8 @@ function duty(i: number): DemoOut {
   const prof: [number, number][] = [[0, s.tin], [1, tout]];
   return { ok: true, kind: 'duty', controls: [ctl('gas_out', s.tout.map((x) => `${x} °C`), k)],
     read: [rd('temp', 'gas_in', s.tin, '°C', 0), rd('temp', 'gas_out', tout, '°C', 0), rd('heat', 'duty', q / 1e6, 'MW', 2), rd('mass', 'steam', tph, 't/h', 2, { bar: 10 })],
-    scene: { kind: 'xy', x: { label: t('pr.axis.along'), min: 0, max: 1, unit: '', q: 'amount' }, y: { label: t('pr.axis.T'), min: 0, max: 900, unit: '°C', q: 'temp' },
-      series: [{ q: 'temp', label: t('pr.ser.gas'), pts: prof, arrow: true }, { q: 'heat', label: t('pr.ser.steam_side'), pts: [[0, st.T - C0], [1, st.T - C0]], dash: true }],
+    scene: { kind: 'xy', x: { label: t('pr.axis.along'), min: 0, max: 1, unit: '', q: 'none' }, y: { label: t('pr.axis.T'), min: 0, max: 900, unit: '°C', q: 'temp' },
+      series: [{ q: 'temp', label: t('pr.ser.gas'), pts: prof, arrow: true }, { q: 'temp', label: t('pr.ser.steam_side'), pts: [[0, st.T - C0], [1, st.T - C0]], dash: true }],
       points: [{ x: 1, y: tout, q: 'temp', label: `${tout} °C` }], bands: [] } };
 }
 
@@ -253,7 +254,7 @@ function hxDemo(i: number): DemoOut {
   const appr = Math.min(s.hot.T - r.tc, r.th - s.cold.T);
   return { ok: true, kind: 'hx', controls: [ctl('area', s.area.map((x) => `${x} m²`), k)],
     read: [rd('heat', 'moved', r.q / 1e6, 'MW', 2), rd('temp', 'hot_out', r.th, '°C', 0), rd('temp', 'cold_out', r.tc, '°C', 0), rd('temp', 'approach', appr, 'K', 0)],
-    scene: { kind: 'xy', x: { label: t('pr.axis.along'), min: 0, max: 1, unit: '', q: 'amount' }, y: { label: t('pr.axis.T'), min: 0, max: 650, unit: '°C', q: 'temp' },
+    scene: { kind: 'xy', x: { label: t('pr.axis.along'), min: 0, max: 1, unit: '', q: 'none' }, y: { label: t('pr.axis.T'), min: 0, max: 650, unit: '°C', q: 'temp' },
       series: [{ q: 'temp', label: t('pr.ser.hot'), pts: [[0, s.hot.T], [1, r.th]], arrow: true }, { q: 'temp', label: t('pr.ser.cold'), pts: [[1, s.cold.T], [0, r.tc]], arrow: true, dash: true }],
       points: [], bands: [] } };
 }
@@ -293,7 +294,7 @@ function equil(i: number, j: number): DemoOut {
   const s = STOPS.meoh, pk = idx(s.P, i < 0 ? 1 : i), tk = idx(s.T, j < 0 ? 2 : j), P = s.P[pk]!, T = s.T[tk]!, n0 = meohFeed();
   const p = meohAt(T, P, n0);
   if (p === null) return bad('equil');
-  const series: Series[] = s.P.map((pp) => ({ q: 'eq' as Quantity, label: `${pp} bar`, pts: meohCurve(pp, n0), dash: pp !== P }));
+  const series: Series[] = s.P.map((pp) => ({ q: 'eq' as Quantity, lq: 'pressure' as Quantity, label: `${pp} bar`, pts: meohCurve(pp, n0), dash: pp !== P }));
   return { ok: true, kind: 'equil', controls: [ctl('P', s.P.map((x) => `${x} bar`), pk), ctl('T', s.T.map((x) => `${x} °C`), tk)],
     read: [rd('temp', 'temp_reactor', T, '°C', 0), rd('pressure', 'pressure', P, 'bar', 0), rd('eq', 'conversion_eq', 100 * p.X, '%', 1)],
     scene: { kind: 'xy', ...meohAxes(), series, points: [{ x: T, y: 100 * p.X, q: 'eq', label: `${fmt(100 * p.X, 1)} %` }], bands: [] } };
