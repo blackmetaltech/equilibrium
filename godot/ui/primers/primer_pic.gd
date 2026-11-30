@@ -18,6 +18,7 @@ var scene: Dictionary = {}
 var fsz := 16           ## the smallest label size (the layout floor is 16 px)
 var _rects: Array = []  ## every label drawn this frame (tests: apart and inside)
 var _lines: Array = []  ## every line drawn this frame, as [a, b] pairs (labels keep off them where they can)
+var _curves: Array = [] ## each series' screen points (a series' name goes nearer its own curve than any other)
 var used: Array = []    ## the quantity colours drawn this frame
 signal drawn(used: Array)
 const NEUTRAL := [Color("#ECE6D6"), Color("#8E9AAD"), Color("#A4B48E"), Color("#BDA995")]   ## bone, slate, sage, warm grey
@@ -43,7 +44,7 @@ func _q(q: String) -> Color:
 func _spot(c: Vector2, r: float, id: String) -> void:
 	var st: Array = spp(id); var col: Color = st[0]
 	match str(st[1]):
-		"ring": draw_circle(c, r, Color(col, 0.18)); draw_arc(c, r - 1.5, 0.0, TAU, 28, col, 3.0, true)
+		"ring": draw_arc(c, r - 1.5, 0.0, TAU, 28, col.lightened(0.35), 3.0, true)
 		"core": draw_circle(c, r, col); draw_circle(c, r * 0.38, Color(0.03, 0.08, 0.10, 0.95))
 		_: draw_circle(c, r, col)
 	draw_arc(c, r, 0.0, TAU, 28, Color(0, 0, 0, 0.45), 1.2, true)
@@ -121,7 +122,7 @@ static func num(v: float, dp: int) -> String:
 	return s
 
 func _draw() -> void:
-	_rects.clear(); _lines.clear()
+	_rects.clear(); _lines.clear(); _curves.clear()
 	var before := used.duplicate(); used.clear()
 	_draw_scene()
 	if before != used: drawn.emit(used.duplicate())
@@ -256,9 +257,9 @@ func _xy() -> void:
 		else:
 			draw_polyline(pts, Color(col, 0.16), 9.0, true); draw_polyline(pts, col, 3.0, true)
 		if bool(s.get("arrow", false)): _head(pts[pts.size() - 2], pts[pts.size() - 1], Color(col, 0.55) if dash else col)
-		_poly(pts)
+		_poly(pts); _curves.append(pts)
 		var lc := _q(str(s.lq)) if s.has("lq") else col
-		ends.append([pts, str(s.get("label", "")), Color(lc, 0.8) if dash else lc])
+		ends.append([pts, str(s.get("label", "")), Color(lc, 0.8) if dash else lc, _curves.size() - 1])
 	for p in scene.get("points", []):
 		var v: Vector2 = P.call(clampf(float(p.x), x0, x1), clampf(float(p.y), y0, y1))
 		var col := _q(str(p.q))
@@ -274,7 +275,7 @@ func _xy() -> void:
 			at.append(q + Vector2(14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
 			at.append(q + Vector2(-14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
 			at.append(q + Vector2(8.0, 6.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
-		_place(at, al, str(e[1]), e[2], fsz, "sans")
+		_place(at, al, str(e[1]), e[2], fsz, "sans", int(e[3]))
 
 ## The point a fraction `f` of the way along a polyline (by x, the chart's run).
 func _along(pts: PackedVector2Array, f: float) -> Vector2:
@@ -286,7 +287,7 @@ func _along(pts: PackedVector2Array, f: float) -> Vector2:
 	return pts[pts.size() - 1]
 
 ## A label at the first candidate place clear of labels and lines, else the first clear of labels, else left out.
-func _place(at: Array, al: Array, text: String, col: Color, sz: int, kind: String) -> Rect2:
+func _place(at: Array, al: Array, text: String, col: Color, sz: int, kind: String, own := -1) -> Rect2:
 	if text == "": return Rect2()
 	var f := _font(kind); var fs := maxi(sz, 16)
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var h := f.get_height(fs)
@@ -297,9 +298,20 @@ func _place(at: Array, al: Array, text: String, col: Color, sz: int, kind: Strin
 		rs.append(Rect2(clampf(x, 2.0, maxf(2.0, size.x - w - 2.0)), clampf(p.y, 1.0, maxf(1.0, size.y - h - 1.0)), w, h))
 	for pass_i in 2:
 		for c in rs:
-			if not _hits(c) and (pass_i == 1 or not _on_line(c)):
+			if not _hits(c) and (pass_i == 1 or not _on_line(c)) and _mine(c, own):
 				return _label((c as Rect2).position, text, col, sz, HORIZONTAL_ALIGNMENT_LEFT, kind, false)
 	return Rect2()
+
+## True when the rect's centre is nearer curve `own` than any other curve (or no curve is named).
+func _mine(r: Rect2, own: int) -> bool:
+	if own < 0 or _curves.size() < 2: return true
+	var c := r.get_center(); var best := -1; var bd := INF
+	for i in _curves.size():
+		var pts: PackedVector2Array = _curves[i]
+		for k in pts.size() - 1:
+			var d := c.distance_to(Geometry2D.get_closest_point_to_segment(c, pts[k], pts[k + 1]))
+			if d < bd: bd = d; best = i
+	return best == own
 
 func _axis(a: Dictionary) -> String:
 	var u := str(a.get("unit", ""))

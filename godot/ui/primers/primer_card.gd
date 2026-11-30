@@ -124,6 +124,7 @@ static func rect(app) -> Rect2:
 		if rack is Control and (rack as Control).is_visible_in_tree():
 			var rt := (rack as Control).get_global_rect().position.y - 10.0
 			if rt - top >= 680.0: bottom = minf(bottom, rt)
+	if not phone and bottom - (ins.y + 56.0) >= 680.0: top = ins.y + 56.0   # clear of the level's top breadcrumb when that still leaves a full-size card
 	var left := ins.x + m; var right := vs.x - ins.z - m
 	var w := minf(right - left, 1180.0); var h := minf(bottom - top, 800.0)
 	return Rect2(left + (right - left - w) * 0.5, top + (bottom - top - h) * 0.5, w, h)
