@@ -2092,6 +2092,66 @@ var _cov_seen := 0.0
 ## The result frame's pull-back: the first of these (metres back, radians round) whose lens is clear (_lens_clear). A mid frame that itself stands against
 ## the roof or a wall (L38's board view) is walked in toward the subject until the lens is clear; none clear, the mid frame stays.
 const RESULT_PULLS := [[2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [0.8, 0.0], [-1.5, 0.1], [-3.0, 0.1], [-5.0, 0.0], [-7.0, 0.0], [-9.0, 0.0]]
+## BUGS 166: the projected extent of every built unit (feeds aside) through the lens the camera is heading to, in -1..1 of the frame: [x0, x1, y0, y1],
+## empty when a unit stands behind the lens.
+func _unit_span() -> Array:
+	var vp := get_viewport().get_visible_rect().size
+	if cam == null or vp.x <= 1.0 or vp.y <= 1.0: return [-1.0, 1.0, -1.0, 1.0]
+	var eye := lens_eye(); var f := (t_focus - eye).normalized(); var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f)
+	var t := tan(deg_to_rad(cam.fov * 0.5)); var asp := vp.x / vp.y
+	var x0 := 1e9; var x1 := -1e9; var y0 := 1e9; var y1 := -1e9
+	for id in _at:
+		var ty := str(_types.get(id, ""))
+		if ty in ["", "feed"]: continue
+		var c: Vector3 = _at[id]; var e := _ext(ty)
+		for x in [float(e[0]), float(e[1])]: for y in [0.0, float(e[4])]: for z in [float(e[2]), float(e[3])]:
+			var v := c + Vector3(x, y, z) - eye; var dz := v.dot(f)
+			if dz < 0.5: return []
+			x0 = minf(x0, v.dot(r) / (dz * t * asp)); x1 = maxf(x1, v.dot(r) / (dz * t * asp)); y0 = minf(y0, v.dot(u) / (dz * t)); y1 = maxf(y1, v.dot(u) / (dz * t))
+	return [x0, x1, y0, y1] if x0 <= x1 else [-1.0, 1.0, -1.0, 1.0]
+## The free part of the frame in -1..1: left of the result card, above the instrument bar (12 % of the height), less a margin `m`.
+func _free_box(m := 0.0) -> Array:
+	var vp := get_viewport().get_visible_rect().size
+	return [-1.0 + m, 1.0 - 2.0 * _cover_px() / maxf(vp.x, 1.0) - m, -0.76 + m, 1.0 - m]
+func _units_in_view(m := 0.0) -> bool:
+	var s := _unit_span(); var fb := _free_box(m)
+	return not s.is_empty() and s[0] >= fb[0] and s[1] <= fb[1] and s[2] >= fb[2] and s[3] <= fb[3]
+## Trucks the camera (focus and eye together: yaw and pitch stay) so the units' extent sits in the middle of the free part of the frame.
+func _centre_units() -> void:
+	var s := _unit_span(); var fb := _free_box()
+	if s.is_empty() or cam == null: return
+	var vp := get_viewport().get_visible_rect().size; var t := tan(deg_to_rad(cam.fov * 0.5)); var asp := vp.x / maxf(vp.y, 1.0)
+	var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1); var r := (-dir).cross(Vector3.UP).normalized(); var u := r.cross(-dir)
+	var dx := (float(s[0]) + float(s[1])) * 0.5 - (float(fb[0]) + float(fb[1])) * 0.5; var dy := (float(s[2]) + float(s[3])) * 0.5 - (float(fb[2]) + float(fb[3])) * 0.5
+	t_focus += r * clampf(dx, -0.4, 0.4) * 0.8 * t_dist * t * asp + u * clampf(dy, -0.4, 0.4) * 0.8 * t_dist * t   # damped: a unit near the lens swings the span hard
+## BUGS 166 (hand play: propylene's result cut the beds at the left edge and left the product tank out): the won result's own frame cut a unit, so the
+## whole train from the nearest side to the stage's own that holds it: 25 degrees down (the hall rule), the units centred left of the card and above the
+## instrument bar, the lens inside the hall and clear. Still a step back from the build view where the lens allows. None found, the frame stays.
+func _train_frame() -> void:
+	var f0 := t_focus; var y0 := t_yaw; var p0 := t_pitch; var d0 := t_dist
+	var lo := Vector3(1e9, 0, 1e9); var hi := Vector3(-1e9, 0, -1e9)
+	for id in _at:
+		if str(_types.get(id, "")) in ["", "feed"]: continue
+		var c: Vector3 = _at[id]; lo = Vector3(minf(lo.x, c.x), 0, minf(lo.z, c.z)); hi = Vector3(maxf(hi.x, c.x), 0, maxf(hi.z, c.z))
+	if lo.x > hi.x: return
+	var yaws: Array = [0.0]
+	for k in range(1, 9): yaws.append(k * 0.06 * PI); yaws.append(-k * 0.06 * PI)
+	for yo in yaws:
+		var d := 10.0
+		while d <= 40.0:
+			t_yaw = y0 + float(yo); t_pitch = -0.44; t_dist = d; t_focus = (lo + hi) * 0.5 + Vector3(0, 2.0, 0)
+			for it in 8: _centre_units()
+			var eye := lens_eye()
+			if eye.y > HALL_MAX.y - 0.3: break   # further back only climbs higher
+			if _units_in_view(0.03) and _lens_clear():
+				if t_dist < d0:
+					var fk := t_focus; t_dist = d0
+					for it in 8: _centre_units()
+					if not (_units_in_view(0.03) and _lens_clear()): t_focus = fk; t_dist = d
+				if OS.get_environment("CB_CAMDBG") == "1": print("TRAINDBG %s yaw %.2f -> %.2f dist %.1f eye %s" % [_lid, y0 / PI, t_yaw / PI, t_dist, str(lens_eye())])
+				return
+			d += 1.0
+	t_focus = f0; t_yaw = y0; t_pitch = p0; t_dist = d0
 func _result_pull() -> void:
 	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist
 	for rp in RESULT_PULLS:
@@ -2179,6 +2239,8 @@ func set_camera(spec: String) -> void:
 		pan_for_cover(_cover_px() if _board == null else 0.0); _fr_seen = [t_focus, t_yaw, t_dist]   # bug 75: a board level's result card docks where its worksheet stands: the wide view does not pan for it (it moved on every result and back on Retry)
 	if _preset == "plant" and not _at.is_empty() and _result_frame():   # sweep 4: a won run is seen from its own place, back and a little round; sweep 5: never into a beam, a column or through a wall
 		_result_pull()
+		if _lib != null and not _units_in_view():   # BUGS 166 (propylene's snake of beds): the won result's own frame cut a unit, so the whole train from a corner of the hall
+			_train_frame()
 		if _board == null: _fr_seen = [t_focus, t_yaw, t_dist]
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()

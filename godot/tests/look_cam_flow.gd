@@ -169,3 +169,16 @@ func _result_lens(lid: String) -> void:
 	var eye := gw.cam.global_position
 	var inside := eye.x > LabWorld.HALL_MIN.x and eye.x < LabWorld.HALL_MAX.x and eye.z > LabWorld.HALL_MIN.z and eye.z < LabWorld.HALL_MAX.z
 	check(inside and near <= 3, "%s result: the lens stands inside the hall with a clear view (%d of 25 rays meet steel within 1.5 m; eye %s)" % [lid, near, str(eye)])
+	if lid.begins_with("LIB_"):   # BUGS 166: a won library run shows its whole train (every reactor, furnace and the product tank) left of the result card
+		var free_x: float = vr.x - float(app.plant_world.end_cover); var out: Array = []
+		for id in gw._at:
+			var ty := str(gw._types.get(id, ""))
+			if ty in ["", "feed"]: continue
+			var c: Vector3 = gw._at[id]; var e: Array = gw._ext(ty); var bad := false
+			for x in [float(e[0]), float(e[1])]: for y in [0.0, float(e[4])]: for z in [float(e[2]), float(e[3])]:
+				var p := c + Vector3(x, y, z)
+				if gw.cam.is_position_behind(p): bad = true; continue
+				var s := gw.cam.unproject_position(p)
+				if s.x < 0.0 or s.x > free_x or s.y < 0.0 or s.y > vr.y: bad = true
+			if bad: out.append("%s(%s)" % [id, ty])
+		check(out.is_empty(), "%s result: every unit of the train is in the frame, left of the card (%d px free of %d); cut: %s" % [lid, int(free_x), int(vr.x), str(out)])
