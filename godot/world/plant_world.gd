@@ -896,9 +896,11 @@ func _tag_small(m: UnitModel, id: String, type: String) -> void:
 ## click on any part of it that shows, and a bigger unit is still opened by a click on its own middle. A tall model (stack, converter) is only a
 ## candidate by its body (the lowest PICK_LOW metres) unless nothing else is hit, so its height never hides its neighbours.
 const PICK_LOW := 3.2
+## Above PICK_LOW the nearest tall body wins, but one the ray really crosses beats one it only grazes within a small unit's margin: from the corner view
+## the vent's stack stood in front of the separator's inlet pip by its margin alone and took drops meant for the separator (pipe_overlap_flow).
 func _pick_unit(p: Vector2) -> String:
 	var o := cam.project_ray_origin(p); var n := cam.project_ray_normal(p)
-	var best_low := ""; var sc_low := INF; var best_hi := ""; var bt_hi := INF
+	var best_low := ""; var sc_low := INF; var best_hi := ""; var bt_hi := INF; var hi_exact := false
 	for id in _units:
 		var m: UnitModel = _units[id]; var st: Array = _unit_state[id]
 		var fp := footprint_of(st[0], st[3]); var c := m.position
@@ -921,8 +923,19 @@ func _pick_unit(p: Vector2) -> String:
 					var sc := _pick_score(p, lo, Vector3(hi.x, minf(top, PICK_LOW), hi.z)) + t0 * 1e-6   # equal scores: the nearer one
 					if sc < sc_low: sc_low = sc; best_low = id
 					break
-				if t0 < bt_hi: bt_hi = t0; best_hi = id
+				var exact := mg == 0.0 or _ray_hits_box(o, n, lo + Vector3(mg, 0.0, mg), hi - Vector3(mg, mg, mg))
+				if (exact and not hi_exact) or (exact == hi_exact and t0 < bt_hi): bt_hi = t0; best_hi = id; hi_exact = exact
 	return best_low if best_low != "" else best_hi
+
+func _ray_hits_box(o: Vector3, n: Vector3, lo: Vector3, hi: Vector3) -> bool:
+	var t0 := -INF; var t1 := INF
+	for a in range(3):
+		if absf(n[a]) < 0.00001:
+			if o[a] < lo[a] or o[a] > hi[a]: return false
+		else:
+			var ta := (lo[a] - o[a]) / n[a]; var tb := (hi[a] - o[a]) / n[a]
+			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+	return t0 <= t1 and t1 > 0.0
 
 ## How central a screen point is in a box's screen image: distance to the box centre's projection over the farthest projected corner (0 = dead centre).
 func _pick_score(p: Vector2, lo: Vector3, hi: Vector3) -> float:
