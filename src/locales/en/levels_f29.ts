@@ -13,6 +13,7 @@ export const levelsF29: Record<string, string> = {
   'lv.CAREER.inc.done.contractor': 'The contractor set the purge to {purge} %: argon {ar} %, output {out} % of the clean loop, gas per tonne +{gas} %, until month {until}.',
   'lv.CAREER.inc.done.ignore': 'You left the purge at {purge} %: argon {ar} %, output {out} % of the clean loop, gas per tonne +{gas} %, until month {until}.',
   'lv.CAREER.inc.done.lapsed': 'Nobody answered, so the loop kept its {purge} % purge: argon {ar} %, output {out} % of the clean loop, gas per tonne +{gas} %, until month {until}.',
+  'lv.CAREER.inc.again': ' (number {n} this career)',
   'lv.CAREER.inc.nh3_inerts.title_next': 'INCIDENT AHEAD · {plant}: inerts in the loop feed next month ({y} % argon and methane)',
   'lv.CAREER.inc.nh3_inerts.body_next': 'The gas supplier reports argon creeping up in the nitrogen feed: from month {month} the synthesis gas carries {y} % inerts. They do not react and do not condense, so they pile up in the loop until the purge carries them out. The supplier needs {months} months to repair its front end. The loop runs its old {oldp} % purge; the catalyst is at {cat} %. Decide now how the loop runs for months {from} to {until}: what you choose applies when the gas turns.',
   'lv.CAREER.attn.inc_next': 'The gas supplier reports argon creeping up in the nitrogen feed: {y} % inerts reach the {plantl} loop next month. Choose now: go to the plant, call the contractor or ignore it',

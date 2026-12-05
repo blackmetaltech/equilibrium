@@ -261,12 +261,14 @@ export function eventPlant(ev: string, drawn: PlantId): PlantId | '' {
   return SITE_EVENTS.includes(ev) ? '' : drawn;
 }
 const SITE_EVENTS: readonly string[] = ['cw_hot_day', 'fuel_price', 'steam_header_low'];
+/** The Career's catalyst events: a poisoning takes 15 % of the activity, an ageing step 5 % (the dynamics levels keep their own in src/data/events.ts). */
+export const CAREER_CAT_MAG = { catalyst_poison: 0.85, catalyst_age: 0.95 } as const;
 function applyEvents(c: Career): Mods {
   const mods: Mods = { out: { nh3: 1, acid: 1, meoh: 1, etoh: 1 }, gas: 1, spot: { nh3: 1, acid: 1, meoh: 1, etoh: 1 }, gasPrice: 1, em: 1 };
   c.last.ev = ''; c.last.evPlant = '';
   const e0 = eventOf(c.seed, c.m);
   if (e0 === null) return mods;
-  const ev = e0.ev, p = e0.p, g = c.mode === 'learner' ? LEARNER_GENTLE : 1, x = c.plants[p], mag = EVENTS[ev].mag;
+  const ev = e0.ev, p = e0.p, g = c.mode === 'learner' ? LEARNER_GENTLE : 1, x = c.plants[p], mag = EVENTS[ev].mag, cat0 = x.cat;
   const dev = (m: number): number => 1 + (m - 1) * g;
   switch (ev) {
     case 'cw_hot_day': for (const q of PLANTS) mods.out[q] *= 1 - 0.04 * g; break;
@@ -275,8 +277,8 @@ function applyEvents(c: Career): Mods {
     case 'feed_surge': mods.out[p] *= 1 + 0.05 * g; break;
     case 'blower_wear': x.wear = Math.min(1, x.wear + 0.05 * g); break;
     case 'compressor_trip': x.down += Math.round(3 * g); break;
-    case 'catalyst_age': x.cat *= dev(mag); break;
-    case 'catalyst_poison': x.cat *= dev(mag); break;
+    case 'catalyst_age': x.cat *= dev(CAREER_CAT_MAG.catalyst_age); break;   // bug 74: the Career's own strength (the dynamics levels keep src/data/events.ts)
+    case 'catalyst_poison': x.cat *= dev(CAREER_CAT_MAG.catalyst_poison); break;
     case 'fuel_price': mods.gasPrice = 1 + 0.8 * g; break;
     case 'demand_spike': mods.spot[p] = dev(1.3); break;
     case 'power_dip': mods.out[p] *= dev(mag); break;
@@ -286,7 +288,7 @@ function applyEvents(c: Career): Mods {
   }
   const named = eventPlant(ev, p);   // the plant the log names: the one the event is about (inerts: the ammonia loop), none for a site-wide event
   c.last.ev = ev; c.last.evPlant = named;
-  c.log.push({ m: c.m, kind: 'event', code: ev, plant: named, n: 0 });
+  c.log.push({ m: c.m, kind: 'event', code: ev, plant: named, n: 0, ...(ev === 'catalyst_age' || ev === 'catalyst_poison' ? { x: { a: Math.round(cat0 * 100), b: Math.round(x.cat * 100) } } : {}) });   // the catalyst before and after, in %, so a later stop can name it
   if (incidentForEvent(ev) !== undefined && !(c.inc != null && c.inc.ann === true && c.inc.m === c.m)) openIncident(c, ev);   // an announced incident is already waiting or answered
   return mods;
 }
@@ -669,6 +671,12 @@ export function openWarnings(c: Career): string[] {
   if (ea !== null && ea.toCheck <= END_STOP_MONTHS) keys.push(`end:all:${year(c)}:${ea.ending}`);
   return keys.filter((k) => !acked.includes(k));
 }
+/** The latest catalyst event (poisoning or ageing) on this plant since its last turnaround, with the month and the activity before and after (%), or null. */
+export function lastCatHit(c: Career, p: string): { ev: string; m: number; a: number; b: number } | null {
+  const ta = c.log.filter((l) => l.kind === 'turnaround' && l.plant === p).reduce((mx, l) => Math.max(mx, l.m), -1);
+  const hit = c.log.filter((l) => l.kind === 'event' && (l.code === 'catalyst_age' || l.code === 'catalyst_poison') && l.plant === p && l.m > ta && l.x !== undefined).pop();
+  return hit === undefined ? null : { ev: hit.code, m: hit.m, a: hit.x!.a!, b: hit.x!.b! };
+}
 /** Run up to `months` months. A multi-month run stops after the month in which an inspection comes within two months of due, a catalyst wears under 70 %, an exchanger fouls under 75 %, or the year ends (always at least one month);
  * it does not start while a warning is open (lit, not handled by a booked turnaround, not acknowledged one by one).
  * A pending yearly decision blocks every multi-month run; a single month always runs and lets the decision lapse to "do nothing". */
@@ -685,6 +693,7 @@ export function advance(c: Career, months: unknown = 1): number {
   let n = 0;
   while (n < (months as number) && c.ending === '') {
     stepMonth(c); n++;
+    if ((months as number) > 1 && c.last.ev === 'catalyst_poison') { c.why = { kind: 'poison', plant: c.last.evPlant, n: 0 }; const fr = openWarnings(c); if (fr.length > 0) c.stopped = fr; break; }   // bug 74: a poisoning is seen when it happens, not three months later
     if (c.m % 12 === 0) break;
     const fresh = openWarnings(c);
     if ((months as number) > 1 && fresh.length > 0) { c.stopped = fresh; break; }
@@ -1054,6 +1063,7 @@ export function advanceToDecision(c: Career): number {
     if (c.ending !== '') { why = { kind: 'end', plant: '', n: 0 }; break; }
     if (pendingDecision(c) !== null) { why = { kind: 'decision', plant: pendingDecision(c)!.plant, n: c.m / 12 }; break; }
     if (c.m % 12 === 0) { why = { kind: 'year', plant: '', n: c.m / 12 }; break; }
+    if (c.last.ev === 'catalyst_poison' && c.last.evPlant !== '') { why = { kind: 'poison', plant: c.last.evPlant, n: 0 }; const fr = openWarnings(c); if (fr.length > 0) c.stopped = fr; break; }
     const bad = c.log.filter((l) => l.m === c.m - 1 && (l.kind === 'critical' || l.kind === 'incident')).pop();
     if (bad !== undefined) { why = { kind: bad.kind, plant: bad.plant, n: bad.n }; break; }
     const fresh = openWarnings(c);

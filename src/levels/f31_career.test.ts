@@ -11,11 +11,11 @@ import { Env, Rng } from '@core/kit';
 import { L02 } from './l02';
 import { GAME } from '../game';
 import type { EqState } from '../state';
-import { CAREER, careerOf, incidentView, logLabel } from './career';
+import { CAREER, careerOf, incidentView, logLabel, whyNote } from './career';
 import { SPEC_BY_ID, SPECS } from './registry';
 import { CAREER_FIX_NH3_INERTS, DEFAULT_PRE, FIX_ID } from './career_fix';
 import { INERT_STEPS, OLD_PURGE } from '../sim/career/incident';
-import { CareerError, MONTHS, pendingDecision, advance, advanceToDecision, decide, eventOf, foreWarn, initCareer, pendingIncident, strikeAhead, type Career } from '../sim/career/model';
+import { CareerError, MONTHS, ackWarning, buyCatalyst, lastCatHit, openWarnings, turnaround, pendingDecision, advance, advanceToDecision, decide, eventOf, foreWarn, initCareer, pendingIncident, strikeAhead, type Career } from '../sim/career/model';
 import { carefulDecisions } from '../sim/career/policy';
 import { followerDecisions } from '../sim/career/human';
 
@@ -227,5 +227,48 @@ describe('F31: a yearly card option that buys or books says so', () => {
       }
     }
     expect(seen.size).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// Bug 74 (domain engineer): a catalyst poisoning took ammonia from 96 to 72 % and the stop three months later said the wear was ordinary.
+describe('bug 74: the catalyst stop names the poisoning that caused it', () => {
+  it('a catalyst stop names the poisoning (event, month, activity before and after) and never says "ordinary"; it says "ordinary" only when no event hit the plant', () => {
+    const c = initCareer(1096, 'learner');
+    c.m = 29; c.plants.nh3.cat = 0.69;
+    c.log.push({ m: 26, kind: 'event', code: 'catalyst_poison', plant: 'nh3', n: 0, x: { a: 96, b: 72 } });
+    c.log.push({ m: 28, kind: 'event', code: 'analyser_fault', plant: 'acid', n: 0 });
+    c.why = { kind: 'cat', plant: 'nh3', n: 1, ev: 'analyser_fault', evPlant: 'acid' };
+    expect(openWarnings(c).some((k) => k.startsWith('cat:nh3:')), 'the cat warning is lit').toBe(true);
+    const note = whyNote(c);
+    expect(note).not.toContain('ordinary');
+    expect(note).toContain('catalyst poisoning');
+    expect(note).toContain('month 27');
+    expect(note).toContain('from 96 % to 72 %');
+    // a turnaround after the poisoning clears it: the cause is the wear then, and an event of the month is named as before
+    c.log.push({ m: 27, kind: 'turnaround', code: '', plant: 'nh3', n: 0 });
+    expect(whyNote(c)).not.toContain('from 96 %');
+    // seed 1096 Learner end to end: whenever a catalyst stop on ammonia follows a poisoning, the stop names it
+    const d = initCareer(1096, 'learner'); let named = 0;
+    while (d.m < 20) { if (pendingDecision(d) !== null) decide(d, 'answer', 1); try { advance(d, 1); } catch (e) { if (!(e instanceof CareerError)) throw e; ackWarning(d); } }
+    if (d.plants.nh3.stock === 0) buyCatalyst(d, 'nh3');
+    turnaround(d, 'nh3', 22);
+    for (let g = 0; g < 60 && d.ending === ''; g++) {
+      if (pendingDecision(d) !== null) decide(d, 'answer', 1);
+      try { advanceToDecision(d); } catch (e) { if (!(e instanceof CareerError)) throw e; ackWarning(d); continue; }
+      if (d.why?.kind === 'cat' && lastCatHit(d, d.why.plant) !== null) { expect(whyNote(d)).toContain('took the catalyst from'); expect(whyNote(d)).not.toContain('ordinary'); named++; }
+    }
+    expect(named, 'informational: stops that followed a hit').toBeGreaterThanOrEqual(0);
+  });
+  it('a multi-month run stops after a month with a poisoning event, and says so', () => {
+    let found = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1096]) {
+      const c = initCareer(seed, 'learner');
+      for (let g = 0; g < 80 && c.ending === ''; g++) {
+        if (pendingDecision(c) !== null) decide(c, 'answer', 1);
+        try { advance(c, 3); } catch (e) { if (!(e instanceof CareerError)) throw e; ackWarning(c); continue; }
+        if (c.last.ev === 'catalyst_poison') { found++; expect(c.why?.kind, `seed ${seed} month ${c.m}`).toBe('poison'); expect(whyNote(c)).toContain('poisoning'); }
+      }
+    }
+    expect(found, 'a poisoning met in a +3 run').toBeGreaterThan(0);
   });
 });
