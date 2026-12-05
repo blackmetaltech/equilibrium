@@ -7,6 +7,8 @@ var sel_p := ""
 var sel_g := ""
 var _pick := {}              ## "p.g" -> {cause, cons, safe} the player last chose
 
+func skin() -> String: return "whiteboard"   ## look 3: the HAZOP grid is drawn up on the whiteboard in the control room
+
 var _footer: HBoxContainer   ## sticky: ADD / REPLACE / REMOVE ROW stay in view while the worksheet scrolls
 
 func _init() -> void:
@@ -31,7 +33,7 @@ func _build() -> void:
 	if not des.is_empty():
 		line.add_child(lbl("T in %s K  T sat %s K  dew %s K  NTU %s" % [fnum(des.get("tIn", 0)), fnum(des.get("tSat", 0)), fnum(des.get("tDew", 0)), fnum(des.get("ntu", 0), 1)], 12, PENCIL))
 	var grid := Grid.new(); grid.view = view; grid.sel_p = sel_p; grid.sel_g = sel_g; grid.custom_minimum_size = Vector2(300, Grid.TOPH + float(view.get("params", []).size()) * Grid.CH + 4.0)
-	grid.picked.connect(_on_cell); body.add_child(grid)
+	grid.wb = physical(); grid.picked.connect(_on_cell); body.add_child(grid)
 	_editor()
 	_rows()
 
@@ -119,6 +121,7 @@ class Grid extends Control:
 	var view := {}
 	var sel_p := ""
 	var sel_g := ""
+	var wb := false   ## look 3: drawn in marker on the whiteboard (open cells are the bare board, lines in blue marker)
 	const HW := 150.0
 	const TOPH := 30.0
 	const CH := 48.0   ## two lines of label per row
@@ -147,22 +150,25 @@ class Grid extends Control:
 	func _draw() -> void:
 		var ps: Array = view.get("params", []); var gs: Array = view.get("guides", [])
 		var f := EqTheme.font("mono"); var fb := EqTheme.font("mono_bold")
-		for j in gs.size(): EqTheme.ds(self, fb, Vector2(HW + j * _cw() + 4, 20), str(gs[j].label).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, _cw() - 6, EqTheme.fs(12), Ch9Board.PENCIL)
+		var pen := Color("#1F3B66") if wb else Ch9Board.PENCIL
+		if wb: fb = EqTheme.font("semi")
+		for j in gs.size(): EqTheme.ds(self, fb, Vector2(HW + j * _cw() + 4, 20), str(gs[j].label).to_upper() if not wb else (str(gs[j].label).left(1).to_upper() + str(gs[j].label).substr(1).to_lower()), HORIZONTAL_ALIGNMENT_LEFT, _cw() - 6, EqTheme.fs(12), pen)
 		for i in ps.size():
-			draw_multiline_string(EqTheme.font("semi"), Vector2(4, TOPH + i * CH + 20), str(ps[i].label).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, HW - 8, EqTheme.fs(13), 2, Ch9Board.PENCIL)
+			draw_multiline_string(EqTheme.font("semi"), Vector2(4, TOPH + i * CH + 20), str(ps[i].label).to_upper() if not wb else str(ps[i].label), HORIZONTAL_ALIGNMENT_LEFT, HW - 8, EqTheme.fs(13), 2, pen)
 			for j in gs.size():
 				var r := _rect(i, j).grow(-1.5); var c := {}
 				for x in view.get("cells", []): if x.param == ps[i].id and x.guide == gs[j].id: c = x
 				if not bool(c.get("meaningful", false)):
-					draw_rect(r, Color("#DDD5BF"))
+					draw_rect(r, Color("#DDD5BF") if not wb else Color(0.55, 0.6, 0.66, 0.16))
 					for k in range(0, int(r.size.x + r.size.y), 7): draw_line(Vector2(r.position.x + minf(k, r.size.x), r.position.y + maxf(0, k - r.size.x)), Vector2(r.position.x + maxf(0, k - r.size.y), r.position.y + minf(k, r.size.y)), Color(0, 0, 0, 0.12), 1.0)
 				elif bool(c.get("simulated", false)):
 					var sm: Dictionary = c.sim; draw_rect(r, Ch9Hazop.CLS_COL.get(str(sm.cls), Color.WHITE))
 					EqTheme.ds(self, fb, r.position + Vector2(4, 20), ({"none": "OK", "operability": "OPER", "corrosion": "CORR", "equipment": "EQUIP", "release": "RELEASE"}.get(str(sm.cls), "?")), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6, EqTheme.fs(12), Color("#1E2A2E"))
 					EqTheme.ds(self, f, r.position + Vector2(4, 39), "%d K" % int(round(float(sm.tOut))), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 6, EqTheme.fs(11), Ch9Board.PENCIL)
 				else:
-					draw_rect(r, Color("#F7F2E4")); EqTheme.ds(self, fb, r.position + Vector2(r.size.x * 0.5 - 4, 30), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16), Color(0, 0, 0, 0.3))
-				draw_rect(r, Color(0, 0, 0, 0.25), false, 1.0)
+					if not wb: draw_rect(r, Color("#F7F2E4"))
+					EqTheme.ds(self, fb, r.position + Vector2(r.size.x * 0.5 - 4, 30), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16), Color(0, 0, 0, 0.3) if not wb else Color(0.12, 0.23, 0.4, 0.45))
+				draw_rect(r, Color(0, 0, 0, 0.25) if not wb else Color(0.12, 0.23, 0.4, 0.75), false, 1.0 if not wb else 2.0)
 				match str(c.get("rowState", "")):   # the tick counts exactly what COVERED n / m counts: a significant deviation with the right consequence class
 					"covered": EqTheme.ds(self, fb, r.position + Vector2(r.size.x - 18, 18), "✓", HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16), Ch9Board.OKGREEN)
 					"wrong": EqTheme.ds(self, fb, r.position + Vector2(r.size.x - 18, 18), "✗", HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16), Ch9Board.STAMP_RED)

@@ -120,6 +120,8 @@ func _cancel_slot(armed_: bool, nm: String, cb: Callable, size: int) -> Control:
 func fit(w: float, h: float, p_narrow: bool) -> void:
 	super(w, h, p_narrow or w < 900.0)
 
+func skin() -> String: return "desk"   ## look 3: the plant manager's desk: the papers lie in an open folder
+
 func board_sb() -> StyleBoxFlat:
 	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#B79C78") if not GlassSkin.on() else Color("#EFE7D2"); return sb   # pass 2: the cork board is glass in the new look
 

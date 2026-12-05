@@ -66,7 +66,7 @@ func layout() -> void:
 	var top := 10.0 + tap + 8.0
 	var board := kind != "" and kind != "control"
 	var w := minf(vw - 20.0, 620.0 if k == "desktop" else (560.0 if k == "handheld" else (640.0 if not portrait else vw - 20.0)))
-	if board: w = minf(vw - 20.0, ((660.0 if kind != "gantt" else 800.0) if GlassSkin.on() else 800.0) if not portrait else vw - 20.0)   # pass 2: a narrower glass panel keeps the hall in view
+	if board: w = minf(vw - 20.0, (_board_w(vw) if GlassSkin.on() else 800.0) if not portrait else vw - 20.0)   # pass 2: a narrower panel keeps the hall in view; look 3: about a third of the window at any size (bug 5)
 	var pumps := kind == "pumps"
 	if pumps: w = minf(vw - 20.0, (700.0 if k == "desktop" else 500.0) if not portrait else vw - 20.0)   # F33: the pump-curve plotter; the pump house keeps the rest of the window
 	var bottom_gap := (250.0 if not portrait else 230.0) - (90.0 if board else 0.0)
@@ -87,6 +87,7 @@ func layout() -> void:
 	offset_right = -10.0 - ec; offset_left = -10.0 - ec - total_w; offset_top = top; offset_bottom = top + (h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
 	custom_minimum_size = Vector2(total_w, 0); size = Vector2(total_w, h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
 	_sync_handle()
+	if not _cased(portrait): _sync_case(0.0)
 	if sheet and panel is Ch9Board:
 		(panel as Ch9Board).fit(w, h, false)   # 600 px is room for two columns (the rack beside the sequence); a board that cannot keep two columns reflows by its own width (the Career: under 900)
 		panel.position = Vector2(HANDLE_W + 8.0, 0.0); panel.visible = sheet_state != 0
@@ -100,6 +101,28 @@ func layout() -> void:
 		if kind == "control" and GlassSkin.on() and not portrait:   # pass 2 (manager review, ch8): the loop panel is as tall as its content, docked at the right edge, not a block down the window
 			var ch := panel.get_combined_minimum_size().y
 			if ch > 40.0 and ch < h: offset_bottom = top + ch; size = Vector2(w, ch)
+		_sync_case(CASE_RIM if _cased(portrait) else 0.0)   # look 3: chapter 8's loop panel sits in a chart recorder's case (round it, so the panel keeps its room)
+
+## Look 3 (bug 5): the board's width is about a third of the window: 660 px at 1920 (the planning board 768), 470 at 1280, so the plant keeps the rest.
+func _board_w(vw: float) -> float:
+	match kind:
+		"gantt": return clampf(vw * 0.40, 560.0, 800.0)
+		"career":   # the decision slip reflows when a Choose is armed in less than 644 px of content (career_stable_flow): the desk's rim is added to the old 660
+			var m := BoardSkin.margins("desk")
+			return 660.0 + float(m[0]) + float(m[2]) - 16.0
+		"reconcile", "hazop": return clampf(vw * 0.345, 560.0, 660.0)   # the logsheet's columns and the HAZOP grid's five guide words need the paper
+	return clampf(vw * 0.345, 470.0, 660.0)
+
+const CASE_RIM := 10.0
+var _case: BoardSkin.Case
+func _cased(portrait: bool) -> bool: return kind == "control" and GlassSkin.on() and not portrait and not CbLayout.phone
+func _sync_case(rim: float) -> void:
+	if rim <= 0.0:
+		if _case != null and is_instance_valid(_case): _case.visible = false
+		return
+	if _case == null or not is_instance_valid(_case):
+		_case = BoardSkin.Case.new(); add_child(_case); move_child(_case, 0)
+	_case.rim = rim; _case.visible = true; _case.position = Vector2(-rim, -rim); _case.size = size + Vector2(rim * 2.0, rim * 2.0); _case.queue_redraw()
 
 ## F33: L39's local panel of selectors at the bottom left, standing on the console; the camera frames the pump house above it. Returns its height (0 when there is none).
 func _place_station() -> float:
@@ -136,6 +159,7 @@ func reset() -> void:
 	if not BuildKeeper.restarting: BuildKeeper.clear_log()
 	_sig = ""; _need_w = 0.0
 	if panel != null: panel.queue_free(); panel = null
+	if _case != null and is_instance_valid(_case): _case.visible = false
 	kind = ""; visible = false
 
 func pin(d) -> void:

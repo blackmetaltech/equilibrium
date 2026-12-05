@@ -10,7 +10,11 @@ const FLAG_BAD := ["passOut"]
 ## the plant's cold start; hazards and blocked cards still show (they are what the plan is checked for). Bug 31.
 var ran := true
 
+func skin() -> String: return "cork" if _is_sop() else "clipboard"   ## look 3: the start-up cards pinned on cork; the permit on a clipboard
+
 func _draw() -> void:
+	super()
+	if physical(): return
 	# pegboard holes behind everything
 	var step := 22.0
 	for y in range(int(step * 0.5), int(size.y), int(step)):
@@ -30,26 +34,39 @@ func _build() -> void:
 			body.add_child(_summary())
 	else:
 		body.add_child(head("START-UP SOP CARDS" if sop else "PERMIT TO WORK", ""))
-		body.add_child(_gauges())
-		body.add_child(_summary())
+		if physical() and skin() == "cork":   # look 3: the plant's state is a note pinned on the cork, so its figures read on paper
+			var nv := VBoxContainer.new(); nv.add_theme_constant_override("separation", 4); nv.add_child(_gauges()); nv.add_child(_summary())
+			var note := _note(nv); body.add_child(note); BoardSkin.pin(note, Color("#2D5DA8"))
+		else:
+			body.add_child(_gauges())
+			body.add_child(_summary())
 	var split: BoxContainer = (VBoxContainer.new() if narrow else HBoxContainer.new()); split.add_theme_constant_override("separation", 10); body.add_child(split)
 	# rack
 	var rack := VBoxContainer.new(); rack.add_theme_constant_override("separation", 2); rack.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rack.size_flags_stretch_ratio = 0.9; split.add_child(rack)
 	var cards: Array = view.get("cards", view.get("steps", []))
 	var rh := HBoxContainer.new(); rh.add_theme_constant_override("separation", 8); rack.add_child(rh)
-	rh.add_child(tape("CARD RACK", 12)); var cl := lbl("%d cards" % cards.size(), 11, PENCIL, "sans"); cl.tooltip_text = "Scroll the sheet if the last card is below the fold."; cl.mouse_filter = Control.MOUSE_FILTER_PASS; rh.add_child(cl)   # F32: one short line at 16 px, so the rack never shifts when the sequence column grows
-	for c in cards: rack.add_child(_rack_card(c, sop))
+	rh.add_child(tape("CARD RACK", 12)); var cl := lbl("%d cards" % cards.size(), 11, ink(), "sans"); cl.tooltip_text = "Scroll the sheet if the last card is below the fold."; cl.mouse_filter = Control.MOUSE_FILTER_PASS; rh.add_child(cl)   # F32: one short line at 16 px, so the rack never shifts when the sequence column grows
+	for c in cards:
+		var rc := _rack_card(c, sop); rack.add_child(rc)
+		if physical() and skin() == "cork": BoardSkin.pin(rc)
 	# sequence
 	var seq := VBoxContainer.new(); seq.add_theme_constant_override("separation", 4); seq.size_flags_horizontal = Control.SIZE_EXPAND_FILL; seq.size_flags_stretch_ratio = 1.15; split.add_child(seq)
 	var sh := HBoxContainer.new(); seq.add_child(sh); sh.add_child(tape("SEQUENCE", 12)); var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(sp)
 	sh.add_child(key("CLEAR", func(): emit_act("clear")))
 	var order: Array = view.get("order", []); var trace: Array = view.get("trace", [])
 	if order.is_empty():
-		var hint := lbl(EqVerb.adapt("Tap cards on the rack to build the order."), 13, Color("#3A3020")); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; seq.add_child(hint)
+		var hint := lbl(EqVerb.adapt("Tap cards on the rack to build the order."), 13, ink() if physical() else Color("#3A3020"), "sans" if physical() else "mono"); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; seq.add_child(hint)
 	for i in order.size():
 		var ev := {}
 		for e in trace: if int(e.i) == i: ev = e
-		seq.add_child(_seq_card(order[i], i, order.size(), ev))
+		var sc := _seq_card(order[i], i, order.size(), ev); seq.add_child(sc)
+		if physical() and skin() == "cork": BoardSkin.pin(sc, Color("#2E7D4F") if str(ev.get("kind", "")) == "done" and ran else Color("#C8323C"))
+
+## Look 3: a sheet of paper on the cork, for what is read rather than moved (the gauges and the figures).
+func _note(inner: Control) -> PanelContainer:
+	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#F4EFE0"); sb.border_color = Color("#B9AC8C"); sb.set_border_width_all(1)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 16; sb.content_margin_bottom = 8; sb.shadow_color = Color(0, 0, 0, 0.35); sb.shadow_size = 4; sb.shadow_offset = Vector2(2, 3)
+	p.add_theme_stylebox_override("panel", sb); p.mouse_filter = Control.MOUSE_FILTER_PASS; p.add_child(inner); return p
 
 ## Phone: the status of the sheet in one line (ready or not, safe or not, minutes against the reference); a tap shows or hides the gauges and the figures. Kept for the session.
 static var status_open := false
@@ -82,6 +99,8 @@ func _rack_card(c: Dictionary, sop: bool) -> Control:
 	b.add_theme_font_override("font", EqTheme.font("sans")); b.add_theme_font_size_override("font_size", EqTheme.fs(12))   # F32: the narrower sans keeps a 38-character card on one line at 16 px
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(st, EqTheme.INK)
 	for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, _card_sb(Color("#F6EFD9") if st != "hover" else Color("#FFFAE8"), Color("#8A7A55") if st != "focus" else EqTheme.TEAL))
+	if physical() and _is_sop():   # look 3: room on the card's left for its push pin
+		for st in ["normal", "hover", "pressed", "focus"]: (b.get_theme_stylebox(st) as StyleBoxFlat).content_margin_left = 24
 	b.custom_minimum_size = Vector2(0, maxf(24.0, Ch9Board.tmin()))
 	if sop and c.get("pre") != null and str(c.get("pre")) != "": b.tooltip_text = str(c.pre)   # (a null "pre" showed a stray tooltip reading "None" on a touch hold)
 	b.pressed.connect(func(): emit_act("add", [c.id]))
@@ -96,7 +115,9 @@ func _seq_card(o: Dictionary, i: int, n: int, ev: Dictionary) -> Control:
 		"blocked": col = Color("#F7E7B8"); edge = AMBER_INK
 		"hazard": col = Color("#F3D3CC"); edge = STAMP_RED
 		_: col = Color("#E4DCC3")
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _card_sb(col, edge)); p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var csb := _card_sb(col, edge)
+	if physical() and _is_sop(): csb.content_margin_top = 12   # look 3: room at the top for the push pin
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", csb); p.mouse_filter = Control.MOUSE_FILTER_PASS
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); p.add_child(v)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 6); v.add_child(h)
 	h.add_child(lbl("%d." % (i + 1), 13, PENCIL, "mono_bold"))

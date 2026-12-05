@@ -2,6 +2,8 @@ class_name Ch9Gantt
 extends Ch9Board
 ## L38: the turnaround planning board. Job magnets on a day grid (critical in red, float as a faint tail), the window line, crew and crane load histograms with their
 ## limits, the priority order (drag a chip to move it), crane 1/2 switch, reset, and makespan / lost tonnes / cost.
+func skin() -> String: return "whiteboard"   ## look 3: the turnaround plan on the planning whiteboard, job magnets on a day grid
+
 func board_sb() -> StyleBoxFlat:
 	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = Color("#E6E9E6"); return sb
 

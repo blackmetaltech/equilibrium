@@ -16,11 +16,26 @@ var fit_w := 700.0
 var fit_h := 480.0
 var narrow := false
 
+## Look 3: the object this board is in the new look (BoardSkin: whiteboard, cork, clipboard, logsheet, desk); "" keeps the lab glass.
+func skin() -> String: return ""
+func physical() -> bool: return GlassSkin.on() and skin() != "" and not CbLayout.phone   ## a phone's sheet is a drawer with no room for a frame: it stays glass
+## The colour for text that stands straight on the board (not on a card): paper ink, or what reads on the object's surface.
+func ink() -> Color: return BoardSkin.ink(skin()) if physical() else PENCIL
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS; clip_contents = true
-	var sb := board_sb(); add_theme_stylebox_override("panel", sb)
+	_apply_skin()
+	if physical(): set_meta("no_glass", true)   # the object keeps its own colours: the lab glass is for the lab's own panels
 	scroll = ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(scroll)
 	body = VBoxContainer.new(); body.add_theme_constant_override("separation", 6); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(body)
+
+var _skin_on := "-"
+func _apply_skin() -> void:   ## (again once the view is known: the cards are a cork board for the SOP and a clipboard for the permit)
+	var k := skin() if physical() else ""
+	if k == _skin_on: return
+	_skin_on = k
+	var sb: StyleBox = board_sb() if k == "" else BoardSkin.content_sb(k); add_theme_stylebox_override("panel", sb)
+	queue_redraw()
 
 func board_sb() -> StyleBoxFlat:
 	var sb := EqTheme.porcelain_sb(4, 8.0); sb.bg_color = PAPER; return sb
@@ -35,6 +50,7 @@ var _want_scroll := -1
 
 func set_view(d: Dictionary) -> void:
 	view = d
+	_apply_skin()
 	if _want_scroll < 0: _want_scroll = scroll.scroll_vertical   # an overlapping refresh keeps the first remembered position
 	_render()
 	_restore_scroll()
@@ -68,6 +84,9 @@ func _shrink() -> void:
 
 func _build() -> void: pass
 
+func _draw() -> void:
+	if physical(): BoardSkin.paint(self, skin(), size)
+
 # ---- helpers -------------------------------------------------------------------------------------------------------------------------------
 static func lbl(text: String, size := 14, col := Color("#1E2A2E"), kind := "mono") -> Label:
 	var l := EqTheme.label(text, size, col, kind); l.clip_text = false; return l
@@ -98,7 +117,7 @@ func head(title: String, right := "") -> HBoxContainer:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
 	var t := tape(title, 13); h.add_child(t)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(sp)
-	if right != "": h.add_child(lbl(right, 13, PENCIL))
+	if right != "": h.add_child(lbl(right, 13, ink()))
 	return h
 
 ## A rubber stamp: bordered caps text, tilted.
