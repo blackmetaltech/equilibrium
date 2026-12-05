@@ -46,8 +46,14 @@ func rotate_view(dir: int) -> void:
 	yaw_step = posmod(yaw_step + dir, 4); _yaw_to += 90.0 * dir
 
 func set_yaw_step(i: int) -> void:
-	yaw_step = posmod(i, 4); _yaw_to = YAW0 + 90.0 * yaw_step
+	yaw_step = posmod(i, 4); _yaw_to = YAW0 + yaw_off + 90.0 * yaw_step
 	_yaw = _yaw_to
+
+## Sweep 2 (Sigrid: every job opened on the same angle): a job's own side, a few tens of degrees off the quarter view. Quarter turns (Q/E, twist, stick)
+## still step by 90 from it; yaw_degrees() still names the quarter. Applied at once (a new job's table is framed before it shows).
+var yaw_off := 0.0
+func set_job_yaw(off_deg: float, step := 0) -> void:
+	yaw_off = off_deg; yaw_step = posmod(step, 4); _yaw_to = YAW0 + yaw_off + 90.0 * yaw_step; _yaw = _yaw_to
 
 func set_zoom_index(i: int) -> void:
 	zoom_i = clampi(i, 0, ZOOMS.size() - 1); _size_to = ZOOMS[zoom_i]

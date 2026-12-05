@@ -13,6 +13,7 @@ Every third-party asset in `godot/look2/assets/`, its source and licence. All ar
 | `tex/painted_metal_shutter_*` | Painted steel (compressor skid, frames) | https://polyhaven.com/a/painted_metal_shutter | Poly Haven | CC0 |
 | `tex/rusty_metal_02_*` | Weathered steel outside | https://polyhaven.com/a/rusty_metal_02 | Poly Haven | CC0 |
 | `godot/ui/fonts/Archivo-Variable.ttf` | UI type (already in the repo) | Google Fonts | Omnibus-Type | OFL 1.1 |
+| `hall_glass.jpg` | The build hall seen through the holo-table lab's glass walls | A render of this game's own build hall (L28, wide camera), cropped and darkened; no third-party pixels (its textures are the CC0 sets above) | this repo | same as the game |
 
 ## Sound (phase C, 0.11.0)
 - **Source and licence:** none to license. Every sound is synthesised at run time by `godot/audio/eq_audio.gd`; there are no audio files.

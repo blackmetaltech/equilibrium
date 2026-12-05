@@ -80,7 +80,9 @@ func set_cover(px: float) -> void: cover = 0.0 if app != null and app.is_custom(
 func set_cover_left(px: float) -> void: cover_left = px; _apply()
 func set_cover_bottom(px: float) -> void:
 	var was := _cam_untouched() and cover_bottom < 4.0 and px > 4.0 and _fit_n >= 0   # bug 61: only the console arriving frames again; a taller or shorter console later does not move the table
-	cover_bottom = px; _apply()
+	cover_bottom = px
+	if _fit_n < 0 or was: _shift_bottom = px   # bug 133: the view centres over the console as it was at the last fit (or as it arrives); a taller or shorter console later does not slide the table
+	_apply()
 	if was and not (_units.is_empty() and _deco_level == ""): fit_view()   # the console arrived after the first fit: frame again until the player has touched the camera
 ## Cute mode (EqSettings): critters get faces, the cat and flamingos appear.
 func set_cute(on: bool) -> void:
@@ -496,29 +498,56 @@ func valid_anchors(type: String, rot := 0, ignore := "") -> Array:
 ## While a big unit (8+ tiles) is in hand every valid anchor is marked faintly at the centre of the footprint it would take, so the player sees where it fits at all.
 const ANCHOR_MIN_AREA := 8
 var _anchors: MultiMeshInstance3D
+var _area: Node3D   ## the soft valid area under the anchor dots
 var _anchor_sig := ""
 func anchor_count() -> int: return _anchors.multimesh.instance_count if _anchors != null and _anchors.visible else 0
 func _show_anchors(type: String, rot: int, ignore: String) -> void:
 	var fp := footprint_of(type, rot) if type != "" else Vector2i.ZERO
 	if type == "" or fp.x * fp.y < ANCHOR_MIN_AREA:
 		if _anchors != null: _anchors.visible = false
+		if _area != null: _area.visible = false
 		_anchor_sig = ""; return
 	var a := valid_anchors(type, rot, ignore)
 	var sig := "%s|%d|%d|%s" % [type, rot, a.size(), str(a.hash())]
-	if sig == _anchor_sig and _anchors != null: _anchors.visible = true; return
+	if sig == _anchor_sig and _anchors != null: _anchors.visible = true; _area.visible = a.size() > 0; return
 	_anchor_sig = sig
-	if _anchors == null:
+	if _anchors == null:   # sweep 2 (Sigrid: "the green checkerboard of free cells shouts louder than the plant"): a small dot at each centre the unit can take, over one soft area with an outline
 		_anchors = MultiMeshInstance3D.new(); _anchors.name = "Anchors"; _anchors.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var bm := BoxMesh.new(); bm.size = Vector3(1.0, 0.05, 1.0)
+		var bm := BoxMesh.new(); bm.size = Vector3(0.32, 0.05, 0.32)
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; _anchors.multimesh = mm
-		var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.22, 0.85, 0.42, 0.2)
+		var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.45, 0.95, 0.7, 0.32)
 		_anchors.material_override = m; add_child(_anchors)
+		_area = Node3D.new(); _area.name = "ValidArea"; add_child(_area)
+		for k in 2:   # the fill (one cell per covered tile, no gaps) and the outline (one bar per edge with no covered neighbour)
+			var mi := MultiMeshInstance3D.new(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cm := BoxMesh.new(); cm.size = Vector3(GRID, 0.03, GRID) if k == 0 else Vector3(GRID + 0.12, 0.05, 0.12)
+			var mm3 := MultiMesh.new(); mm3.transform_format = MultiMesh.TRANSFORM_3D; mm3.mesh = cm; mi.multimesh = mm3
+			var am := StandardMaterial3D.new(); am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			am.albedo_color = Color(0.4, 0.95, 0.7, 0.035) if k == 0 else Color(0.5, 1.0, 0.78, 0.6)
+			mi.material_override = am; _area.add_child(mi)
 	var mm2: MultiMesh = _anchors.multimesh
 	mm2.instance_count = a.size()
+	var cells := {}
 	for i in a.size():
 		var c := tile_to_world(a[i], fp)
 		mm2.set_instance_transform(i, Transform3D(Basis.IDENTITY, c + Vector3(0, 0.11, 0)))
+		for dx in fp.x: for dy in fp.y: cells[Vector2i(a[i].x + dx, a[i].y + dy)] = true
+	var fill: MultiMesh = (_area.get_child(0) as MultiMeshInstance3D).multimesh
+	fill.instance_count = cells.size()
+	var edges: Array = []
+	var n := 0
+	for t in cells:
+		fill.set_instance_transform(n, Transform3D(Basis.IDENTITY, tile_to_world(t, Vector2i.ONE) + Vector3(0, 0.08, 0))); n += 1
+		var c0 := tile_to_world(t, Vector2i.ONE) + Vector3(0, 0.1, 0)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if cells.has(t + d): continue
+			var b := Basis.IDENTITY if d.y != 0 else Basis(Vector3.UP, PI * 0.5)
+			edges.append(Transform3D(b, c0 + Vector3(d.x, 0, d.y) * GRID * 0.5))
+	var ol: MultiMesh = (_area.get_child(1) as MultiMeshInstance3D).multimesh
+	ol.instance_count = edges.size()
+	for i in edges.size(): ol.set_instance_transform(i, edges[i])
 	_anchors.visible = a.size() > 0
+	_area.visible = a.size() > 0
 
 var _free_foot: MeshInstance3D
 func _show_free_foot(type: String, from: Vector2i, rot: int, ignore: String, on: bool) -> void:
@@ -573,7 +602,8 @@ var _fit_n := -1
 ## With nothing placed it frames the whole plot. Called when the unit count changes, so a player's own pan/zoom survives knob changes.
 func fit_view() -> void:
 	if not _held.is_empty(): return   # Retry: the table stays framed as the player left it
-	if _units.is_empty():
+	var bp0: Node = get_node_or_null("HoloBlueprint")
+	if _units.is_empty() and (bp0 == null or bp0.get_child_count() == 0):   # sweep 2: an empty table with a blueprint frames the blueprint (L01 opened on the whole plot, its plant small in a corner)
 		if _deco_level != "": fit_deco(_deco_level); return
 		cam_rig.look_at_ground(Vector3.ZERO); cam_rig.set_size(46.0); _note_fit(); return
 	var pts: Array = []
@@ -605,6 +635,7 @@ func _big_build() -> bool:
 ## Frame tile boxes [[tile, footprint, height?]]: F32 (0.9): the camera frames the equipment's bounding box (ground footprint and standing height, projected through the
 ## camera's own yaw and pitch) so it fills about 90 % of the space above the console and left of any board, centred in it. A lone feed keeps some plot around it.
 const FIT_FILL := 0.9
+const FIT_FILL_HOLO := 0.78   ## sweep 2 (Sigrid): on the holo-table the plant takes about 60 % of the frame, so the table's edge and the lab round it show
 func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var yaw := deg_to_rad(cam_rig._yaw_to)
 	var bs := Basis.from_euler(Vector3(-deg_to_rad(PITCH), yaw, 0.0))
@@ -629,8 +660,9 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var vr := get_viewport().get_visible_rect().size
 	var free_w := maxf(vr.x - board_cover - cover_left * 0.0, 1.0) / maxf(vr.y, 1.0)
 	var free_h := clampf((vr.y - cover_bottom - cover_top) / maxf(vr.y, 1.0), 0.4, 1.0)
-	var need_w := (hi.x - lo.x) / (FIT_FILL * free_w)
-	var need_h := (hi.y - lo.y) / (FIT_FILL * free_h)
+	var ff := FIT_FILL_HOLO if has_meta("holo_table") else FIT_FILL
+	var need_w := (hi.x - lo.x) / (ff * free_w)
+	var need_h := (hi.y - lo.y) / (ff * free_h)
 	cam_rig.look_at_ground(pan)
 	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))
 	_note_fit()
@@ -644,7 +676,11 @@ func camera_state() -> Array: return [cam_rig._pan_to, cam_rig._size_to, _fit_pa
 func hold_camera(st: Array) -> void:
 	_held = st.duplicate(); cam_rig.look_at_ground(st[0]); cam_rig.set_size(st[1]); _fit_pan = st[2]; _fit_size = st[3]
 func release_camera() -> void: _held = []
-func _note_fit() -> void: _fit_pan = cam_rig._pan_to; _fit_size = cam_rig._size_to
+func _note_fit() -> void:
+	_fit_pan = cam_rig._pan_to; _fit_size = cam_rig._size_to
+	if absf(_shift_bottom - cover_bottom) > 0.5: _shift_bottom = cover_bottom; _apply()   # a fresh fit frames over the console as it is now
+## Px of the bottom the view centres above: the console's height at the last fit (bug 133), not its height this frame.
+var _shift_bottom := 0.0
 ## After a commission the plant is framed again unless the player has moved the camera since the last frame.
 func reframe_if_untouched() -> void:
 	if _cam_untouched() and not (_units.is_empty() and _deco_level == ""): fit_view()
@@ -1114,7 +1150,7 @@ func _apply() -> void:
 	if cam_rig == null: return
 	var vr := get_viewport().get_visible_rect().size
 	cam_rig.h_shift_px = -vr.x * 0.2 if title_mode else (cover + board_cover + end_cover - cover_left) * 0.5   # the title menu sits on the left; a drawer covers the right
-	cam_rig.v_shift_px = 0.0 if title_mode else cover_bottom - cover_top
+	cam_rig.v_shift_px = 0.0 if title_mode else _shift_bottom - cover_top
 	cam_rig.apply()
 
 # ---- scene construction -------------------------------------------------------------------------------------------------
