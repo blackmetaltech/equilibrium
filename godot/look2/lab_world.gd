@@ -1082,11 +1082,12 @@ func _vessel(c: Vector3, r: float, h: float, shell: Material, parent: Node, opts
 		var ng := maxi(int(h / 1.6), 0)
 		for i in ng + 2: _cyl(r + 0.006, 0.028, Vector3(c.x, y0 + (h if i == ng + 1 else i * 1.6), c.z), M.seam, parent, -1.0, 40)
 		_box(Vector3(0.014, h, 0.014), Vector3(c.x - r * 0.71, y0 + h * 0.5, c.z + r * 0.71), M.seam, parent)
-		var np := _box(Vector3(0.3, 0.19, 0.012), Vector3(c.x + r * 0.5, y0 + minf(1.5, h * 0.5), c.z + r * 0.866 + 0.01), M.nameplate, parent); np.rotation.y = PI / 6.0
 	if clad:   # jacketing seams: circumferential bands every 0.9 m and one vertical seam line
 		var n := int(h / 0.9)
 		for i in n: _cyl(r + 0.012, 0.03, Vector3(c.x, y0 + 0.45 + i * 0.9, c.z), M.steel_dull, parent, -1.0, 40)
 		_box(Vector3(0.02, h, 0.02), Vector3(c.x + r * 0.71, y0 + h * 0.5, c.z + r * 0.71), M.steel_dull, parent)
+	_nameplate(Vector3(c.x, y0 + minf(1.5, h * 0.5), c.z), r + (0.03 if clad else 0.0), PI / 6.0, parent)
+	_top_manway(Vector3(c.x, y0 + h, c.z), r, parent)
 	if bool(opts.get("legs", false)):
 		for a in 4:
 			var ang := TAU * a / 4.0 + PI / 4.0
@@ -1134,6 +1135,32 @@ func _vessel(c: Vector3, r: float, h: float, shell: Material, parent: Node, opts
 			var a := TAU * i / 12.0
 			_seg(Vector3(c.x + cos(a) * (r + 1.0), top, c.z + sin(a) * (r + 1.0)), Vector3(c.x + cos(a) * (r + 1.0), top + 1.05, c.z + sin(a) * (r + 1.0)), 0.016, M.steel_dull, parent)
 	return y0 + h
+
+## A stamped nameplate on standoffs at angle `ang` round the shell (from +x toward +z): a steel plate with a raised rim, four rivets and engraved rows.
+func _nameplate(axis: Vector3, r: float, ang: float, parent: Node) -> void:
+	var n := Node3D.new(); parent.add_child(n)
+	var out := Vector3(cos(PI * 0.5 - ang), 0, sin(PI * 0.5 - ang))
+	n.position = axis + out * (r + 0.025); n.rotation.y = atan2(out.x, out.z)
+	var plate := _flat(Color(0.6, 0.6, 0.58), 0.85, 0.42)
+	var dark := _flat(Color(0.12, 0.12, 0.12), 0.6, 0.55)
+	_box(Vector3(0.3, 0.19, 0.008), Vector3.ZERO, plate, n)
+	for sy in [-1.0, 1.0]: _box(Vector3(0.3, 0.012, 0.006), Vector3(0, sy * 0.089, 0.006), plate, n)   # the rolled rim
+	for sx in [-1.0, 1.0]: _box(Vector3(0.012, 0.19, 0.006), Vector3(sx * 0.144, 0, 0.006), plate, n)
+	for sx in [-1.0, 1.0]: for sy in [-1.0, 1.0]: _cyl(0.008, 0.008, Vector3(sx * 0.125, sy * 0.07, 0.007), M.steel_dull, n, -1.0, 8).rotation_degrees.x = 90   # rivets
+	for i in 5: _box(Vector3(0.2 - (i % 2) * 0.06, 0.009, 0.003), Vector3(-0.02 - (i % 2) * 0.03, 0.05 - i * 0.025, 0.0055), dark, n)   # engraved rows
+	for sx in [-1.0, 1.0]: _box(Vector3(0.03, 0.12, 0.025), Vector3(sx * 0.1, 0, -0.016), M.steel_dull, n)   # standoffs off the jacket
+
+## A bolted manway on the top head: neck, blind flange with its bolt ring, a lifting lug.
+func _top_manway(head: Vector3, r: float, parent: Node) -> void:
+	var mr := clampf(r * 0.22, 0.12, 0.3); var off := r * 0.45
+	var p := head + Vector3(-off * 0.7, r * 0.5 * sqrt(1.0 - 0.2025) - 0.02, -off * 0.7)
+	_cyl(mr, 0.16, p + Vector3(0, 0.08, 0), M.steel_dull, parent, -1.0, 24)
+	_cyl(mr * 1.35, 0.05, p + Vector3(0, 0.18, 0), M.steel_dull, parent, -1.0, 24)
+	var nb := 12
+	for i in nb:
+		var a := TAU * i / nb
+		_cyl(0.014, 0.08, p + Vector3(cos(a) * mr * 1.2, 0.19, sin(a) * mr * 1.2), M.black, parent, -1.0, 6)
+	_box(Vector3(0.03, 0.08, 0.1), p + Vector3(0, 0.24, 0), M.steel_dull, parent)   # the lug
 
 ## A horizontal drum on two saddles with dished ends (boilers, separators, exchangers lying down).
 func _drum(c: Vector3, r: float, length: float, mat: Material, parent: Node, clad := false) -> void:
@@ -1259,9 +1286,10 @@ func _ft_start() -> void:
 func _ft_tick(dt: float) -> void:
 	if _ft_t < 0.0: return
 	_ft_t += dt
-	if _ft_t > 3.0 and _ft_t < 7.0:
+	var t0 := float(OS.get_environment("CB_FRAMETIME_AT")) if OS.get_environment("CB_FRAMETIME_AT") != "" else 3.0   # start of the 3 s window (the hall view comes later than the table)
+	if _ft_t > t0 and _ft_t < t0 + 3.0:
 		_ft.append(dt * 1000.0); _gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
-	elif _ft_t >= 7.0 and not _ft.is_empty():
+	elif _ft_t >= t0 + 3.0 and not _ft.is_empty():
 		var s := _ft.duplicate(); s.sort()
 		var avg := 0.0
 		for v in s: avg += v

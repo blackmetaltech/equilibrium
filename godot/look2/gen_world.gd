@@ -43,6 +43,7 @@ func _ready() -> void:
 		if l is MeshInstance3D and absf((l as MeshInstance3D).position.y - 16.38) < 0.05 and (l as MeshInstance3D).material_override is StandardMaterial3D:   # and their lenses: at 14x they mirrored in the damp floor as orange blobs (SSR)
 			var lm := ((l as MeshInstance3D).material_override as StandardMaterial3D).duplicate() as StandardMaterial3D; lm.emission_energy_multiplier = 3.0; lm.emission = Color(1.0, 0.9, 0.75); (l as MeshInstance3D).material_override = lm
 	if flare_light != null: flare_light.visible = false   # 0.13: the outside flare's light (range 160 m, shadowed) came through a window gap as an orange patch on the hall floor (Sigrid's "pool with no source"; found by hiding light groups)
+	_hall_mood()
 	floor_wet = 0.4   # a drier floor in the build hall: fewer mirror patches (set_quality applies it)
 	cam = Camera3D.new(); cam.fov = 50.0; cam.near = 0.05; cam.far = 3000.0; add_child(cam)
 	plant = Node3D.new(); plant.name = "player_plant"; add_child(plant)
@@ -52,6 +53,32 @@ func _ready() -> void:
 	if OS.get_environment("CB_FRAMETIME") == "1": _ft_start()
 
 func setup(role_ids: Dictionary) -> void: ids = role_ids; rebuild()
+
+## Hall look pass (12-05): the build hall after hours, like the L14 lab. Little ambient light, the dusk low through the glass, haze, and each unit a lit
+## island under its own lamp (_unit_keys). The storage shelving along the glass wall goes: drums and gas bottles were the backdrop of every hero frame.
+func _hall_mood() -> void:
+	env.ambient_light_energy = 0.14
+	if env.sky != null and env.sky.sky_material is PanoramaSkyMaterial: (env.sky.sky_material as PanoramaSkyMaterial).energy_multiplier = 0.1   # late dusk: the glass glows, it does not light the hall
+	for g in get_children():   # the LED strip on the glass wall's head beam: at eye level it was a white line across the top of every frame
+		if g is MeshInstance3D and absf((g as MeshInstance3D).position.y - 14.9) < 0.01 and absf((g as MeshInstance3D).position.z + 14.9) < 0.01 and (g as MeshInstance3D).material_override is StandardMaterial3D:
+			var lm := ((g as MeshInstance3D).material_override as StandardMaterial3D).duplicate() as StandardMaterial3D; lm.emission_energy_multiplier = 0.5; (g as MeshInstance3D).material_override = lm
+	for g in get_children():   # smoked glazing on the glass wall only (M.glass is also every gauge's cover): the plant outside is a dim shape, the lamps mirror in it
+		if g is MeshInstance3D and (g as MeshInstance3D).material_override == M.glass and absf((g as MeshInstance3D).position.z + 15.2) < 0.05:
+			var sg := (M.glass as ShaderMaterial).duplicate() as ShaderMaterial; sg.set_shader_parameter("tint", Color(0.07, 0.1, 0.16, 0.55)); (g as MeshInstance3D).material_override = sg
+	env.tonemap_exposure = 1.45
+	M.clad.set_shader_parameter("metallic", 0.3); M.clad.set_shader_parameter("rough", 0.5)   # jacketing reads as dull aluminium, not a mirror of the dark roof
+	env.sdfgi_energy = 0.55
+	env.volumetric_fog_density = 0.018; env.volumetric_fog_albedo = Color(0.74, 0.77, 0.82); env.volumetric_fog_anisotropy = 0.65
+	env.volumetric_fog_ambient_inject = 0.0; env.volumetric_fog_emission = Color(0.045, 0.036, 0.028); env.volumetric_fog_emission_energy = 1.0   # a faint warm haze: the dark is air, not void
+	env.ssao_radius = 0.9; env.ssao_intensity = 2.8; env.ssao_detail = 0.6
+	env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.08
+	env.glow_intensity = 0.7; env.glow_bloom = 0.08
+	var st := get_node_or_null("Store")
+	if st != null: remove_child(st); st.queue_free()
+	for l in get_children():
+		if l is DirectionalLight3D: (l as DirectionalLight3D).light_energy = 0.42; (l as DirectionalLight3D).light_volumetric_fog_energy = 2.6   # the low dusk sun: shafts through the glazing bars
+		elif l is Light3D and l.has_meta("fill"): (l as Light3D).light_energy *= 0.22
+		elif l is SpotLight3D and (l as SpotLight3D).position.y > 16.0: (l as SpotLight3D).light_energy = 0.9; (l as SpotLight3D).light_volumetric_fog_energy = 0.7   # the roof high-bays: faint shafts, not the light the plant is seen by
 
 func _pos(u: Dictionary) -> Vector3:
 	var p: Dictionary = u.get("pos", {})
@@ -69,7 +96,7 @@ func rebuild() -> void:
 	if sig == _sig: return
 	_sig = sig
 	for c in plant.get_children(): c.queue_free()
-	_feed_cols.clear(); _out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _tub.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear()
+	_feed_cols.clear(); _out.clear(); _glow.clear(); _analyser.clear(); _steam.clear(); _types.clear(); anchors.clear(); radius.clear(); _tmax.clear(); _tmin.clear(); _beds.clear(); _kettles.clear(); _bench = {}; _levels.clear(); _tub.clear(); _towers.clear(); _reliefs.clear(); _cstr.clear(); _lamps.clear()
 	var at := {}
 	var feeds := 0
 	var tys: Array = []
@@ -93,7 +120,7 @@ func rebuild() -> void:
 			"product": _tank(c)
 			"vent", "flare": _vent(id, c)
 			"stack": _stack(id, c)
-			"stoich_reactor": _vessel(c, 0.55, 1.5, _shader("steel", {"rough_base": 0.42, "metallic": 0.6, "blotch": 0.1}), plant, {"legs": true, "base": 0.6})   # the bench reactor (L01, L04)
+			"stoich_reactor": _vessel(c, 0.55, 1.5, _shader("steel", {"rough_base": 0.42, "metallic": 0.6, "blotch": 0.1}), plant, {"legs": true, "base": 0.6, "clad": true})   # the bench reactor (L01, L04), jacketed
 			"burner": _burner(id, c)
 			"splitter": _splitter(id, c)
 			"cooler": _exchanger(c, 3.2, 0.42, M.enamel_green, true)    # 0.12 (chapter 2): CW cooler
@@ -121,6 +148,7 @@ func rebuild() -> void:
 			"valve": _valve(c + Vector3(0, 0.9, 0), Vector3(1, 0, 0), 0.14, plant); _box(Vector3(0.5, 0.9, 0.4), c + Vector3(0, 0.45, 0), M.paint_grey, plant)   # 0.14: a control valve on a plinth (board levels)
 			_: _box(Vector3(1.0, 1.0, 1.0), c + Vector3(0, 0.5, 0), M.steel_dull, plant)
 		_plate(id, c, ty)
+		_dress_unit(id, c, ty)
 		anchors[id] = c + Vector3(0, _height(ty) * 0.6, 0); radius[id] = 1.0
 	_at = at
 	var minz := 1e9
@@ -176,13 +204,6 @@ func rebuild() -> void:
 		var x0 := 1e9; var x1 := -1e9
 		for id2 in at: x0 = minf(x0, (at[id2] as Vector3).x); x1 = maxf(x1, (at[id2] as Vector3).x)
 		_rack(Vector3(x0 + 0.6, 0, _rack_z), Vector3(x1 - 0.6, 0, _rack_z), _rack_h, plant, 4.0)
-	if not at.is_empty():   # phase C: high-bay downlights over the player's plant (shafts in the hall's fog), rebuilt with it
-		var n := clampi(int(_span / 7.0) + 1, 2, 5)
-		for i in n:
-			var sx := _ctr.x - _span * 0.4 + _span * 0.8 * float(i) / float(maxi(1, n - 1))
-			var sp := SpotLight3D.new(); sp.light_specular = 0.05; sp.light_color = Color(1.0, 0.94, 0.86); sp.light_energy = (8.0 if tier != "compat" else 1.2); sp.spot_range = 22.0; sp.spot_angle = 40.0   # 0.13 (Sigrid: "warm pools on the floor with no source"): wide, near-white, low specular: hall light, not a fire
-			sp.light_volumetric_fog_energy = 1.0; sp.shadow_enabled = i % 2 == 0; sp.position = Vector3(sx, 15.5, _ctr.z + 1.0); plant.add_child(sp); sp.rotation_degrees.x = -90
-			_cyl(0.5, 0.25, Vector3(sx, 15.8, _ctr.z + 1.0), M.paint_grey, plant); _cyl(0.42, 0.02, Vector3(sx, 15.67, _ctr.z + 1.0), _flat(Color(0.8, 0.8, 0.8), 0, 0.3, Color(1.0, 0.9, 0.75), 3.0), plant)
 	var hb := 0
 	for id5 in at:   # warm high-bay spots over the converters and beds, so the row is lit from above and not only glowing
 		if str(_types[id5]) in ["eq_bed", "eq_reactor"] and hb < 3:
@@ -198,6 +219,7 @@ func rebuild() -> void:
 	if _lid == "L22": _hall_props()   # 11-29: the floor in front of the plant is dressed (Sigrid)
 	_lib = null
 	if _lid.begins_with("LIB_"): _lib = LibDressing.new(); _lib.build(self, _lid)   # 11-29: each library stage stands as its own plant (lib_dressing.gd)
+	_unit_keys()
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
 	if _lid != _cam_lid:   # pass 3: a board level opens on its hero (its subject left of the worksheet), not on the wide hall where it stood small and far (L29-L33)
 		_cam_lid = _lid
@@ -424,6 +446,82 @@ func _plate(id: String, c: Vector3, ty: String) -> void:
 	_box(Vector3(0.34, 0.13, 0.012), p + Vector3(0, 0, 0.006), _flat(Color(0.74, 0.75, 0.76), 0.85, 0.35), plant)   # the stamped plate
 	var l := Label3D.new(); l.text = id; l.font = load("res://ui/fonts/Archivo-Variable.ttf"); l.font_size = 40; l.pixel_size = 0.0016; l.outline_size = 0; l.shaded = true; l.double_sided = false
 	l.modulate = Color(0.08, 0.09, 0.1); l.position = p + Vector3(0, 0, 0.0128); plant.add_child(l)
+
+## Hall look pass: what every unit gets. A dark contact shadow on the floor at its foot, and a local instrument post beside it (a pressure gauge and a
+## status lamp: amber at design, green while it runs, red when it is the unit that failed; set in _lamps_live).
+var _lamps := {}   ## unit id -> StandardMaterial3D of its status lamp lens
+var _ao_mat: StandardMaterial3D
+const NO_POST := ["feed", "sink", "valve", "interlock", "mixer", "mixer3", "splitter"]
+func _dress_unit(id: String, c: Vector3, ty: String) -> void:
+	var e := _ext(ty)
+	var rr := maxf(maxf(-float(e[0]), float(e[1])), maxf(-float(e[2]), float(e[3])))
+	if _ao_mat == null:
+		var g := Gradient.new(); g.set_color(0, Color(0, 0, 0, 0.78)); g.set_color(1, Color(0, 0, 0, 0)); g.add_point(0.45, Color(0, 0, 0, 0.55)); g.add_point(0.8, Color(0, 0, 0, 0.12))   # alpha, not a multiply: the GL renderer drew the multiply as a black square
+		var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5); gt.width = 128; gt.height = 128
+		_ao_mat = StandardMaterial3D.new(); _ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _ao_mat.albedo_texture = gt
+		_ao_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var pm := PlaneMesh.new(); pm.size = Vector2.ONE * (rr * 2.0 + 1.4)
+	var ao := _mi(pm, c + Vector3(0, 0.012, 0), _ao_mat, plant); ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ty in NO_POST or (_lid == "L09" and ty in ["stoich_reactor", "stack"]): return
+	var p := c + Vector3(float(e[1]) * 0.35, 0.0, float(e[3]) + 0.5)   # in front of the unit, a little right (the pipe riser stands at +0.6 x on the unit's centre line)
+	_box(Vector3(0.24, 0.02, 0.24), p + Vector3(0, 0.01, 0), M.steel_dull, plant)
+	_seg(p, p + Vector3(0, 1.45, 0), 0.03, M.paint_grey, plant, 10)
+	var jb := _enamel(Color(0.3, 0.34, 0.33))
+	_box(Vector3(0.2, 0.24, 0.12), p + Vector3(0, 1.2, 0.07), jb, plant)   # the junction box
+	_cyl(0.062, 0.03, p + Vector3(0, 1.24, 0.145), M.steel_dull, plant, -1.0, 16).rotation_degrees.x = 90   # the lamp bezel
+	_box(Vector3(0.15, 0.012, 0.07), p + Vector3(0, 1.31, 0.18), M.steel_dull, plant)   # its hood
+	var lens := StandardMaterial3D.new(); lens.albedo_color = Color(0.3, 0.2, 0.05); lens.emission_enabled = true; lens.emission = Color(1.0, 0.62, 0.12); lens.emission_energy_multiplier = 2.5; lens.roughness = 0.2
+	_sph(0.05, p + Vector3(0, 1.24, 0.165), lens, plant)
+	_lamps[id] = lens
+	_cyl(0.012, 0.3, p + Vector3(0, 1.5, 0.0), M.steel_dull, plant, -1.0, 8)   # the gauge siphon
+	var gm := _gauge(p + Vector3(0, 1.68, 0.0), Vector3(0, 0, 1), plant, 0.35 + 0.3 * float(absi(id.hash()) % 7) / 7.0, 0.085)
+	gm.set_shader_parameter("face", Color(0.95, 0.93, 0.86))
+	gauge_mats.erase(gm)
+func _lamps_live(running: bool) -> void:
+	for id in _lamps:
+		var m := _lamps[id] as StandardMaterial3D
+		var col := Color(1.0, 0.55, 0.08); var en := 1.4
+		if id == _fail_id: col = Color(1.0, 0.08, 0.04); en = 2.6
+		elif running: col = Color(0.12, 1.0, 0.3); en = 1.8
+		m.emission = col; m.emission_energy_multiplier = en; m.albedo_color = col * 0.3
+
+## Each unit's key light: a pendant lamp (a rod from the roof, an enamel shade with a lit lens) hung over the unit a little to its front, its warm spot
+## on the unit. The hero's is shadowed on the GPU tiers. Converters and beds keep the warm spots of rebuild().
+const NO_KEY := ["sink", "valve", "interlock", "eq_reactor", "eq_bed"]
+func _unit_keys() -> void:
+	if _at.is_empty(): return
+	var hero: Array = []
+	if _board == null and _lid != "L09": hero = _pick_hero().get("ids", [])
+	var shade := _enamel(Color(0.3, 0.38, 0.33))
+	var lensm := _flat(Color(1, 0.9, 0.7), 0.0, 0.4, Color(1.0, 0.7, 0.4), 2.2)
+	var bulb := _flat(Color(1, 0.95, 0.85), 0.0, 0.3, Color(1.0, 0.85, 0.6), 9.0)
+	var rod: Material = M.black
+	var nsh := 0
+	for id in _at:
+		var ty := str(_types[id])
+		if ty in NO_KEY: continue
+		var c: Vector3 = _at[id]; var e := _ext(ty); var top := float(e[4])
+		var rr := maxf(maxf(-float(e[0]), float(e[1])), maxf(-float(e[2]), float(e[3])))
+		var small := ty in ["feed", "mixer", "mixer3", "splitter"]
+		var ly := clampf(top + (2.2 if not small else 2.6), 4.2, 14.5)
+		var is_hero := hero.has(id)
+		if is_hero: ly = clampf(top + 1.6, 4.0, 14.5)
+		var lp := c + (Vector3(0.0, ly, minf(rr * 0.5 + 0.6, 1.6)) if not is_hero else Vector3(rr * 0.25 + 0.2, ly, rr + 1.8))   # the hero's lamp hangs in front and to the right: the side the camera stands
+		_seg(lp + Vector3(0, 0.3, 0), Vector3(lp.x, ROOF_Y, lp.z), 0.012, rod, plant, 6)
+		_cyl(0.42, 0.3, lp + Vector3(0, 0.15, 0), shade, plant, 0.12, 24)   # the shade, wide end down
+		_cyl(0.36, 0.01, lp + Vector3(0, 0.06, 0), lensm, plant, -1.0, 24)   # the reflector, recessed in the shade
+		_sph(0.09, lp + Vector3(0, 0.05, 0), bulb, plant)
+		_cyl(0.43, 0.025, lp + Vector3(0, 0.0, 0), M.steel_dull, plant, -1.0, 24)   # the rolled rim
+		if not is_hero and not _rich(): continue   # the low tier: the fixture only (each spot is another light pass on GL)
+		var sp := SpotLight3D.new(); sp.light_color = Color(1.0, 0.8, 0.58)
+		sp.light_energy = (20.0 if is_hero else (5.0 if small else 9.0)) * (0.5 if not _rich() else 1.0)
+		sp.spot_range = ly + 4.0; sp.spot_attenuation = 0.7; sp.spot_angle_attenuation = 1.6
+		sp.spot_angle = clampf(rad_to_deg(atan((rr + 1.2) / ly)) + 4.0, 16.0, 44.0)
+		sp.light_specular = 0.6; sp.light_volumetric_fog_energy = 3.0 if is_hero else 2.0
+		sp.shadow_enabled = (tier == "ultra" and nsh < 3 and (is_hero or nsh < 2)) or (tier == "high" and is_hero)
+		if sp.shadow_enabled: nsh += 1
+		sp.position = lp - Vector3(0, 0.05, 0); plant.add_child(sp)
+		sp.look_at(c + Vector3(0, top * 0.4, 0), Vector3.UP if absf(lp.z - c.z) > 0.05 else Vector3.FORWARD)
 
 ## The hovered unit's name (or the selected one's) as a screen-space label; nothing else in the hall is a billboard.
 func _hover_id() -> String:
@@ -1756,6 +1854,7 @@ func set_snapshot(g: Dictionary) -> void:
 		else: tx += "\n--"
 		(_analyser[id] as Label3D).text = tx
 	_failure_live(g)
+	_lamps_live(running)
 	for id in _steam:
 		var ps := _steam[id] as GPUParticles3D
 		if str(_kind.get(id, "")) == "boiler":   # Mateo: the plume follows the boiler's duty, not just "running"
@@ -1899,6 +1998,8 @@ func _ext(ty: String) -> Array:
 
 ## Which units the level's hero view frames, and from which side. Each level gets its own: the story unit, not the first unit in the list.
 ## Pass 2 (manager review): chapter 1 and the loop-tuning jobs are framed closer (the hero up to 70 % of the frame height): the red columns and shelving took the frame.
+const EYE_Y := 1.65     ## hall look pass: the hero camera's eye height (m) on a build level
+const EYE_FRAC := 0.5  ## and the share of the frame height the hero fills
 const CLOSE_JOBS := ["L01", "L02", "L03", "L04", "L05", "L06", "L29", "L30", "L31", "L32", "L33"]
 func _pick_hero() -> Dictionary:
 	if _fail_id != "" and _at.has(_fail_id) and _types.has(_fail_id):   # pass 2 (AUDIT step 4): a failed run frames the unit that failed, left of the docked result card
@@ -2001,6 +2102,17 @@ func _spoil(eye: Vector3, target: Vector3, hero_ids: Array) -> float:
 		elif absf(nx) < 1.3: pen += 3.5 * hf
 	return pen
 
+## Eye-level framing: the rest of the plant standing behind the hero, inside the frame, gives the shot depth (lit islands receding). Up to 2.
+func _depth_bonus(eye: Vector3, foc: Vector3, hero_ids: Array) -> float:
+	var t := tan(deg_to_rad(cam.fov * 0.5 if cam != null else 25.0))
+	var f := (foc - eye).normalized(); var r := f.cross(Vector3.UP).normalized()
+	var zt := (foc - eye).dot(f); var b := 0.0
+	for id in _at:
+		if hero_ids.has(id): continue
+		var v: Vector3 = (_at[id] as Vector3) - eye; var z := v.dot(f)
+		if z > zt + 1.5 and absf(v.dot(r) / (z * t * 1.6)) < 0.8: b += 0.5
+	return minf(b, 2.0)
+
 func _frame_hero() -> void:
 	var h := _pick_hero()
 	var lo := Vector3(1e9, 0, 1e9); var hi := Vector3(-1e9, 0, -1e9); var top := 0.0
@@ -2027,8 +2139,9 @@ func _frame_hero() -> void:
 		lo = Vector3(b0.x, 0, b0.z); hi = Vector3(b1.x, 0, b1.z); top = b1.y; corners = []
 		for x in [b0.x, b1.x]: for y in [b0.y, b1.y]: for z in [b0.z, b1.z]: corners.append(Vector3(x, y, z))
 	var target := Vector3((lo.x + hi.x) * 0.5, top * 0.5, (lo.z + hi.z) * 0.5)
-	var pitch := clampf(float(h.get("pitch", -0.46)), -0.52, -0.44) if _board == null else float(h.get("pitch", -0.4))   # 25-30 degrees down for a build level (11-29 rule); a board level keeps its own, shallower pitch: a steeper lens climbs into the crane and the roof
-	var sg := signf(float(h.yaw)); var best := 1e9; var by := float(h.yaw); var bd := 10.0
+	var pitch := clampf(float(h.get("pitch", -0.46)), -0.52, -0.44) if _board == null else float(h.get("pitch", -0.4))
+	var eye_lvl := _board == null and _fail_id == "" and not h.has("box") and _lid != "L09"   # hall look pass (12-05): a build level's hero is seen from eye height, like a person standing in the hall   # 25-30 degrees down for a build level (11-29 rule); a board level keeps its own, shallower pitch: a steeper lens climbs into the crane and the roof
+	var sg := signf(float(h.yaw)); var best := 1e9; var by := float(h.yaw); var bd := 10.0; var bp := pitch
 	var cands: Array = []   # the level's own side first, then the others; the burner keeps its front-plate side unless nothing else is clear
 	for k in [1.0, 1.5, 0.5, 2.0, 2.5]: cands.append([float(h.yaw) * k / 1.0 if absf(float(h.yaw) * k) < PI * 0.55 else sg * PI * 0.5, 0.0])
 	for k in [1.0, 1.5, 0.5, 2.0]: cands.append([-float(h.yaw) * k, 3.0 if bool(h.get("front", false)) else 0.6])
@@ -2039,23 +2152,32 @@ func _frame_hero() -> void:
 	for i in cands.size():
 		var yw: float = cands[i][0]
 		var fr := minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.7 if _lid in CLOSE_JOBS else 0.58); var hf := _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86)))
-		var d := _fit(target, corners, yw, pitch, fr, hf, 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
-		if not extra.is_empty() and not h.has("box"): d = minf(d, _fit(target, corners, yw, pitch, fr, hf, 1.6) * 1.3)   # sweep 2 (Sigrid, L06: "high, far camera"): a prop kept in frame may be cut at the edge; it never shrinks the hero by more than a quarter
-		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
+		if eye_lvl: fr = EYE_FRAC
+		var pt := pitch if not eye_lvl else 0.0
+		var d := 10.0
+		for it in (3 if eye_lvl else 1):   # eye level: the pitch follows from the distance (the lens at EYE_Y), the distance from the pitch
+			d = _fit(target, corners, yw, pt, fr, hf, 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
+			if not extra.is_empty() and not h.has("box"): d = minf(d, _fit(target, corners, yw, pt, fr, hf, 1.6) * 1.3)   # sweep 2 (Sigrid, L06: "high, far camera"): a prop kept in frame may be cut at the edge; it never shrinks the hero by more than a quarter
+			if eye_lvl: pt = asin(clampf((target.y + 0.03 * d - EYE_Y) / d, -0.3, 0.35))   # eye.y = focus.y - sin(pitch) * d
+		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pt) * Vector3(0, 0, 1)
 		for si in sides.size():
 			var sd: float = sides[si]
 			var foc := target - Vector3(0, 0.06 * d, 0)
-			if bool(h.get("third", false)): foc = target + Vector3(0, 0.03 * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd
+			if bool(h.get("third", false)) or eye_lvl: foc = target + Vector3(0, 0.03 * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd * (1.0 if bool(h.get("third", false)) else 0.0)
 			var eye := foc + dir * d
 			var sp := _spoil(eye, foc, h.ids)
-			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + sp + maxf(0.0, absf(yw) / PI - 0.3) * 10.0   # from the side the runs to the rack cross the whole frame
+			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + sp + maxf(0.0, absf(yw) / PI - (0.42 if eye_lvl else 0.3)) * 10.0   # from the side the runs to the rack cross the whole frame
+			if eye_lvl: pen -= _depth_bonus(eye, foc, h.ids)
+			if eye_lvl and pen < best and not _line_clear(eye, foc, true): pen += 8.0   # nothing (a riser, a post, a rack column) between the lens and the hero
 			if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3: pen += 50.0   # the hall's walls and roof clamp the camera
 			if eye.y > 12.4 and absf(eye.x + 9.0) < 5.0: pen += 12.0   # the overhead crane's bridge (x = -9, 13-14.5 m) must not fill the top of the frame
 			if OS.get_environment("CB_CAMDBG") == "1": print("CANDDBG yaw=%.2f side=%.0f d=%.1f eye=%s pen=%.2f spoil=%.2f" % [yw / PI, sd, d, str(eye), pen, sp])
-			if pen < best: best = pen; by = yw; bd = d; bside = sd
-	if _board == null: bd = minf(bd, maxf(8.0, (13.4 - target.y) / sin(-pitch)))   # 11-29: the lens stays under the crane bridge and clear of the roof; a wide scene is cropped at its edges before the eye climbs into the girders
+			if pen < best: best = pen; by = yw; bd = d; bside = sd; bp = pt
+	pitch = bp
+	if _board == null and not eye_lvl: bd = minf(bd, maxf(8.0, (13.4 - target.y) / sin(-pitch)))   # 11-29: the lens stays under the crane bridge and clear of the roof; a wide scene is cropped at its edges before the eye climbs into the girders
 	t_yaw = by; t_pitch = pitch; t_dist = bd
 	t_focus = target - Vector3(0, 0.06 * bd, 0)   # the unit sits a little above the middle: the instrument bar takes the bottom of the frame
+	if eye_lvl: t_focus = target + Vector3(0, 0.03 * bd, 0)
 	if bool(h.get("third", false)):   # the vessel on the left third and lower, the rack behind it, not half a frame of floor
 		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.17 * bd * bside
 	t_focus.y += float(h.get("lift", 0.0))
@@ -2091,7 +2213,7 @@ var _fr_seen: Array = []     ## the hero frame of a build level, to tell an unto
 var _cov_seen := 0.0
 ## The result frame's pull-back: the first of these (metres back, radians round) whose lens is clear (_lens_clear). A mid frame that itself stands against
 ## the roof or a wall (L38's board view) is walked in toward the subject until the lens is clear; none clear, the mid frame stays.
-const RESULT_PULLS := [[2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [0.8, 0.0], [-1.5, 0.1], [-3.0, 0.1], [-5.0, 0.0], [-7.0, 0.0], [-9.0, 0.0]]
+const RESULT_PULLS := [[2.5, 0.3], [2.5, -0.3], [2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [0.8, 0.0], [-1.5, 0.1], [-3.0, 0.1], [-5.0, 0.0], [-7.0, 0.0], [-9.0, 0.0]]
 ## BUGS 166: the projected extent of every built unit (feeds aside) through the lens the camera is heading to, in -1..1 of the frame: [x0, x1, y0, y1],
 ## empty when a unit stands behind the lens.
 func _unit_span() -> Array:
@@ -2154,8 +2276,12 @@ func _train_frame() -> void:
 	t_focus = f0; t_yaw = y0; t_pitch = p0; t_dist = d0
 func _result_pull() -> void:
 	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist
+	var hids: Array = _pick_hero().get("ids", []) if _board == null else []
 	for rp in RESULT_PULLS:
 		t_focus = f0; t_yaw = y0 + float(rp[1]); t_dist = d0 + float(rp[0])
+		if _board == null:   # hall look pass: a build level's result is its own clean shot: no post or tank in the foreground, no unit cut at the frame's edge
+			if t_dist > 3.0 and _line_clear(lens_eye(), t_focus, true) and _spoil(lens_eye(), t_focus, hids) < 2.0: return
+			continue
 		if t_dist > 3.0 and _lens_clear(): return
 	for yo in [0.0, 0.14, -0.14]:   # a mid frame from outside the hall (L38's board view stood 40 m off, clamped to the roof corner): come in along the line to the subject until the lens is inside and clear
 		t_yaw = y0 + yo
@@ -2177,16 +2303,18 @@ func lens_eye() -> Vector3: return t_focus + Basis(Vector3.UP, t_yaw) * Basis(Ve
 ## Sweep 5 (Sigrid: the result camera sat in black steel): the lens is inside the hall, nothing stands within 0.5 m of it, and nothing crosses the first
 ## 60 % of the line to the subject. Models whose box holds the subject point (the subject itself, the floor, the hall shell) do not count.
 func _lens_clear() -> bool:
-	var eye := lens_eye()
-	if OS.get_environment("CB_CAMDBG") == "3": print("LENSDBG %s eye %s focus %s dist %.1f" % [_lid, str(eye), str(t_focus), t_dist])
+	if OS.get_environment("CB_CAMDBG") == "3": print("LENSDBG %s eye %s focus %s dist %.1f" % [_lid, str(lens_eye()), str(t_focus), t_dist])
+	return _line_clear(lens_eye(), t_focus)
+func _line_clear(eye: Vector3, foc: Vector3, near := false) -> bool:   # near: also nothing within 0.7 m of the first 2.4 m of the view (a post or a tank filling the foreground)
 	if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z < HALL_MIN.z or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3 or eye.y < 0.4: return false
-	var near_end := eye.lerp(t_focus, 0.6)
+	var near_end := eye.lerp(foc, 0.6)
+	var fw := (foc - eye).normalized(); var n1 := eye + fw * 1.2; var n2 := eye + fw * 2.4
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if not m.is_visible_in_tree() or m.mesh == null: continue
 		var bb: AABB = m.global_transform * m.get_aabb()
-		if bb.has_point(t_focus): continue
-		if bb.grow(0.5).has_point(eye) or bb.intersects_segment(eye, near_end):
+		if bb.has_point(foc): continue
+		if bb.grow(0.5).has_point(eye) or bb.intersects_segment(eye, near_end) or (near and (bb.grow(0.7).has_point(n1) or bb.grow(0.7).has_point(n2))):
 			if OS.get_environment("CB_CAMDBG") == "3": print("LENSDBG blocked by %s %s" % [m.get_path(), str(bb)])
 			return false
 	return true
