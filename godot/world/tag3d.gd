@@ -105,6 +105,9 @@ static func declutter(tree: SceneTree, vp: Viewport, avoid: Array = []) -> void:
 			for p in placed: if cand.intersects(p): hit = true; break
 			if not hit: for sg in avoid: if seg_hits(sg[0], sg[1], cand): hit = true; break
 			if not hit: pick = c; found = true; break
+		if not found and not avoid.is_empty():   # a port in a dense run of pipes (L28 on the holo-table's lens): look further out, nearest first, past only the pipes near the tag
+			var far := _far_spot(r, step, placed, avoid)
+			if far.x < INF: pick = far; found = true
 		if not found:   # no clear spot: keep the old rule (clear of other tags), pipes or not
 			pick = Vector2.ZERO
 			for k in 13:
@@ -117,3 +120,23 @@ static func declutter(tree: SceneTree, vp: Viewport, avoid: Array = []) -> void:
 		# `pick` is a shift of the rect on screen (y down); the label's offset is in font units, y up
 		if pick != Vector2.ZERO and s > 0.0: lb.offset = Vector2(pick.x / s, -pick.y / s)
 		placed.append(screen_rect(lb, cam, vp))
+
+## The nearest shift past the near ring (up to two tag widths sideways, eight steps up or down) where the tag `r` is clear of `placed` and of the pipes
+## `avoid`; (INF, INF) when there is none. Only segments that reach the searched area are tested, so a plant with a thousand pipe segments stays cheap.
+static func _far_spot(r: Rect2, step: float, placed: Array, avoid: Array) -> Vector2:
+	var wx := r.size.x * 0.34; var wy := step * 0.8
+	var area := r.grow_individual(6.0 * wx, 8.0 * wy, 6.0 * wx, 8.0 * wy)
+	var near: Array = []
+	for sg in avoid: if seg_hits(sg[0], sg[1], area): near.append(sg)
+	var cands: Array = []
+	for ix in range(-6, 7):
+		for iy in range(-8, 9):
+			if absi(ix) > 3 or absi(iy) > 5: cands.append(Vector2(float(ix) * wx, -float(iy) * wy))
+	cands.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+	for c in cands:
+		var cand := Rect2(r.position + c, r.size)
+		var hit := false
+		for p in placed: if cand.intersects(p): hit = true; break
+		if not hit: for sg in near: if seg_hits(sg[0], sg[1], cand): hit = true; break
+		if not hit: return c
+	return Vector2(INF, INF)
