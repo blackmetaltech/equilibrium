@@ -61,3 +61,7 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
 - 2026-12-05 · hall_resize_flow (ee3cd2d): the "camera pans for the docked card" check moves from L35 to L24. Accepted, not a weakening:
   the bug 75 decision says board levels do not pan; the pan is still required and checked on a build level with the same 0.3 m
   threshold, and board_cam_flow now checks that L34-L38 do not move (75 checks, failed first on all five jobs).
+- 2026-12-05 · Hand play: playtesters drive the game on the GPU through scripts/desk-gpu.sh (own virtual display, own save), one GPU
+  window at a time, never the owner's screen. Tester 1 plays from an empty save through chapters 0-3; later chapters, the library and
+  the Career are played on an unlocked separate save (CB_UNLOCK_ALL=1), because one agent cannot play forty jobs in order in one
+  sitting. Why: same game code and the same jobs; only the unlock order is skipped, and chapter 0-3 covers the fresh-save path.
