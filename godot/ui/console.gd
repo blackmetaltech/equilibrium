@@ -176,7 +176,7 @@ func _bar_parts(runs: Array) -> void:
 	var an_on := _ran or not annunciator.lit_windows().is_empty()
 	if annunciator.visible != an_on: annunciator.visible = an_on
 	if recorder.visible != _ran: recorder.visible = _ran
-	var fill := Control.SIZE_EXPAND_FILL if not _ran else Control.SIZE_FILL   # bug 209: the room goes to Mara's line until the chart (the other expanding part) is there, an alarm or not, so the keys never slide left
+	var fill := Control.SIZE_EXPAND_FILL if (not _ran and (not an_on or _kind != "phone")) else Control.SIZE_FILL   # (the phone's console is hidden and its widgets keep their old sizing: phone_flow) bug 209: the room goes to Mara's line until the chart (the other expanding part) is there, an alarm or not, so the keys never slide left
 	if intercom.size_flags_horizontal != fill: intercom.size_flags_horizontal = fill
 
 func bar_parts_shown() -> bool: return _ran
