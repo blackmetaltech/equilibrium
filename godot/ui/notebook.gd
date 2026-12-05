@@ -52,6 +52,17 @@ class Answer extends Control:
 		if has_focus(): draw_rect(Rect2(0, 0, size.x, size.y), EqTheme.TEAL, false, 3.0)
 
 # ---- query ---------------------------------------------------------------------------------------------------------------
+## Bug 176: the line under a locked call-it answer. The tolerance says what it is ("graded within ±5 %"), not a bare "within ±5 %" after the number.
+static func call_note(ci: Dictionary) -> String:
+	var t: String = PaperStrings.t("NB_PREDICTED") % [PaperStrings.num(float(ci.value)), str(ci.unit)]
+	t += "  ✓" if ci.get("ok") == true else ("  ✗" if ci.get("ok") == false else "")
+	if ci.get("truth") != null: t += " · actual %s %s" % [PaperStrings.num(float(ci.truth)), str(ci.unit)]
+	if str(ci.get("tol", "")) != "": t += " · graded " + str(ci.tol)
+	if str(ci.get("named", "")) != "":
+		t += " · " + PaperStrings.t("NB_NAMED") + " " + str(ci.named)
+		if ci.get("namedOk") != null: t += "  ✓" if ci.get("namedOk") == true else "  ✗ (" + str(ci.get("truthNamed", "")) + ")"
+	return t
+
 static func info(app) -> Dictionary:
 	var li = PaperStrings.q(app, "levelInfo")
 	if li is Dictionary and not (li as Dictionary).is_empty(): return li
@@ -329,7 +340,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		cr.add_child(EqTheme.label(str(ci.unit), 18, EqTheme.INK, "mono"))
 		var cnote := EqTheme.label(" ", 15, EqTheme.RED, "semi"); cnote.name = "CallNote"; cnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cnote.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # the note line is always there (blank until the answer is locked), so a locked answer never pushes the page down
 		if answered:   # the locked answer is written under the line, and stays there when the notebook is reopened
-			cnote.text = PaperStrings.t("NB_PREDICTED") % [PaperStrings.num(float(ci.value)), str(ci.unit)] + ("  ✓" if ci.get("ok") == true else ("  ✗" if ci.get("ok") == false else "")) + ((" · actual %s %s" % [PaperStrings.num(float(ci.truth)), str(ci.unit)]) if ci.get("truth") != null else "") + ((" · " + str(ci.tol)) if str(ci.get("tol", "")) != "" else "") + ((" · " + PaperStrings.t("NB_NAMED") + " " + str(ci.named) + (("  ✓" if ci.get("namedOk") == true else "  ✗ (" + str(ci.get("truthNamed", "")) + ")") if ci.get("namedOk") != null else "")) if str(ci.get("named", "")) != "" else "")
+			cnote.text = call_note(ci)
 			cnote.add_theme_color_override("font_color", EqTheme.PEN_GREEN if ci.get("ok") == true else EqTheme.INK); cnote.label_settings = EqStrings.ls(15, EqTheme.PEN_GREEN if ci.get("ok") == true else EqTheme.INK, "semi"); cnote.visible = true
 		var cwrap := VBoxContainer.new(); cwrap.add_theme_constant_override("separation", 2); var pi := cr.get_index(); cbox.remove_child(cr); cwrap.add_child(cr)
 		if str(ci.get("given", "")) != "":   # what the call needs (data, table, formula), never the answer: written under the call row
