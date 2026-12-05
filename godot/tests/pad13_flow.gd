@@ -30,7 +30,8 @@ func _initialize() -> void:
 	root.size = Vector2i(1280, 800)
 	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
 	await frames(6)
-	root.size = Vector2i(1280, 800); await frames(4)
+	root.size = Vector2i(1280, 800); await frames(6); app._on_resized(CbLayout.kind); await frames(4)   # headless: a size set before the first frames is not kept
+	check(root.size == Vector2i(1280, 800), "the window is 1280x800 once the app is up (%s)" % str(root.size))
 	app.start_level("L02", true); await frames(10)
 	if app.modal() != null: app.back(); await frames(3)
 	app.pad.set_active(true); await frames(4)

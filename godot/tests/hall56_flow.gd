@@ -22,6 +22,8 @@ func _initialize() -> void:
 	CbLayout.forced = "desktop"; root.size = Vector2i(1600, 900)
 	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
 	await frames(6)
+	root.size = Vector2i(1600, 900); await frames(6); app._on_resized(CbLayout.kind); await frames(4)   # headless: a size set before the first frames is not kept
+	check(root.size == Vector2i(1600, 900), "the window is 1600x900 once the app is up (%s)" % str(root.size))
 	await _run()
 	print("HALL56-FLOW checks=%d" % checks)
 	print("HALL56-FLOW OK" if fails == 0 else "HALL56-FLOW FAILED %d" % fails)
