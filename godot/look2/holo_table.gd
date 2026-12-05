@@ -7,6 +7,8 @@ extends RefCounted
 ## the mid frame. A blueprint sheet on a wooden top under a warm pendant, the parts as pale card-and-brass models, the plant still to build in pencil, seen
 ## through a perspective lens from a seated eye, the table in a glass-walled drafting office on the hall floor with the hall out of focus beyond the glass.
 ## The cyan hologram pass, the cyan model overlay and the photo walls are gone.
+## Attempt 4 (art director: open 5.5, "faint ghosts, blank grid, nowhere to land"): the plant to build is inked line art (light fill, dark outline), the
+## next part in teal on a teal-ruled slot under the lamp's pool, a dimmer ceiling fill for the rest of the sheet, and the hall's vessels and lamps out of focus.
 
 const LENS_FOV := 24.0     ## the table's lens (vertical degrees); its distance follows the view height (PlantCamera.set_lens). A long lens: the rays stay within
                            ## 12 degrees of parallel, so picking, port pips and the fit behave as on the orthographic rig the build flows were tuned on (at 38-42 degrees
@@ -98,13 +100,21 @@ static func aim_lamp(pw: Node3D) -> void:
 	var rig = pw.get("cam_rig")
 	if lamp == null or rig == null: return
 	var tgt: Vector3 = rig.pan_target()
+	var pool := pw.has_meta("ink_next_at")   # attempt 4: the pool lands on the next part's slot, so the eye goes there before the tray
+	if pool: tgt = pw.get_meta("ink_next_at"); tgt.y = 0.0
+	lamp.spot_angle = 17.0 if pool else 36.0
 	var yw := deg_to_rad(float(rig._yaw_to))
 	var fwd := Vector3(-sin(yw), 0.0, -cos(yw)); var left := Vector3(-cos(yw), 0.0, sin(yw))
 	var want := tgt - fwd * 7.0 + left * 6.0 + Vector3(0, 52.0, 0)
 	lamp.position = want if lamp.position.distance_to(want) > 30.0 else lamp.position.lerp(want, 0.5)
-	lamp.look_at(tgt + fwd * 5.0, Vector3.UP)   # an oblique pool stretches away from its lamp: aim past the focus to centre it
+	lamp.look_at(tgt + fwd * (1.5 if pool else 5.0), Vector3.UP)   # an oblique pool stretches away from its lamp: aim past the focus to centre it
 	var pend := pw.get_node_or_null("HoloPendant") as Node3D
 	if pend != null: pend.position = lamp.position   # the shade hangs where its light comes from
+	var fill := pw.get_node_or_null("HoloFill") as SpotLight3D   # attempt 4: the office's ceiling light keeps the rest of the sheet paper, a step under the pool
+	if fill != null:
+		var c: Vector3 = rig.pan_target()
+		fill.visible = pool
+		fill.position = c - fwd * 30.0 + Vector3(0, 80.0, 0); fill.look_at(c + fwd * 4.0, Vector3.UP)
 
 static func _env() -> Environment:
 	var env := Environment.new()
@@ -183,6 +193,10 @@ static func _lamp(pw: Node3D, rich: bool) -> void:
 	var sp := SpotLight3D.new(); sp.name = "HoloLamp"; sp.light_color = Color(1.0, 0.8, 0.56); sp.light_energy = 10.0; sp.spot_range = 160.0; sp.spot_angle = 36.0; sp.spot_attenuation = 0.35
 	sp.spot_angle_attenuation = 2.6; sp.shadow_enabled = rich; sp.shadow_blur = 1.5; sp.light_specular = 0.35
 	sp.position = lp; pw.add_child(sp); sp.look_at(Vector3(4.0, 0.0, 4.0), Vector3.UP)
+	if Look2.auto_tier() == "compat": return   # the GL renderer draws every light in its own pass over the lit objects: the low tier keeps the one lamp
+	var fl := SpotLight3D.new(); fl.name = "HoloFill"; fl.light_color = Color(1.0, 0.86, 0.68); fl.light_energy = 0.6; fl.spot_range = 220.0; fl.spot_angle = 30.0
+	fl.spot_attenuation = 0.0; fl.spot_angle_attenuation = 1.6; fl.shadow_enabled = false; fl.light_specular = 0.1; fl.visible = false
+	fl.position = Vector3(0, 80.0, 30.0); pw.add_child(fl); fl.look_at(Vector3.ZERO, Vector3.UP)
 
 ## The drafting office on the hall floor round the table: a concrete floor and four glass walls (mullions, a transom, a steel dado) onto the hall, which is
 ## out of focus beyond the glass: a blurred render of the build hall (look2/assets/hall_backdrop.jpg, our own frame of the L01 hall) looked up by view
@@ -222,11 +236,45 @@ vec3 hall_at(vec3 d) {
 	float v = clamp(v0 - (el - el0) * vk, 0.0, 1.0);
 	return texture(hall, vec2(f, v)).rgb;
 }
+float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// attempt 4 (art director: "the blurred background gives the eye nowhere to land"): the hall beyond the glass, out of focus but with shapes: the dark
+// vessels of the plant against the lit haze, and its lamps as soft discs (bokeh) with brighter rims. Laid out by view direction (azimuth, elevation),
+// like the backdrop, in the band the long lens sees (the far glass 23-29 degrees down).
+vec3 hall_shapes(vec3 h, vec3 d) {
+	float az = atan(-d.x, -d.z) * 18.0;            // about 3 units per 10 degrees
+	float el = asin(clamp(d.y, -1.0, 1.0));
+	float cell = floor(az); float fx = az - cell;
+	float r = hash1(cell + 3.0);
+	float w = 0.12 + 0.12 * r; float cx = 0.3 + 0.4 * hash1(cell + 7.0);
+	float top = -0.47 + 0.07 * hash1(cell + 11.0);
+	float dx = (abs(fx - cx) - w) * 0.055;         // to radians
+	float dy = el - top;
+	float body = (1.0 - smoothstep(-0.004, 0.004, dx)) * (1.0 - smoothstep(-0.004, 0.004, dy));
+	float rim = smoothstep(-0.006, 0.0, dx) * body;
+	h = mix(h, vec3(0.02, 0.017, 0.016) + vec3(0.0) * rim, body * step(0.3, r) * 0.7);
+	vec3 bok = vec3(0.0);
+	for (int row = 0; row < 3; row++) {
+		float fr = float(row);
+		float sp = 1.1 + 0.45 * fr; float y0 = -0.412 - 0.026 * fr;
+		float c = floor(az / sp + fr * 0.37);
+		float rr = (0.0055 + 0.0022 * fr) * (0.7 + 0.6 * hash1(c * 3.3 + fr));   // far lamps small and high, nearer ones lower and wider
+		float lx = (c + 0.2 + 0.6 * hash1(c * 1.7 + fr * 9.0) - fr * 0.37) * sp;
+		float ly = y0 + 0.012 * (hash1(c * 2.3 + fr) - 0.5);
+		float dd = length(vec2((az - lx) * 0.055, el - ly));
+		float on = step(0.55, hash1(c * 5.1 + fr * 3.0));
+		float disc = 1.0 - smoothstep(rr - 0.0025, rr + 0.002, dd);
+		float edge = smoothstep(rr - 0.004, rr - 0.0005, dd) * disc;
+		vec3 col = hash1(c * 8.7 + fr) > 0.8 ? vec3(0.55, 0.75, 1.0) : vec3(1.0, 0.64, 0.3);
+		bok += col * (disc * 0.16 + edge * 0.12) * on * (1.0 - 0.25 * fr);
+	}
+	return h + bok;
+}
 void fragment() {
 	vec2 p = UV * size; float yb = size.y - p.y;                          // x along the wall, height above the floor
 	vec3 wd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);      // the view ray in the world
 	vec3 h = hall_at(wd) * gain;
 	h *= vec3(1.1, 0.96, 0.8);                                           // the hall's sodium-warm haze (the render's upper haze reads lavender through the glass)
+	h = hall_shapes(h * 0.75, wd);
 	float sheen = smoothstep(0.95, 1.0, sin((p.x + p.y * 0.7) * 0.035)) * 0.025;
 	vec3 c = h + vec3(sheen);
 	float mx = mod(p.x, bay);
@@ -284,9 +332,14 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 		m.set_process(false); m.set_physics_process(false)   # a ghost has no lights or jets to tick (make_ghost freed them; entering the tree turned processing back on)
 		pw._fit(m, ty)
 		m.position = pw.tile_to_world(at, pw.footprint_of(ty, rot)); m.rotation_degrees.y = -90.0 * rot
-		for mi in m.find_children("*", "MeshInstance3D", true, false):
-			var gm = (mi as MeshInstance3D).material_override
-			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = GHOST_A
+		_ink(m, ty, pw.footprint_of(ty, 0))
+	var next_k := ""   # attempt 4: the part to place next (the solver's first part not placed yet) is drawn in teal, and the lamp's pool lands on its slot
+	for k in want: next_k = str(k); break
+	for g in host.get_children():
+		if g is UnitModel and not g.is_queued_for_deletion(): _ink_next(g as UnitModel, str(g.name) == next_k)
+	var ng: Node3D = host.get_node_or_null(NodePath(next_k)) if next_k != "" else null
+	if ng != null: pw.set_meta("ink_next_at", ng.position)
+	elif pw.has_meta("ink_next_at"): pw.remove_meta("ink_next_at")
 	settle_ghosts(pw)
 	if made > 0 and not pw.has_meta("cam_pinned"): job_side(pw)
 	if made > 0 and pw.has_method("fit_view") and not pw.has_meta("cam_pinned"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
@@ -351,8 +404,84 @@ static func _ray_box(o: Vector3, n: Vector3, lo: Vector3, hi: Vector3) -> float:
 			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
 	return t0 if t0 <= t1 and t1 > 0.0 else INF
 
-const GHOST_A := 0.35    ## a ghost's weight on the empty table (attempt 3: 0.2 -> 0.35, a mid-tone that darkens the paper and lightens the dark wood behind it)
-const GHOST_INK := Color(0.34, 0.28, 0.21)   ## attempt 3: the plant still to build is pencilled on the sheet in graphite (it was a cyan hologram)
+const GHOST_A := 1.0     ## a ghost's fill weight on the empty table (attempt 4: inked line art with a solid light fill; an opaque fill writes the depth the ink outline is tested against; it turns see-through only to fade)
+const GHOST_INK := Color(0.34, 0.28, 0.21)   ## make_ghost's colour, replaced by _ink
+const FILL := Color(0.97, 0.95, 0.9)          ## attempt 4 (art director: "faint ghost silhouettes with no contrast"): every part is drawn as inked line art, a light card fill
+const FILL_NEXT := Color(0.3, 0.78, 0.74)     ## the part to place next, in teal
+const INK_LINE := Color(0.05, 0.06, 0.09)     ## the outline
+const INK_NEXT := Color(0.02, 0.24, 0.24)
+
+## The outline of a ghost: its back faces grown by a fixed share of the screen height (an inverted hull) and drawn in solid ink behind the opaque fill.
+## A ghost that fades (settle_ghosts) drops it and shows its see-through fill alone.
+const OUTLINE := """
+shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
+uniform vec4 ink : source_color = vec4(0.05, 0.06, 0.09, 1.0);
+uniform float width = 0.0026;   // of the screen height
+uniform float push = 0.05;     // metres back along the view: where the fill is double-sided it covers the ink, so the inside of an open part stays light
+void vertex() {   // in model space only (VERTEX), so every pass the renderer makes of it agrees on the grown shape
+	float k = length(MODEL_MATRIX[0].xyz);                                     // the part's scale (the fit scales models evenly)
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float dist = length(CAMERA_POSITION_WORLD - wp);
+	vec3 dm = normalize(normalize(VERTEX + vec3(0.00001)) + NORMAL);          // out from the part's middle and along the normal: a box's split normals alone open gaps at its edges
+	VERTEX -= dm * (width * 2.0 * dist / PROJECTION_MATRIX[1][1]) / max(k, 0.001);   // a fixed share of the view's height at its distance (the sign found by test on the unit models: + drew the hull inside the fill)
+	vec3 cm = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+	VERTEX -= normalize(cm - VERTEX) * push / max(k, 0.001);
+}
+void fragment() { ALBEDO = ink.rgb; }
+"""
+## The slot a ghost stands on, ruled on the sheet: an ink border with corner ticks and a light hatch; the next slot washed in teal.
+const SLOT := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec2 half_size = vec2(3.0, 3.0);
+uniform vec4 ink : source_color = vec4(0.05, 0.06, 0.09, 1.0);
+uniform vec4 wash : source_color = vec4(0.3, 0.78, 0.74, 0.0);
+uniform float fade = 1.0;
+void fragment() {
+	vec2 q = (UV - 0.5) * 2.0 * half_size;
+	vec2 e = half_size - abs(q);
+	float m = min(e.x, e.y);
+	float rule = step(m, 0.22);
+	float tick = step(m, 0.5) * step(max(e.x, e.y), 1.2);
+	float hatch = step(0.82, fract((q.x + q.y) * 0.9)) * 0.22;
+	float a = max(max(rule, tick), hatch);
+	vec3 c = mix(wash.rgb, ink.rgb, a);
+	ALBEDO = c;
+	ALPHA = max(a * ink.a, wash.a) * fade;
+}
+"""
+static var _ol_shader: Shader
+static var _slot_shader: Shader
+## Turn a fresh ghost into line art: one light fill (lit by the lamp, half its own light) with the ink outline as its next pass, and its slot on the sheet.
+static func _ink(m: UnitModel, ty: String, fp0: Vector2i) -> void:
+	if _ol_shader == null: _ol_shader = Shader.new(); _ol_shader.code = OUTLINE; _slot_shader = Shader.new(); _slot_shader.code = SLOT
+	var ol := ShaderMaterial.new(); ol.shader = _ol_shader
+	var f := StandardMaterial3D.new(); f.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED; f.albedo_color = Color(FILL.r, FILL.g, FILL.b, GHOST_A)
+	f.cull_mode = BaseMaterial3D.CULL_DISABLED; f.roughness = 0.9; f.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; f.emission_enabled = true; f.emission = FILL; f.emission_energy_multiplier = 0.22
+	f.next_pass = ol; m.set_meta("ink_line", ol)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = f; (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pad := MeshInstance3D.new(); pad.name = "InkSlot"; var pm := PlaneMesh.new(); pm.size = Vector2(fp0.x * PlantWorld.GRID - 0.3, fp0.y * PlantWorld.GRID - 0.3); pad.mesh = pm
+	var sm := ShaderMaterial.new(); sm.shader = _slot_shader; sm.set_shader_parameter("half_size", pm.size * 0.5); pad.material_override = sm
+	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := m.scale; pad.scale = Vector3(1.0 / maxf(s.x, 0.01), 1.0, 1.0 / maxf(s.z, 0.01)); pad.position = Vector3(0, 0.08 / maxf(s.y, 0.01), 0)
+	m.add_child(pad)
+	m.set_meta("ink_fill", f)
+
+## Colour a ghost as the next part (teal) or one of the rest (light card), once per change.
+static func _ink_next(g: UnitModel, on: bool) -> void:
+	if not g.has_meta("ink_fill") or bool(g.get_meta("ink_next", false)) == on and g.has_meta("ink_next"): return
+	g.set_meta("ink_next", on)
+	var f: StandardMaterial3D = g.get_meta("ink_fill")
+	var c := FILL_NEXT if on else FILL
+	f.albedo_color = Color(c.r, c.g, c.b, f.albedo_color.a); f.emission = c; f.emission_energy_multiplier = 0.32 if on else 0.22
+	(g.get_meta("ink_line") as ShaderMaterial).set_shader_parameter("ink", INK_NEXT if on else INK_LINE)
+	var pad := g.get_node_or_null("InkSlot") as MeshInstance3D
+	if pad != null:
+		var sm := pad.material_override as ShaderMaterial
+		sm.set_shader_parameter("ink", INK_NEXT if on else Color(INK_LINE.r, INK_LINE.g, INK_LINE.b, 0.75))
+		sm.set_shader_parameter("wash", Color(FILL_NEXT.r, FILL_NEXT.g, FILL_NEXT.b, 0.42) if on else Color(0, 0, 0, 0))
 const GHOST_FADED := 0.04   ## a ghost that shares screen space with a placed unit: the unit is what the player is looking at (bug 65)
 ## Ghosts take no clicks and a placed unit draws over them: every ghost whose screen box meets a placed unit's box fades, the rest keep their glow.
 ## Runs when the blueprint is set and a few times a second while the table shows (an orbit changes what overlaps).
@@ -373,7 +502,12 @@ static func settle_ghosts(pw: Node3D) -> void:
 		var a := GHOST_FADED if hit else GHOST_A
 		for mi in g.find_children("*", "MeshInstance3D", true, false):
 			var gm = (mi as MeshInstance3D).material_override
-			if gm is StandardMaterial3D and not is_equal_approx((gm as StandardMaterial3D).albedo_color.a, a): (gm as StandardMaterial3D).albedo_color.a = a
+			if gm is StandardMaterial3D and not is_equal_approx((gm as StandardMaterial3D).albedo_color.a, a):
+				(gm as StandardMaterial3D).albedo_color.a = a
+				(gm as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if a >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA   # solid line art, see-through when it fades
+				(gm as StandardMaterial3D).next_pass = g.get_meta("ink_line") if a >= 0.999 and g.has_meta("ink_line") else null   # the outline goes with a fade
+		var pad := g.get_node_or_null("InkSlot") as MeshInstance3D
+		if pad != null: (pad.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 if bool(g.get_meta("ink_next", false)) else a / GHOST_A)   # the next slot stays on the sheet when its model fades
 
 static func _screen_box(pw: Node3D, c: Vector3, fp: Vector2i, m: UnitModel) -> Rect2:
 	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)

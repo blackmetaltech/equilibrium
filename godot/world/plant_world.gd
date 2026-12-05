@@ -634,10 +634,18 @@ func _big_build() -> bool:
 	for a in li.get("allowedUnits", []): n += int(a.get("max", 0)) if a.get("max") != null else 0
 	return n >= 6
 
+## The level carries a build checklist (its panel covers the top left of the frame).
+func _has_checklist() -> bool:
+	if app == null or app.b == null: return false
+	var li = PaperStrings.q(app, "levelInfo")
+	return li is Dictionary and li.get("buildGuide") is Array and not (li.buildGuide as Array).is_empty()
+
 ## Frame tile boxes [[tile, footprint, height?]]: F32 (0.9): the camera frames the equipment's bounding box (ground footprint and standing height, projected through the
 ## camera's own yaw and pitch) so it fills about 90 % of the space above the console and left of any board, centred in it. A lone feed keeps some plot around it.
 const FIT_FILL := 0.9
-const FIT_FILL_HOLO := 0.9  ## look pass: the plant to build fills the middle (was 0.78);   ## sweep 2 (Sigrid): on the holo-table the plant takes about 60 % of the frame, so the table's edge and the lab round it show
+const FIT_FILL_HOLO := 0.94  ## hall look 4 (art director: "60 % of the frame is blank grid"): the plant to build fills more of the free frame (0.78, then 0.9).
+                             ## At 0.97 L01's reactor pad target sat 65 px under the top edge and the D-pad walk from the mixer's outlet missed its inlet (pad_build_flow)
+const FIT_FILL_HOLO_LIST := 0.9   ## a job with a build checklist keeps 0.9: its panel covers the top left, and at 0.97 L25's absorber port slid under it (build_guide_flow)
 func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var yaw := deg_to_rad(cam_rig._yaw_to)
 	var bs := Basis.from_euler(Vector3(-deg_to_rad(cam_rig.pitch), yaw, 0.0))
@@ -653,7 +661,7 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var vr := get_viewport().get_visible_rect().size
 	var free_w := maxf(vr.x - board_cover - cover_left * 0.0, 1.0) / maxf(vr.y, 1.0)
 	var free_h := clampf((vr.y - cover_bottom - cover_top) / maxf(vr.y, 1.0), 0.4, 1.0)
-	var ff := FIT_FILL_HOLO if has_meta("holo_table") else FIT_FILL
+	var ff := (FIT_FILL_HOLO_LIST if _has_checklist() else FIT_FILL_HOLO) if has_meta("holo_table") else FIT_FILL
 	var det := right.x * up.z - right.z * up.x
 	var floor_size := 22.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
 	var pan := Vector3.ZERO; var size := 46.0
