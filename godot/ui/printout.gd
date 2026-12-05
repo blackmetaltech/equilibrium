@@ -54,6 +54,21 @@ static func _line(vb: Control, text: String, col := INKC, size := 22, name := ""
 	if name != "": l.name = name
 	vb.add_child(l); return l
 
+## Bug 156: the call-it line sits right under the title: at the foot of a long card it was below the fold and the run looked like it had no call.
+static func _call_line(vb: Control, rc: Dictionary) -> void:
+	var ci = rc.get("callIt")
+	if ci is Dictionary:
+		_line(vb, "", INKC, 8)
+		var cok := bool(ci.get("ok", false))
+		if not bool(ci.get("answered", true)) or ci.get("value") == null:   # nothing was called: say so, never "0.000 FAIL"
+			_line(vb, "%s: %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.t("PR_NOCALL")], INKC.lerp(Color.WHITE, 0.3), 21, "CallIt")
+		else:
+			var ct := "%s: %s %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.num(float(ci.get("value", 0))), str(ci.get("unit", ""))]
+			if ci.has("answer"): ct += "   ENGINE %s" % PaperStrings.num(float(ci.answer))
+			elif ci.get("truth") != null: ct += "   ENGINE %s" % PaperStrings.num(float(ci.truth))
+			if str(ci.get("tol", "")) != "": ct += "  (%s)" % str(ci.tol)   # every call result line states its tolerance: "within ±2 %"
+			_line(vb, ct + "   " + (PaperStrings.t("PR_PASS") if cok else PaperStrings.t("PR_FAIL")), INKC if cok else EqTheme.RED.darkened(0.15), 21, "CallIt")
+
 static func _pad(s: String, n: int) -> String: return s + " ".repeat(maxi(1, n - s.length()))
 
 ## Open the printout. Returns false when the engine has no result card (the shell then shows its own end card).
@@ -87,6 +102,7 @@ static func open(app) -> bool:
 	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC, 26, "Header")
 	var not_met := not won and bool(rc.get("notMet", false))   # a test burn / first try that missed: the job is still open, not an abort
 	_line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30, "Banner")
+	_call_line(vb, rc)   # bug 156: right under the title, before the long verdict
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
 	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
 	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
@@ -163,19 +179,6 @@ static func open(app) -> bool:
 			var hi_t := str(lbls[i + 1]) if i + 1 < lbls.size() else CbKit.num(hi, 0)
 			var range_t := "%s–%s" % [edge_t, hi_t]   # a bucket is a range: the YOU marker's value always falls inside the label it sits on (round 7: 22,260 beside a "22,043" bar)
 			_line(dv, "%s|%s %d%s" % [_pad(range_t, 15), bar, int(bins[i]), "  " + PaperStrings.t("PR_YOU") + " " + PaperStrings.num(you) if mine else ""], EqTheme.PEN_BLUE if mine else INKC, 20, "Hist_%d" % i)
-	# call it
-	var ci = rc.get("callIt")
-	if ci is Dictionary:
-		_line(vb, "", INKC, 8)
-		var cok := bool(ci.get("ok", false))
-		if not bool(ci.get("answered", true)) or ci.get("value") == null:   # nothing was called: say so, never "0.000 FAIL"
-			_line(vb, "%s: %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.t("PR_NOCALL")], INKC.lerp(Color.WHITE, 0.3), 21, "CallIt")
-		else:
-			var ct := "%s: %s %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.num(float(ci.get("value", 0))), str(ci.get("unit", ""))]
-			if ci.has("answer"): ct += "   ENGINE %s" % PaperStrings.num(float(ci.answer))
-			elif ci.get("truth") != null: ct += "   ENGINE %s" % PaperStrings.num(float(ci.truth))
-			if str(ci.get("tol", "")) != "": ct += "  (%s)" % str(ci.tol)   # every call result line states its tolerance: "within ±2 %"
-			_line(vb, ct + "   " + (PaperStrings.t("PR_PASS") if cok else PaperStrings.t("PR_FAIL")), INKC if cok else EqTheme.RED.darkened(0.15), 21, "CallIt")
 	# Mara's note in blue pen, at the margin
 	if str(rc.get("lesson", "")) != "":
 		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
