@@ -868,7 +868,7 @@ func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	if not stock:   # a turnaround without a catalyst charge changes nothing the plant needs: BOOK waits for the charge and says why, on the key and when it is pressed
 		kb.tooltip_text = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first."))
 		var wl := lbl("Book waits for a catalyst charge: press Buy catalyst first (the outage would take %s d)." % fnum(days), 11, AMBER_INK, "sans"); wl.name = "BookWhy_" + id; wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(180, 46); nt.add_child(wl)   # one slot of two lines: buying the catalyst swaps this line for BookReady and the card keeps its height
-		if _book_msg.has(id): var wm := lbl(str(_book_msg[id]), 12, STAMP_RED, "mono_bold"); wm.name = "BookMsg_" + id; wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wm.custom_minimum_size = Vector2(220, 0); nt.add_child(wm)
+		if _book_msg.has(id): var wm := lbl(str(_book_msg[id]), 12, STAMP_RED, "mono_bold"); wm.name = "BookMsg_" + id; wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wm.custom_minimum_size = Vector2(220, 0); wrap.add_child(wm); wrap.move_child(wm, 1)   # bug 186: the line right under the key row, at the card width (it sat under the advice lines, below the fold of the sheet)
 	else:   # the same slot, filled: the charge is in stock, so BOOK is ready (the card keeps its shape when the catalyst is bought)
 		var rl := lbl("Book is ready: a catalyst charge is in stock (the outage would take %s d). Press Book to book month %d." % [fnum(days), int(dr.m) + 1], 11, OKGREEN, "sans"); rl.name = "BookReady_" + id; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(180, 46); nt.add_child(rl)
 	return wrap
@@ -881,7 +881,11 @@ func _book_press(p: Dictionary, dr: Dictionary, bkey: String) -> void:
 func _book(p: Dictionary, dr: Dictionary) -> void:
 	var id := str(p.id)
 	if int(p.catalystStock) <= 0:
-		_book_msg[id] = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first.")); _refresh_keep(); return
+		_book_msg[id] = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first.")); _refresh_keep()
+		await get_tree().process_frame; await get_tree().process_frame
+		var wm := find_child("BookMsg_" + id, true, false) as Control   # the reason is scrolled into view, next to the key that was pressed
+		if wm != null and scroll.is_ancestor_of(wm): scroll.ensure_control_visible(wm)
+		return
 	emit_act("turnaround", [id, int(dr.m), int(dr.crane), int(dr.crew)])
 	for q in view.get("plants", []):   # BOOK is never silent: the stamp on the card, and one line on the intercom and a toast
 		if str(q.id) == id and int(q.turnaroundMonth) == int(dr.m):
