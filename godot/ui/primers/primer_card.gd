@@ -280,7 +280,7 @@ static func _page(app) -> void:
 	if tight: right.add_child(ctl)
 	var q := str(c.get("question", ""))
 	if live and q != "" and not revealed.has(id): left.add_child(_guess_block(app, id, q))   # under the picture: the picture gives way, the card keeps its size
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 4 if compact else 10); right.add_child(gap)
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 0 if not tight else 4 if compact else 10)   # not tight: the keys-gap spacer below takes this height; right.add_child(gap)
 	var reads: Container
 	if tight:   # a phone: the readouts side by side under the picture, each name over its value
 		var gr := GridContainer.new(); gr.columns = 3; gr.add_theme_constant_override("h_separation", 22); gr.add_theme_constant_override("v_separation", 2); reads = gr; left.add_child(reads)
@@ -289,6 +289,7 @@ static func _page(app) -> void:
 	reads.name = "PrimerReadouts"
 	var fill := Control.new(); fill.size_flags_vertical = Control.SIZE_EXPAND_FILL; right.add_child(fill)
 	if not tight: right.add_child(ctl)   # the demo's keys at the foot of the right column, over Back and Next
+	if not tight: var keys_gap := Control.new(); keys_gap.name = "PrimerKeysGap"; right.add_child(keys_gap)   # bug 167: the column separation after it keeps the keys clear of the foot row
 	if live and not compact:
 		var tr := _lbl(ui(app, "try"), 16, HoloTheme.TEAL_HI, "semi"); tr.name = "PrimerTry"; ctl.add_child(tr)
 	pic.drawn.connect(func(u: Array): _legend(u))

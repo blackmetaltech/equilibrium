@@ -61,7 +61,7 @@ func _run() -> void:
 		if str(ctl[i][0]) == "wheel": app.look2.pad_i = i
 	await btn(JOY_BUTTON_DPAD_UP); await btn(JOY_BUTTON_DPAD_UP); await frames(40)
 	var hint: String = lab.pad_value("wheel")
-	var dial_txt := str(int(round(HoloTheme.c_of(dial._shown_k))))
+	var dial_txt: String = dial.face_text()
 	check(hint.begins_with("set %s " % dial_txt), "the wheel hint (%s) and the dial (%s) show the same number" % [hint, dial_txt])
 	check(not hint.contains("drag"), "the pad's hint does not talk of dragging (%s)" % hint)
 	# 143: Start -> Notebook -> B comes back to the pause menu
