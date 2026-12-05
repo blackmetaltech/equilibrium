@@ -215,6 +215,7 @@ export const L24: LevelSpec = {
     { id: 'commission', role: 'safety', focus: 'key', done: (s) => commissions(s) >= 1 },
     { id: 'start_shift', role: 'safety', done: (s) => s.shift !== null },
     { id: 'reset_ilk', role: 'safety', focus: 'interlock', done: (s) => s.shift === null || s.shift.trips[ids.ilk] === undefined },
+    { id: 'set_feed', role: 'safety', focus: 'feed', done: (s) => s.shift === null || litSeen(s) || Math.abs(feedKmolH(s) - L24_RECIPE.feedKmolH) <= 1 },   // bug 179: one coach line per checklist row (feed, then coolant)
     { id: 'set_coolant', role: 'safety', focus: 'cstr', done: (s) => s.shift === null || (s.shift.dc[ids.cstr]?.T ?? 0) > L24_SOLVE.litC + K || (typeof unitsOfType(s, 'cstr')[0]?.params.Tc === 'number' && (unitsOfType(s, 'cstr')[0]!.params.Tc as number) >= L24_SOLVE.warmK - 0.5) },
     { id: 'ignite', role: 'safety', focus: 'cstr', done: (s) => (s.shift?.dc[ids.cstr]?.T ?? 0) > 80 + K || s.shift === null },
     { id: 'cool_back', role: 'safety', focus: 'cstr', done: (s) => s.shift === null || (litSeen(s) && coolantC(s) <= L24_RECIPE.easeC + 0.5 && feedKmolH(s) >= L24_RECIPE.easeKmolH - 1) },
