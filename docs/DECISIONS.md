@@ -144,3 +144,10 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   text still goes to the intercom log, so lesson_same_flow is unchanged. The camera hint banner hides while the result card is up and returns when it closes.
 
 - 2026-12-05 (Kofi): result card hero and chips, tray numbers. The CALL IT number is a 56 px figure ("CallIt") under a "CallItCap" caption, with the engine value, tolerance and a coloured PASS / FAIL chip beside it; each goal row is a chip plus its text. The word stays in the chip for colour-blind players. While the card is up and the intercom's newest line is "Goal met: ...", the intercom says "See the result card." (the old line stays in the log). Changed text expectations stay as strict: callit33_flow now reads the number on "CallIt" and the words on "CallItCap" and the chip, and checks the intercom does not repeat the goal line; fix30_flow and phone_flow read the goal verdict from the chip word (GoalChip_<key>/Word) instead of the start of the goal label. layout_flow gains: parts tray slot numbers at least 18 px (they drew at the 16 floor, which reads as about 12 px of digit; the check failed at 16.0 first, now 18.0), CALL IT figure at least 48 px, every goal has a chip with its word. Mid view: "Nothing is alarming." and the chart scale labels are drawn at BAR_PX 18, measured, no change.
+
+- 2026-12-05 · Round 4 of the finish pass, manager decisions (recorded by Ingrid). (1) The new hall look (dark hall, warm lit units, haze,
+  eye-level camera) is accepted: the manager looked at attempt 4's L01 mid frame and agrees with the independent 7. It rolls out now; the
+  roll-out does not wait for the drafting table. (2) The drafting table is the named blocker. Fix order: pad focus in godot/ui first, so a
+  closer table view does not break pad_build_flow on L10, then the closer view. Target shot: the plant fills the frame, under the lamp, the
+  hall readable behind it. (3) Commit trailers: each agent uses the Co-Authored-By line its own harness gives it (the model that really wrote
+  the commit) plus the session line. No history rewrite; the attempt-3 amend to Fable stays as it is.

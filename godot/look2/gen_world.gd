@@ -2344,7 +2344,7 @@ func _centre_units() -> void:
 ## BUGS 166 (hand play: propylene's result cut the beds at the left edge and left the product tank out): the won result's own frame cut a unit, so the
 ## whole train from the nearest side to the stage's own that holds it: 25 degrees down (the hall rule), the units centred left of the card and above the
 ## instrument bar, the lens inside the hall and clear. Still a step back from the build view where the lens allows. None found, the frame stays.
-func _train_frame() -> void:
+func _train_frame(dmin := 10.0) -> void:   # round 4: dmin, one step behind the build view first (styrene's train frame stood 0.1 m behind it), then from 10 m
 	var f0 := t_focus; var y0 := t_yaw; var p0 := t_pitch; var d0 := t_dist
 	var lo := Vector3(1e9, 0, 1e9); var hi := Vector3(-1e9, 0, -1e9)
 	for id in _at:
@@ -2353,33 +2353,36 @@ func _train_frame() -> void:
 	if lo.x > hi.x: return
 	var yaws: Array = [0.0]
 	for k in range(1, 9): yaws.append(k * 0.06 * PI); yaws.append(-k * 0.06 * PI)
-	for yo in yaws:
-		var d := 10.0
-		while d <= 40.0:
-			t_yaw = y0 + float(yo); t_pitch = -0.44; t_dist = d; t_focus = (lo + hi) * 0.5 + Vector3(0, 2.0, 0)
-			for it in 8: _centre_units()
-			var eye := lens_eye()
-			if eye.y > HALL_MAX.y - 0.3: break   # further back only climbs higher
-			if _units_in_view(0.03) and _lens_clear():
-				if t_dist < d0:
-					var fk := t_focus; t_dist = d0
-					for it in 8: _centre_units()
-					if not (_units_in_view(0.03) and _lens_clear()): t_focus = fk; t_dist = d
-				if OS.get_environment("CB_CAMDBG") == "1": print("TRAINDBG %s yaw %.2f -> %.2f dist %.1f eye %s" % [_lid, y0 / PI, t_yaw / PI, t_dist, str(lens_eye())])
-				return
-			d += 1.0
+	for d_start in [maxf(10.0, dmin), 10.0]:
+		for yo in yaws:
+			var d: float = d_start
+			while d <= 40.0:
+				t_yaw = y0 + float(yo); t_pitch = -0.44; t_dist = d; t_focus = (lo + hi) * 0.5 + Vector3(0, 2.0, 0)
+				for it in 8: _centre_units()
+				var eye := lens_eye()
+				if eye.y > HALL_MAX.y - 0.3: break   # further back only climbs higher
+				if _units_in_view(0.03) and _lens_clear():
+					if t_dist < d0:
+						var fk := t_focus; t_dist = d0
+						for it in 8: _centre_units()
+						if not (_units_in_view(0.03) and _lens_clear()): t_focus = fk; t_dist = d
+					if OS.get_environment("CB_CAMDBG") == "1": print("TRAINDBG %s yaw %.2f -> %.2f dist %.1f eye %s" % [_lid, y0 / PI, t_yaw / PI, t_dist, str(lens_eye())])
+					return
+				d += 1.0
 	t_focus = f0; t_yaw = y0; t_pitch = p0; t_dist = d0
 func _result_pull() -> void:
-	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist
+	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist; var p0 := t_pitch
 	var hids: Array = _pick_hero().get("ids", []) if _board == null else []
+	var ey := lens_eye().y if _board == null and lens_eye().y < 2.5 else -1.0   # round 4: an eye-level hero keeps its eye height when it pulls back (L10: a lens tipped up at the converter sank to 0.96 m)
 	for rp in RESULT_PULLS:
 		t_focus = f0; t_yaw = y0 + float(rp[1]); t_dist = d0 + float(rp[0])
+		if ey > 0.0 and t_dist > 0.5: t_pitch = asin(clampf((f0.y - ey) / t_dist, -0.6, 0.6))
 		if _board == null:   # hall look pass: a build level's result is its own clean shot: no post or tank in the foreground, no unit cut at the frame's edge
 			if t_dist > 3.0 and _line_clear(lens_eye(), t_focus, true) and _spoil(lens_eye(), t_focus, hids) < 2.0: return
 			continue
 		if t_dist > 3.0 and _lens_clear(): return
 	for yo in [0.0, 0.14, -0.14]:   # a mid frame from outside the hall (L38's board view stood 40 m off, clamped to the roof corner): come in along the line to the subject until the lens is inside and clear
-		t_yaw = y0 + yo
+		t_yaw = y0 + yo; t_pitch = p0
 		var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
 		var t_exit := INF
 		for a in 3:
@@ -2391,7 +2394,7 @@ func _result_pull() -> void:
 			t_dist = d
 			if _lens_clear(): return
 			d -= 1.5
-	t_focus = f0; t_yaw = y0; t_dist = d0
+	t_focus = f0; t_yaw = y0; t_dist = d0; t_pitch = p0
 
 ## The eye the camera's targets give.
 func lens_eye() -> Vector3: return t_focus + Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1) * t_dist
@@ -2448,6 +2451,7 @@ func set_camera(spec: String) -> void:
 		_preset = p
 		var v: Array = GEN_PRESETS[p]; t_focus = _ctr + Vector3(0, (v[0] as Vector3).y, 0); t_yaw = v[1]; t_pitch = v[2]
 		t_dist = clampf(_span * float(v[3]) / 22.0, 7.0, float(v[3]) * 1.4)   # phase C: distance scales with the plant, not a fixed spot in the hall
+		if p == "plant" and _board == null: t_pitch = asin(clampf((t_focus.y - EYE_Y) / t_dist, -0.3, 0.35))   # round 4 (bug 12 under the eye-level rule): the stand-in for the hero view is at eye level too (it stood at 11.5 m)
 	if _lid == "L22" and _preset == "wide" and not _at.is_empty():   # 11-29 (Sigrid): lower three-quarter framing, the plant against the glass wall and the dressed floor in front
 		var rp := _pad_at()
 		for idr in _types: if str(_types[idr]) == "tubular": rp = _at[idr]
@@ -2461,9 +2465,10 @@ func set_camera(spec: String) -> void:
 	if _board == null or _preset != "plant":   # round 3: the view stands left of the result card (a board level's hero already stands left of its worksheet, in _frame_hero)
 		pan_for_cover(_cover_px() if _board == null else 0.0); _fr_seen = [t_focus, t_yaw, t_dist]   # bug 75: a board level's result card docks where its worksheet stands: the wide view does not pan for it (it moved on every result and back on Retry)
 	if _preset == "plant" and not _at.is_empty() and _result_frame():   # sweep 4: a won run is seen from its own place, back and a little round; sweep 5: never into a beam, a column or through a wall
+		var dmid := t_dist
 		_result_pull()
 		if _lib != null and not _units_in_view():   # BUGS 166 (propylene's snake of beds): the won result's own frame cut a unit, so the whole train from a corner of the hall
-			_train_frame()
+			_train_frame(dmid + 1.2)
 		if _board == null: _fr_seen = [t_focus, t_yaw, t_dist]
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
