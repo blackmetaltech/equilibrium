@@ -3,6 +3,7 @@ shader_type spatial;
 uniform float value = 0.5;     // 0..1 of full scale
 uniform float redfrom = 0.8;
 uniform vec3 face : source_color = vec3(0.92, 0.92, 0.88);
+uniform float lit = 0.12;   // self-light of the face (a backlit dial in a dark hall: higher)
 float seg(vec2 p, vec2 a, vec2 b, float w) {
 	vec2 pa = p - a, ba = b - a;
 	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
@@ -31,7 +32,7 @@ void fragment() {
 	c = mix(c, vec3(0.08), 1.0 - smoothstep(0.08, 0.1, r));
 	float inside = 1.0 - smoothstep(0.97, 1.0, r);
 	ALBEDO = c * 0.9;
-	EMISSION = c * 0.12;   // faces are matte but the hall is dim: a little self-light so the numbers read
+	EMISSION = c * lit;   // faces are matte but the hall is dim: a little self-light so the numbers read
 	ROUGHNESS = 0.5;
 	ALPHA = inside;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

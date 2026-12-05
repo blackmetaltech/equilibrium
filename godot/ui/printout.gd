@@ -59,8 +59,10 @@ static func card(app) -> Dictionary:
 	if c is Dictionary and not (c as Dictionary).is_empty(): return c
 	return stub
 
+static var _k := "print"   ## the card's one typeface: VT323 on the classic paper, the lab's sans on glass
 static func _line(vb: Control, text: String, col := INKC, size := 22, name := "") -> Label:
-	var l := EqTheme.label(text, size, col, "print"); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if _k != "print" and text != "": size = maxi(size, 18)   # glass card: no line under 18 (Sigrid: 11-13 px lines)
+	var l := EqTheme.label(text, size, col, _k); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if name != "": l.name = name
 	vb.add_child(l); return l
 
@@ -92,7 +94,8 @@ static func open(app) -> bool:
 	var li := Notebook.info(app)
 	var won := bool(rc.get("won", ed.get("won", false)))
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
-	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.16)   # round 3: docked right, the hall stays lit
+	_k = "sans" if GlassSkin.on() else "print"
+	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.3 if GlassSkin.on() else 0.16)   # the hall dims behind the glass card   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host; host.set_meta("won", won)
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
@@ -102,7 +105,8 @@ static func open(app) -> bool:
 	if dim != null: dim.gui_input.connect(func(ev: InputEvent):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and app.chrome != null and is_instance_valid(app.chrome.gear) and app.chrome.gear.visible \
 				and app.chrome.gear.get_global_rect().has_point(dim.get_global_transform() * ev.position): app.toggle_menu())
-	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
+	if not GlassSkin.on():   # the green-bar paper and its sprocket rails: the classic look only
+		var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
 	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 30); mg.add_theme_constant_override("margin_right", 26); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
 	vb0.reparent(mg); pn.add_child(mg)
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb0.add_child(sc)
@@ -114,32 +118,14 @@ static func open(app) -> bool:
 	var runs = PaperStrings.q(app, "runs")
 	var run_n: int = ((runs as Array).size() if runs is Array else 1) + int(BuildKeeper.run_prior.get(lid, 0))   # counts on across a Retry / Keep improving
 	var shown_id := str(li.get("title", lid)) if lid.begins_with("LIB_") and str(li.get("title", "")) != "" else lid   # a library stage is named by its chemical, not its internal id
-	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC, 26, "Header")
+	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC.lerp(Color.WHITE, 0.35) if _k != "print" else INKC, 26 if _k == "print" else 18, "Header")
 	var not_met := not won and bool(rc.get("notMet", false))   # a test burn / first try that missed: the job is still open, not an abort
-	_line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30, "Banner")
-	_call_line(vb, rc)   # bug 156: right under the title, before the long verdict
-	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
-	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
-	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
-	if won and str(rc.get("cause", "")) != "":   # a win that still broke a stated limit (bug 149): the card says why, in the warning colour
-		_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
-	if not won:
-		if str(rc.get("cause", "")) != "" and abort_t == "":
-			_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
-		if str(rc.get("equation", "")) != "":
-			var cl := Circled.new(); cl.name = "Equation"; cl.text = str(rc.equation); cl.circle_last = true; cl.size_px = 20; vb.add_child(cl)
-	# goals
-	_line(vb, "", INKC, 10)
-	_line(vb, "GOALS", INKC, 22)
-	var goal_rows: Array = rc.get("goals", []) if (rc.get("goals") is Array and not (rc.get("goals") as Array).is_empty()) else li.get("goals", [])   # the card's own verdicts (PASS is held back when the shift ended off spec)
-	for g in goal_rows:
-		var ok := bool(g.get("met", false))
-		_line(vb, "%s  %s" % [PaperStrings.t("PR_PASS") if ok else PaperStrings.t("PR_FAIL"), str(g.text)], INKC if ok else EqTheme.RED.darkened(0.15), 21, "Goal_" + str(g.key))
+	_line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30 if _k == "print" else 36, "Banner")
 	# flasks, stamped
 	var stars: Dictionary = rc.get("stars", {})
 	var earned: Array = stars.get("earned", [false, false, false])
 	var fr := HBoxContainer.new(); fr.name = "Flasks"; fr.add_theme_constant_override("separation", 14); vb.add_child(fr)
-	fr.add_child(EqTheme.label(PaperStrings.t("PR_STARS"), 22, INKC, "print"))
+	fr.add_child(EqTheme.label(PaperStrings.t("PR_STARS"), 22, INKC, _k))
 	var n_stamped := 0
 	for i in range(3):
 		var f := Notebook.Flask.new(); f.filled = bool(earned[i]) if i < earned.size() else false
@@ -158,6 +144,30 @@ static func open(app) -> bool:
 		_line(vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 18, "FlaskRule%d" % (i + 1))
 		var now := str(nows[i]) if i < nows.size() and nows[i] != null else ""
 		if now != "" and not got and not met_not_paid: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
+	# Mara's note in blue pen, at the margin
+	if str(rc.get("lesson", "")) != "":
+		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
+		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), str(rc.lesson)], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
+		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt)
+		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
+	_call_line(vb, rc)   # bug 156: above the long verdict (look pass: the verdict line, flasks and note come first; the card is short enough that it stays above the fold)
+	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
+	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
+	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
+	if won and str(rc.get("cause", "")) != "":   # a win that still broke a stated limit (bug 149): the card says why, in the warning colour
+		_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
+	if not won:
+		if str(rc.get("cause", "")) != "" and abort_t == "":
+			_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
+		if str(rc.get("equation", "")) != "":
+			var cl := Circled.new(); cl.name = "Equation"; cl.text = str(rc.equation); cl.circle_last = true; cl.size_px = 20; vb.add_child(cl)
+	# goals
+	_line(vb, "", INKC, 10)
+	_line(vb, "GOALS", INKC, 22)
+	var goal_rows: Array = rc.get("goals", []) if (rc.get("goals") is Array and not (rc.get("goals") as Array).is_empty()) else li.get("goals", [])   # the card's own verdicts (PASS is held back when the shift ended off spec)
+	for g in goal_rows:
+		var ok := bool(g.get("met", false))
+		_line(vb, "%s  %s" % [PaperStrings.t("PR_PASS") if ok else PaperStrings.t("PR_FAIL"), str(g.text)], INKC if ok else EqTheme.RED.darkened(0.15), 21, "Goal_" + str(g.key))
 	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
 	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open
@@ -194,14 +204,8 @@ static func open(app) -> bool:
 			var hi_t := str(lbls[i + 1]) if i + 1 < lbls.size() else CbKit.num(hi, 0)
 			var range_t := "%s–%s" % [edge_t, hi_t]   # a bucket is a range: the YOU marker's value always falls inside the label it sits on (round 7: 22,260 beside a "22,043" bar)
 			_line(dv, "%s|%s %d%s" % [_pad(range_t, 15), bar, int(bins[i]), "  " + PaperStrings.t("PR_YOU") + " " + PaperStrings.num(you) if mine else ""], EqTheme.PEN_BLUE if mine else INKC, 20, "Hist_%d" % i)
-	# Mara's note in blue pen, at the margin
-	if str(rc.get("lesson", "")) != "":
-		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
-		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), str(rc.lesson)], 19, EqTheme.PEN_BLUE, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
-		nt.rotation_degrees = -0.8; vb.add_child(nt)
-		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
 	var code := str(rc.get("designCode", ""))   # the full code goes to the clipboard; the sheet prints a short fingerprint
-	if code != "": _line(vb, "CODE %s…%s  (%d chars)" % [code.substr(0, 10), code.substr(code.length() - 6), code.length()], INKC.lerp(Color.WHITE, 0.4), 16, "Code")
+	if code != "": _line(vb if _k == "print" else dv, "CODE %s…%s  (%d chars)" % [code.substr(0, 10), code.substr(code.length() - 6), code.length()], INKC.lerp(Color.WHITE, 0.4), 16, "Code")
 	var gap := Control.new(); gap.name = "EndGap"; gap.custom_minimum_size = Vector2(0, 22); vb.add_child(gap)   # bug 88: the last line clears the scroll edge above the button rows
 	# buttons on the paper edge
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 10); row.add_theme_constant_override("v_separation", 6); vb0.add_child(row)

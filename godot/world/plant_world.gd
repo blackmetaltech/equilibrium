@@ -637,7 +637,7 @@ func _big_build() -> bool:
 ## Frame tile boxes [[tile, footprint, height?]]: F32 (0.9): the camera frames the equipment's bounding box (ground footprint and standing height, projected through the
 ## camera's own yaw and pitch) so it fills about 90 % of the space above the console and left of any board, centred in it. A lone feed keeps some plot around it.
 const FIT_FILL := 0.9
-const FIT_FILL_HOLO := 0.78   ## sweep 2 (Sigrid): on the holo-table the plant takes about 60 % of the frame, so the table's edge and the lab round it show
+const FIT_FILL_HOLO := 0.9  ## look pass: the plant to build fills the middle (was 0.78);   ## sweep 2 (Sigrid): on the holo-table the plant takes about 60 % of the frame, so the table's edge and the lab round it show
 func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var yaw := deg_to_rad(cam_rig._yaw_to)
 	var bs := Basis.from_euler(Vector3(-deg_to_rad(PITCH), yaw, 0.0))
@@ -666,7 +666,7 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var need_w := (hi.x - lo.x) / (ff * free_w)
 	var need_h := (hi.y - lo.y) / (ff * free_h)
 	cam_rig.look_at_ground(pan)
-	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 27.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
+	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 22.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
 	_note_fit()
 
 var _fit_pan := Vector3.ZERO

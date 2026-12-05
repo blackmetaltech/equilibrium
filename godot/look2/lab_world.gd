@@ -99,6 +99,7 @@ func set_quality(t: String) -> void:
 			if not li.has_meta("e0"): li.set_meta("e0", li.light_energy)
 			li.light_energy = float(li.get_meta("e0")) * (0.4 if compat else 1.0)
 		li.shadow_enabled = bool(li.get_meta("shadow0")) and (ultra or (t == "high" and li is DirectionalLight3D))
+		if li.has_meta("cold"): li.visible = not compat   # the hall's cold counter-lights: the low tier's flat ambient stands in for them
 		if li is OmniLight3D and li.global_position.z < -20.0 and li != flare_light: li.visible = ultra
 	for r in find_children("*", "ReflectionProbe", true, false): (r as ReflectionProbe).visible = not compat
 	if floor_mat != null:   # 0.13 (Sigrid: "the compat floor is nearly black"): with no reflection probe or SSR the damp patches mirror nothing and read black; the low tier dries the floor and lifts it

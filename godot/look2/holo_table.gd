@@ -33,7 +33,7 @@ void fragment() {
 	float d0 = texture(dep, uv).r;
 	vec4 vp = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, d0, 1.0);
 	vec3 wpos = (INV_VIEW_MATRIX * vec4(vp.xyz / vp.w, 1.0)).xyz;
-	bool on_table = abs(wpos.x) < table_half.x && abs(wpos.z) < table_half.z && wpos.y > -0.45;
+	bool on_table = abs(wpos.x) < table_half.x && abs(wpos.z) < table_half.z && wpos.y > 0.06;   // what stands on the top; the top itself keeps its lamp-lit surface (look pass)
 	if (!on_table && d0 > 0.0) {   // the room round the table (reverse-z: 0 = nothing drawn): its own colours, the vignette only
 		vec2 vq0 = uv - 0.5;
 		ALBEDO = c * (1.0 - 0.55 * dot(vq0, vq0));
@@ -68,7 +68,7 @@ static func dress(pw: Node3D) -> void:
 		if c is WorldEnvironment: (c as WorldEnvironment).environment = _env()
 		elif c is OmniLight3D: (c as OmniLight3D).visible = false
 		elif c is DirectionalLight3D:
-			var dl := c as DirectionalLight3D; dl.light_color = Color(0.75, 0.9, 1.0); dl.light_energy = 0.9
+			var dl := c as DirectionalLight3D; dl.light_color = Color(0.7, 0.82, 1.0); dl.light_energy = 0.35   # a cool fill from the glass; the warm lamp is the key
 		elif c is MultiMeshInstance3D: (c as Node3D).visible = false   # the fence posts
 		elif c is MeshInstance3D:
 			var mi := c as MeshInstance3D
@@ -85,6 +85,8 @@ static func dress(pw: Node3D) -> void:
 		var sh := Shader.new(); sh.code = POST; var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = -128   # first in the transparent pass: overlays draw after it
 		q.material_override = m; q.extra_cull_margin = 16384.0; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cam.add_child(q); q.position = Vector3(0, 0, -1.0)
+		if cam.attributes == null and RenderingServer.get_rendering_device() != null:   # the room beyond the table out of focus
+			var ca := CameraAttributesPractical.new(); ca.dof_blur_far_enabled = true; ca.dof_blur_far_distance = 150.0; ca.dof_blur_far_transition = 40.0; ca.dof_blur_amount = 0.08; cam.attributes = ca
 
 ## Placed units on the table are holograms too (Sigrid, sweep 2: the classic low-poly models on the table read as the old graphics): every mesh of a
 ## placed unit gets the holo material as an opaque overlay (dark body, cyan rim and scan). Re-applied twice a second for new meshes. Placement and blueprint ghosts keep their own look; hover and selection overlays still draw on top.
@@ -125,7 +127,8 @@ class Holo extends Node:
 static func _env() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.008, 0.016, 0.024)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.55, 0.7, 0.85); env.ambient_light_energy = 0.75
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.5, 0.58, 0.66); env.ambient_light_energy = 0.35   # look pass: the lamp leads, the room is dim
+	env.fog_enabled = true; env.fog_light_color = Color(0.16, 0.13, 0.1); env.fog_density = 0.0035; env.fog_sky_affect = 0.0   # a faint warm haze between the table and the walls
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.0
 	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.02; env.glow_hdr_threshold = 0.9
 	return env
@@ -138,7 +141,10 @@ const ROOM := Vector3(42.0, 46.0, 31.0)   ## half width (x), ceiling line above 
 static func _table(pw: Node3D) -> void:
 	var plot: Vector2 = PlantWorld.PLOT
 	var top := MeshInstance3D.new(); top.name = "HoloTableTop"; var bm := BoxMesh.new(); bm.size = Vector3(plot.x + 6.0, 0.4, plot.y + 6.0); top.mesh = bm
-	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.03, 0.07, 0.09); gm.metallic = 0.6; gm.roughness = 0.25
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color(0.17, 0.25, 0.21); gm.metallic = 0.0; gm.roughness = 1.0   # look pass: a worn green linoleum top, lit by the lamp (it was black glass)
+	gm.albedo_texture = load("res://look2/assets/tex/concrete_floor_02_diff.jpg"); gm.roughness_texture = load("res://look2/assets/tex/concrete_floor_02_rough.jpg")
+	gm.normal_enabled = true; gm.normal_texture = load("res://look2/assets/tex/concrete_floor_02_nor.jpg"); gm.normal_scale = 0.35
+	gm.uv1_triplanar = true; gm.uv1_world_triplanar = true; gm.uv1_scale = Vector3.ONE * 0.04
 	top.material_override = gm; top.position = Vector3(0, -0.2, 0); top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(top)
 	var rim := StandardMaterial3D.new(); rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rim.albedo_color = Color(0.3, 0.95, 1.0); rim.emission_enabled = true; rim.emission = Color(0.3, 0.95, 1.0); rim.emission_energy_multiplier = 1.2
 	var hx := plot.x * 0.5 + 3.0; var hz := plot.y * 0.5 + 3.0
@@ -151,9 +157,23 @@ static func _table(pw: Node3D) -> void:
 		var leg := MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(1.6, -FLOOR_Y - 2.6, 1.6); leg.mesh = lm; leg.position = Vector3(lx, (FLOOR_Y - 2.6) * 0.5, lz); leg.material_override = steel; pw.add_child(leg)
 	for zr in [-(hz - 2.5), hz - 2.5]:
 		var rail := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(2.0 * (hx - 2.5), 0.9, 0.9); rail.mesh = rm; rail.position = Vector3(0, FLOOR_Y + 4.0, zr); rail.material_override = steel; pw.add_child(rail)
-	var pool := OmniLight3D.new(); pool.light_color = Color(0.35, 0.85, 1.0); pool.light_energy = 1.2; pool.omni_range = 40.0; pool.position = Vector3(0, 9.0, 0); pw.add_child(pool)
+	var pool := OmniLight3D.new(); pool.light_color = Color(0.35, 0.85, 1.0); pool.light_energy = 0.5; pool.omni_range = 30.0; pool.position = Vector3(0, 9.0, 0); pw.add_child(pool)
 	_room(pw)
+	_lamp(pw)
 
+## Look pass (12-05): the table as a lit island in the lab after hours, like the hall. A pendant over the far edge (shade, rod, lit lens) throws a warm pool
+## across the top; the room beyond is dim and out of focus; a faint haze.
+static func _lamp(pw: Node3D) -> void:
+	var lp := Vector3(-12.0, 64.0, -12.0)   # above the frame: the pool on the table is what shows
+	var shade := StandardMaterial3D.new(); shade.albedo_color = Color(0.2, 0.26, 0.22); shade.roughness = 0.5; shade.metallic = 0.3
+	var lens := StandardMaterial3D.new(); lens.albedo_color = Color(1, 0.9, 0.7); lens.emission_enabled = true; lens.emission = Color(1.0, 0.75, 0.45); lens.emission_energy_multiplier = 4.0
+	var sh := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.bottom_radius = 6.0; cm.top_radius = 1.8; cm.height = 4.5; sh.mesh = cm; sh.material_override = shade; sh.position = lp + Vector3(0, 2.25, 0); pw.add_child(sh)
+	var ln := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.bottom_radius = 5.4; lm.top_radius = 5.4; lm.height = 0.2; ln.mesh = lm; ln.material_override = lens; ln.position = lp + Vector3(0, 0.6, 0); pw.add_child(ln)
+	var rod := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.25; rm.bottom_radius = 0.25; rm.height = ROOM.y + 30.0; rod.mesh = rm; rod.material_override = shade; rod.position = lp + Vector3(0, 4.5 + rm.height * 0.5, 0); pw.add_child(rod)
+	for n in [sh, ln, rod]: (n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sp := SpotLight3D.new(); sp.name = "HoloLamp"; sp.light_color = Color(1.0, 0.8, 0.56); sp.light_energy = 16.0; sp.spot_range = 200.0; sp.spot_angle = 17.0; sp.spot_attenuation = 0.4
+	sp.spot_angle_attenuation = 1.4; sp.shadow_enabled = false; sp.light_specular = 0.4
+	sp.position = lp; pw.add_child(sp); sp.look_at(Vector3(6.0, 0.0, 6.0), Vector3.UP)
 ## The lab round the table: the floor, two glass walls onto the build hall (z = -/+ROOM.z) and two lab walls (x = -/+ROOM.x). Every wall faces inward and culls
 ## its back, so from any of the camera's sides the two near walls vanish and the two far walls frame the table. Unshaded: the room's light is painted in its shaders.
 const ROOM_FLOOR := """
@@ -190,9 +210,9 @@ void fragment() {
 	float head = step(size.y - 3.0, yb);
 	vec2 hu = vec2(p.x / size.x, (p.y - 3.0) / (size.y - 3.0 - dado));
 	hu.x = mix(hu.x, 1.0 - hu.x, flip);
-	vec3 h = texture(hall, hu, 1.2).rgb;                  // a little soft: the hall is behind glass and out of focus
+	vec3 h = texture(hall, hu, 3.5).rgb;   // soft: the hall is behind glass and well out of focus
 	h = mix(h, vec3(dot(h, vec3(0.3, 0.59, 0.11))), 0.3);
-	h = pow(h, vec3(1.15)) * 0.5;                         // the hall through glass: darker than the table, so the table leads
+	h = pow(h, vec3(1.15)) * 0.26;   // the hall through glass: dark, so the lamp-lit table leads
 	h = mix(h, h * vec3(0.86, 0.95, 1.0), 0.5);           // the glass's cool tint
 	float sheen = smoothstep(0.92, 1.0, sin((p.x + p.y * 0.8) * 0.06)) * 0.05;   // faint reflections
 	vec3 c = h + vec3(sheen);
@@ -304,6 +324,11 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 			var gm = (mi as MeshInstance3D).material_override
 			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = 0.2
 	settle_ghosts(pw)
+	var lamp := pw.get_node_or_null("HoloLamp") as SpotLight3D   # look pass: the lamp's pool lands on the plant still to build
+	if lamp != null and host.get_child_count() > 0:
+		var cc := Vector3.ZERO; var nc := 0
+		for g in host.get_children(): if g is Node3D and not g.is_queued_for_deletion(): cc += (g as Node3D).position; nc += 1
+		if nc > 0: cc /= float(nc); lamp.position = Vector3(cc.x - 12.0, 64.0, cc.z - 12.0); lamp.look_at(Vector3(cc.x, 0.0, cc.z), Vector3.UP)
 	if made > 0 and not pw.has_meta("cam_pinned"): job_side(pw)
 	if made > 0 and pw.has_method("fit_view") and not pw.has_meta("cam_pinned"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
 
