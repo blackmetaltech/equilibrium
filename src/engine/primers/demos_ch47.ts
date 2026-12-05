@@ -38,7 +38,7 @@ export const STOPS47 = {
   rate: { T: [210, 240, 270], W: [25, 60, 120, 240, 400], P: 50, n0: [0.2, 2.5, 7.3, 0, 0] },        // mol/s of CO, CO2, H2; kg of catalyst
   arrh: { T: [220, 240, 260, 280, 300], T0: 200, step: 20 },
   cat: { dEa: [0, 5, 10, 20], T: 230, P: 50, n0: [0.2, 2.5, 7.3, 0, 0], Wmax: 400 },                 // kJ/mol lower
-  halflife: { T: [20, 30, 40, 50], tEnd: 60, at: 30 },                                                // min
+  halflife: { T: [20, 30, 40, 50], tEnd: 80, at: 30 },                                                // min
   recycle: { T: [210, 240, 270], P: 50 },
   purge: { pct: [2, 5, 10, 20], T: 250, P: 60, arFresh: 1, grid: [1, 1.5, 2, 3, 4, 5, 7, 10, 14, 20, 30] },
   condense: { T: [10, 30, 50, 70], P: [30, 60, 100] },
@@ -47,7 +47,7 @@ export const STOPS47 = {
   column: { xD: [40, 60, 75, 80], P: 2, xB: 0.05 },                                                   // mole % ethanol
   runaway: { Tc: [10, 25, 40, 60], UA: 5e6 / 3600, T0: 25 },
   perton: { X: [90, 99, 99.9, 99.99] },
-  flammable: { T: [20, 100, 200, 300], y: [6, 12, 20] },
+  flammable: { T: [20, 100, 200, 300], y: [15, 22, 30] },
   relief: { valves: ['D', 'F', 'H', 'K'], Pset: 901325, P0: 701325, V: 10, T: 300, loadKgH: 3000, k: 1.4, tEnd: 120 },
   reformer: { sc: [2, 3, 4], T: [720, 780, 830, 900], P: 8, Tin: 500 },
 } as const;
@@ -106,8 +106,11 @@ function catDemo(i: number): DemoOut {
   const b = k3Bed(s.T, s.P, n0, s.Wmax, ratio), base = k3Bed(s.T, s.P, n0, s.Wmax), ceil = k3Ceiling(s.T, s.P, n0);
   if (b === null || base === null || ceil === null) return bad('cat');
   const cur = k3Curve(s.T, s.P, n0, s.Wmax, ratio), cur0 = k3Curve(s.T, s.P, n0, s.Wmax);
+  // the bed this catalyst needs for the conversion the plain bed reaches at Wmax (bisection on the engine's own bed)
+  let lo = 0, hi: number = s.Wmax;
+  for (let it = 0; it < 40; it++) { const mid = (lo + hi) / 2, x = k3Bed(s.T, s.P, n0, mid, ratio); if ((x?.X ?? 0) < base.X) lo = mid; else hi = mid; }
   return { ok: true, kind: 'cat', controls: [ctl('dEa', s.dEa.map((x) => `${x}`), k)],
-    read: [rd('heat', 'ea_lower', d, 'kJ/mol', 0), rd('rate', 'k_times', ratio, '×', 1), rd('eq', 'conv_co2', 100 * b.X, '%', 1), rd('eq', 'ceiling_co2', 100 * ceil, '%', 1)],
+    read: [rd('heat', 'ea_lower', d, 'kJ/mol', 0), rd('rate', 'k_times', ratio, '×', 1), rd('eq', 'conv_co2', 100 * b.X, '%', 1), rd('eq', 'ceiling_co2', 100 * ceil, '%', 1), rd('mass', 'bed_same', hi, 'kg', 0)],
     scene: { kind: 'xy', ...convAxes(s.Wmax, 40), series: [{ q: 'eq', label: t('pr.ser.with'), pts: cur }, { q: 'eq', label: t('pr.ser.without'), pts: cur0, dash: true }, { q: 'eq', label: t('pr.ser.ceiling'), pts: [[0, 100 * ceil], [s.Wmax, 100 * ceil]], dash: true }],
       points: [{ x: s.Wmax, y: 100 * b.X, q: 'eq', label: `${fmt(100 * b.X, 1)} %` }], bands: [] } };
 }
@@ -134,7 +137,7 @@ function recycleDemo(i: number): DemoOut {
   if (p === null) return bad('recycle');
   const loop = fresh / p.X, rec = loop - fresh, overall = (100 * (p.X * loop)) / fresh;
   return { ok: true, kind: 'recycle', controls: [ctl('T', s.T.map((x) => `${x} °C`), k)],
-    read: [rd('temp', 'temp_reactor', T, '°C', 0), rd('eq', 'per_pass', 100 * p.X, '%', 0), rd('amount', 'loop_flow', loop, 'kmol/h', 0), rd('amount', 'recycle_flow', rec, 'kmol/h', 0), rd('eq', 'overall', overall, '%', 0)],
+    read: [rd('temp', 'temp_reactor', T, '°C', 0), rd('eq', 'per_pass', 100 * p.X, '%', 0), rd('amount', 'loop_flow', loop, 'kmol/h', 0), rd('amount', 'recycle_flow', rec, 'kmol/h', 0), rd('eq', 'overall_loop', overall, '%', 0)],
     scene: { kind: 'bars', q: 'amount', unit: 'kmol/h', groups: [
       { label: t('pr.bar.fresh'), segs: [{ sp: 'CO', name: t('pr.bar.fresh'), v: fresh }], total: fresh },
       { label: t('pr.bar.recycle'), segs: [{ sp: 'CO', name: t('pr.bar.recycle'), v: rec }], total: rec },

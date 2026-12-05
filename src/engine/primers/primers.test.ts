@@ -9,6 +9,7 @@ import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCa
 import { DEMOS, STOPS47, STOPS810, demo } from './demos';
 import { DEFS, gasMul, initCareer } from '../../sim/career/model';
 import { DEVS } from '../../sim/ops/hazop';
+import { SCENARIOS } from '../../sim/control/cstr';
 import { ORIFICE_MM2 } from '../../data/vle';
 import { Engine } from '@core/kit';
 
@@ -232,6 +233,41 @@ describe('primer cards: the guess-first question', () => {
     expect(v('upkeep', 0, 1, 0)).toBeGreaterThan(v('upkeep', 2, 1, 0));               // a shorter cycle: more output on average
     expect(v('upkeep', 0, 3, 0)).toBeGreaterThan(v('upkeep', 2, 3, 0));               // ...at more catalyst a year
   });
+  it('the retrofitted questions (chapters 0 to 7, the vote and the Career): the engine’s demo gives each its answer in a size or a reason', () => {
+    const v = (kind: string, i: number, r: number, j = -1): number => demo(kind, i, j).read[r]!.v;
+    expect(v('night', 2, 1) - v('night', 0, 1)).toBeGreaterThan(20);                  // the ceiling moves by tens of points across the inlets
+    expect(v('moles', 0, 2) / v('moles', 4, 2)).toBeGreaterThan(10); expect(v('moles', 0, 2) / v('moles', 4, 2)).toBeLessThan(40);   // about twenty times the molecules
+    for (const [i] of allStops('recipe')) expect(v('recipe', i, 1)).toBeLessThan(v('recipe', i, 0));   // fewer molecules out, the same mass
+    expect(Math.min(...allStops('heat').map(([i]) => v('heat', i, 0)))).toBe(v('heat', 1, 0));          // methane burning gives off the most per mole
+    expect(v('duty', 3, 3) / v('duty', 0, 3)).toBeGreaterThan(2); expect(v('duty', 3, 3) / v('duty', 0, 3)).toBeLessThan(4);   // about three times the steam
+    expect(v('flame', 0, 1) - v('flame', 4, 1)).toBeGreaterThan(1000);                // about a thousand degrees across the excess air
+    for (const [i] of allStops('bomb')) expect(Math.abs(v('bomb', i, 2) - v('bomb', i, 0)) / Math.abs(v('bomb', i, 0))).toBeLessThan(0.02);   // sealed and open within two percent
+    expect(v('gibbs', 0, 3)).toBeGreaterThan(800); expect(v('gibbs', 0, 3)).toBeLessThan(1000);   // ΔG crosses zero near nine hundred kelvin
+    expect(v('partial', 1, 4) / v('partial', 0, 4)).toBeGreaterThan(3); expect(v('partial', 1, 4) / v('partial', 0, 4)).toBeLessThan(6);   // twice the pressure, about four times the partial pressure
+    const dT = Math.abs(v('equil', 1, 2, 5) - v('equil', 1, 2, 0)), dP = Math.abs(v('equil', 2, 2, 2) - v('equil', 0, 2, 2));
+    expect(dT).toBeGreaterThan(dP);                                                   // over its range the temperature moves the ceiling more than the pressure does
+    expect(v('inerts', 0, 0) - v('inerts', 3, 0)).toBeGreaterThan(15);                // the most argon costs over fifteen points
+    expect(v('rate', 0, 4, 0)).toBeLessThan(50);                                      // the shortest bed reaches under half its ceiling
+    for (const [i] of allStops('arrh')) { expect(v('arrh', i, 2)).toBeGreaterThan(1.8); expect(v('arrh', i, 2)).toBeLessThan(3); }   // twenty degrees: about twice
+    expect(v('cat', 2, 4)).toBeLessThan(0.2 * 400); expect(v('cat', 0, 4)).toBeCloseTo(400, 0);   // a better catalyst: a bed far shorter for the same conversion
+    for (let k = 1; k < 4; k++) { const r = v('halflife', k - 1, 2) / v('halflife', k, 2); expect(r).toBeGreaterThan(2); expect(r).toBeLessThan(4); }   // each ten degrees: about three times
+    for (const [i] of allStops('recycle')) expect(v('recycle', i, 4)).toBeCloseTo(100, 6);   // only product leaves: overall is whole at every stop
+    expect(v('condense', 3, 3, 1) / v('condense', 0, 3, 1)).toBeGreaterThan(10); expect(v('condense', 3, 3, 1) / v('condense', 0, 3, 1)).toBeLessThan(40);   // about twenty times
+    expect(v('perton', 2, 1)).toBeLessThan(1); expect(v('perton', 1, 1)).toBeGreaterThan(1);   // the third conversion is the first under one kilogram per tonne
+    expect(v('flammable', 0, 3, 0)).toBe(15);                                         // the leanest fuel share
+    expect(v('flammable', 1, 1, 0)).toBeGreaterThan(15); expect(v('flammable', 2, 1, 0)).toBeLessThan(15);   // outside at a hundred degrees, inside at two hundred
+    expect(v('reformer', 1, 2, 1) - v('reformer', 0, 2, 1)).toBeGreaterThan(5); expect(v('reformer', 1, 2, 1) - v('reformer', 0, 2, 1)).toBeLessThan(15);   // one more steam to carbon: about ten points
+    // the Career, the vote, the ratio, the lambda stops and the units
+    expect(v('ratio', 0, 3, 1) / v('ratio', 0, 4, 1)).toBeCloseTo(STOPS810.ratio.nominal / 45, 6);   // the leader falls by a quarter: a fixed follower runs a third rich
+    expect(STOPS810.ratio.leader).toContain(0.75 * STOPS810.ratio.nominal);
+    expect(v('vote', 0, 2)).toBe(v('vote', 1, 2)); expect(v('vote', 2, 2)).toBe(v('vote', 3, 2));   // one of one and one of two tie; two of two and two of three tie
+    expect(v('vote', 3, 2)).toBe(SCENARIOS.find((x) => x.id === 'cooling_upset')!.perYear);          // what two of three still trips for is the one cooling upset
+    expect(v('vote', 1, 2)).toBeGreaterThan(3 * v('vote', 3, 2));                     // far more often with only one sensor needed
+    expect(v('upkeep', 0, 2, 0)).toBeGreaterThan(v('upkeep', 2, 2, 0));               // a shorter cycle costs more turnaround days a year
+    expect(demo('gastest', 0).read.slice(0, 2).map((r) => r.unit)).toEqual(['% LEL', '% LEL']);
+    expect(STOPS810.tuning.lam[0]).toBe(1);                                           // lambda starts at one dead time
+    expect(STOPS47.halflife.tEnd).toBeGreaterThan(65.8);                              // the axis holds the slowest half-life
+  });
   it('the engine hands the question and the two keys to the card', () => {
     const e = new Engine(GAME);
     const all = e.q('primers') as { cards: { id: string; question: string }[]; ui: Record<string, string> };
@@ -266,8 +302,8 @@ describe('primer cards: text rules', () => {
 });
 
 describe('primer cards: the verdict comes after the guess', () => {
-  it('the new cards (chapters 8 to 11): one step names the misconception, the question asks for a size or a reason, and “what you saw” gives the verdict after the first press', () => {
-    for (const c of CARDS.filter((x) => x.chapter >= 8)) {
+  it('every card (all 48): one step names the misconception, the question asks for a size or a reason, and “what you saw” gives the verdict after the first press', () => {
+    for (const c of CARDS) {
       const steps = Array.from({ length: c.steps }, (_, i) => en[`pr.${c.id}.s${i + 1}`]!);
       expect(steps.filter((x) => /You may think/.test(x)).length, `${c.id}: exactly one step starts the misconception with "You may think"`).toBe(1);
       expect(/\b(up or down|higher or lower|rise or fall|go up|go down)\b/i.test(en[`pr.${c.id}.q`]!), `${c.id}: the question is not an up/down guess`).toBe(false);
@@ -277,6 +313,13 @@ describe('primer cards: the verdict comes after the guess', () => {
       expect(/\breal\s+\w+/i.test(saw!), `${c.id}: no "real X" in "saw"`).toBe(false);
       expect(saw!.length, `${c.id}: "saw" is short`).toBeLessThanOrEqual(260);
       for (const [i, st] of steps.entries()) expect(st.includes(saw!.slice(0, 40)), `${c.id} s${i + 1} does not repeat the verdict`).toBe(false);
+    }
+  });
+  it('the question is a size or a reason: no yes/no pair of directions, and the steps before the demo never say what the question asks', () => {
+    for (const c of CARDS) {
+      expect(/\b(more or less|longer or shorter|wider or narrower|hotter or cooler|grow or shrink|rises? or falls?)\b/i.test(en[`pr.${c.id}.q`]!), `${c.id}: not a two-way direction guess`).toBe(false);
+      const before = Array.from({ length: c.steps - 1 }, (_, i) => en[`pr.${c.id}.s${i + 1}`]!);
+      for (const st of before) expect(/\b(so a cooler flame|ceiling is lower when hotter|widens the range|climbs steeply|all the feed ends up|add up to the same total|same mixture)\b/i.test(st), `${c.id}: a step before the demo gives the verdict`).toBe(false);
     }
   });
 });

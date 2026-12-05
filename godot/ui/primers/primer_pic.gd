@@ -104,7 +104,7 @@ const GUESS := {
 	"excess": {"series": "all", "point": "all"},
 	"rate": {"series": [1, 2, 3], "point": "all"},   # the ceilings of the other temperatures answer "higher or lower"
 	"arrh": {"series": "all", "point": "all"},
-	"cat": {"series": [2], "point": "all"},   # the ceiling line
+	"cat": {"series": [0, 2], "point": "all"},   # the faster curve (answers "how much shorter a bed") and the ceiling line
 	"halflife": {"series": "all", "point": "all"},
 	"recycle": {"bar": [1, 2]},
 	"purge": {"series": "all", "point": "all"},

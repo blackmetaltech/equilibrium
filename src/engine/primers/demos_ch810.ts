@@ -32,7 +32,7 @@ import { bad, ctl, fmt, idx, rd, type DemoOut, type Series } from './demo_kit';
 
 export const STOPS810 = {
   feedback: { kc: [1.5, 3, 6], ti: [0, 150, 50], sp: 40, q0: 40, q1: 46, area: 30, tauV: 6, stepAt: 30, len: 600 },
-  tuning: { bump: [2, 4, 8], lam: [0.5, 1, 2, 4], proc: { K: 0.8, tau: 60, theta: 15 } as Fopdt, n: 240 },
+  tuning: { bump: [2, 4, 8], lam: [1, 2, 4, 8], proc: { K: 0.8, tau: 60, theta: 15 } as Fopdt, n: 240 },
   ratio: { ratio: [1.5, 2, 2.5], leader: [30, 45, 60, 90], nominal: 60 },
   cascade: { mKc: 1, mTauI: 200, sKc: 1, sTauI: 6, upto: 600, after: 120 },
   vote: { arr: [[1, 1], [1, 2], [2, 2], [2, 3]] as [number, number][], tripK: 350 },
@@ -164,7 +164,7 @@ function gastestDemo(i: number): DemoOut {
   const k = idx(GT_ORDERS, i < 0 ? 0 : i), r = runSteps(PERMIT_STEPS, GT_ORDERS[k]!, PERMIT_INIT), left = r.state['resid']!;
   const gas = r.events.filter((e) => e.kind === 'hazard' && e.code === 'gas').length;
   return { ok: true, kind: 'gastest', controls: [ctl('before', [t('pr.stop.before.0'), t('pr.stop.before.1'), t('pr.stop.before.2')], k)],
-    read: [rd('amount', 'gas_left', left, '%', 0), rd('amount', 'gas_limit', PERMIT.residPass, '%', 0), rd('amount', 'test_pass', r.state['gas']!, '', 0), rd('amount', 'gas_flags', gas, '', 0)],
+    read: [rd('amount', 'gas_left', left, '% LEL', 0), rd('amount', 'gas_limit', PERMIT.residPass, '% LEL', 0), rd('amount', 'test_pass', r.state['gas']!, '', 0), rd('amount', 'gas_flags', gas, '', 0)],
     scene: { kind: 'bars', q: 'amount', unit: t('pr.unit.pct_lel'), groups: [
       { label: t('pr.bar.gas_left'), segs: [{ sp: 'CH4', name: t('pr.bar.gas_left'), v: left }], total: left },
       { label: t('pr.bar.gas_limit'), segs: [{ sp: 'N2', name: t('pr.bar.gas_limit'), v: PERMIT.residPass }], total: PERMIT.residPass },
@@ -251,7 +251,7 @@ function upkeepDemo(i: number, j: number): DemoOut {
   const s = STOPS810.upkeep, k = idx(s.every, i < 0 ? 1 : i), m = idx([0, 1], j < 0 ? 0 : j), every = s.every[k]!, insp = m === 0;
   const r = upkeepRun(every, insp), lines: Series[] = s.every.map((e, q) => ({ q: 'mass', lq: 'rate', label: t('pr.ser.every', { n: e }), pts: upkeepRun(e, insp).out.map((y, mo) => [mo, y / 1000] as [number, number]), dash: q !== k }));
   return { ok: true, kind: 'upkeep', controls: [ctl('every', s.every.map((x) => `${x}`), k), ctl('inspect', [t('pr.stop.insp.0'), t('pr.stop.insp.1')], m)],
-    read: [rd('mass', 'out_end', r.endOut, 't/mo', 0), rd('mass', 'out_avg', r.avg, 't/mo', 0), rd('rate', 'ta_days', r.days, 'days', 0), rd('money', 'cat_spend', r.spend, 'MUSD/yr', 2), rd('amount', 'risk_max', r.risk, '', 2)],
+    read: [rd('mass', 'out_end', r.endOut, 't/mo', 0), rd('mass', 'out_avg', r.avg, 't/mo', 0), rd('rate', 'ta_days', (r.days * 12) / every, 'days/yr', 1), rd('money', 'cat_spend', r.spend, 'MUSD/yr', 2), rd('amount', 'risk_max', r.risk, '', 2)],
     scene: { kind: 'xy', x: { label: t('pr.axis.month'), min: 0, max: s.horizon, unit: '', q: 'rate' }, y: { label: t('pr.axis.out'), min: 0, max: 30, unit: '1000 t', q: 'mass' },
       series: lines, points: [{ x: s.horizon - 1, y: last(r.out) / 1000, q: 'mass', label: `${fmt(last(r.out) / 1000, 1)}` }], bands: [] } };
 }
