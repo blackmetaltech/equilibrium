@@ -249,6 +249,7 @@ func _resume() -> void:
 func _intercom(tag: String) -> void:
 	var ic = app.chrome.intercom
 	var long_text := "Read the offers. A contract above spot with volume the plant can really make is free margin; one it cannot fill costs a penalty on every missing tonne. A contract above spot with volume the plant can really make is free margin; one it cannot fill costs a penalty on every missing tonne. And once more, so that no box holds it."
+	long_text = long_text + " " + long_text   # 0.14: before a run the strip is wider (chart and alarm line hidden): the test line must still overrun it
 	ic.say("MARA", long_text, "info"); await frames(40)
 	var t: Label = ic._text
 	var cut: bool = t.get_line_count() > t.max_lines_visible
