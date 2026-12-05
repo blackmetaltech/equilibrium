@@ -212,7 +212,7 @@ export const primers: Record<string, string> = {
   'pr.rate.s1': 'The rate of a reaction is how much reacts each second. Along a bed of catalyst gas that has just come in reacts fast, and the rate falls as product builds up.',
   'pr.rate.s2': 'At the ceiling the rate is zero, because product turns back as fast as it forms. You may think enough catalyst can take the gas past the ceiling.',
   'pr.rate.s3': 'Temperature changes both the speed and the ceiling. Pick a temperature and an amount of catalyst, and compare the bed’s conversion with its ceiling.',
-  'pr.rate.saw': 'A short bed stops far below its ceiling, and more catalyst only gets nearer it. A hotter bed starts faster but its ceiling is lower.',
+  'pr.rate.saw': 'A short bed of cool gas stops far below its ceiling; more catalyst only gets nearer it. A hotter bed starts faster but its ceiling is lower.',
   'pr.rate.cap': 'The methanol bed over copper catalyst at {P} bar.',
 
   'pr.arrhenius.title': 'How rate climbs with temperature',

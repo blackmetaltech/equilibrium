@@ -76,7 +76,7 @@ const convAxes = (xmax: number, ymax: number): { x: { label: string; min: number
 // ---- chapter 4 ----
 /** "rate": a bed of copper catalyst. Rate is the slope; it falls to zero at the ceiling; hotter starts faster and stops lower. */
 function rateDemo(i: number, j: number): DemoOut {
-  const s = STOPS47.rate, k = idx(s.T, i < 0 ? 1 : i), wi = idx(s.W, j < 0 ? 2 : j), T = s.T[k]!, W = s.W[wi]!, n0 = [...s.n0];
+  const s = STOPS47.rate, k = idx(s.T, i < 0 ? 0 : i), wi = idx(s.W, j < 0 ? 0 : j), T = s.T[k]!, W = s.W[wi]!, n0 = [...s.n0];
   const b = k3Bed(T, s.P, n0, W), cur = k3Curve(T, s.P, n0, 400), ceil = s.T.map((tt) => k3Ceiling(tt, s.P, n0));
   if (b === null || ceil.some((c) => c === null)) return bad('rate');
   const ceilLines: Series[] = s.T.map((tt, q) => ({ q: 'eq', lq: 'temp', label: `${tt} °C`, pts: [[0, 100 * ceil[q]!], [400, 100 * ceil[q]!]] as [number, number][], dash: true }));

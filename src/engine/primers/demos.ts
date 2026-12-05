@@ -312,7 +312,7 @@ function excess(i: number): DemoOut {
 /** "bed": an insulated bed of the demo converter (the engine's own equilibrium stage, light-off included): the gas warms as it reacts and climbs a
  *  straight line until it meets the ceiling; below light-off nothing happens. */
 function bed(i: number): DemoOut {
-  const s = STOPS.bed, k = idx(s.tin, i < 0 ? 1 : i), tin = s.tin[k]!, n0 = [100, s.h2, 0, s.ar];
+  const s = STOPS.bed, k = idx(s.tin, i < 0 ? 0 : i), tin = s.tin[k]!, n0 = [100, s.h2, 0, s.ar];
   const w = meohWin();
   const r = equilibriumStage({ n: n0, T: tin + C0, P: s.P * 1e5 }, { species: MEOH_SP, reactions: [MEOH], mode: 'adiabatic', Tmin: w.lo + C0, Tmax: w.hi + C0, detail: 'rigorous', key: 'CO' });
   if (!r.ok) return bad('bed');

@@ -169,11 +169,15 @@ describe('primer cards: the guess-first question', () => {
     expect(v('excess', 3, 0)).toBeGreaterThan(v('excess', 0, 0));                     // more hydrogen: more CO conversion
     expect(v('kp', 2, 3)).toBeCloseTo(v('kp', 0, 3), 6);                              // Kp does not move with pressure
     expect(v('bed', 0, 2)).toBe(0);                                                   // below light-off nothing reacts
+    expect(demo('bed', -1, -1).read[2]!.v, 'bed: the first picture is gas just below light-off, nothing reacts (bug 151)').toBe(0);
   });
   it('chapters four to seven: the engine’s demo gives each question the answer the card teaches', () => {
     const v = (kind: string, i: number, r: number, j = -1): number => demo(kind, i, j).read[r]!.v;
     expect(v('rate', 0, 3)).toBeGreaterThan(v('rate', 2, 3));                         // a hotter bed: a lower ceiling
     expect(v('rate', 0, 2)).toBeLessThan(v('rate', 0, 3));                            // a short bed of catalyst is far from its ceiling
+    const first = demo('rate', -1, -1);                                               // bug 151: the first picture is the one the question asks about
+    expect(first.read[1]!.v, 'rate: the first picture is the shortest bed').toBe(STOPS47.rate.W[0]);
+    expect(first.read[4]!.v, 'rate: the shortest bed is far below its ceiling (the card says far below)').toBeLessThan(35);
     expect(v('arrh', 4, 1)).toBeGreaterThan(10 * v('arrh', 0, 1));                    // hotter: k climbs a lot, not a little
     expect(v('cat', 3, 3)).toBeCloseTo(v('cat', 0, 3), 6);                            // a better catalyst: the same ceiling
     expect(v('cat', 3, 2)).toBeGreaterThan(v('cat', 0, 2));                           // ...reached sooner
