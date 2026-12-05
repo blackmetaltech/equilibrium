@@ -32,6 +32,16 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 - **Bugs fixed:** 134-173 from hand play of L00-L05, L07-L10, L15-L23, L24-L27, L29-L39, the Career and the library (17 rows still open or partly fixed, in `docs/look2/audit-1129/BUGS.md`); 141 (L00 playable by pad); 148-149 (loop failure card, L22 copper line); 168 (L10 window shows product mole fraction); Career catalyst stop line and event sizes (74).
 - **Tests:** new flows `board_cam_flow`, `look_cam_flow`, `look_place_flow`, `pipe_overlap_flow`, `pad_menu_flow`, `hp2bugs_flow`, `hp4bugs_flow`, `result_plates_flow`, `chip_flow`, `home_map_wheel_flow`; new unit tests `bug168_window`, `bug173_texts`. Each fix has a check that failed before it.
 
+### Round 4 (2026-12-06)
+- **Hall look on every hall job:** dark hall, warm lit units, haze, eye-level camera. No glare on the floor; near units are lit; result frames on L08 and L27 are clearer.
+- **Drafting table:** closer, near-square view with a lower glass head; painted scale models; the hall behind the glass; a lamp on the next part; name labels at 20 px; only the next part shows as a ghost.
+- **Bottom bar:** the strip chart and alarm line stay hidden until the first run.
+- **Placing and piping:** parts sit centred under the pointer; drag a part from the tray; only useful port caps show with a pipe in hand; bodies in front of a target port fade; a tall body you point at wins over one you graze.
+- **Career:** players who follow the year reviews lose far fewer runs by month 36 (3 of 40 seeds, was 17). Reviews name every turnaround, contract and programme. The projection is steadier and the catalyst charge is in "worth booking". Retry after a sale starts a new Career. The last review card scrolls and keeps Continue. Both Choose keys are reachable. A refused BOOK shows its reason. A "Works sold" end card.
+- **L38 board:** the job list shows each job's days and what it waits for.
+- **Faceplate:** a cooler or heater on None says it needs a utility, and which.
+- **Fixed:** bugs 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211, each with a check that failed first. Independent sweep 6: mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (target not met for the rest).
+
 ## [0.13.0] - 2026-11-24 · "Inside the Bed" (LOOK2 phase D, layer 0.13)
 ### Changed
 - **The Works map is a scale model** of the Works on the lab's planning table: one building per stop, lit when open, grey when locked, a flag when done. Pick a stop and its jobs show on a sheet beside it.

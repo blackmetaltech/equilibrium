@@ -1,5 +1,39 @@
 # CRITIQUE 0.14 (addendum, interactive pass, 2026-11-28): every job in the hall
 
+## Round 4, 2026-12-06
+**Verdict: better, still not at 7. Ready for the owner to play; not ready to release.** Sweep 6 mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (sweep 5: 0).
+
+### What got better
+- The hall look is on every hall job: dark hall, warm lit units, haze, eye-level camera. The sweep fixed unlit near units, cold chapter 5-7 and board frames, white floor glare (a specular glint from the cold counter-light), lens spoil on L24 and Career mid, and the L08 and L27 result frames.
+- The drafting table: closer near-square view (yaw -10), lower glass head, painted scale models, the hall behind the glass, the lamp on the next part, name labels at 20 px, ghost look only for the next part. Art director scores for L01 open: 6.4, 6.9, 6.6 (spread about 0.3).
+- The bottom bar is empty until the first run: the strip chart and alarm line hide.
+- Picking and placing: parts are centred under the pointer; drag from the tray; only useful port caps show while a pipe is in hand; bodies in front of target ports fade; a tall body the ray crosses beats one it grazes.
+- Career balance: players who follow the review levers lose 3 of 40 seeds by month 36 (was 17); median 111.9 MUSD against the reference's 219.8. Reviews name every turnaround, contract and programme; the projection is steadier; the catalyst charge is in "worth booking"; Retry after a sale starts a fresh Career; the last review card scrolls and keeps Continue; both Choose keys are reachable; a refused BOOK shows its reason; "Works sold" end card.
+- Bugs fixed, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211. Closed by design or not reproduced (BUGS.md): 150, 162, 176, 205, 210, 144. Open: 201.
+- Hand play by mouse on the GPU at 541c76d: L25 pass with 2 flasks (all 26 steps), L07 3, L10 2, L38 2.
+- Frame times, integrated GPU, 1280x800, GPU ms: L01 open compat 4.31 (budget 4.85), low 9.99 (14.33); L01 mid compat 12.46, low 25.14.
+
+### What is still weak (sweep 6)
+- Four result tiles are mid frames, not end states.
+- Openings look alike.
+- Control-room boards (L29-L37) score low.
+- The card sits over the subject.
+- The Career and the library wall read as dashboards.
+- Table L01 open is 6.6 on average, below 7.
+
+### Not done
+- Phone: no device attached; not run. Phone tier frame time not measured.
+- Career years 4-5 by hand after the balance fix. Before it, both software-desk runs were sold at month 36.
+- A re-shoot of the four result tiles.
+- Bug 201 (keys shifting under the cursor).
+
+### Next three moves
+1. Give each opening its own subject and angle, and re-shoot the four result tiles as end states.
+2. Redraw the control-room boards (L29-L37) so the board reads as a room, and move the card off the subject.
+3. Play Career years 4-5 by hand on the new balance, then run the phone tier on a device.
+
+---
+
 ## Finish pass, 2026-12-05
 **Verdict: ready for the owner to play; not ready to release.** The look target (7 per job) is not met. The teaching target is met on the educator's scale. No high bug is open in BUGS.md.
 
