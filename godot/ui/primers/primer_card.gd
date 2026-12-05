@@ -499,6 +499,7 @@ static func _nobreak(f: String) -> String:
 
 ## A readout as the card prints it: the engine's number at the engine's decimals, then its unit.
 static func value_text(rd: Dictionary) -> String:
+	if rd.has("words"): return str(rd.words[int(rd.v)])   # a yes/no readout prints its word
 	var u := str(rd.get("unit", ""))
 	return PrimerPic.num(float(rd.v), int(rd.dp)) + ((" " + u) if u != "" else "")
 

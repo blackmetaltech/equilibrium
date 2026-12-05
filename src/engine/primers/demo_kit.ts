@@ -6,7 +6,8 @@ import { speciesName } from '../solved';
 
 /** amount (mol, kmol, mole fraction), mass (kg), temp (deg C, K), heat (kJ/mol, MW), pressure (bar), eq (conversion and the ceiling), rate (rate constants, half-life: how fast), money (USD). */
 export type Quantity = 'amount' | 'mass' | 'temp' | 'heat' | 'pressure' | 'eq' | 'rate' | 'money';
-export interface Readout { q: Quantity; label: string; v: number; unit: string; dp: number }
+/** `words`: a yes/no readout prints words[v] (v is 0 or 1) in place of the number. */
+export interface Readout { q: Quantity; label: string; v: number; unit: string; dp: number; words?: [string, string] }
 export interface Control { id: string; label: string; stops: string[]; at: number }
 export interface Dot { sp: string; name: string; n: number }
 export interface DotsScene { kind: 'dots'; boxes: { label: string; dots: Dot[]; note?: string; q?: Quantity }[]; arrow?: string }

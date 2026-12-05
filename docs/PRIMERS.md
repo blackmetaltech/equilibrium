@@ -219,7 +219,7 @@ Applied from the educator's list (6 of 10) and the domain engineer's lists for c
 
 Items not applied as written, with the reason:
 
-- Reformer "carbon risk" readout and "lowest steam to carbon that avoids carbon": the engine has no carbon-formation model, and a demo adds no physics of its own, so a readout would be an invented threshold. The step says it in words (below about two steam to carbon carbon can form; this model does not show it) and the question asks a size the demo does hold (points of methane converted per step of steam).
+- (Reformer "carbon risk": applied in round 2, see below.)
 - Recycle caption "No purge here; see the next card." and the label "(nothing purged)": "purge" is the next card's word, and the term-order test forbids it on this card. Caption: "Nothing leaves but product here; the next card changes that."; label: "Overall conversion (only product leaves)".
 - Flammable caption with handbook range 15 to 28 % and the game's 16.6 to 27.2 %: digits in a caption need to be filled from the demo's settings, and the limits move with the temperature stop. Caption without digits: handbooks give a slightly different range at room temperature; the game uses its own table.
 - Perton: the question asks for the conversion that first keeps the loss under "one kilogram per tonne" (spelled out; no digits in a question).
@@ -250,3 +250,7 @@ Items not applied as written, with the reason:
   guess-first state (dashes on entry, Skip/Back/Next still, numbers the engine's after Show or a chip), every chip of every demo against the
   engine, no readout name cut, the view plate hidden under a card, and every card's every step at 1920x1080, 1280x800, 2560x1440 and the phone layout (fits, above the console band, text at
   16 px or more, picture labels apart, Skip / Back / Next in place). Minimum in `flow-min.txt`.
+
+## Educator round 2 (12-05)
+
+Applied items 1 to 12, 14, 15, 16, 18 and 19: setup steps no longer give the answer (hess, ceiling, tube, balance, upkeep, atoms), questions reworded (vote, cascade, recipe, upkeep, catalyst, gibbs, hazop), gibbs.s2 drops K, runaway names ignition, halflife and arrhenius no longer clash, bed.s3 holds one idea. The reformer card now has a "Carbon risk" yes/no readout: the engine's Boudouard carbon activity of the exit equilibrium gas (2 CO to C and CO2, graphite, rigorous K) passes one. Steam to carbon stops are now one, two, three (carbon shows at one and a cool exit; never at two and more). Not applied: 13 (needs the one-"You may think" test relaxed), 17 (the term-order test teaches dry basis on this card).

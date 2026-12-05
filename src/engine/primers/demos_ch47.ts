@@ -23,6 +23,7 @@ import { ORIFICE_MM2 } from '../../data/vle';
 import { SPECIES } from '../../data/species';
 import { arrhenius, arrheniusEa, arrheniusRatio, firstOrderHalfLife, firstOrderRemaining, isothermalConversion } from '../../sim/chem/kinetics';
 import { solveEquilibrium } from '../../sim/chem/equilibrium';
+import { Keq } from '../../sim/chem/reactions';
 import { vesselStep, type VesselDyn } from '../../sim/dynamics/safety';
 import { alphaAt, azeotrope, yOfX } from '../../sim/thermo/nrtl';
 import { psatSpecies } from '../../sim/thermo/vle';
@@ -49,7 +50,7 @@ export const STOPS47 = {
   perton: { X: [90, 99, 99.9, 99.99] },
   flammable: { T: [20, 100, 200, 300], y: [15, 22, 30] },
   relief: { valves: ['D', 'F', 'H', 'K'], Pset: 901325, P0: 701325, V: 10, T: 300, loadKgH: 3000, k: 1.4, tEnd: 120 },
-  reformer: { sc: [2, 3, 4], T: [720, 780, 830, 900], P: 8, Tin: 500 },
+  reformer: { sc: [1, 2, 3], T: [720, 780, 830, 900], P: 8, Tin: 500 },
 } as const;
 
 const memo = new Map<string, unknown>();
@@ -295,11 +296,14 @@ function reliefDemo(i: number): DemoOut {
 
 // ---- chapter 7 ----
 const REF_SP = ['CH4', 'H2O', 'CO', 'CO2', 'H2'];
-function reform(sc: number, T: number): { X: number; kj: number } | null {
+function reform(sc: number, T: number): { X: number; kj: number; carbon: boolean } | null {
   const s = STOPS47.reformer, n0 = [100, 100 * sc, 0, 0, 0];
   const r = equilibriumStage({ n: n0, T: s.Tin + C0, P: s.P * 1e5 }, { species: REF_SP, reactions: ['R6', 'R5'], mode: 'isothermal', T: T + C0, detail: 'rigorous', key: 'CH4' } as never);
   if (!r.ok) return null;
-  return { X: 1 - r.value.out.n[0]! / 100, kj: (r.value.duty ?? 0) / 100 / 1000 };   // kJ per mol of methane fed (100 mol/s fed, W)
+  // carbon (graphite) forms when the exit gas is supersaturated in it: the Boudouard activity a_C = K * pCO * pCO / pCO2 (bar) of 2 CO <-> C + CO2 passes one
+  const n = r.value.out.n, ntot = n.reduce((a, b) => a + b, 0), p = (k: number): number => s.P * n[k]! / ntot;
+  const aC = Keq({ CO: -2, C: 1, CO2: 1 }, T + C0, 'rigorous') * p(2) * p(2) / p(3);
+  return { X: 1 - n[0]! / 100, kj: (r.value.duty ?? 0) / 100 / 1000, carbon: aC > 1 };   // kJ per mol of methane fed (100 mol/s fed, W)
 }
 /** "reformer": steam methane reforming at equilibrium (the engine's isothermal equilibrium stage of R6 + R5): more steam and more heat convert more methane, and both cost energy. */
 function reformerDemo(i: number, j: number): DemoOut {
@@ -308,7 +312,7 @@ function reformerDemo(i: number, j: number): DemoOut {
   if (r === null) return bad('reformer');
   const series: Series[] = s.sc.map((q) => ({ q: 'eq' as const, lq: 'amount' as const, label: `${q} : 1`, pts: once(`ref:${q}`, () => s.T.map((tt) => [tt, 100 * (reform(q, tt)?.X ?? 0)] as [number, number])), dash: q !== sc }));
   return { ok: true, kind: 'reformer', controls: [ctl('sc', s.sc.map((x) => `${x} : 1`), k), ctl('Tx', s.T.map((x) => `${x} °C`), tk)],
-    read: [rd('amount', 'sc', sc, ': 1', 0), rd('temp', 'exit_temp', T, '°C', 0), rd('eq', 'ch4_conv', 100 * r.X, '%', 1), rd('heat', 'furnace_kj', r.kj, 'kJ/mol', 0)],
+    read: [rd('amount', 'sc', sc, ': 1', 0), rd('temp', 'exit_temp', T, '°C', 0), rd('eq', 'ch4_conv', 100 * r.X, '%', 1), rd('heat', 'furnace_kj', r.kj, 'kJ/mol', 0), { ...rd('eq', 'carbon', r.carbon ? 1 : 0, '', 0), words: [t('pr.read.no'), t('pr.read.yes')] }],
     scene: { kind: 'xy', x: { label: t('pr.axis.T'), min: s.T[0]!, max: s.T[s.T.length - 1]!, unit: '°C', q: 'temp' }, y: { label: t('pr.axis.Xch4'), min: 40, max: 100, unit: '%', q: 'eq' },
       series, points: [{ x: T, y: 100 * r.X, q: 'eq', label: `${fmt(100 * r.X, 1)} %` }], bands: [] } };
 }
