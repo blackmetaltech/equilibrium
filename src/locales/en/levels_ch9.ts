@@ -49,7 +49,7 @@ export const levelsCh9: Record<string, string> = {
   'lv.L35.callit': 'Called it: the minutes to heat the converter from 300 K to 650 K at 50 K/h',
   'lv.L35.callit.given': "What you have: the converter starts at 300 K and the target is 650 K; the card limit on the heat-up is 50 K per hour. Minutes = (650 − 300) ÷ 50 × 60.",
   'lv.L35.hero': 'Time to ready', 'lv.L35.sec': 'Lost production',
-  'lv.L35.ann.o2': 'O2 OVER LOC', 'lv.L35.ann.shock': 'THERMAL SHOCK', 'lv.L35.ann.release': 'H2 RELEASE', 'lv.L35.ann.ready': 'NOT READY', 'lv.L35.ann.budget': 'OVER BUDGET', 'lv.L35.ann.goal': 'GOAL MET',
+  'lv.L35.ann.o2': 'O2 OVER LOC', 'lv.L35.ann.shock': 'SHOCK/HOT SPOT', 'lv.L35.ann.release': 'H2 RELEASE', 'lv.L35.ann.ready': 'NOT READY', 'lv.L35.ann.budget': 'OVER BUDGET', 'lv.L35.ann.goal': 'GOAL MET',
   'lv.L35.coach.cards.text': 'Put the cards in the order you would do them. The procedure runs from the first card to the last.', 'lv.L35.coach.cards.why': 'Why: every card has a precondition. A card done too early is refused, or it does harm.',
   'lv.L35.coach.order.text': 'Check the consequence column after each change: refused cards and hazards show there.', 'lv.L35.coach.order.why': 'Why: the oxygen, the temperature and the pressure are carried from card to card; the hazard is read from them.',
   'lv.L35.coach.commission.text': 'Turn the key to run the procedure.', 'lv.L35.coach.commission.why': 'Why: a procedure is only safe if it was run, not if it reads well.',

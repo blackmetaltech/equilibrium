@@ -116,6 +116,13 @@ describe('solvability and failure', () => {
     expect(String(rc.cause)).toMatch(/circulat/i);
     expect(String(rc.cause)).not.toMatch(/hydrogen/i);
   });
+  it('L35 (bug 56): the lamp that lights for a hot-spot fault says so, not only thermal shock', () => {
+    const e = start('L35');
+    lact(e, 'add', 'heat_slow'); lact(e, 'add', 'cool_on'); act(e, 'commission'); for (let i = 0; i < 5; i++) act(e, 'tick', 1);
+    const lamp = ((e.engine.q('levelInfo') as any).annunciators as { key: string; state: string; legend: string }[]).find((x) => x.key === 'shock')!;
+    expect(lamp.state).not.toBe('normal');
+    expect(lamp.legend).toMatch(/hot spot/i);
+  });
   it('the learner defaults alone (commission without touching anything) do not win any level', () => {
     for (const id of IDS) { const e = start(id); act(e, 'commission'); for (let i = 0; i < 40; i++) act(e, 'tick', 1); expect(e.state.status, id).toBe('playing'); }
   });
