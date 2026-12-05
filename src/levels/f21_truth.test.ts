@@ -30,6 +30,16 @@ describe('F21 L00', () => {
   });
 });
 
+describe('L00 coach says how far to turn the dial (bug 180)', () => {
+  it('the second coach line asks for a hard turn down to about 380 C and names the floor, 370 C', () => {
+    const e = mk('L00');
+    for (let i = 0; i < 25; i++) act(e, 'tick', 1);
+    act(e, 'markCoach', 'tap_converter');
+    const t = li(e).coach?.text ?? '';
+    expect(t).toMatch(/down hard/); expect(t).toMatch(/380 °C/); expect(t).toMatch(/370 °C/);
+  });
+});
+
 describe('F21 L03', () => {
   it('a test burn already made (carried over a Retry) is never asked for again', () => {
     const e = mk('L03');

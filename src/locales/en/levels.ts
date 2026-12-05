@@ -53,7 +53,7 @@ export const levels: Record<string, string> = {
   'lv.L00.ann.cw': 'CW PUMP', 'lv.L00.ann.hi': 'CONV T HI', 'lv.L00.ann.hh': 'CONV T HH', 'lv.L00.ann.ilk': 'INTERLOCK', 'lv.L00.ann.flare': 'FLARE',
   'lv.L00.coach.tap_converter.text': 'Tap the converter {unit}.',
   'lv.L00.coach.tap_converter.why': 'Why: the Equilibrium Window shows where the converter sits on its curve.',
-  'lv.L00.coach.inlet_down.text': 'Bring the converter inlet down: turn the TEMPERATURE dial on the cooler {unit}.',
+  'lv.L00.coach.inlet_down.text': 'Bring the converter inlet down: turn the TEMPERATURE dial on the cooler {unit} down hard, to about 380 °C. Not below 370 °C: the catalyst goes out.',
   'lv.L00.coach.inlet_down.why': 'Why: less heat in at the inlet puts the converter lower on its curve, and the beam comes back level. The TEMPERATURE dial is what you ask of the cooler; with the cooling water failing it cannot reach it all, so the stream temperature you read stays above the dial.',
   'lv.L00.verdict.saved': 'She held. One dial was enough.',
   'lv.L00.verdict.tripped': 'The interlock saved her and took her down; that is how she went down last time. The cooler moves slowly: turn it as soon as the CW PUMP lamp lights, and she keeps running.',
