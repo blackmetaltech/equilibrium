@@ -56,8 +56,8 @@ const key = (u: string, p: string): string => u + '\u0001' + p;
 export function solveFlowsheet(input: SolveInput): SimResult<FlowsheetSolution> {
   try {
     return solveInner(input);
-  } catch {
-    return failResult('NUMERIC_GUARD', { thrown: 1 });
+  } catch (e) {
+    return failResult('NUMERIC_GUARD', { thrown: 1, dev: String(e).slice(0, 200) });   // dev: for the developer's log, never in the player's text
   }
 }
 
@@ -110,7 +110,7 @@ function solveInner(input: SolveInput): SimResult<FlowsheetSolution> {
       inlets[port] = tearIn?.[p.id] ?? streams[p.id]!;
     }
     let res;
-    try { res = def.fn(inlets, u, ctx); } catch { return failResult('NUMERIC_GUARD', { thrown: 1 }, { unitId: u.id }); }
+    try { res = def.fn(inlets, u, ctx); } catch (e) { return failResult('NUMERIC_GUARD', { thrown: 1, dev: String(e).slice(0, 200) }, { unitId: u.id }); }
     if (!res || typeof res !== 'object') return failResult('NUMERIC_GUARD', { shape: 1 }, { unitId: u.id });
     if (!res.ok) {
       const data: Record<string, number | string> = { ...res.data };

@@ -311,3 +311,18 @@ describe('options, output contract and bookkeeping', () => {
   });
 });
 void ({} as StreamState);
+
+describe('a unit that throws (GLM review 12-03: the exception was swallowed)', () => {
+  it('fails as NUMERIC_GUARD on that unit and keeps the error text for the developer (not in the player message)', () => {
+    const sh = purgeLoop(['CO', 'H2', 'CH3OH', 'N2'], [-1, -2, 1, 0], [33 / H, 66 / H, 0, 1 / H], 'CO', 0.2, 0.1, [0, 0, 1, 0], [28, 2, 32, 28]);
+    const base = registryFor(sh.species);
+    const victim = sh.units.find((u) => base[u.type]!.inlets.length > 0)!;
+    const reg: Registry = { ...base, [victim.type]: { ...base[victim.type]!, fn: () => { throw new Error('unit blew up'); } } };
+    const r = run(sh, {}, {}, reg);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.code).toBe('NUMERIC_GUARD');
+    expect(r.unitId).toBeTruthy();
+    expect(String(r.data['dev'] ?? '')).toContain('unit blew up');
+  });
+});

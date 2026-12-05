@@ -54,8 +54,9 @@ var _save_dirty := false
 var _save_at := 0.0
 func _autosave_design() -> void:
 	if not _save_dirty or Time.get_ticks_msec() < _save_at or not started or b == null or no_autosave or not CbSettings.autosave: return
+	if str(b.g.get("level", "")) == "" or str(b.g.get("status", "playing")) != "playing": _save_dirty = false; return   # nothing to keep
+	if chrome == null or not chrome.visible: return   # a hidden console (pause plate, codex, a sheet): the edit waits, it is not dropped (GLM review 12-03)
 	_save_dirty = false
-	if chrome == null or not chrome.visible or str(b.g.get("level", "")) == "" or str(b.g.get("status", "playing")) != "playing": return
 	var q := quiet; quiet = true; b.act("save", ["auto"]); quiet = q
 
 ## CAREER: the run is saved the frame after every change (a decision, a month advanced), not after a pause: a killed window loses nothing. See CareerSave.

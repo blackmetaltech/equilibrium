@@ -110,7 +110,7 @@ describe('region packs of EQUILIBRIUM', () => {
     expect(rulesetId(GAME.id, REGIONS.get('global'), GAME.rulesetVersion)).toBe('equilibrium:global@1.1');
     expect(rulesetId(GAME.id, REGIONS.get('in'), GAME.rulesetVersion)).toBe('equilibrium:in@1.1');
   });
-  it.each(PACKS.map((p) => [p.id]))('region %s: the engine starts, plays, and every level (none yet) is solvable', (id) => {
+  it.each(PACKS.map((p) => [p.id]))('region %s: the engine starts, plays, and every level is solvable', (id) => {
     const e = new Engine(GAME, { region: id! });
     const p = REGIONS.get(id!);
     expect(e.state.region).toBe(id); expect(e.state.ruleset).toBe(rulesetId(GAME.id, p, GAME.rulesetVersion ?? 1));

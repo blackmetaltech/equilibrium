@@ -32,3 +32,11 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   The solver hands off to Broyden as soon as the Wegstein contraction estimate predicts more passes than a Broyden restart
   costs (dimension + 8): 16-17 passes at 0.5-10 % purge, `method: 'broyden'`. `qMin` stays configurable. The L20
   "loop filling" animation uses the stored tear history whatever the method.
+
+## v0.14 finish pass (2026-12-05, Ingrid; owner: "before i test, finish equilibrium completely")
+- 2026-12-05 · Helpers: at most two builders at once, on disjoint named files, plus short reviewer agents (domain, educator, art). The protocol's
+  usage rule ("one lead, one helper at a time") is kept as closely as the scope allows; reviewers read and score, they do not build.
+- 2026-12-05 · GLM-REVIEW.md (untracked, 12-03) is read as bug reports. Taken: the design autosave that drops its dirty flag (main.gd), the
+  solver's swallowed exception (developer data only), stale README / STATUS / test titles. Not taken, with reason: a push-triggered CI test
+  workflow (owner rule 11-28: tests run locally, no push workflows); fast-forwarding master to v0.14 (no release before the owner plays);
+  linters and a bulk rename of fix*_flow files (churn with no player value this pass; written as a note for after the owner's play).
