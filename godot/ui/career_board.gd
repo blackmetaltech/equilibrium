@@ -1057,7 +1057,7 @@ func _memo(y: Dictionary, title: String, prev: Dictionary = {}) -> Control:
 	if str(y.get("revenueNote", "")) != "":
 		var rn := lbl(str(y.revenueNote), 11, PENCIL, "sans"); rn.name = "RevenueNote"; rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(rn)
 	if str(y.get("cardNote", "")) != "":
-		var cnl := lbl(str(y.cardNote), 11, EqTheme.INK, "sans"); cnl.name = "CardNote"; cnl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cnl.custom_minimum_size = Vector2(200, 0); v.add_child(cnl)
+		var cnl := lbl(str(y.cardNote).replace("LAST YEAR'S CARD", "This year's card"), 11, EqTheme.INK, "sans"); cnl.name = "CardNote"; cnl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cnl.custom_minimum_size = Vector2(200, 0); v.add_child(cnl)   # bug 187: the card priced is the one answered at the start of the year under review (year 1 had no last year)
 	if str(y.get("outlookNote", "")) != "":
 		var on := lbl(str(y.outlookNote), 12, EqTheme.INK, "sans"); on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(on)
 	if str(y.get("capNote", "")) != "":
@@ -1075,7 +1075,8 @@ static func review_first(app) -> bool:
 	if old != null and is_instance_valid(old) and (old as Node).is_inside_tree(): return true   # already up
 	var y: Dictionary = ys[ys.size() - 1]
 	var tmp := CareerBoard.new()
-	var d: Dictionary = app.dialog("career_review", 760.0, 0.0, EqTheme.PEN_GREEN, 0.6)
+	var vh: float = app.get_viewport().get_visible_rect().size.y
+	var d: Dictionary = app.dialog("career_review", 760.0, minf(vh - 48.0, 780.0), EqTheme.PEN_GREEN, 0.6)   # bug 184: a fixed height inside the window; the memo scrolls, Continue stays in view
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
 	app.end_ui = host; app.set_meta("career_review_host", host)
 	var ed := str((lv as Dictionary).get("dashboard", {}).get("ending", ""))
