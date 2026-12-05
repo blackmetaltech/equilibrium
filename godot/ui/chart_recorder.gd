@@ -186,19 +186,19 @@ func _strip_text() -> String:
 		var made := first_run.get("madeKg") != null and _num(first_run.get("madeKg", 0.0)) > 0.0 and runs.size() <= 1
 		var full := "%s  ·  %s %s kg" % [t, EqStrings.T("REC_FIRSTRUN"), PaperStrings.num(_num(first_run.get("madeKg", 0.0)))] if made else t
 		var f := EqStrings.font("body")
-		return full if f.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16)).x <= size.x - 12.0 else t
+		return full if f.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(EqTheme.BAR_PX)).x <= size.x - 12.0 else t
 	var ct := clock_text()
 	if ct == "": return ""
 	var cf := EqTheme.font("semi")
 	for cand in [ct, ct.get_slice("  ", 0), ct.get_slice(" /", 0)]:   # the clock gives up its ETA, then its total, before it would run off the strip
-		if cf.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(16)).x <= size.x - 12.0: return cand
+		if cf.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(EqTheme.BAR_PX)).x <= size.x - 12.0: return cand
 	return ct.get_slice(" /", 0)
 
 func _strip_h() -> float: return STRIP_H if _strip_text() != "" else 0.0
 
 ## The pen legends sit in a band above the plot, left to right, wrapping to a second row where a narrow paper needs it. Returns {items: [{text, accent, x, y, w}], h}.
 func _legend_layout(with_unit := true) -> Dictionary:
-	var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
+	var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 	var x0 := _gl() + 4.0; var avail := size.x - 56.0 - x0 - 4.0
 	var list: Array = [[_legend(hero, with_unit) + (" —" if bool(hero.get("pending", false)) else ""), EqTheme.PEN_BLUE]]   # pending: the reading is "—", never a made-up number
 	if not sec.is_empty(): list.append([_legend(sec, with_unit) + (" —" if bool(sec.get("pending", false)) else ""), EqTheme.PEN_RED])
@@ -216,6 +216,9 @@ func _plot() -> Rect2:
 	var gl := _gl()
 	var top := 4.0 + float(_legend_layout().h)
 	return Rect2(gl, top, size.x - gl - 60.0, maxf(size.y - _strip_h() - 20.0 - top, 12.0))
+
+## The left axis ink: pen blue on paper; on the glass a light blue (the glass shader keeps a coloured ink at its own lightness, so this holds 4.5:1 even under the result card's dim).
+static func _axis_blue() -> Color: return Color("#7DB2FF") if GlassSkin.on() else EqTheme.PEN_BLUE.darkened(0.2)
 
 ## The hero pen's axis: the target band and every plotted value (and the live reading) with a margin, so no trace ever leaves the paper.
 func _range() -> Vector2:
@@ -245,7 +248,7 @@ func _y(v: float, r: Vector2, pl: Rect2) -> float: return pl.end.y - (v - r.x) /
 
 func _draw() -> void:
 	var pl := _plot()
-	var mono := EqTheme.font("mono"); var fsz := EqTheme.fs(13)
+	var mono := EqTheme.font("mono"); var fsz := EqTheme.fs(EqTheme.BAR_PX)
 	var ph := size.y - _strip_h()   # the paper ends here; the line under it (countdown or clock) is drawn on the enamel below
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, ph)), EqTheme.PORCELAIN)
 	var r := _range(); var sr := _srange()
@@ -302,18 +305,18 @@ func _draw() -> void:
 	draw_line(Vector2(rx, 0), Vector2(rx, ph), Color("#8C9A94"), 1.0)
 	draw_line(Vector2(pl.position.x - 1.0, 0), Vector2(pl.position.x - 1.0, ph), Color("#8C9A94"), 1.0)
 	if _has(hero, "hi"):
-		EqTheme.ds(self, mono, Vector2(2, _y(_num(hero.hi), r, pl) - 1.0), _fmtax(_num(hero.hi)), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, EqTheme.PEN_BLUE.darkened(0.2))
+		EqTheme.ds(self, mono, Vector2(2, _y(_num(hero.hi), r, pl) - 1.0), _fmtax(_num(hero.hi)), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, _axis_blue())
 	var ly0 := (_y(_num(hero.lo), r, pl) + 13.0) if _has(hero, "lo") else 999.0
 	if _has(hero, "lo") and _has(hero, "hi"): ly0 = maxf(ly0, _y(_num(hero.hi), r, pl) - 1.0 + float(fsz) + 3.0)   # a narrow band (99.2 to 99.5): the two band labels never print over each other
 	if _has(hero, "lo"):
-		EqTheme.ds(self, mono, Vector2(2, ly0), _fmtax(_num(hero.lo)), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, EqTheme.PEN_BLUE.darkened(0.2))
+		EqTheme.ds(self, mono, Vector2(2, ly0), _fmtax(_num(hero.lo)), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, _axis_blue())
 	# the axis ends too: the paper's own top and bottom, so a trace far from the target band still reads against a scale
 	var top_v := r.y; var bot_v := r.x
 	var hi_y := _y(_num(hero.get("hi", top_v)), r, pl) if _has(hero, "hi") else -99.0; var lo_y := (ly0 - 13.0) if _has(hero, "lo") else 999.0   # where the lo label is drawn (pushed below the hi label on a narrow band)
 	var lg := float(maxi(fsz, EqTheme.FLOOR)) + 2.0   # label baselines closer than a line of text overlap: compare where the labels are drawn, not where the lines are
 	var hi_b := hi_y - 1.0; var lo_b := lo_y + 13.0
-	if absf(hi_b - (pl.position.y + 11.0)) > lg and absf(lo_b - (pl.position.y + 11.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.position.y + 11.0), _fmtax(top_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
-	if absf(lo_b - (pl.end.y - 1.0)) > lg and absf(hi_b - (pl.end.y - 1.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.end.y - 1.0), _fmtax(bot_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#6B7C76"))
+	if absf(hi_b - (pl.position.y + 11.0)) > lg and absf(lo_b - (pl.position.y + 11.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.position.y + 11.0), _fmtax(top_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#0B1210"))
+	if absf(lo_b - (pl.end.y - 1.0)) > lg and absf(hi_b - (pl.end.y - 1.0)) > lg: EqTheme.ds(self, mono, Vector2(2, pl.end.y - 1.0), _fmtax(bot_v), HORIZONTAL_ALIGNMENT_RIGHT, pl.position.x - 6.0, fsz, Color("#0B1210"))
 	# latest pen values at the right edge
 	if n > 0:
 		var hy := clampf(hp[n - 1].y + 5.0, 14.0, ph - 6.0)
@@ -330,12 +333,12 @@ func _draw() -> void:
 		var ew := minf(ef.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, pl.size.x - 10.0)
 		var ey := pl.position.y + pl.size.y * 0.125 + float(fsz) * 0.35
 		draw_rect(Rect2(pl.position.x + 5.0, ey - float(fsz) * 0.85, ew + 6.0, float(fsz) + 3.0), EqTheme.PORCELAIN)
-		EqTheme.ds(self, ef, Vector2(pl.position.x + 8.0, ey), et, HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, fsz, Color("#6B7C76"))
+		EqTheme.ds(self, ef, Vector2(pl.position.x + 8.0, ey), et, HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, fsz, Color("#0B1210"))
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, ph)), Color("#4B5B55"), false, 1.0)
 	var st := _strip_text()
 	if st != "":   # its own line under the paper (Priya's gate: never a silent wait before the printout)
 		draw_rect(Rect2(0, ph, size.x, STRIP_H), EqTheme.ENAMEL_LO if not has_meta("glass_skin") else Color(0.9, 0.92, 0.9))   # pass 2: under the glass skin a light plate turns to dark glass
-		EqTheme.ds(self, EqTheme.font("semi") if first_run.is_empty() else EqStrings.font("body"), Vector2(6.0, ph + 17.0), st, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, EqTheme.fs(16), (EqTheme.TEAL.lightened(0.25) if not first_run.is_empty() else (EqTheme.TEXT if not has_meta("glass_skin") else EqTheme.INK)))
+		EqTheme.ds(self, EqTheme.font("semi") if first_run.is_empty() else EqStrings.font("body"), Vector2(6.0, ph + 17.0), st, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0, EqTheme.fs(EqTheme.BAR_PX), (EqTheme.TEAL.lightened(0.25) if not first_run.is_empty() else (EqTheme.TEXT if not has_meta("glass_skin") else EqTheme.INK)))
 
 func _fmtax(v: float) -> String:   # axis labels: compact, never wider than the gutter
 	if absf(v) >= 1.0e6: return "%.2fM" % (v / 1.0e6)
@@ -367,7 +370,7 @@ func _legend(d: Dictionary, with_unit := true) -> String:
 ## One strip of Dymo tape no wider than `avail` px; returns the y for the next strip below it. F33: a legend is never cut with an ellipsis: one that does not fit on one line
 ## goes on two (split at the space nearest its middle), and only then is it squeezed (EqTheme.ds, at most to 78 %).
 func _tape(p: Vector2, text: String, accent: Color, avail := 1.0e6, max_y := 1.0e6, one_line := false) -> float:
-	var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
+	var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 	var lines := [text]
 	var tw := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 12.0
 	if not one_line and tw.call(lines[0]) > avail and lines[0].contains(" ") and p.y + 39.0 <= max_y:   # two lines only where they clear the shift clock below

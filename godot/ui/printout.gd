@@ -118,14 +118,17 @@ static func open(app) -> bool:
 	var runs = PaperStrings.q(app, "runs")
 	var run_n: int = ((runs as Array).size() if runs is Array else 1) + int(BuildKeeper.run_prior.get(lid, 0))   # counts on across a Retry / Keep improving
 	var shown_id := str(li.get("title", lid)) if lid.begins_with("LIB_") and str(li.get("title", "")) != "" else lid   # a library stage is named by its chemical, not its internal id
-	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC.lerp(Color.WHITE, 0.35) if _k != "print" else INKC, 26 if _k == "print" else 18, "Header")
+	_line(vb, "%s · %s · %s" % [PaperStrings.t("PR_HEAD"), PaperStrings.t("PR_RUN") % run_n, shown_id], INKC, 26 if _k == "print" else 20, "Header")   # glass: the body ink (the skin lifts it to the same bright as the lines under it), not the grey of a footnote
 	var not_met := not won and bool(rc.get("notMet", false))   # a test burn / first try that missed: the job is still open, not an abort
-	_line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30 if _k == "print" else 36, "Banner")
+	var glass := _k != "print"   # glass card: no asterisks and no "FLASKS" word; the headline is the flask row, the verdict in plain words beside the flasks
+	var banner := _line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30 if _k == "print" else 36, "Banner")
+	if glass: banner.text = PaperStrings.t("PR_DONE_G") if won else (PaperStrings.t("PR_NOTMET_G") if not_met else PaperStrings.t("PR_ABORT_G"))
 	# flasks, stamped
 	var stars: Dictionary = rc.get("stars", {})
 	var earned: Array = stars.get("earned", [false, false, false])
 	var fr := HBoxContainer.new(); fr.name = "Flasks"; fr.add_theme_constant_override("separation", 14); vb.add_child(fr)
-	fr.add_child(EqTheme.label(PaperStrings.t("PR_STARS"), 22, INKC, _k))
+	if glass: vb.remove_child(banner); banner.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; banner.autowrap_mode = TextServer.AUTOWRAP_OFF; fr.add_child(banner)
+	else: fr.add_child(EqTheme.label(PaperStrings.t("PR_STARS"), 22, INKC, _k))
 	var n_stamped := 0
 	for i in range(3):
 		var f := Notebook.Flask.new(); f.filled = bool(earned[i]) if i < earned.size() else false

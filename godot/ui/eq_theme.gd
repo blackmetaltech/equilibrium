@@ -23,6 +23,8 @@ const GREENBAR := Color("#DDEBD5")
 const GREENBAR_LIGHT := Color("#F7F9F2")
 const TEXT := Color("#E8EFEA")
 const DIM := Color("#9FB3AC")
+const BAR_PX := 18                  ## the bottom bar's text size at 1920x1080 (it was 13-16)
+const BAR_DIM := Color("#C2D2CD")      ## the bottom bar's quiet text: 4.5:1 on the glass even under the result card's dim (layout_flow type_check)
 const GOOD := Color("#2E8B57")
 const BAKELITE := Color("#2A2522")    ## knob bodies
 
@@ -115,7 +117,7 @@ static func ds(ci: CanvasItem, f: Font, pos: Vector2, text: String, align: int =
 		elif width > 0.0 and align == HORIZONTAL_ALIGNMENT_RIGHT: x0 = pos.x + width - ww
 		var gr: Rect2 = xf * Rect2(x0, pos.y - float(size) * 0.76, ww, float(size) * 0.92)   # cap height above the baseline, a little descender below
 		var k := "%s | %s | %s" % [str(ci.get_path()), text, str(pos)]
-		drawn[k] = [float(size) * sc, text, width <= 0.0 or ww <= width + 1.5, ww, width, gr]
+		drawn[k] = [float(size) * sc, text, width <= 0.0 or ww <= width + 1.5, ww, width, gr, col]
 	if sx < 1.0:
 		ci.draw_set_transform(pos, 0.0, Vector2(sx, 1.0))
 		ci.draw_string(f, Vector2.ZERO, text, align, width / sx, size, col)

@@ -110,7 +110,7 @@ func layout() -> void:
 	var phone := _kind == "phone"; var hand := _kind == "handheld"
 	var tap := maxf(CbLayout.tap(), 44.0)
 	gear.custom_minimum_size = Vector2(tap, tap); gear.offset_left = -tap - 10.0; gear.offset_top = 10.0; gear.offset_right = -10.0; gear.offset_bottom = 10.0 + tap
-	var row_h := 108.0 if _kind == "desktop" else (130.0 if phone else 114.0)   # F32: a phone intercom holds three lines (19 px on the phone: 14.5 dp); F33: so does a 1280x800 one
+	var row_h := 112.0 if _kind == "desktop" else (130.0 if phone else 114.0)   # F32: a phone intercom holds three lines (19 px on the phone: 14.5 dp); F33: so does a 1280x800 one
 	top_row.custom_minimum_size.y = row_h
 	# The phone's safe area is narrower than the window (camera hole, rounded corners): the four console parts share what is left, keys first (they are fixed), so the row never runs off the right edge.
 	var ph_ic := clampf(vw * 0.22, 240.0, 360.0); var ph_an := clampf(vw * 0.17, 190.0, 230.0); var ph_rc := clampf(vw * 0.13, 150.0, 190.0)

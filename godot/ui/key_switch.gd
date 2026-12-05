@@ -76,7 +76,7 @@ class KeyDial extends Control:
 		elif d.y < -22.0: sw.goto_requested.emit(1)
 		else: sw.step_requested.emit()
 	func _draw() -> void:
-		var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
+		var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 		var cy := size.y - KeySwitch._cy(compact); var c := Vector2(size.x * 0.5, cy)
 		var rr := 38.0
 		if coach:   # the coach points at the key: a pulsing teal ring
@@ -91,7 +91,7 @@ class KeyDial extends Control:
 			if on: draw_circle(lp, 8.0, Color(EqTheme.TEAL, 0.2))
 			if i == next and not on:   # one more turn goes here: a pulsing amber ring
 				draw_arc(lp, 9.0 + 2.0 * sin(Time.get_ticks_msec() * 0.008), 0, TAU, 20, Color(EqTheme.AMBER, 0.55 + 0.4 * sin(Time.get_ticks_msec() * 0.008)), 2.5); queue_redraw()
-			var col := EqTheme.TEXT if on else EqTheme.DIM
+			var col := EqTheme.TEXT if on else EqTheme.BAR_DIM
 			var tw := f.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 			if i == 0: EqTheme.ds(self, f, Vector2(lp.x - 10.0 - tw, lp.y + sz * 0.35 + 4.0), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
 			elif i == 1: EqTheme.ds(self, f, Vector2(lp.x - tw * 0.5, lp.y - 9.0), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
@@ -99,7 +99,7 @@ class KeyDial extends Control:
 		if next_text != "":   # the caption under the right-hand labels: what one more turn does (16 px; the condensed caps when the words are wider than the room beside the key)
 			var cx := c.x + 32.0; var cw := size.x - cx - 2.0
 			var tk: String = EqStrings.T("KH_TURN") if EqStrings.T("KH_TURN") != "KH_TURN" else PaperStrings.t("KH_TURN")
-			EqTheme.ds(self, f, Vector2(cx, size.y - (26.0 if CbLayout.phone else 20.0)), tk, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.DIM)
+			EqTheme.ds(self, f, Vector2(cx, size.y - (26.0 if CbLayout.phone else 20.0)), tk, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.BAR_DIM)
 			EqTheme.ds(self, f, Vector2(cx, size.y - (4.0 if CbLayout.phone else 3.0)), next_text, HORIZONTAL_ALIGNMENT_LEFT, cw, sz, EqTheme.AMBER)
 		# escutcheon plate and the key
 		draw_circle(c, 29.0, Color("#0B1413")); draw_circle(c, 27.0, EqTheme.ENAMEL_HI); draw_circle(c, 23.0, Color("#1A2B28"))
@@ -149,10 +149,10 @@ class SpeedDial extends Control:
 			if e.keycode == KEY_RIGHT: sw.speed_chosen.emit(mini(pos + 1, 3)); accept_event()
 			elif e.keycode == KEY_LEFT: sw.speed_chosen.emit(maxi(pos - 1, 0)); accept_event()
 	func _draw() -> void:
-		var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
-		var msz := EqTheme.fs(20)   # 0.13: the 1x 4x 16x marks read about 12 px at 1600x900 (scale 0.83); 20 logical is 16.7 there
+		var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
+		var msz := EqTheme.fs(22)   # 0.13: the 1x 4x 16x marks read about 12 px at 1600x900 (scale 0.83); Look 3 type pass: 22 (the condensed caps read small)
 		var c := _centre()
-		var dim := 1.0 if enabled else 0.55
+		var dim := 1.0 if enabled else 0.9
 		for i in 4:
 			var a: float = ANG[i]
 			var lp := c + Vector2(sin(a), -cos(a)) * 30.0
@@ -161,7 +161,7 @@ class SpeedDial extends Control:
 			var t := EqStrings.T("SPEED_%d" % i)
 			var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, msz).x
 			var tp := c + Vector2(sin(a), -cos(a)) * 41.0
-			var tc := (EqTheme.TEXT if on else EqTheme.DIM) * Color(1, 1, 1, dim)
+			var tc := (EqTheme.TEXT if on else EqTheme.BAR_DIM) * Color(1, 1, 1, dim)
 			if i == 0:   # the pause bars are drawn: no font has the glyph everywhere
 				draw_rect(Rect2(tp.x - 5.0, tp.y - 6.0, 3.5, 12.0), tc); draw_rect(Rect2(tp.x + 1.5, tp.y - 6.0, 3.5, 12.0), tc)
 			else: EqTheme.ds(self, f, Vector2(tp.x - tw * 0.5, tp.y + 4.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, msz, tc)
@@ -170,7 +170,7 @@ class SpeedDial extends Control:
 		draw_set_transform(c, angle, Vector2.ONE)
 		draw_rect(Rect2(-2.5, -17, 5, 12), EqTheme.TEAL * Color(1, 1, 1, dim))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if note != "": EqTheme.ds(self, f, Vector2(0, size.y - 3.0), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, EqTheme.fs(10), EqTheme.AMBER)
+		if note != "": EqTheme.ds(self, f, Vector2(0, size.y - 3.0), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, EqTheme.fs(EqTheme.BAR_PX), EqTheme.AMBER)
 		if has_focus(): draw_rect(Rect2(Vector2.ZERO, size), EqTheme.TEAL, false, 2.0)
 
 ## The coach points at the key (pulse until the step is done).

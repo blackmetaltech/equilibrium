@@ -82,7 +82,7 @@ func _l22_loop_fails() -> void:
 	var r: Dictionary = ch.turn_key(true); await frames(6)
 	check(not bool(r.get("commissioned", true)), "148: the loop does not settle at 260 C (%s)" % str(r).left(80))
 	var card := app.find_child("Banner", true, false) as Label
-	check(card != null and card.text.contains("GOALS NOT MET"), "148: the result card opens, the job still open: '%s'" % (card.text if card != null else "none"))
+	check(card != null and card.text.to_lower().contains("goals not met"), "148: the result card opens, the job still open: '%s'" % (card.text if card != null else "none"))
 	var txt := all_text(app.end_ui) if app.end_ui != null else ""
 	check(txt.contains("did not settle at 260") and txt.contains("Lower the coolant"), "148: it says what to change, in plain words")
 	check(not txt.contains("ratio") and not txt.contains("steady states"), "148: no jargon on the card")

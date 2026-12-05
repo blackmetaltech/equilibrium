@@ -13,6 +13,7 @@ extends SceneTree
 ## CB_VERBOSE=1 prints each screen's counts; CB_LAYOUT_ONLY=L39,career,title limits the screens.
 const FLOOR := 16.0
 const RESES := [Vector2i(1920, 1080), Vector2i(1280, 800)]
+const BAR_PX := float(EqTheme.BAR_PX)   ## the bottom bar's own floor (Look 3 type pass)
 const FIX := "CAREER_FIX_NH3_INERTS"
 ## Deliberate fine print (node-name fragment -> minimum px). Empty on purpose: every text must clear the floor.
 const FINE_PRINT := {}
@@ -187,6 +188,87 @@ func close_all() -> void:
 	await frames(2)
 
 ## The notebook slides in 70 px over 0.22 s of wall time after it is sized, so a fixed frame count samples it mid-slide (headless frames are ~3 ms): wait for the page's own "settled" mark, at most 600 frames.
+## Look 3 type pass: every Label and every drawn string in the bottom bar and the result card is at least 16 px on screen (and was asked for at 16, not rescued by the floor),
+## and its colour holds 4.5:1 against the bar's glass. `dim` is the share of black the open card lays over the hall, so it counts against the bar's text.
+func lum(c: Color) -> float:
+	var f := func(v: float) -> float: return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
+
+## What the glass shader (GlassSkin.SHADER) makes of an ink colour: neutral dark ink turns light, coloured ink keeps its hue lifted to L 0.74. Ported so the contrast of the strip chart's text is judged as drawn.
+func _lin(v: float) -> float: return v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+func _srgb(v: float) -> float:
+	v = clampf(v, 0.0, 1.0)
+	return v * 12.92 if v <= 0.0031308 else 1.055 * pow(v, 1.0 / 2.4) - 0.055
+func glass_ink(c: Color) -> Color:
+	var r := _lin(c.r); var g := _lin(c.g); var b := _lin(c.b)
+	var l_ := pow(maxf(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.0), 1.0 / 3.0)
+	var m_ := pow(maxf(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0), 1.0 / 3.0)
+	var s_ := pow(maxf(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b, 0.0), 1.0 / 3.0)
+	var L := 0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_
+	var A := 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_
+	var B := 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+	var neutral := 1.0 - smoothstep(0.055, 0.11, sqrt(A * A + B * B))
+	var ink_l := 1.0 - L * 0.92
+	var col_l := maxf(L, 0.74)
+	var oL := lerpf(col_l, ink_l, neutral); var oA := lerpf(A * 1.1, A, neutral); var oB := lerpf(B * 1.1, B, neutral)
+	var l2 := pow(oL + 0.3963377774 * oA + 0.2158037573 * oB, 3.0)
+	var m2 := pow(oL - 0.1055613458 * oA - 0.0638541728 * oB, 3.0)
+	var s2 := pow(oL - 0.0894841775 * oA - 1.2914855480 * oB, 3.0)
+	return Color(_srgb(4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2), _srgb(-1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2), _srgb(-0.0041960863 * l2 - 0.7034186147 * m2 + 1.7076953078 * s2))
+
+func type_check(tag: String, dim: float) -> void:
+	if app.chrome == null or app.chrome.panel == null: fail(tag, "no bottom bar to check"); return
+	var bar: Control = app.chrome.panel
+	var was_hall: bool = app.chrome.hall_hold
+	if not was_hall: app.chrome.hall_hold = true; app.chrome.layout()   # the bar over the hall is smoked glass: that is the paint to judge
+	var all0: Array = []; walk(bar, all0); var card0 := app.root.get_node_or_null("printout")
+	if card0 != null: walk(card0, all0)
+	EqTheme.drawn.clear(); EqTheme.audit = true
+	for n in all0: if n is CanvasItem: (n as CanvasItem).queue_redraw()
+	await frames(3)
+	EqTheme.audit = false
+	var g := bar.get_theme_stylebox("panel") as StyleBoxFlat
+	var bg := (g.bg_color if g != null else Color(0.04, 0.06, 0.08))
+	bg = Color(bg.r * bg.a + 0.12 * (1.0 - bg.a), bg.g * bg.a + 0.12 * (1.0 - bg.a), bg.b * bg.a + 0.12 * (1.0 - bg.a))   # the hall shows through the glass: count it at a dim grey (the hall is dark; the strip over it measures about #0A0F11)
+	var card := app.root.get_node_or_null("printout")
+	var all: Array = []; walk(bar, all)
+	if card != null: walk(card, all)
+	if card != null and GlassSkin.on():   # the headline is the flask row: plain words, no asterisks, the flasks beside them
+		var bn := card.find_child("Banner", true, false) as Label; checks += 1
+		if bn == null or bn.text.contains("*") or not (bn.text in ["Run complete", "Goals not met", "Run aborted"]) or bn.get_parent() == null or bn.get_parent().name != "Flasks": fail(tag, "the card headline is not 'Run complete' / 'Goals not met' / 'Run aborted' in the flask row: '%s'" % (bn.text if bn != null else "none"))
+	var n_text := 0
+	for c in all:
+		if not (c is Control) or not is_text(c) or text_of(c).strip_edges() == "": continue
+		n_text += 1; checks += 1
+		var need := BAR_PX if bar.is_ancestor_of(c) else FLOOR
+		if c.name == "Line" and bar.is_ancestor_of(c): need = FLOOR   # the intercom line steps 18 -> 17 -> 16 until a long sentence fits in three lines; 16 is the floor it never passes
+		if font_px(c) < need - 0.01: fail(tag, "label %.1f px under %d '%s' (%s)" % [font_px(c), int(need), text_of(c).left(30), str(c.get_path()).right(50)])
+		if bar.is_ancestor_of(c) and c is Label and (c as Label).label_settings != null:
+			var lc: Color = (c as Label).label_settings.font_color; checks += 1
+			var lr := (lum(Color(lc.r * (1.0 - dim), lc.g * (1.0 - dim), lc.b * (1.0 - dim))) + 0.05) / (lum(Color(bg.r * (1.0 - dim), bg.g * (1.0 - dim), bg.b * (1.0 - dim))) + 0.05)
+			if lr < 4.5: fail(tag, "bar label %.2f:1 under 4.5 '%s' (%s)" % [lr, text_of(c).left(30), str(c.get_path()).right(40)])
+	var in_bar := str(bar.get_path())
+	for k in EqTheme.drawn.keys():
+		var e: Array = EqTheme.drawn[k]
+		var path := str(k).get_slice(" | ", 0)
+		var bar_text := path.begins_with(in_bar)
+		if not bar_text and not (card != null and path.begins_with(str(card.get_path()))): continue
+		if str(e[1]).strip_edges() == "": continue
+		n_text += 1; checks += 3
+		if float(e[0]) < FLOOR - 0.01: fail(tag, "drawn %.1f px '%s' (%s)" % [float(e[0]), str(e[1]).left(30), path.right(40)])
+		if bar_text and float(e[0]) < BAR_PX - 0.01: fail(tag, "bar text %.1f px under %d: '%s' (%s)" % [float(e[0]), int(BAR_PX), str(e[1]).left(30), path.right(40)])
+		if bar_text:
+			var col: Color = e[6]
+			if path.contains("/Recorder") and not col.is_equal_approx(EqTheme.DYMO_TEXT): col = glass_ink(col)   # the strip chart is skinned (its Dymo tape is not): judge the ink the shader makes
+			col = Color(col.r * col.a + bg.r * (1.0 - col.a), col.g * col.a + bg.g * (1.0 - col.a), col.b * col.a + bg.b * (1.0 - col.a))   # a faded mark is judged as it lands on the glass
+			col = Color(col.r * (1.0 - dim), col.g * (1.0 - dim), col.b * (1.0 - dim))
+			var ratio := (lum(col) + 0.05) / (lum(Color(bg.r * (1.0 - dim), bg.g * (1.0 - dim), bg.b * (1.0 - dim))) + 0.05)
+			if ratio < 4.5: fail(tag, "bar text %.2f:1 under 4.5 '%s' (%s)" % [ratio, str(e[1]).left(30), path.right(40)])
+	checks += 1
+	if n_text < 12: fail(tag, "only %d text items found in the bar and the card: the check is not looking at them" % n_text)
+	if verbose: print("  type check %s: %d text items" % [tag, n_text])
+	if not was_hall: app.chrome.hall_hold = false; app.chrome.layout()
+
 func nb_settle(tag: String) -> void:
 	for i in 600:
 		var pn := app.root.get_node_or_null("notebook")
@@ -285,7 +367,7 @@ func run_screens(res: Vector2i, kind: String) -> void:
 		for won in [true, false]:
 			await level("L07"); await frames(3); await close_all()
 			Notebook.stub = Notebook.stub_info(); Printout.stub = Notebook.result_stub(won); Printout.open(app); await frames(6)
-			await audit("printout %s %s" % ["won" if won else "lost", at]); await close_all()
+			await audit("printout %s %s" % ["won" if won else "lost", at]); await type_check("printout %s %s" % ["won" if won else "lost", at], 0.30); await close_all()
 		Printout.stub = {}; Notebook.stub = {}
 	if want("faceplates"):
 		for id in ["L07", FIX, "L39"]:

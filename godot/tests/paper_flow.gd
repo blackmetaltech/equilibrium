@@ -57,7 +57,7 @@ func _initialize() -> void:
 	var host = app.modal()
 	check(host != null and host.name == "printout", "the printout is the modal")
 	check(host.find_children("Hist*", "", true, false).is_empty() and not bool(host.get_meta("has_histogram")), "no histogram on a failed run")
-	check(host.find_child("Banner", true, false).text.contains("ABORTED") and host.find_child("Equation", true, false) != null, "ABORTED banner and the equation")
+	check(host.find_child("Banner", true, false).text.to_lower().contains("run aborted") and host.find_child("Equation", true, false) != null, "ABORTED banner and the equation")
 	app.back(); for i in 3: await process_frame
 	Printout.stub = Notebook.result_stub(true)
 	check(Printout.open(app), "a won run prints")

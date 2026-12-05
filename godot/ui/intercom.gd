@@ -34,7 +34,7 @@ func _init() -> void:
 	_lamps = LampRow.new(); _lamps.owner_ic = self; vb.add_child(_lamps)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); row.size_flags_vertical = Control.SIZE_EXPAND_FILL; row.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(row)
 	_tick = ColorRect.new(); _tick.custom_minimum_size = Vector2(3, 0); _tick.color = Color(0, 0, 0, 0); _tick.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(_tick)
-	_text = Label.new(); _text.name = "Line"; _text.label_settings = EqStrings.ls(15, EqTheme.TEXT)
+	_text = Label.new(); _text.name = "Line"; _text.label_settings = EqStrings.ls(EqTheme.BAR_PX, EqTheme.TEXT)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _text.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING; _text.clip_text = true; _text.max_lines_visible = 3; _text.mouse_filter = Control.MOUSE_FILTER_IGNORE; _text.custom_minimum_size = Vector2(60, 0)
 	row.add_child(_text)
@@ -42,7 +42,7 @@ func _init() -> void:
 	_why = _link("Why", "IC_WHY", EqTheme.TEAL); _why.pressed.connect(func(): ask_why()); side.add_child(_why)
 	_got = _link("GotIt", "IC_GOT_IT", EqTheme.TEAL); _got.pressed.connect(func(): got_it.emit()); side.add_child(_got)
 	_act = _link("Act", "IC_LOG", EqTheme.AMBER); _act.pressed.connect(_do_act); _act.visible = false; side.add_child(_act)
-	_log = _link("Log", "IC_LOG", EqTheme.DIM); _log.pressed.connect(open_full); side.add_child(_log)
+	_log = _link("Log", "IC_LOG", EqTheme.BAR_DIM); _log.pressed.connect(open_full); side.add_child(_log)
 	_why.visible = false; _got.visible = false
 	say("MARA", EqStrings.T("IC_IDLE"), "info")
 
@@ -77,7 +77,7 @@ func _sb() -> StyleBoxFlat:
 
 func _link(nm: String, key: String, col: Color) -> Button:
 	var b := Button.new(); b.name = nm; b.text = EqStrings.T(key); b.flat = true; b.focus_mode = CbKit.focus_mode()
-	b.add_theme_font_override("font", EqTheme.font("semi")); b.add_theme_font_size_override("font_size", EqTheme.fs(15))
+	b.add_theme_font_override("font", EqTheme.font("semi")); b.add_theme_font_size_override("font_size", EqTheme.fs(EqTheme.BAR_PX))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, col if c == "font_color" else col.lightened(0.3))
 	b.custom_minimum_size = Vector2(0, 24)
 	return b
@@ -144,12 +144,12 @@ func _show_last() -> void:
 	_why.visible = live and str(l.get("why", "")) != "" and not l.get("why_said", false)
 	_got.visible = live and bool(l.get("got_it", false))
 	_act.visible = l.has("action"); if _act.visible: _act.text = str(l.get("action_label", ""))
-	# a long line steps its type down (15 -> 12) until it fits the box, so no word is cut; only then does it scroll (the log has the whole text)
+	# a long line steps its type down (18 -> 16, the floor) until it fits the box, so no word is cut; only then does it scroll (the log has the whole text)
 	var col := _color(str(l.get("kind", "info")))
 	var full := str(l.get("text", "")) if not l.is_empty() else ""
 	_text.visible_characters = -1   # bug 86: the line count is of the characters shown, so a half-typed line counted as fitting and was cut when it finished: count the whole line
-	for fs in [15, 14, 13, 12]:
-		_text.label_settings = EqStrings.ls(fs, col); _text.lines_skipped = 0; _text.max_lines_visible = fit_lines(); _text.text = full
+	for fs in [EqTheme.BAR_PX, EqTheme.BAR_PX - 1, EqTheme.FLOOR]:
+		_text.label_settings = _tight(fs, col); _text.lines_skipped = 0; _text.max_lines_visible = fit_lines(); _text.text = full
 		if _text.get_line_count() <= _text.max_lines_visible or _text.size.x < 40.0: break
 	_text.text = full   # the whole line is laid out from the first letter (no re-wrap while it types) and revealed by visible_characters
 	_overflow = _text.get_line_count() > _text.max_lines_visible
@@ -167,6 +167,14 @@ func _show_last() -> void:
 	tooltip_text = ""
 
 ## Whole lines that fit the label's real height (the box can be shorter than max_lines): a line is never cut through its middle by the box edge.
+## The line's type at 18 px needs a tighter leading than the label default for three lines to stay in the strip (the strip may grow 10 % at most).
+static var _tight_ls := {}
+static func _tight(fs: int, col: Color) -> LabelSettings:
+	var k := "%d|%s" % [fs, col.to_html()]
+	if not _tight_ls.has(k):
+		var s := EqStrings.ls(fs, col).duplicate() as LabelSettings; s.line_spacing = -4.0; _tight_ls[k] = s
+	return _tight_ls[k]
+
 func fit_lines() -> int:
 	var lh := maxf(1.0, _text.get_line_height())
 	var by_height := int(floorf((_text.size.y + 1.0) / lh)) if _text.size.y > 4.0 else max_lines
@@ -240,7 +248,7 @@ class LampRow extends Control:
 	func _init() -> void:
 		custom_minimum_size = Vector2(0, 20); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	func _draw() -> void:
-		var f := EqStrings.font("cap"); var sz := EqTheme.fs(13)
+		var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 		var x := 0.0
 		var widths: Array = []; var total := 0.0
 		for n in Intercom.NAMES:
@@ -255,7 +263,7 @@ class LampRow extends Control:
 			if on: draw_circle(c + Vector2(-1, -1.2), 1.4, Color(1, 1, 1, 0.8)); draw_circle(c, 9.0, Color(col, 0.18))
 			var w: float = widths[i]
 			if not tight or on:
-				EqTheme.ds(self, f, Vector2(x + 18, size.y * 0.5 + sz * 0.35), n, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, EqTheme.TEXT if on else EqTheme.DIM)
+				EqTheme.ds(self, f, Vector2(x + 18, size.y * 0.5 + sz * 0.35), n, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, EqTheme.TEXT if on else EqTheme.BAR_DIM)
 			else: w = 22.0
 			x += w
 

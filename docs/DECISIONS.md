@@ -129,3 +129,9 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   perspective camera at a seated eye height, ghosts in warm paper/brass instead of cyan, a blueprint sheet on the table); the plant gets
   process-order pipe runs and a lower camera; UI text to 16 px minimum with 4.5:1 contrast and a flask-row headline in plain words.
   Graphics (scene) and UI (bar and card) are split between two programmers on disjoint files.
+- 2026-12-05 · UI type pass on the hall (Kofi): the bottom bar's text is asked for at 18 px (it was 13-16 and leaned on the 16 px floor), its quiet greys
+  are #C2D2CD (4.5:1 on the glass even under the result card's 30 % dim), the strip chart's axis ink is a light blue on glass, and the bar grew 124 -> 128 px
+  at most. The glass result card drops the asterisks and the word FLASKS: the headline is the flask row, "Run complete" / "Goals not met" / "Run aborted" in
+  sentence case beside the flasks (classic paper keeps "*** RUN COMPLETE ***"). Checks that read the old banner text keep their strength and now match
+  either look, case-blind: paper_flow ("run aborted" and the Equation line) and hp2bugs_flow ("goals not met", bug 148). New in layout_flow: type_check
+  (every bar and card label and drawn string at least 16 px, the bar's at least 18, 4.5:1 against the glass counting the dim, the headline words).

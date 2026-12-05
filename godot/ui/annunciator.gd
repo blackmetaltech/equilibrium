@@ -138,7 +138,7 @@ func conditions_text() -> String:
 	return "\n".join(lines)
 
 func _draw_sentence() -> void:
-	var f := EqStrings.font("body"); var fsz := EqTheme.fs(16)
+	var f := EqStrings.font("body"); var fsz := EqTheme.fs(EqTheme.BAR_PX)
 	var flash := int(floor(_t * FLASH_HZ * 2.0)) % 2 == 0 or CbSettings.reduced_motion
 	var row_h := float(fsz) + 8.0
 	var rows := maxi(1, int(floor(size.y / row_h)))
@@ -160,7 +160,7 @@ func _draw_sentence() -> void:
 		EqTheme.ds(self, f, Vector2(26, y + row_h * 0.5 + fsz * 0.35), "and %d more lit" % (lit.size() - shown), HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, EqTheme.TEXT)
 		y += row_h
 	if lit.is_empty():
-		EqTheme.ds(self, f, Vector2(26, y + row_h * 0.5 + fsz * 0.35), "Nothing is alarming.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, Color("#9DB0AB"))
+		EqTheme.ds(self, f, Vector2(26, y + row_h * 0.5 + fsz * 0.35), "Nothing is alarming.", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, EqTheme.BAR_DIM)
 		y += row_h
 	var gy := maxf(y, (rows - 1) * row_h)
 	var met := goal_met()
@@ -170,7 +170,7 @@ func _draw_sentence() -> void:
 		EqTheme.ds(self, EqStrings.font("cap"), Vector2(26, gy + row_h * 0.5 + fsz * 0.35), "Goal met", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, gc)
 	else:
 		draw_arc(Vector2(10, gy + row_h * 0.5), 5.0, 0, TAU, 20, Color("#7C8F8A"), 1.5)
-		EqTheme.ds(self, f, Vector2(26, gy + row_h * 0.5 + fsz * 0.35), "Goal not met yet", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, Color("#9DB0AB"))
+		EqTheme.ds(self, f, Vector2(26, gy + row_h * 0.5 + fsz * 0.35), "Goal not met yet", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30.0, fsz, EqTheme.BAR_DIM)
 
 func _draw() -> void:
 	if sentence and not demo:
@@ -178,7 +178,7 @@ func _draw() -> void:
 		_draw_sentence(); return
 	tooltip_text = ""
 	_layout()
-	var f := EqStrings.font("cap"); var fsz := EqTheme.fs(13)
+	var f := EqStrings.font("cap"); var fsz := EqTheme.fs(EqTheme.BAR_PX)
 	var flash := int(floor(_t * FLASH_HZ * 2.0)) % 2 == 0 or CbSettings.reduced_motion
 	for w in wins:
 		var r: Rect2 = w.rect
