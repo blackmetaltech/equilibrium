@@ -45,3 +45,7 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   on that plant since its turnaround; a multi-month advance stops after a poisoning; Career-only event multipliers poisoning 0.85, ageing 0.95
   (iron catalyst lives 10-15 years; one upset costing 40 % for good is a catastrophe, not a monthly risk). Kept: monthly decay 0.014 (about
   14 %/year, a deliberate 3-5x compression so a five-year Career sees one catalyst life); src/data/events.ts unchanged (the dynamics levels pin it).
+- 2026-12-05 · Owner cost rule (via the coordinator): implementers and verifiers on Sonnet for all non-graphics work (engine, primer content
+  and tests, bug fixes, flows, docs, domain and educator checks); Haiku for errands (reruns, sweeps, contact sheets); the larger model only
+  for graphics (look, materials, cameras, art scoring) and the lead's decisions. One narrow task per agent, fresh agent per task, reports of
+  at most 15 lines. The two builders already running (concept cards ch4-7, Career board) finish their current task under the old brief.
