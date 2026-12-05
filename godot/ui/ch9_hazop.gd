@@ -77,8 +77,16 @@ func _editor() -> void:
 	for x in sgs: sg_items.append({"id": x.id, "label": "%s  %s%s" % [x.label, usd(float(x.priceUSD)), " (installed)" if bool(x.installed) else ""]})
 	var ob_s := _picker(row, "SAFEGUARD", sg_items, str(cur.get("safe", "")), func(id): _remember(key_, "safe", id))
 	var btns := _footer
-	btns.add_child(key("ADD ROW" if not bool(c.get("row", false)) else "REPLACE ROW", func(): emit_act("addRow", [sel_p, sel_g, _sel(ob_c), _sel(ob_k), _sel(ob_s)]), true))
+	btns.add_child(key("ADD ROW" if not bool(c.get("row", false)) else "REPLACE ROW", func(): emit_act("addRow", [sel_p, sel_g, _sel(ob_c), _sel(ob_k), _sel(ob_s)]); _reveal_row(sel_p, sel_g), true))
 	if bool(c.get("row", false)): btns.add_child(key("REMOVE ROW", func(): emit_act("removeRow", [sel_p, sel_g])))
+
+## Bug 157: the new line of the worksheet lies below the fold, behind the sticky ADD ROW key: once the sheet is drawn again the scroll brings that line into view.
+func _reveal_row(p: String, g: String) -> void:
+	if not is_inside_tree(): return
+	for i in 3: await get_tree().process_frame
+	if not is_instance_valid(self) or not is_inside_tree(): return
+	var r := find_child("SheetRow_%s_%s" % [p, g], true, false) as Control
+	if r != null: scroll.ensure_control_visible(r)
 
 func _remember(k: String, f: String, id: String) -> void:
 	var d: Dictionary = _pick.get(k, {}); d[f] = id; _pick[k] = d
@@ -108,7 +116,7 @@ func _rows() -> void:
 	body.add_child(head("WORKSHEET ROWS", "%d" % rows.size()))
 	if rows.is_empty(): body.add_child(lbl("No rows yet.", 14, PENCIL, "sans"))
 	for r in rows:
-		var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 10); body.add_child(h)
+		var h := HFlowContainer.new(); h.name = "SheetRow_%s_%s" % [str(r.param), str(r.guide)]; h.add_theme_constant_override("h_separation", 10); body.add_child(h)
 		var graded := bool(r.get("graded", false))
 		h.add_child(lbl("%s / %s" % [str(r.get("paramLabel", r.param)), str(r.get("guideLabel", r.guide))], 14, Color("#1E2A2E"), "semi"))
 		for f in [["cause", "causeOk", view.get("causes", []), "causeLabel"], ["cons", "consOk", view.get("consequences", []), "consLabel"], ["safe", "safeOk", view.get("safeguards", []), "safeLabel"]]:
