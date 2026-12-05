@@ -108,7 +108,7 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 		var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(hv)
 		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(22), INK, "semi"); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(rn)
 		for rx in rd.get("reactions", []):
-			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(21), CYAN); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(eq)   # the UI sans has the subscript digits
+			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(21), CYAN, "sans_sub"); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(eq)   # Barlow has no subscript digits: "sans_sub" falls back to Archivo
 		var exists := bool(rd.get("stageExists", false))
 		var title := str(rd.get("stageTitle", ""))
 		var same := title.to_lower() == str(cd.get("name", "")).to_lower()   # a library stage is named after its chemical: do not say it twice

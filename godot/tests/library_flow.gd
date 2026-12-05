@@ -63,6 +63,12 @@ func _run(tag: String) -> void:
 		var txt := ""
 		for l in dv.find_children("*", "Label", true, false): txt += (l as Label).text + "\n"
 		check(txt.contains(str(c.get("usedFor", "?"))), "%s: %s says what it is used for" % [tag, id])
+		for l in dv.find_children("*", "Label", true, false):   # bug 8: a subscript digit must come from a font that has it, so C8H10 has no gap
+			var lt: String = (l as Label).text
+			for ch in lt:
+				if ch.unicode_at(0) >= 0x2080 and ch.unicode_at(0) <= 0x2089:
+					var f: Font = (l as Label).label_settings.font if (l as Label).label_settings != null else null
+					check(f != null and f.has_char(ch.unicode_at(0)), "%s: %s '%s' draws its subscript digits from a font that has them" % [tag, id, lt]); break
 		check(dv.find_children("Blocks", "", true, false).size() >= 1, "%s: %s shows its blocks" % [tag, id])
 		for r in c.get("routes", []):
 			if bool(r.get("stageExists", false)): check(dv.find_child("Make_" + str(r.stage), true, false) != null, "%s: %s offers Make it for %s" % [tag, id, str(r.stage)])

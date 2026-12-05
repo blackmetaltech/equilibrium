@@ -74,6 +74,10 @@ static func font(kind: String) -> Font:
 			var fv := FontVariation.new(); fv.base_font = _file("Barlow-SemiBold.ttf")
 			fv.fallbacks = [_file("Archivo-Variable.ttf"), _file("SpaceMono-Bold.ttf"), ThemeDB.fallback_font]
 			f = fv
+		"sans_sub":   # Barlow Regular for text that carries formulas (C₈H₁₀): its subscript digits come from Archivo, one font for the whole run
+			var sv := FontVariation.new(); sv.base_font = _file("Barlow-Regular.ttf")
+			sv.fallbacks = [_file("Archivo-Variable.ttf"), _file("SpaceMono-Regular.ttf"), ThemeDB.fallback_font]
+			f = sv
 		"mono": f = _file("SpaceMono-Regular.ttf")
 		"mono_bold": f = _file("SpaceMono-Bold.ttf")
 		"print": f = _file("VT323-Regular.ttf")
