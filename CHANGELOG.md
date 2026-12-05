@@ -3,6 +3,30 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). Repos are private; no public release without the owner's go-ahead.
 
+## [0.14.0] - unreleased (draft)
+### Concept cards
+- **48 concept cards** for chapters 0 to 10, the Chemical library and the Career. Each demo is computed by the engine. You guess first; the picture leaves its numbers off until the first press.
+- One **Basics this job uses** screen before a briefing, with at most two full cards.
+- A card draws a saw line after the first press; a reopened card shows one Close.
+- `docs/PRIMERS.md` lists every card.
+### Look
+- **Every chapter and the Career stand in the hall.** Chapters 5 to 10 and the board levels (L29-L39) show their plant behind the worksheet.
+- **The Chemical library** has 8 stages (six new organic ones), its own wall in the lab, and each stage stands in the hall as its own plant.
+- **The drafting table is a holo-table** with the plant to build as a blueprint. Briefing, result and year-review cards are glass.
+- Hall pipes go round units. Compressors stand on a skid as a machine train. Hero views frame each level's subject.
+- Works map thumbnails for chapters 2 and 4-11.
+- Phone layout passes: thumb clusters, drawers for board sheets, a quality tier for light and frame budget.
+### Fixed
+- Cameras on board levels stay put through a run and Retry (bugs 4, 75). The Works map keeps its chosen job through a wheel turn (bug 68).
+- Result card, keypad, Career board, histogram and recorder label fixes (bugs 32, 38, 59, 77, 87, 88).
+- Phone text and coach lines (bugs 126, 128). Pause menu has Quit (bug 80).
+- L05 printout sum, L35 hot-spot text, L09 text.
+### Tests
+- New flows: `primer_flow`, `hall56_flow`, `hall_boards_flow`, `lib_hall_flow`, `table_stable_flow`, `career_stable_flow`, `phone_flow`, `session_flow`.
+- `make test`, `make flows` and `make shots` in a Makefile. Flow floors are raised only after a green run.
+- Tests run locally; the CI workflow is manual only.
+- Gate numbers: filled at close-out.
+
 ## [0.13.0] - 2026-11-24 · "Inside the Bed" (LOOK2 phase D, layer 0.13)
 ### Changed
 - **The Works map is a scale model** of the Works on the lab's planning table: one building per stop, lit when open, grey when locked, a flag when done. Pick a stop and its jobs show on a sheet beside it.

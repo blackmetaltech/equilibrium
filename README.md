@@ -1,16 +1,26 @@
 # ⚗️ EQUILIBRIUM — build a chemical plant, turn the key, read what it makes
 
-**[Releases](https://github.com/blackmetaltech/equilibrium/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-0.13.md)** · **[Site](https://equilibrium.blackmetal.tech)** · **[Issues](https://github.com/blackmetaltech/equilibrium/issues)**
+**[Releases](https://github.com/blackmetaltech/equilibrium/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-0.14.md)** · **[Site](https://equilibrium.blackmetal.tech)** · **[Issues](https://github.com/blackmetaltech/equilibrium/issues)**
 
 **Build a chemical plant and turn the key. Equilibrium, kinetics and heat decide if it works.**
 
 A **Godot 4.7** game with the chemistry engine in TypeScript.
 
-> **Alpha (0.13.0).** The prologue and chapters 1-4 are in the new look. Played on Linux; Windows and macOS untested.
+> **Alpha. 0.14 is in progress on branch `v0.14` and is not released; the last release is 0.13.0.** Every chapter and the Career are in the new look on that branch. Played on Linux; Windows and macOS untested.
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 
-## What's new in 0.13: inside the bed
+## In progress on v0.14 (not released)
+
+**Every job stands in the hall.** Chapters 5 to 10 and the Career, the board levels included, show their plant in 3D behind the worksheet.
+
+**A concept card before a new idea.** 48 cards for chapters 0 to 10, the Chemical library and the Career. You guess first, then press and watch the engine compute the demo.
+
+**The Chemical library has 8 stages.** Pick a chemical and build its plant.
+
+**Phone and bugs.** A phone layout pass, and many fixes to cameras, cards and boards; see the [changelog](CHANGELOG.md). The screenshots below are from 0.13 and are not yet re-shot.
+
+## What was new in 0.13: inside the bed
 
 **The packed bed has a quartz window.** Ceramic balls sit over and under the catalyst, iron pellets grey, V2O5 pellets brown. More catalyst is a deeper bed. The pellets glow by the temperature down the bed, and five thermowells read it in °C.
 
@@ -180,17 +190,18 @@ src/
   sim/       chem (equilibrium, kinetics), thermo, units, flowsheet (sequential-modular, Wegstein),
              dynamics, control (PID / FOPDT), ops, career, econ, explain
   engine/    actions, queries and the instrument queries the game calls
-  levels/    one file per level (L00-L38, Career) with its tests; locales/en holds the text
+  levels/    one file per level (L00-L39, Career) with its tests; locales/en holds the text
   oracle/    JANAF and analytic fixtures
 godot/       the game: main.gd, world/ (plant, pipes, critters, models), ui/ (console, faceplates, boards, instruments), tests/
-docs/        DESIGN, DECISIONS, CRITIQUE-0.3 … CRITIQUE-0.7, readme screenshots, research
+docs/        DESIGN, DECISIONS, CRITIQUE-0.3 … CRITIQUE-0.14, readme screenshots, research
 ```
 
 ## Status and known gaps
 
-0.9 ("The plant you can read") is tagged. The Career fixes from round 11 are in, the pump house and the incident are things in the plant, and a layout test walks every screen and level at 1920x1080 and 1280x800 for text under 16 px, clipping and overlap. Still open, from the [critique](docs/CRITIQUE-0.9.md) and `.work/backlog.md`:
+0.13.0 is the last release. 0.14 is in progress on branch `v0.14`: no release, no tag. The [0.14 critique](docs/CRITIQUE-0.14.md) says where it stands. Still open:
 
-- **Gamepad**: a pad-only pass at 1280x800 found the game only partly playable by pad (the notebook's call-it, the loop-panel knobs, the key switch, the speed dial and the Career's yearly choices are out of reach, and the focus ring is faint in places).
-- **Career**: no careful human has finished all 60 months on this build, and the board still repeats the incident warning three times.
-- **Phone**: checked on desktop at phone size only; the device needs the owner's adb authorisation.
+- **Look**: the art review scored the new look 6.4 on average and the target of 7 per chapter is missed; on the board levels the worksheet covers much of the screen.
+- **Gamepad**: the drafting table plays by pad; a full pad-only pass of every board is not done.
+- **Career**: no careful human has finished all 60 months on this build.
+- **Phone**: played on a device in three passes; the notes are in [docs/look2/audit-1129/PHONE.md](docs/look2/audit-1129/PHONE.md).
 - Releases are pre-releases: a Linux build (smoke-tested), a Windows zip (untested) and a macOS zip (smoke-run on a Mac build server, never opened by a person); the Android APK is a debug build.
