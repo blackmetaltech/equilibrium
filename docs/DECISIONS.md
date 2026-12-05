@@ -162,3 +162,10 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   frame, so "a wall of the room is in the frame" fails on L01-L06 and L22. The check stays (it keeps the table in a place, not on a void).
   The scene changes: the room's glass walls are lowered so a fifth or more of a wall reads in the frame at the closer view. A job where the
   closer yaw hides ports or makes clicks open the wrong part keeps 45 (job_side; L25, LIB_PROPYLENE). Rejected: sampling the wall lower.
+- 2026-12-06 · Round 4 bug calls (Ingrid). Bug 56: a long intercom tip no longer reads itself down (it showed from the middle); it stays at
+  its first word, ends in an ellipsis, and the wheel and the log hold the rest. fix33_flow's "teleprinter reaches the end" now asks the
+  wheel to reach the end (it still must) and adds "a long line stays at its first word"; accepted as a changed rule, not a weaker check.
+  Bug 173 L07: a call-it locks when it is entered, once per attempt (engine rule, kept); the note that said it locks at commission is
+  corrected. Bug 182 (new, L24): commissioning resets the coolant to 25 C by design of the start-up; the player is now told ("The coolant
+  went back to 25 °C (you had set 65 °C)"). Rejected: locking the knob before commissioning (hides a control the brief teaches). The
+  result card's dim is back to 25 % (hall_resize_flow), the "30 %" in the UI type pass entry above is superseded.
