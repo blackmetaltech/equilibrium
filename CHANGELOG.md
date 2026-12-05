@@ -25,7 +25,7 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 - New flows: `primer_flow`, `hall56_flow`, `hall_boards_flow`, `lib_hall_flow`, `table_stable_flow`, `career_stable_flow`, `phone_flow`, `session_flow`.
 - `make test`, `make flows` and `make shots` in a Makefile. Flow floors are raised only after a green run.
 - Tests run locally; the CI workflow is manual only.
-- Gate numbers: GATE: to fill
+- Gate numbers: make test 174 files, 2652 passed, 2 skipped; flows 102 of 102 pass (make flows, two at a time) at c931885; fresh save boots to the title and the first card on the GPU with no script errors.
 ### Finish pass (2026-12-05)
 - **Concept cards:** 48 cards reviewed three times by the educator (6, 6.5, 7.0 of 10); domain fixes applied; one card per idea, guess first.
 - **Look:** board worksheets stand in the hall as boards beside the plant; one table angle for every job; a bench corner with a glazed partition (L09, L18); won-run result frames that stay out of steel. Independent sweep 5: mean 5.53, none of 50 jobs at 7 (target not met; cut list in `docs/DECISIONS.md`).

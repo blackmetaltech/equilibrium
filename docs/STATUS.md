@@ -27,4 +27,4 @@ Where it stands: `docs/CRITIQUE-0.14.md`. What to play: `docs/PLAY-THIS.md`. Dec
 - `make test`: typecheck and unit tests.
 - `make flows`: the Godot flow suite.
 
-Gate numbers: GATE: to fill
+Gate numbers: make test 174 files, 2652 passed, 2 skipped; flows 102 of 102 pass (make flows, two at a time) at c931885; fresh save boots to the title and the first card on the GPU with no script errors.

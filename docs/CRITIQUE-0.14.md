@@ -17,7 +17,7 @@
 - Not hand played: Cute mode off, Career years 3-5, the L25 run.
 - Pad Controls tab and dropdown theme (143, 144) wait on a core change.
 - Sound: not listened to.
-- GATE: to fill
+- Gate: make test 174 files, 2652 passed, 2 skipped; flows 102 of 102 pass (make flows, two at a time) at c931885; fresh save boots to the title and the first card on the GPU with no script errors.
 
 ### Open bugs by severity (BUGS.md, rows not closed)
 - High: none.
