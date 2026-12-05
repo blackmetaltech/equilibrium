@@ -39,6 +39,13 @@ func _tip(id: String, sz: Vector2i) -> void:
 	check(t.lines_skipped == 0, "%s %s: the tip is not scrolled on by itself (skipped %d of %d lines)" % [id, sz, t.lines_skipped, t.get_line_count()])
 	check(str(t.text).begins_with(first), "%s %s: the tip begins with its first word '%s'" % [id, sz, first])
 	if t.get_line_count() > t.max_lines_visible: check(t.text_overrun_behavior == TextServer.OVERRUN_TRIM_WORD_ELLIPSIS, "%s %s: a tip that does not fit is cut at its end" % [id, sz])
+	# 0.14: before the first run the strip is wide (chart and alarm line hidden); the run-state strip is narrow, where long tips overrun: the same rules there
+	app.chrome._ran = true; app.chrome._bar_parts([]); await frames(3); ic._show_last(); await frames(2)
+	for i in 40: ic._process(1.2)
+	check(t.lines_skipped == 0, "%s %s (run strip): the tip is not scrolled on by itself (skipped %d of %d lines)" % [id, sz, t.lines_skipped, t.get_line_count()])
+	check(str(t.text).begins_with(first), "%s %s (run strip): the tip begins with its first word '%s'" % [id, sz, first])
+	if t.get_line_count() > t.max_lines_visible: check(t.text_overrun_behavior == TextServer.OVERRUN_TRIM_WORD_ELLIPSIS, "%s %s (run strip): a tip that does not fit is cut at its end" % [id, sz])
+	app.chrome._ran = false
 
 ## The wheel still reads down a long line (that is the player's own scroll), and the ellipsis is not drawn while it is scrolled.
 func _long() -> void:
