@@ -38,7 +38,7 @@ export const STOPS = {
   heat: { rx: ['R15', 'R13', 'R5', 'R6'], kmol: [10, 50, 100] },
   duty: { kmol: 1000, tin: 800, tout: [600, 450, 300, 200] },  // hot air cooled; steam at 10 bar (MP)
   flame: { excess: [0, 20, 50, 100, 200] },                    // methane burned with air, adiabatic
-  hess: { roads: ['two', 'one'] },                            // C -> CO -> CO2 against C -> CO2
+  hess: { roads: ['two', 'one'] },                            // S -> SO2 -> SO3 against S -> SO3
   hx: { area: [25, 50, 100, 200, 400], hot: { kmol: 120, T: 600 }, cold: { kmol: 100, T: 30 } },
   bomb: { rx: ['R15', 'H2', 'C2H6', 'R10'] },
   gibbs: { rx: 'R6', T: [500, 700, 800, 900, 1000, 1100] },   // K
@@ -192,12 +192,12 @@ function flame(i: number): DemoOut {
       series: [{ q: 'temp', label: t('pr.ser.flame'), pts }], points: [{ x: s.excess[k]!, y: T, q: 'temp', label: `${fmt(T)} °C` }], bands: [] } };
 }
 
-/** "hess": C -> CO -> CO2 (coke in a gasifier, then a burner) in two steps against C -> CO2 in one: the heats add to the same total. */
+/** "hess": S -> SO2 -> SO3 in two steps against S -> SO3 in one: the heats add to the same total. */
 function hess(i: number): DemoOut {
   const k = idx(STOPS.hess.roads, i);
-  const a = rxnDH(reactionOf('R14').nu, 298.15, 'rigorous') / 1000, b = rxnDH(reactionOf('R15').nu, 298.15, 'rigorous') / 1000;
-  const direct = rxnDH({ C: -1, O2: -1, CO2: 1 }, 298.15, 'rigorous') / 1000;
-  const levels = [{ label: `${nm('C')} + ${nm('O2')}`, h: 0 }, { label: nm('CO'), h: a }, { label: nm('CO2'), h: direct }];
+  const a = rxnDH(reactionOf('R10').nu, 298.15, 'rigorous') / 1000, b = rxnDH(reactionOf('R2').nu, 298.15, 'rigorous') / 1000;
+  const direct = rxnDH({ S: -1, O2: -1.5, SO3: 1 }, 298.15, 'rigorous') / 1000;
+  const levels = [{ label: `${nm('S')} + ${nm('O2')}`, h: 0 }, { label: nm('SO2'), h: a }, { label: nm('SO3'), h: direct }];
   const arrows = k === 0 ? [{ from: 0, to: 1, label: 'ΔH₁', v: a, q: 'heat' as Quantity }, { from: 1, to: 2, label: 'ΔH₂', v: b, q: 'heat' as Quantity }]
     : [{ from: 0, to: 2, label: 'ΔH', v: direct, q: 'heat' as Quantity }];
   return { ok: true, kind: 'hess', controls: [ctl('road', STOPS.hess.roads.map((r) => t(`pr.stop.road.${r}`)), k)],
