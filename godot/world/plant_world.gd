@@ -316,6 +316,7 @@ func _pick_port(p: Vector2) -> Dictionary:
 	for i in range(mini(_mark_nodes.size(), _marks.size())):
 		var n: Node3D = _mark_nodes[i]
 		if not is_instance_valid(n) or cam.is_position_behind(n.global_position): continue
+		if pipe_ghost_active() and str(_marks[i].unit) == str(_ghost_from.get("unit", "")) and bool(_marks[i].inlet) != bool(_ghost_from.get("inlet", false)): continue   # bug 169: a pipe never ends on its own unit: another unit's pip under the same spot takes the click
 		var d := cam.unproject_position(n.global_position).distance_to(p)
 		var lim := (PIPE_START_TOUCH if CbLayout.touch else PIPE_START_PX) if bool(_marks[i].get("subtle", false)) and not pipe_ghost_active() else bd
 		if d < bd and d <= lim: bd = d; best = _marks[i]
