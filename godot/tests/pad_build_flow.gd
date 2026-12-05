@@ -34,6 +34,8 @@ func _initialize() -> void:
 	var only := OS.get_environment("CB_ONLY")   # CB_ONLY=L01 or L10 runs one level
 	if only in ["", "L01"]: await _l01()
 	if only in ["", "L10"]: await _l10()
+	if only in ["", "L10", "L10V"]:   # 12-05: the same build by pad with the table turned: the near-square view that fills the frame, and the old 45-degree view
+		for off in VIEW_OFFS: await _l10(off)
 	print("PAD-BUILD-FLOW checks=%d presses=%d" % [checks, presses])
 	print("PAD-BUILD-FLOW OK" if fails == 0 else "PAD-BUILD-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -217,6 +219,7 @@ func set_knob(fp: Faceplate, key: String, value: String) -> void:
 	if k == null: return
 	await press_on(k, "knob " + key)
 	await keypad(value)
+	check(is_instance_valid(k) and focus() == k, "12-05: the keypad closed, the focus is back on knob %s (focus: %s)" % [key, str(focus().name) if focus() != null else "none"])
 
 ## A pipe between two ports: A on the outlet, A on the inlet.
 func pipe(a: String, ap: String, b: String, bp: String) -> void:
@@ -297,9 +300,27 @@ func _commission_and_win(lvl: String, by_y: bool) -> void:
 	check(str(app.b.g.get("status", "")) == "won", "%s: the level is won by pad (status %s, phase %s)" % [lvl, str(app.b.g.get("status", "")), ch.engine_phase()])
 
 # ---- L10 ------------------------------------------------------------------------------------------------------------------------------------
-func _l10() -> void:
+## 12-05: yaw offsets (added to the rig's 45 degrees) the table's pad play must survive: -55 is the near-square view (yaw -10) that fills the frame; 0 the old view.
+## At -55 the walk from the compressor plate's P knob left the plate for the tank's pad target and never reached the stages knob.
+const VIEW_OFFS := [-55.0, 0.0]
+
+## With the focus inside an open plate, every D-pad direction keeps it inside that plate (the sheet's targets lie behind it; B is the way out).
+func plate_holds(fp: Faceplate, tag: String) -> void:
+	for b in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_UP]:
+		await btn(b)
+		check(is_instance_valid(fp) and focus() != null and fp.is_ancestor_of(focus()), "%s: the focus stays inside the open plate after D-pad %d (%s)" % [tag, b, str(focus().get_path()) if focus() != null else "none"])
+
+func _l10(view_off := INF) -> void:
+	var tag := "L10" if view_off == INF else "L10 at yaw %+.0f" % (PlantCamera.YAW0 + view_off)
+	if view_off != INF: Notebook.started.erase("L10"); Notebook._seen.clear()   # a fresh job again: the notebook opens at its start as on the first visit
 	app.start_level("L10", true); await frames(12)
 	check(app.look2.gen != null and not app.look2.gen.visible, "L10: the drafting table first")
+	if view_off != INF:   # turn the table as job_side would, then frame the plant again (the fit follows the rig's yaw)
+		var pw = app.world
+		check(pw != null and pw.has_method("fit_view") and pw.get("cam_rig") != null, "%s: the drafting table has a rig to turn" % tag)
+		if pw != null and pw.get("cam_rig") != null:
+			pw.cam_rig.set_job_yaw(view_off, 0); pw.fit_view(); await frames(30)
+			check(absf(float(pw.cam_rig._yaw_to) - (PlantCamera.YAW0 + view_off)) < 0.01, "%s: the table is turned (yaw %.1f)" % [tag, float(pw.cam_rig._yaw_to)])
 	await call_it_and_start("4.9")   # K of N2 + 3 H2 = 2 NH3 at 450 C is 4.899e-5 bar^-2 (the engine's own; the level takes 5 %)
 	var comp := await place("compressor", 8, 2)
 	var conv := await place("eq_reactor", 12, 0)
@@ -308,6 +329,7 @@ func _l10() -> void:
 	var vent := await place("vent", 21, 4)
 	check([comp, conv, sep, tank, vent] == ["K-102", "R-103", "D-104", "T-105", "Y-106"], "L10: ids %s" % str([comp, conv, sep, tank, vent]))
 	var fp := await open_plate(comp)
+	if fp != null and view_off != INF: await plate_holds(fp, tag)
 	if fp != null:
 		await set_knob(fp, "P", "54")
 		await set_knob(fp, "stages", "2")

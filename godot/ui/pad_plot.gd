@@ -18,7 +18,10 @@ var _was_placing := ""
 var _last_in: Control          ## the last control that held the focus inside a dialog
 var _nav_press := false       ## a D-pad / shoulder button was pressed this frame (the player chose to move the focus)
 var _dir := -1                 ## the D-pad direction pressed this frame (to steer a focus that tried to leave a dialog)
-var _modal_seen: Control
+var _modal_id := 0
+var _handback: Control         ## the plate control a closed dialog hands the focus back to, for _handback_n more frames
+var _handback_n := 0
+var _plate_last: Control       ## the focus on the last frame with no dialog up, when it was inside an open plate (a closed keypad hands the focus back here); else null
 
 class Target extends Control:
 	var kind := "unit"         ## unit | port
@@ -76,6 +79,7 @@ func _plot_ready() -> bool:
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventJoypadButton) or not e.pressed or not CbPad.enabled or app == null or not app.started: return
 	var jb := e as InputEventJoypadButton
+	_handback_n = 0   # the player moved on: a dialog's hand-back stops
 	if jb.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B]: _nav_press = true
 	var m: Control = app.modal()
 	if m != null:
@@ -97,7 +101,7 @@ func _input(e: InputEvent) -> void:
 		if rk != null and rk.has_method("pad_step") and rk.pad_step(0): get_viewport().set_input_as_handled()
 		return
 	var dd := [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT].find(jb.button_index)
-	if dd >= 0 and w.placing == "":   # focus on a faceplate: the D-pad walks its controls (a knob keeps the arrows for itself and never let go of the focus), and leaves it only where the plate has nothing further
+	if dd >= 0 and w.placing == "":   # focus on a faceplate: the D-pad walks its controls (a knob keeps the arrows for itself and never let go of the focus) and never leaves the plate (B does)
 		var fo := get_viewport().gui_get_focus_owner()
 		if fo is Target:   # on the sheet: the nearest target the D-pad points at (ports sit inside their unit's footprint, so the rects alone would not tell them apart)
 			var hub = _hub()
@@ -121,7 +125,9 @@ func _input(e: InputEvent) -> void:
 				return
 			var nx := _nearest(fp, fo, dd)
 			if nx != null: nx.grab_focus(); get_viewport().set_input_as_handled(); return
-			if fo is Knob: return
+			if fo is Knob: return   # UP / DOWN with no control that way turn the dial (its own handler): the focus stays on it
+			get_viewport().set_input_as_handled(); return   # 12-05: nothing further that way inside the open plate: the focus stays in it. The shell's search went on to the sheet's
+				# pad targets behind the plate, and which one it hit depended on where the camera's yaw put them (L10 at yaw -10: the tank's target, pad_build_flow). B leaves the plate.
 	if w.placing != "":   # a part is in hand: the pad is its cursor
 		match jb.button_index:
 			JOY_BUTTON_DPAD_UP: w.pad_nudge(Vector2(0, -1))
@@ -322,10 +328,41 @@ func _scroll_for(m: Control, from: Control, dir: int) -> void:
 	for c in m.find_children("*", "ScrollContainer", true, false):
 		if (c as ScrollContainer).get_v_scroll_bar().max_value > (c as ScrollContainer).size.y + 1.0: (c as ScrollContainer).scroll_vertical += dir * 140; return
 
+## The open plate that holds `c`, or null.
+func _plate_of(c: Control) -> Faceplate:
+	if c == null: return null
+	for k in Faceplate.plates:
+		var fp = Faceplate.plates[k]
+		if is_instance_valid(fp) and (fp as Faceplate).is_ancestor_of(c): return fp
+	return null
+
+func _in_dialog(c: Node) -> bool:
+	while c != null:
+		if c.has_meta("cb_modal"): return true
+		c = c.get_parent()
+	return false
+
+## 12-05: a dialog opened from a plate (a knob's keypad) closed: the focus goes back to the control it came from while that plate is still open. It was
+## dropped, and the next D-pad press went to whichever sheet target the shell found first (L10 at yaw -10: the tank, pad_build_flow). Held for a few frames
+## after the dialog goes (the shell's own pick comes late), until the player presses a button.
+func _back_to_plate() -> void:
+	if _handback_n <= 0: return
+	_handback_n -= 1
+	if app.modal() != null or not CbPad.enabled or not is_instance_valid(_handback) or not _ok(_handback) or _plate_of(_handback) == null: _handback_n = 0; return
+	if _plate_of(get_viewport().gui_get_focus_owner()) == null: _handback.grab_focus()   # the shell parks a dropped focus on the gear or the tray, a frame or two after the dialog goes
+
 ## A dialog is up: the right stick scrolls its page; a D-pad press that moved nothing scrolls it too (a brief whose only button is Begin).
 func _modal_tick() -> void:
 	var m: Control = app.modal()
-	if m != _modal_seen: _modal_seen = m; _last_in = null
+	var mid: int = m.get_instance_id() if m != null else 0
+	if mid != _modal_id:   # by id: a dialog freed before this tick compares equal to null, and its close went unseen
+		if mid == 0 and is_instance_valid(_plate_last): _handback = _plate_last; _handback_n = 12
+		_modal_id = mid; _last_in = null
+	if m == null:
+		_back_to_plate()
+		var fo := get_viewport().gui_get_focus_owner()
+		if _plate_of(fo) != null: _plate_last = fo
+		elif fo != null and not _in_dialog(fo): _plate_last = null   # a dialog takes the focus a frame before modal() reports it: that is not "elsewhere"
 	if m == null or not CbPad.enabled: return
 	var cur := get_viewport().gui_get_focus_owner()
 	if _inside(m, cur): _last_in = cur
