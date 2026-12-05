@@ -27,8 +27,11 @@ func fresh_app() -> void:
 	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
 	await frames(10)
 func kill_app() -> void:
+	app.b.q("unitCard", ["F-101"])   # warm the query cache: a read the shell made before the stop must not decide the answer (bug 11)
 	app.set_process(false); app.b.stop()
-	check(app.b.stopped and app.b.q("unitCard", ["F-101"]) == null and not (app.b.act("tick", [1]).get("ok", false)), "a stopped engine answers with nothing and no error")
+	var q_null: bool = app.b.q("unitCard", ["F-101", "after the stop"]) == null   # a key never asked before: core's query cache outlives stop() (a core request), so a cached read would answer
+	var tick_ok: bool = bool(app.b.act("tick", [1]).get("ok", false))
+	check(app.b.stopped and q_null and not tick_ok, "a stopped engine answers with nothing and no error (stopped %s, query null %s, tick ok %s, pid %s)" % [str(app.b.stopped), str(q_null), str(tick_ok), str(app.b._pid)])
 	app.queue_free(); await frames(4)
 func career_to_incident() -> void:
 	app.pinned_seed = SEED

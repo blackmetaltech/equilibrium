@@ -10,6 +10,13 @@ func check(c: bool, msg: String) -> void:
 	if not c: fails += 1; print("FAIL: ", msg)
 func frames(n := 3) -> void:
 	for i in n: await process_frame
+## Wait for a state, not a frame count: true as soon as cond holds, false after secs of real time.
+func until(cond: Callable, secs := 5.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t0 > int(secs * 1000.0): return false
+		await process_frame
+	return true
 func level(id: String) -> void:
 	app.start_level(id, true); await frames(4)
 	Notebook.close(app); await frames(3)
@@ -91,13 +98,14 @@ func _advance_lock() -> void:
 	var b := board()
 	var guard := 0
 	while guard < 30 and not bool(view().dashboard.needsAck) and str(view().dashboard.ending) == "":
-		act("answer", [1]); b.advance_months(3); await frames(12); guard += 1   # not awaited to the end: the one-second dark period after a stop must still be running when we look
+		act("answer", [1]); b.advance_months(3); await frames(2); await until(func(): return not is_instance_valid(b) or not b._busy); await frames(2); b = board(); guard += 1   # not awaited to the end: the one-second dark period after a stop must still be running when we look
 	check(bool(view().dashboard.needsAck), "a +3 MONTHS stop at a warning leaves it unacknowledged (%d presses)" % guard)
 	b = board()
 	var k3 := b.find_child("Advance3", true, false) as Button
 	check(k3 != null and k3.disabled, "+3 MONTHS is dark right after the stop")
 	var ca := b.find_child("ContinueAnyway", true, false) as Button
 	check(ca != null and ca.disabled, "CONTINUE ANYWAY is dark for the first second too")
+	await until(func(): return board().find_child("Stopped", true, false) != null, 0.6); b = board()
 	check(b.find_child("Stopped", true, false) != null, "the stop is named on the board (keys %s why %s nodes %s)" % [str(view().dashboard.get("stoppedKeys")), str(view().dashboard.get("whyNote")).left(80), str(b.find_children("Stopped*", "", true, false).map(func(n): return n.name))])
 	await create_timer(1.3).timeout; await frames(3)
 	b = board(); ca = b.find_child("ContinueAnyway", true, false) as Button

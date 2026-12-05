@@ -24,6 +24,13 @@ func lact(args: Array) -> Dictionary:
 func dials(keys: Array, vals: Array) -> void:
 	for i in keys.size(): lact(["setDial", keys[i], vals[i]])
 	app.lvbay.refresh(true)
+## Wait for a state, not a frame count: true as soon as cond holds, false after secs of real time.
+func until(cond: Callable, secs := 5.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t0 > int(secs * 1000.0): return false
+		await process_frame
+	return true
 func phase() -> String: return str(app.b.q("levelInfo").get("phase", ""))
 func all_text(n: Node) -> String:
 	if n == null: return ""
@@ -73,7 +80,7 @@ func _panel_fit() -> void:
 		ctop = app.chrome.panel.global_position.y
 		var hint0 := cp._hint.get_global_rect()
 		dials(refs[id][0], refs[id][1])
-		app.chrome.turn_key(true); await frames(8); app.lvbay.refresh(true); await frames(6)
+		app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(8); app.lvbay.refresh(true); await frames(6)
 		check(phase() == "firstrun" or phase() == "commissioned", "%s: commissioned (%s)" % [id, phase()])
 		var locked := phase() == "firstrun"
 		var pr := cp.get_global_rect()
@@ -97,7 +104,7 @@ func _panel_fit() -> void:
 ## L32: the flow pen is on the percent axis, so the bed temperature has its own scale.
 func _cascade_chart() -> void:
 	await level("L32"); dials(L32_KEYS, L32_REF)
-	app.chrome.turn_key(true); await frames(8); app.lvbay.refresh(true); await frames(6)
+	app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(8); app.lvbay.refresh(true); await frames(6)
 	var cp: ControlPanel = app.lvbay.panel as ControlPanel
 	check(bool(cp.view.get("extrasPct", false)), "L32: the view asks for the flow pen on the 0-100 % axis")
 	var ser: Dictionary = cp.view.series
@@ -112,7 +119,7 @@ func _cascade_chart() -> void:
 	cp.stop_key.pressed.emit(); await frames(8); app.lvbay.refresh(true); await frames(3)
 	# a failed run names the dial
 	dials(L32_KEYS, [1, 0.5, 300, 0.5, 20])
-	app.chrome.turn_key(true); await frames(8)
+	app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(8)
 	var rc = app.b.q("resultCard")
 	var cause := str(rc.get("cause", "")) if rc is Dictionary else ""
 	var li: Dictionary = app.b.q("levelInfo")
@@ -121,7 +128,7 @@ func _cascade_chart() -> void:
 ## Esc mid-run opens the pause menu and the run survives it; a second click on the key never starts a second run.
 func _esc_and_repeat() -> void:
 	await level("L32"); dials(L32_KEYS, L32_REF)
-	app.chrome.turn_key(true); await frames(8)
+	app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(8)
 	check(phase() == "firstrun", "L32: the winning dials roll a first run (%s)" % phase())
 	var runs0 := (app.b.q("runs") as Array).size(); var t0 := int(app.b.g.get("tick", 0))
 	app.set_speed(1)
@@ -138,7 +145,7 @@ func _esc_and_repeat() -> void:
 	check(int(app.b.g.get("tick", 0)) >= t0, "the clock did not go back")
 	# a plant that missed its goals: the key stays at COMMISSIONED, however often it is clicked
 	await level("L32")
-	app.chrome.turn_key(true); await frames(6)
+	app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(6)
 	check(phase() == "commissioned", "L32 on the default dials is commissioned, not running (%s)" % phase())
 	var r1 := (app.b.q("runs") as Array).size()
 	app.chrome.turn_key(); await frames(3); app.chrome.turn_key(); await frames(3)
@@ -149,7 +156,7 @@ func _esc_and_repeat() -> void:
 ## A winning first run ends in the printout; the histogram buckets are ranges with the YOU value inside the label it sits on.
 func _first_run_printout() -> void:
 	await level("L32"); dials(L32_KEYS, L32_REF)
-	app.chrome.turn_key(true); await frames(8)
+	app.chrome.turn_key(true); await until(func(): return phase() != "design" and phase() != ""); await frames(8)
 	for i in 12:
 		if str(app.b.g.get("status", "")) == "won": break
 		app.b.act("tick", [10]); await frames(2)
