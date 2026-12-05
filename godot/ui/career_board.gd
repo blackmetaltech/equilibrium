@@ -40,6 +40,10 @@ func _init() -> void:
 	pin.minimum_size_changed.connect(_cap_pin)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL; outer.add_child(scroll)
 
+## Bug 155: the wheel over the sheet is the sheet's: a scroll that is already at its end used to fall through to the hall camera behind it.
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]: accept_event()
+
 func _shrinks() -> bool: return false   # the Career board keeps the full height: its cards fold and unfold
 
 ## The answer keys are placed by the layout one or two frames after the rebuild: the strip is sized again once they have a place.
@@ -611,8 +615,11 @@ func _advance_row(d: Dictionary) -> Control:
 			var nt := str(n); var dup := false
 			for prev in _shown_warn: if str(prev).contains(nt.left(60)) or nt.contains(str(prev).left(60)): dup = true
 			if inc_up and not sn_noinc.has(n): items.append(nt.get_slice(":", 0) + " incident (see its card)"); continue   # bug 53: the incident card carries the whole text
-			items.append((nt.get_slice(":", 0) + " (see above)") if dup else nt)
-		v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(items)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12, false))
+			items.append((nt.get_slice(":", 0) + " (see above)") if dup else (nt.get_slice(". Press ", 0) if nt.contains(". Press ") else nt))   # bug 155: the how-to ("Press Inspect beside it...") is on the keys below, not in the line
+		var only_inc := true
+		for it in items: if not str(it).ends_with("incident (see its card)"): only_inc = false
+		if not (only_inc and inc_up):   # bug 155: an open warning that is only the incident repeats the stop line and the card above
+			v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(items)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12, false))
 		var ik := HFlowContainer.new(); ik.name = "StoppedInspect"; ik.add_theme_constant_override("h_separation", 6); ik.add_theme_constant_override("v_separation", 4)
 		var shown := {}
 		for sk in d.get("stoppedKeys", []):   # bug 49: an inspection coming due stops the run, and its INSPECT key stands right under the stop line

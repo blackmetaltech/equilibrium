@@ -49,6 +49,7 @@ func _initialize() -> void:
 		root.size = sz; await frames(4)
 		await _offer(sz)
 		await _incident(sz)
+		await _sheet(sz)
 	if backup != "":
 		var f := FileAccess.open(CareerSave.engine_file(), FileAccess.WRITE); f.store_string(backup); f.close()
 	CareerSave.clear(); CareerIncident.clear(); CareerSave.force = false
@@ -102,3 +103,33 @@ func _incident(sz: Vector2i) -> void:
 	if kp == null or not on_screen(kp): return
 	await click(kp)
 	check(str(app.b.g.get("level", "")) == str(ic.get("level", "x")), "%s: GO TO THE PLANT opens the incident level %s (now %s)" % [tag, str(ic.get("level")), str(app.b.g.get("level", ""))])
+
+## Bug 155: the sheet is not a wall of red. At the incident stop the stop lines (what stopped it, what is open) take at most a third of the board, and they do not say the incident twice;
+## the wheel over the sheet scrolls the sheet (at its end too) and never the hall camera behind it.
+func _cams() -> Array:
+	var out := []
+	for n in app.find_children("*", "", true, false):
+		if n.get("t_dist") != null and n is Node and (n.get("visible") != false): out.append(n)
+	return out
+func _sheet(sz: Vector2i) -> void:
+	var tag := "%dx%d" % [sz.x, sz.y]
+	await fresh()
+	var ok := await run_until(func(): var ic = dash().incident; return ic is Dictionary and bool((ic as Dictionary).pending))
+	if not ok: check(false, "%s: an incident comes (sheet)" % tag); return
+	var h := 0.0; var texts := []
+	for nm in ["WhyStopped", "Stopped"]:
+		var l := board().pin.find_child(nm, true, false) as Label
+		if l != null and l.is_visible_in_tree(): h += l.size.y; texts.append(l.text)
+	check(h <= board().fit_h * 0.34, "%s: the stop lines take %.0f px of a %.0f px board (%s)" % [tag, h, board().fit_h, str(texts).left(200)])
+	check(texts.size() <= 1 or not str(texts[1]).contains("incident"), "%s: the open-warning line does not repeat the incident (%s)" % [tag, str(texts).left(200)])
+	var cams := _cams()
+	check(not cams.is_empty(), "%s: the hall camera is found" % tag)
+	var d0 := []
+	for c in cams: d0.append(c.get("t_dist"))
+	var p := board().scroll.get_global_rect().get_center()
+	board().scroll.scroll_vertical = 100000; await frames(3)
+	for dn in [false, true, true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_WHEEL_DOWN if dn else MOUSE_BUTTON_WHEEL_UP; e.pressed = true; e.position = p; e.global_position = p
+		root.push_input(e); await frames(2)
+	await frames(10)
+	for i in cams.size(): check(is_equal_approx(float(cams[i].get("t_dist")), float(d0[i])), "%s: the wheel over the sheet does not zoom the hall camera (%.2f -> %.2f)" % [tag, d0[i], cams[i].get("t_dist")])
