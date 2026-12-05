@@ -231,7 +231,7 @@ export function decisionView(c: Career, d: YearDecision): Record<string, unknown
   }
   const opts = d.options.map((o, i) => {
     const ov = { ...v, ...o.vars, ...tv(i) };
-    let text = t(`${key}.${o.id}`, ov);
+    let text = t(d.kind === 'turnaround' && o.id === 'a' && Number(ov.skip) === 0 && Number(ov.after) === 0 ? `${key}.a0` : `${key}.${o.id}`, ov);   // bug 158: no "falls from 0 to 0" when there is no incident cost to fall
     if (d.kind === 'debottleneck' && i === 0 && Number(v.fine) > 0) text += ` ${t(`${key}.fine`, v)}`;
     const list = shown[i]!.terms.map((x) => `${x.label} ${sg2(x.cents)}`).join('; ');
     let effectText = o.terms.length === 0 ? t('lv.CAREER.dec.effect_base') : t(d.kind === 'crew' ? 'lv.CAREER.dec.effect_crew' : 'lv.CAREER.dec.effect', { eff: sg2(shown[i]!.total), months: v.months, terms: list === '' ? sg2(0) : list });
