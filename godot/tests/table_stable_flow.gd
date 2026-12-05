@@ -95,7 +95,7 @@ func _cards(lid: String) -> void:
 		var fp: Faceplate = Faceplate.open(app, str(id)); await frames(4)
 		if fp == null: continue
 		var n := _covered(Rect2(fp.position, fp.size), own)
-		if n > 0: bad.append("%s covers %d of %d points" % [id, n, own.size()])
+		if n > 0: bad.append("%s covers %d of %d points (plate %s, guide %s, collapsed %s)" % [id, n, own.size(), str(Rect2(fp.position, fp.size)), str(fp._guide_rect()), str(BuildChecklist.panel(app).collapsed)])
 		fp.queue_free(); Faceplate.plates.erase(str(id)); await frames(2)
 	check(tried > 0 and bad.is_empty(), "%s: a unit plate opens beside its unit and ports (%s)" % [lid, "; ".join(PackedStringArray(bad))])
 	var tag := StreamTag.attach(app)

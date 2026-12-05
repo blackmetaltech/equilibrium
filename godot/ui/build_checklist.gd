@@ -81,6 +81,13 @@ func _process(_dt: float) -> void:
 	custom_minimum_size.x = w
 	size = Vector2(w, 0)
 	position = Vector2(12.0, top)
+	if collapsed and not CbLayout.phone:   # bug 162/175: a folded head never lies under a unit plate: it stands right of the plate that took its corner
+		var me := Rect2(position, Vector2(w, 44.0))
+		for k in Faceplate.plates:
+			var fpl = Faceplate.plates[k]
+			if fpl == null or not is_instance_valid(fpl) or not (fpl as Control).visible: continue
+			var pr := Rect2((fpl as Control).position, (fpl as Control).size)
+			if pr.size.x > 40.0 and pr.intersects(me): position.x = pr.end.x + 10.0; me.position.x = position.x
 
 ## Rebuild from the engine's levelInfo (on every change).
 func refresh() -> void:
