@@ -64,7 +64,7 @@ func _draw() -> void:
 	if has_focus(): draw_arc(c, r + 20.0, A0 - 0.02, A0 + SWEEP + 0.02, 60, Color(HoloTheme.TEAL_HI, 0.55), 1.5, true)
 	# the face: the target in deg C, large, and its caption
 	var f := HoloTheme.font(600); var f2 := HoloTheme.font(500)
-	var txt := "%d" % int(round(HoloTheme.c_of(_shown_k)))
+	var txt := face_text()
 	var fsz := HoloTheme.fs(38)
 	var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 	draw_string(f, Vector2(c.x - tw * 0.5 - 6.0, c.y + 6.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, HoloTheme.INK if on else HoloTheme.MUTED)
@@ -72,6 +72,9 @@ func _draw() -> void:
 	var cap := "Dial target"
 	var cw := f2.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, HoloTheme.fs(16)).x
 	draw_string(f2, Vector2(c.x - cw * 0.5, c.y + 30.0), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, HoloTheme.fs(16), HoloTheme.MUTED)
+
+## The number on the face, in deg C.
+func face_text() -> String: return "%d" % int(round(HoloTheme.c_of(value_k)))   # bug 140: the target, not the eased arc (it read 427 while the engine had 403)
 
 # ---- input ----
 func _set_from_pos(p: Vector2) -> void:

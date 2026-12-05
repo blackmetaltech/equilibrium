@@ -79,3 +79,4 @@ lesson_same_flow 5
 pad_primer_flow 19
 pad_menu_flow 10
 lowbugs_flow 2
+lowbugs_hall_flow 6

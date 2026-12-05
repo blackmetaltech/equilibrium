@@ -593,6 +593,7 @@ func _build_loop() -> void:
 		var sl := SpotLight3D.new(); sl.light_color = Color(1.0, 0.5, 0.05); sl.light_energy = 0.0; sl.spot_range = 14.0; sl.spot_angle = 22.0; sl.position = bp; sl.light_volumetric_fog_energy = 1.0; add_child(sl)
 		beacons.append(sl)
 	anchors["converter"] = Vector3(vx, vb + vh * 0.62, vz); radius["converter"] = 2.6
+	spine["converter"] = [Vector3(vx, vb, vz), Vector3(vx, vb + vh, vz), 1.1]   # bug 140: a click anywhere on the vessel body picks it, not only near the anchor
 	conv_top = Vector3(vx, vb + vh, vz)
 	# --- ammonia separator: cold vertical drum with frost and a sight glass ---
 	var sx := 11.5; var sr := 0.8; var sh := 4.2
@@ -1190,6 +1191,16 @@ func pick_control(p: Vector2) -> String:
 		if d < rpx and d < bd: bd = d; best = r
 	return best
 
+## Tall vessels: role -> [foot, top, half-width in m]; a click within that width of the line foot-top picks the role.
+var spine := {}
+func _spine_hit(r: String, p: Vector2) -> bool:
+	var sd: Array = spine[r]
+	var a: Vector3 = sd[0]; var b: Vector3 = sd[1]
+	if cam.is_position_behind(a) or cam.is_position_behind(b): return false
+	var pa := cam.unproject_position(a); var pb := cam.unproject_position(b)
+	var wpx := maxf(pa.distance_to(cam.unproject_position(a + cam.global_transform.basis.x * float(sd[2]))), 18.0)
+	return Geometry2D.get_closest_point_to_segment(p, pa, pb).distance_to(p) < wpx
+
 func pick(p: Vector2) -> String:
 	var best := ""; var bd := 1e9
 	for r in radius:
@@ -1200,6 +1211,8 @@ func pick(p: Vector2) -> String:
 		var rpx := maxf(sp.distance_to(edge), 18.0)
 		var d := sp.distance_to(p)
 		if d < rpx and d < bd: bd = d; best = r
+	if best == "":
+		for r in spine: if _spine_hit(r, p): return r
 	return best
 
 # ---- pad (phase B): the world's own controls, one at a time; Look2 draws the cursor -----------------------------------------------------------
