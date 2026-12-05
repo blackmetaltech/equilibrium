@@ -1218,7 +1218,7 @@ func pad_cams() -> Array: return ["wide", "front", "loop", "converter", "gauge",
 func pad_turn(id: String, dir: int) -> void:
 	if id == "wheel" and wheel != null:
 		wheel_k = clampf(snappedf(wheel_k + 10.0 * dir, 1.0), 400.0, 800.0); wheel.rotation.z -= 0.3 * dir; control_changed.emit("T", wheel_k)
-func pad_value(id: String) -> String: return "set %.0f °C  (drag sideways; pad up/down: 10 °C)" % (wheel_k - 273.15) if id == "wheel" else ("press A to open its card" if pad_pickable(id) else "")
+func pad_value(id: String) -> String: return "set %d °C  (up/down: 10 °C)" % int(round(HoloTheme.c_of(wheel_k))) if id == "wheel" else ("press A to open its card" if pad_pickable(id) else "")
 func press_control(r: String) -> void:
 	if pad_pickable(r): picked.emit(r)
 

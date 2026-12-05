@@ -12,6 +12,8 @@ const ANN_TEXT := {"cw": "Cooling water pump", "hi": "Converter temperature high
 const CARD_ROLES := ["converter", "cooler", "separator", "compressor", "flare"]
 const ROLE_ALIAS := {"gauge": "flask", "wheel_v": "flask", "wheel_t": "flask"}   ## FlaskLab: picking the flask gauge or wheels opens the flask card
 const KEY_HINT := "Keys: 1 to 6 views, X x-ray, Q and E turn, [ ] dial"
+const PAD_HINT := "Pad: left/right pick a control, up/down turn it, A press, LB/RB camera, Y next tick, Start menu"   ## shown instead of KEY_HINT in pad mode (bug 144)
+var _key_hint: Label
 const M_NH3 := 17.0305
 
 class Dot extends Control:
@@ -256,7 +258,8 @@ func _build_cmd() -> void:
 	for i in [1, 2, 3]:
 		var b := HoloTheme.button("%dx" % SPEEDS[i], "", 16); b.name = "Speed%d" % SPEEDS[i]; b.custom_minimum_size.x = 52; b.pressed.connect(choose_speed.bind(i)); sp.add_child(b); _speed_btns.append(b)
 	right.add_child(sp); h.add_child(right)
-	col.add_child(h); col.add_child(HoloTheme.label(KEY_HINT, 16, HoloTheme.MUTED, 400))
+	_key_hint = HoloTheme.label(KEY_HINT, 16, HoloTheme.MUTED, 400); _key_hint.name = "KeyHint"; _key_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _key_hint.custom_minimum_size.x = 300
+	col.add_child(h); col.add_child(_key_hint)
 	_cmd = HoloPanel.new(col, 14); _cmd.name = "Command"; add_child(_cmd)
 
 func _vsep() -> Control:
@@ -472,6 +475,10 @@ func toast(text: String, level: String) -> void:
 
 func _process(dt: float) -> void:
 	if not _built: return
+	if _key_hint != null:   # a handheld shows the pad's glyphs, not the keyboard's keys; the shell's own pad strip (it sat under this panel, clipped) goes quiet while the console is up
+		var want := PAD_HINT if CbKit.pad_mode else KEY_HINT
+		if _key_hint.text != want: _key_hint.text = want
+		if app != null and app.pad != null: app.pad.hint.modulate.a = 0.0 if CbKit.pad_mode and visible else 1.0
 	if _toast_lbl.visible and Time.get_ticks_msec() * 0.001 > _toast_until:
 		_toast_lbl.visible = false; _coach.set_edge(HoloTheme.TEAL); _coach.size = Vector2.ZERO; _coach.fit()
 	if _fl == null and app != null and app.started and int(app.speed) != _last_speed: _sync_speed()

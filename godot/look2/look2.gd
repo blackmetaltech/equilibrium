@@ -309,7 +309,7 @@ func _pad_draw() -> void:
 	_pad_ring.visible = p.x > -9000.0; _pad_ring.position = p - Vector2(28, 28)
 	var vr: Rect2 = app.get_viewport().get_visible_rect()
 	var val: String = ("now %s  (up/down: speed, A: pause)" % ("paused" if int(app.speed) == 0 else "%dx" % hud.SPEEDS[clampi(int(app.speed), 0, 3)])) if id == "speed" else w.pad_value(id)
-	_pad_lbl.text = ("%s: %s      ◀ ▶ choose   LB/RB camera   sticks move" if CbKit.pad_mode else "%s: %s") % [ctl[pad_i][1], val]
+	_pad_lbl.text = "%s: %s" % [ctl[pad_i][1], val]
 	var lp := (p + Vector2(36, -16)) if p.x > -9000.0 else Vector2(vr.size.x * 0.5 - _pad_lbl.size.x * 0.5, 80.0)   # beside the ring, above the HUD
 	var fit := func(q: Vector2) -> Vector2: return Vector2(clampf(q.x, 16.0, maxf(16.0, vr.size.x - _pad_lbl.size.x - 16.0)), clampf(q.y, 16.0, vr.size.y - 40.0))
 	var pos: Vector2 = fit.call(lp)
