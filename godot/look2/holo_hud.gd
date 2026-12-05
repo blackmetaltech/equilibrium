@@ -117,6 +117,7 @@ func build() -> void:
 		_build_cards(); _build_diagram(); _build_cmd(); _build_alarm()
 	_build_coach(); _build_brief()
 	_built = true
+	if lab != null and lab.get("pad_roles") != null: lab.pad_roles = _cards.keys()
 	if lab != null and lab.has_signal("picked"): lab.picked.connect(_on_picked)
 	if lab != null and lab.has_signal("control_changed"): lab.control_changed.connect(_on_control)
 	layout()

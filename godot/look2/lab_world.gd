@@ -1203,13 +1203,24 @@ func pick(p: Vector2) -> String:
 	return best
 
 # ---- pad (phase B): the world's own controls, one at a time; Look2 draws the cursor -----------------------------------------------------------
-func pad_controls() -> Array: return [["wheel", "Cooler handwheel"]] if wheel != null else []
+var pad_roles: Array = []   ## roles the HUD has a card for (set by the HUD): the pad can pick them like a click does
+func pad_controls() -> Array:
+	var out: Array = []
+	if wheel != null: out.append(["wheel", "Cooler handwheel"])
+	var rest: Array = []
+	for r in pad_roles:
+		if str(r) != "wheel" and anchors.has(str(r)) and radius.has(str(r)): rest.append(str(r))
+	rest.sort_custom(func(a, b): return (anchors[a] as Vector3).x < (anchors[b] as Vector3).x)   # left to right, as the player sees the hall
+	for r in rest: out.append([r, str(r).capitalize().replace("_", " ")])
+	return out
+func pad_pickable(id: String) -> bool: return id != "wheel" and pad_roles.has(id)
 func pad_cams() -> Array: return ["wide", "front", "loop", "converter", "gauge", "bench", "outside"]
 func pad_turn(id: String, dir: int) -> void:
 	if id == "wheel" and wheel != null:
 		wheel_k = clampf(snappedf(wheel_k + 10.0 * dir, 1.0), 400.0, 800.0); wheel.rotation.z -= 0.3 * dir; control_changed.emit("T", wheel_k)
-func pad_value(id: String) -> String: return "set %.0f °C  (drag sideways; pad up/down: 10 °C)" % (wheel_k - 273.15) if id == "wheel" else ""
-func press_control(_r: String) -> void: pass
+func pad_value(id: String) -> String: return "set %.0f °C  (drag sideways; pad up/down: 10 °C)" % (wheel_k - 273.15) if id == "wheel" else ("press A to open its card" if pad_pickable(id) else "")
+func press_control(r: String) -> void:
+	if pad_pickable(r): picked.emit(r)
 
 func anchor_screen(role: String) -> Vector2:
 	if not anchors.has(role) or cam == null: return Vector2(-9999, -9999)

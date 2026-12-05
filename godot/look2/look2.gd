@@ -228,6 +228,22 @@ func _gen_off() -> void:
 ## Phase B: the pad works the world's own controls. D-pad left/right picks a control (a ring marks it), up/down turns a wheel, A presses a lever,
 ## valve or clamp (or opens the keypad for the Call box), LB/RB step the camera presets, X flips the drafting table and the hall (gen) or the x-ray (L00).
 ## Sticks and triggers move the camera (LabWorld._cam_step). Called from main._input before the shell's pad handling sees the button.
+## The controls the D-pad walks: the world's own, then (a lab with a speed bar) the speed control.
+func pad_list(w) -> Array:
+	var ctl: Array = w.pad_controls()
+	if w == lab and not (w is FlaskLab) and hud != null and not hud._speed_btns.is_empty() and not ctl.is_empty(): ctl = ctl + [["speed", "Speed"]]
+	return ctl
+
+## The speed control (bug 141: the pad had no way to 4x/16x): up/down step 1x, 4x, 16x; A pauses and resumes.
+func _pad_speed(btn: int) -> bool:
+	var sp: Array = hud.SPEEDS
+	var at: int = clampi(int(app.speed), 0, sp.size() - 1)   # app.speed is the index into SPEEDS
+	match btn:
+		JOY_BUTTON_DPAD_UP: hud.choose_speed(mini(at + 1, sp.size() - 1)); return true
+		JOY_BUTTON_DPAD_DOWN: hud.choose_speed(maxi(at - 1, 1)); return true
+		JOY_BUTTON_A: hud._on_play(); return true
+	return false
+
 func pad(e: InputEventJoypadButton) -> bool:
 	if not e.pressed or app.modal() != null: return false
 	if on and hud != null and ((hud._brief != null and hud._brief.shown and not hud._brief_done) or (hud._end != null and hud._end.shown)): return false   # the brief's Begin and the end card's buttons keep the pad (focus + A)
@@ -244,10 +260,11 @@ func pad(e: InputEventJoypadButton) -> bool:
 		JOY_BUTTON_X:
 			if w.has_method("set_xray") and level == "L00": w.set_xray(not w.xray); return true
 			return false
-	var ctl: Array = w.pad_controls()
+	var ctl: Array = pad_list(w)
 	if ctl.is_empty(): return false
 	pad_i = clampi(pad_i, 0, ctl.size() - 1)
 	var id: String = ctl[pad_i][0]
+	if id == "speed" and e.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_A]: return _pad_speed(e.button_index)
 	match e.button_index:
 		JOY_BUTTON_DPAD_LEFT: pad_i = posmod(pad_i - 1, ctl.size()); return true
 		JOY_BUTTON_DPAD_RIGHT: pad_i = posmod(pad_i + 1, ctl.size()); return true
@@ -258,6 +275,7 @@ func pad(e: InputEventJoypadButton) -> bool:
 				var fl = hud._fl
 				Knob.keypad(app, "CALL KP", "bar", "", 0.0, 100000.0, func(v: float): fl.call_kp(v), false, false); return true
 			if id in ["lever", "argon_valve", "clamp"]: w.press_control(id); return true
+			if w.pad_pickable(id): w.press_control(id); return true
 	return false
 
 ## Look2 keeps itself the app's last child while a new-look world is up, so it sees a pad button before the shell's pad node (Godot runs _input from
@@ -283,14 +301,15 @@ func _pad_draw() -> void:
 	if _padl == null: return
 	_padl.visible = show
 	if not show: return
-	var ctl: Array = w.pad_controls(); pad_i = clampi(pad_i, 0, ctl.size() - 1)
+	var ctl: Array = pad_list(w); pad_i = clampi(pad_i, 0, ctl.size() - 1)
 	if hover != "":
 		for i in ctl.size(): if str(ctl[i][0]) == hover: pad_i = i
 	var id: String = ctl[pad_i][0]
 	var p: Vector2 = w.anchor_screen("flask" if id == "call" else id)
 	_pad_ring.visible = p.x > -9000.0; _pad_ring.position = p - Vector2(28, 28)
 	var vr: Rect2 = app.get_viewport().get_visible_rect()
-	_pad_lbl.text = ("%s: %s      ◀ ▶ choose   LB/RB camera   sticks move" if CbKit.pad_mode else "%s: %s") % [ctl[pad_i][1], w.pad_value(id)]
+	var val: String = ("now %s  (up/down: speed, A: pause)" % ("paused" if int(app.speed) == 0 else "%dx" % hud.SPEEDS[clampi(int(app.speed), 0, 3)])) if id == "speed" else w.pad_value(id)
+	_pad_lbl.text = ("%s: %s      ◀ ▶ choose   LB/RB camera   sticks move" if CbKit.pad_mode else "%s: %s") % [ctl[pad_i][1], val]
 	var lp := (p + Vector2(36, -16)) if p.x > -9000.0 else Vector2(vr.size.x * 0.5 - _pad_lbl.size.x * 0.5, 80.0)   # beside the ring, above the HUD
 	var fit := func(q: Vector2) -> Vector2: return Vector2(clampf(q.x, 16.0, maxf(16.0, vr.size.x - _pad_lbl.size.x - 16.0)), clampf(q.y, 16.0, vr.size.y - 40.0))
 	var pos: Vector2 = fit.call(lp)
