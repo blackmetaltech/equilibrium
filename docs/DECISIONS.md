@@ -40,3 +40,8 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   solver's swallowed exception (developer data only), stale README / STATUS / test titles. Not taken, with reason: a push-triggered CI test
   workflow (owner rule 11-28: tests run locally, no push workflows); fast-forwarding master to v0.14 (no release before the owner plays);
   linters and a bulk rename of fix*_flow files (churn with no player value this pass; written as a note for after the owner's play).
+- 2026-12-05 · Bug 74 (Career catalyst 96 -> 70 % in four months, "ordinary" wear): the domain engineer reproduced it (Learner, seed 1096): a
+  catalyst poisoning event, not wear, and the stop line named only the stop month's event. Taken: the stop line names the latest catalyst event
+  on that plant since its turnaround; a multi-month advance stops after a poisoning; Career-only event multipliers poisoning 0.85, ageing 0.95
+  (iron catalyst lives 10-15 years; one upset costing 40 % for good is a catastrophe, not a monthly risk). Kept: monthly decay 0.014 (about
+  14 %/year, a deliberate 3-5x compression so a five-year Career sees one catalyst life); src/data/events.ts unchanged (the dynamics levels pin it).
