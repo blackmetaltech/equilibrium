@@ -155,7 +155,20 @@ static func _scroll_hint(pn: Control, sc: ScrollContainer) -> void:
 
 const HINT_H := 24.0
 
+## Opened from the pause menu: Esc / pad B (the kit's back, which frees the dialog itself) steps back to the menu; the notebook's own keys
+## (Notebook.close) just close it (bug 143).
+static var _menu_return := false
+
+static func return_to_menu(app) -> void:
+	var h = app.root.get_node_or_null("notebook")
+	if h == null: return
+	_menu_return = true
+	h.tree_exited.connect(func():
+		var back := _menu_return; _menu_return = false
+		if back and not is_instance_valid(app.menu_ui): app.menus.menu(); app.focus_dialog(), CONNECT_ONE_SHOT)
+
 static func close(app) -> void:
+	_menu_return = false
 	var h = app.root.get_node_or_null("notebook")
 	if h != null: h.queue_free()
 
