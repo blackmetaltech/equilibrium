@@ -389,6 +389,11 @@ const OWN_SIDES := false
 ## L01's plant across the frame and fills most of it (no job of L01-L06, L10, L22 or LIB_STYRENE hides a part there; L25 hides the same two as at 45), and L01's
 ## pad walk passes; but L10's D-pad walk from the compressor plate's P knob ended on the tank's pad target, not the stages knob, at -10, -20 and -25, and on
 ## the key switch once a plate column was kept free (pad_build_flow). It passes at 45. Until pad focus is angle-proof the table opens at 45 degrees.
+## 12-05 (table4): pad focus now stays inside an open plate and a closed keypad hands it back (pad_plot.gd); pad_build_flow builds L10 by pad at -10 and at 45,
+## and build_guide_flow passes at -10 once job_side keeps a job at 45 when the turn would misclick more parts (L25: 4 against 2). Still not kept: at -10 and at -20
+## the lens faces the glass so closely that only its lowest fifth (floor to table top) is in the frame, and look_place_flow's "a wall of the room is in the frame"
+## samples a fifth to four fifths of its height (L01-L06, L22: 0 walls; at -10 the north wall's point at table-top height sits 75 px above the frame). LIB_PROPYLENE
+## also hides more ports there (lib_ports_flow: 3 at -10, 2 at -20, 1 at 45). Needs a decision on the room (a lower glass head) or on that check, not a quiet edit.
 const TABLE_YAW_OFF := 0.0
 const JOB_YAW_OFF := [-25.0, -12.0, 0.0, 12.0, -78.0, -90.0, -102.0, -65.0]   ## added to the rig's 45 degrees: 20, 33, 45, 57, -33, -45, -57, -20
 static func job_side(pw: Node3D) -> void:
@@ -404,7 +409,45 @@ static func job_side(pw: Node3D) -> void:
 	if rig == null or not rig.has_method("set_job_yaw"): return
 	var off := float(JOB_YAW_OFF[i0]) if OWN_SIDES else TABLE_YAW_OFF   # 12-05: own sides off (see OWN_SIDES); attempt 5: see TABLE_YAW_OFF
 	if hidden_parts(pw, PlantCamera.YAW0 + off) > hidden_parts(pw, PlantCamera.YAW0): off = 0.0
+	if OS.get_environment("CB_CAMDBG") == "4": print("JOBSIDE %s off %.0f hidden %d/%d misclicked %d/%d" % [lid, off, hidden_parts(pw, PlantCamera.YAW0 + off), hidden_parts(pw, PlantCamera.YAW0), misclicked_parts(pw, PlantCamera.YAW0 + off), misclicked_parts(pw, PlantCamera.YAW0)])
+	if off != 0.0 and misclicked_parts(pw, PlantCamera.YAW0 + off) > misclicked_parts(pw, PlantCamera.YAW0): off = 0.0   # table4: L25's beds stand in rows; square on, a click on one bed's middle opened the bed beside it (build_guide_flow)
 	rig.set_job_yaw(off, 0)
+
+## How many blueprint parts a click on their own middle (the name tag's anchor, where the pad target and a player's click go) would not open from this yaw:
+## PlantWorld._pick_unit's rule on the ghosts' boxes, through the table's near-parallel lens: every part whose low body (PICK_LOW) the ray crosses is a candidate,
+## the one the point is most central in wins.
+static func misclicked_parts(pw: Node3D, yaw_deg: float) -> int:
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host == null: return 0
+	var rig = pw.get("cam_rig")
+	var pitch_deg: float = float(rig.pitch) if rig != null else PlantCamera.PITCH
+	var bs := Basis.from_euler(Vector3(-deg_to_rad(pitch_deg), deg_to_rad(yaw_deg), 0.0))
+	var n := -bs.z; var rt := bs.x; var up := bs.y
+	var parts: Array = []   # [lo, hi (low body), anchor]
+	for g in host.get_children():
+		if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+		var nm := str(g.name).rsplit("_", true, 3)
+		if nm.size() < 4: continue
+		var um := g as UnitModel
+		var fp: Vector2i = pw.footprint_of(nm[0], int(nm[3])); var c := um.position; var top := um.height * um.scale.y
+		var lo := Vector3(c.x - fp.x * PlantWorld.GRID * 0.5, 0.0, c.z - fp.y * PlantWorld.GRID * 0.5); var hi := Vector3(c.x + fp.x * PlantWorld.GRID * 0.5, minf(top, PlantWorld.PICK_LOW), c.z + fp.y * PlantWorld.GRID * 0.5)
+		parts.append([lo, hi, c + Vector3(0.0, (um.height + 1.2) * um.scale.y, 0.0)])
+	var missed := 0
+	for a in parts.size():
+		var p: Vector3 = parts[a][2]; var o := p - n * 300.0
+		var best := -1; var bsc := INF
+		for b in parts.size():
+			var t := _ray_box(o, n, parts[b][0], parts[b][1])
+			if t == INF: continue
+			var lo: Vector3 = parts[b][0]; var hi: Vector3 = parts[b][1]; var mid := (lo + hi) * 0.5
+			var q := Vector2((p - mid).dot(rt), (p - mid).dot(up)); var r := 0.3
+			for k in 8:
+				var cq := Vector3(hi.x if k & 1 else lo.x, hi.y if k & 2 else lo.y, hi.z if k & 4 else lo.z) - mid
+				r = maxf(r, Vector2(cq.dot(rt), cq.dot(up)).length())
+			var sc := q.length() / r + t * 1e-6
+			if sc < bsc: bsc = sc; best = b
+		if best >= 0 and best != a: missed += 1
+	return missed
 
 ## How many blueprint parts no click could reach from this yaw: every sample point up its axis (a fifth to four fifths of its height) meets another part's box first.
 static func hidden_parts(pw: Node3D, yaw_deg: float) -> int:
