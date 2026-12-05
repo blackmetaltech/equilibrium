@@ -290,6 +290,55 @@ func _pipe_caps() -> void:
 		var near: bool = bool(m.get("hot", false)) and not cam.is_position_behind(n.global_position) and cam.unproject_position(n.global_position).distance_to(mp) < CAP_NEAR_PX
 		lb.visible = str(m.unit) == str(_ghost_from.get("unit", "")) or near
 
+## With a pipe in hand a body standing between the camera and a lit target's pip fades, so the pip reads as the port of the unit behind it, not of the one
+## in front (L25 hand play u34: a cooler's inlet pip sat on the bed in front of it). Everything is solid again once the pipe is put down.
+const PIPE_FADE := 0.7          ## GeometryInstance3D.transparency of a faded body
+var _faded: Dictionary = {}     ## unit id -> true
+func _pipe_fade() -> void:
+	var want := {}
+	if pipe_ghost_active():
+		for i in range(mini(_mark_nodes.size(), _marks.size())):
+			var m: Dictionary = _marks[i]
+			if not bool(m.get("hot", false)) or not is_instance_valid(_mark_nodes[i]): continue
+			var f := port_frame(str(m.unit), str(m.port), bool(m.inlet))
+			if f.is_empty(): continue
+			var h := body_between(pip_world(f), str(m.unit))
+			if h != "": want[h] = true
+	for id in _faded.keys():
+		if not want.has(id) and _units.has(id): _fade_unit(_units[id], false)
+	for id in want.keys():   # a rebuilt model (same id, new body) is faded again
+		if _units.has(id) and not bool((_units[id] as Node).get_meta("pipe_faded", false)): _fade_unit(_units[id], true)
+	_faded = want
+func _fade_unit(m: UnitModel, on: bool) -> void:
+	m.set_meta("pipe_faded", on)
+	_fade_tree(m, PIPE_FADE if on else 0.0)
+func _fade_tree(n: Node, t: float) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D and not (c is Label3D): (c as GeometryInstance3D).transparency = t
+		_fade_tree(c, t)
+
+## The unit whose body (its footprint box, floor to top) stands between the camera and the point `pt`, other than `own`; "" when none.
+func body_between(pt: Vector3, own: String) -> String:
+	var o: Vector3 = cam.global_position; var d: Vector3 = pt - o; var dist := d.length()
+	if dist < 0.001: return ""
+	var n := d / dist
+	for id in _units:
+		if str(id) == own: continue
+		var m: UnitModel = _units[id]
+		if not m.visible: continue
+		var fp := unit_footprint(str(id)); var top := m.height * m.scale.y
+		var lo := Vector3(m.position.x - fp.x * GRID * 0.5, 0.0, m.position.z - fp.y * GRID * 0.5)
+		var hi := Vector3(m.position.x + fp.x * GRID * 0.5, top, m.position.z + fp.y * GRID * 0.5)
+		var t0 := -INF; var t1 := INF; var ok := true
+		for a in range(3):
+			if absf(n[a]) < 0.00001:
+				if o[a] < lo[a] or o[a] > hi[a]: ok = false; break
+			else:
+				var ta := (lo[a] - o[a]) / n[a]; var tb := (hi[a] - o[a]) / n[a]
+				t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+		if ok and t0 <= t1 and t0 > 0.0 and t0 < dist - 0.05: return str(id)
+	return ""
+
 var _caps: Array = []
 func _hover_caps() -> void:
 	if _caps.is_empty(): return
@@ -1220,7 +1269,7 @@ func _pulse_hot(snap: int) -> void:
 
 func _process(dt: float) -> void:
 	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport(), pipe_screen_segments())
-	_coach_tick(); _tick_ghost(); _hover_caps(); _pipe_caps()
+	_coach_tick(); _tick_ghost(); _hover_caps(); _pipe_caps(); _pipe_fade()
 	if has_meta("holo_table") and visible and Engine.get_process_frames() % 10 == 0: HoloTable.settle_ghosts(self)   # bug 65: an orbit changes which ghosts a placed unit covers
 	if _btn_layer != null:
 		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started and not CbLayout.phone   # phone pass 3: gestures only, plus the Fit key in the top row (the pad sat where the right thumb's keys are)
