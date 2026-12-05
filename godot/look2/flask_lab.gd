@@ -85,6 +85,7 @@ func _mmc(mesh: Mesh, xf: Array, cols: Array, mat: Material, parent: Node = self
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; parent.add_child(mi); return mi
 
 var _wallwhite: Material
+const CLAMP_GRIP := 0.44   ## the red ball at the end of the clamp handle (clamp_h local x): the ring, the pick and the CLAMP sign sit on it
 var _clamp_lbl: Label3D   ## playtest: the CLAMP sign is screen-sized; in the wide view the HUD cut it, so it shows on the closer cameras only
 func _build_room() -> void:
 	_lab_mats()
@@ -337,7 +338,7 @@ func _build_rig() -> void:
 	_gauge(ap + Vector3(0.1, 1.68, 0.06), Vector3(0.3, 0, 1).normalized(), self, 0.7, 0.05)
 	_pipe([ap + Vector3(0, 1.7, 0), ap + Vector3(0, 1.85, 0), Vector3(d.x - CR - 0.1, by + 1.85, d.z - 0.2), Vector3(d.x - CR, by + 0.5, d.z - 0.2)], 0.01, M.steel, self, false)
 	_stencil("argon", ap + Vector3(0, 0.9, 0.132), Vector3(0, 0, 1), 0.0016)
-	anchors["argon"] = ap + Vector3(0, 1.9, 0); radius["argon"] = 0.4
+	anchors["argon"] = ap + Vector3(0, 0.9, 0); radius["argon"] = 0.4   # bug 180: the bottle's body; at its top (1.9 m) the Argon tag sat on the book's flask label beside it
 	# D-B1: the twin, the book's flask, beside yours: same glass, the book's brown, a brass plate
 	var tw := Vector3(d.x - 1.2, by, d.z - 0.35)
 	_cyl(0.26, 0.2, tw + Vector3(0, 0.1, 0), mats.stainless, self, -1.0, 32)
@@ -362,8 +363,8 @@ func _build_rig() -> void:
 	# the clamp on the crosshead: on = the piston is held (constant V); off = it floats at the gauge pressure (constant P)
 	clamp_h = Node3D.new(); clamp_h.position = Vector3(d.x + CR + 0.3, by + 3.15, d.z); add_child(clamp_h)
 	_box(Vector3(0.14, 0.16, 0.14), Vector3.ZERO, mats.anod, clamp_h); _seg(Vector3.ZERO, Vector3(0.42, 0.0, 0), 0.024, M.red, clamp_h); _sph(0.06, Vector3(0.44, 0, 0), M.red, clamp_h)
-	var cl := Label3D.new(); _clamp_lbl = cl; cl.text = "CLAMP"; cl.font_size = 30; cl.pixel_size = 0.00135; cl.fixed_size = true; cl.no_depth_test = true; cl.render_priority = 127; cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; cl.outline_size = 8; cl.modulate = Color(1.0, 0.75, 0.6); cl.position = Vector3(0.25, 0.2, 0); clamp_h.add_child(cl)   # playtest: nobody found it
-	anchors["clamp"] = clamp_h.position + Vector3(0.22, 0, 0); radius["clamp"] = 0.3
+	var cl := Label3D.new(); _clamp_lbl = cl; cl.text = "CLAMP"; cl.font_size = 30; cl.pixel_size = 0.00135; cl.fixed_size = true; cl.no_depth_test = true; cl.render_priority = 127; cl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; cl.outline_size = 8; cl.modulate = Color(1.0, 0.75, 0.6); cl.position = Vector3(CLAMP_GRIP, 0, 0); cl.offset = Vector2(0, 46); clamp_h.add_child(cl)   # playtest: nobody found it. Bug 180: on the grip, lifted a fixed 46 font px (a fixed screen distance: fixed_size) so the name line beside the ring stays clear
+	anchors["clamp"] = clamp_h.position + Vector3(CLAMP_GRIP, 0, 0); radius["clamp"] = 0.3
 	# everything built since n0 moves under a pivot scaled about the dais centre (local positions stay as written)
 	pivot = Node3D.new(); pivot.name = "rig"; add_child(pivot)
 	pivot.transform = Transform3D(Basis.from_scale(Vector3.ONE * RIG_S), Vector3(d.x, 0, d.z) * (1.0 - RIG_S))
@@ -775,7 +776,7 @@ func set_control_value(k: String, v: float) -> void:
 
 func _process(dt: float) -> void:
 	if _clamp_lbl != null: _clamp_lbl.visible = t_dist < 9.0
-	if twin_plate != null: twin_plate.visible = t_dist < 9.0
+	if twin_plate != null: twin_plate.visible = t_dist < 9.0 and t_pitch > -0.4   # bug 180: looking down on the crosshead (the wheel view) the twin's top sits low left, under the command panel
 	_t += dt
 	if cam != null and not cam.current and visible: cam.make_current()
 	c_show = lerpf(c_show, c_rel, clampf(dt * 2.5, 0, 1))
@@ -808,6 +809,7 @@ func _process(dt: float) -> void:
 	if lever: _lever_t = maxf(_lever_t - dt, 0.0); lever.rotation.x = lerpf(lever.rotation.x, 0.9 if _lever_t > 0.0 else 0.0, clampf(dt * 12.0, 0, 1))
 	if valve_h: valve_h.rotation.z = lerp_angle(valve_h.rotation.z, PI * 0.5 if argon_on else 0.0, clampf(dt * 8.0, 0, 1))
 	if clamp_h: clamp_h.rotation.y = lerp_angle(clamp_h.rotation.y, 0.0 if flask_Pfix <= 0.0 else -PI * 0.5, clampf(dt * 8.0, 0, 1))
+	if clamp_h and pivot: anchors["clamp"] = pivot.transform * (clamp_h.transform * Vector3(CLAMP_GRIP, 0, 0))   # bug 180: the ring follows the red grip as the handle swings (it stayed where the handle had been)
 	_cam_step(dt)
 	_ft_tick(dt)
 

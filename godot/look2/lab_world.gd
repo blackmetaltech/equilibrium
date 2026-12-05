@@ -944,13 +944,17 @@ const PRESETS := {
 	"xray": [Vector3(5.5, 5.8, -3.0), 0.35, -0.06, 9.5],
 	"cooler": [Vector3(-1.5, 1.4, -5.6), 0.55, -0.22, 7.5],
 }
+## The trip view (bug 180): the converter R-106 that tripped is the subject, seen from the floor in front of it, with the cooler
+## and the flare's tag in frame. It used to look up from the back wall at the flare tip: the fail card and Retry showed sky.
+const FLARE_EYE := Vector3(3.0, 3.0, 9.0)
+const FLARE_AT := Vector3(5.5, 5.4, -3.0)
 func _look_from(eye: Vector3, target: Vector3) -> void:
 	var d := eye - target
 	t_focus = target; t_dist = d.length(); t_yaw = atan2(d.x, d.z); t_pitch = -asin(clampf(d.y / t_dist, -1.0, 1.0))
 func set_camera(spec: String) -> void:
 	for part in spec.split(","):
 		var p := part.strip_edges()
-		if p == "flare": _look_from(Vector3(16.0, 2.2, -13.6), flare_tip + Vector3(0, 4, 0)); set_xray(false); continue
+		if p == "flare": _look_from(FLARE_EYE, FLARE_AT); set_xray(false); continue
 		if p == "rot+": t_yaw += PI / 8.0; continue
 		if p == "rot-": t_yaw -= PI / 8.0; continue
 		if not PRESETS.has(p): continue
