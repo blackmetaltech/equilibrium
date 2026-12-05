@@ -461,7 +461,7 @@ static func _legend(u: Array) -> void:
 	var legend: HFlowContainer = _d.legend
 	for ch in legend.get_children(): legend.remove_child(ch); ch.queue_free()
 	var qs: Array = []
-	for q in ["amount", "mass", "temp", "heat", "pressure", "eq"]: if u.has(q): qs.append(q)
+	for q in ["amount", "mass", "temp", "heat", "pressure", "eq", "rate"]: if u.has(q): qs.append(q)
 	if qs.size() < 2: return
 	for q in qs:
 		var it := HBoxContainer.new(); it.name = "Legend_" + q; it.add_theme_constant_override("separation", 6)

@@ -10,7 +10,7 @@ extends Control
 ## neutrals and a mark (filled, ring, or a core dot), always with their name. Every label is placed so it does not overlap another label
 ## (label_rects()) and, where it can, no drawn line. `drawn` reports which quantity colours the frame used, so the card's legend lists only those.
 
-const Q := {"amount": Color("#7FD4FF"), "mass": Color("#E0B05C"), "temp": Color("#FF8A65"), "heat": Color("#FF6FB5"), "pressure": Color("#B9A6FF"), "eq": Color("#3FE0CF")}
+const Q := {"amount": Color("#7FD4FF"), "mass": Color("#E0B05C"), "temp": Color("#FF8A65"), "heat": Color("#FF6FB5"), "pressure": Color("#B9A6FF"), "eq": Color("#3FE0CF"), "rate": Color("#C9E85A")}
 const INK := Color("#F6FCFB")
 const MUTED := Color(0.74, 0.85, 0.88, 0.86)
 const LINE := Color(0.70, 0.85, 0.90, 0.30)
@@ -102,6 +102,21 @@ const GUESS := {
 	"equil": {"series": "all", "point": "all"},
 	"inerts": {"series": "all", "point": "all"},
 	"excess": {"series": "all", "point": "all"},
+	"rate": {"series": [1, 2, 3], "point": "all"},   # the ceilings of the other temperatures answer "higher or lower"
+	"arrh": {"series": "all", "point": "all"},
+	"cat": {"series": [2], "point": "all"},   # the ceiling line
+	"halflife": {"series": "all", "point": "all"},
+	"recycle": {"bar": [1, 2]},
+	"purge": {"series": "all", "point": "all"},
+	"condense": {"series": "all", "point": "all"},
+	"tube": {"series": "all", "point": "all"},
+	"sn": {"bar": "all"},
+	"column": {"series": [0, 2], "point": "all"},   # the vapour curve and the stages; the wall is the point
+	"runaway": {"series": "all", "point": "all"},
+	"perton": {"series": "all", "point": "all"},
+	"flammable": {"series": "all", "point": "all"},
+	"relief": {"series": [0], "point": "all"},
+	"reformer": {"series": "all", "point": "all"},
 	"bed": {"series": [1], "point": "all", "band": "all", "stub": true},   # the asleep and sinter bands answer "does anything react below light-off"
 }
 

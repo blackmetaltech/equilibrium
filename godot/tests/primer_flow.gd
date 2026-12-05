@@ -96,7 +96,7 @@ func _gate() -> void:
 	for c in cat().cards:
 		for st in c.stages: if not str(st).begins_with("LIB_") and not stages.has(str(st)): stages.append(str(st))
 	stages.sort_custom(func(a, b): return a < b)
-	check(stages.size() >= 15, "the campaign stages with cards (%d): %s" % [stages.size(), str(stages)])
+	check(stages.size() >= 29, "the campaign stages with cards (%d): %s" % [stages.size(), str(stages)])
 	for id in stages:
 		var pl: Dictionary = app.b.q("primerDue", [id, seen.duplicate()])
 		var want: Array = pl.due
