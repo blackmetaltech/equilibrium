@@ -49,3 +49,6 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   and tests, bug fixes, flows, docs, domain and educator checks); Haiku for errands (reruns, sweeps, contact sheets); the larger model only
   for graphics (look, materials, cameras, art scoring) and the lead's decisions. One narrow task per agent, fresh agent per task, reports of
   at most 15 lines. The two builders already running (concept cards ch4-7, Career board) finish their current task under the old brief.
+- 2026-12-05 · fix1_flow (e45588a): "plate docked on the right half" now also passes when the plate stands beside its unit and covers none of
+  its unit's points or ports. Accepted, not a weakening: bug 64's fix makes the right half wrong when the unit is there; the new check asserts
+  the requirement (no plate over its unit), which the old one did not.
