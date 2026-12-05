@@ -113,7 +113,9 @@ func _snap_anchor() -> void:
 func _restore_scroll() -> void:
 	var key := _anc_key; var y0 := _anc_y; _anc_key = ""
 	await super()
-	if key == "" or not _anchors.has(key): return
+	var sv := scroll.scroll_vertical
+	await get_tree().process_frame; await get_tree().process_frame   # the strip is capped again two frames after the rebuild (_cap_pin_late): the anchor is read once it has its final height
+	if not is_inside_tree() or key == "" or not _anchors.has(key) or scroll.scroll_vertical != sv: return   # (a scroll set meanwhile, e.g. to a refused BOOK's reason, is not undone)
 	var c = _anchors[key]
 	if c == null or not is_instance_valid(c) or not (c as Control).is_inside_tree(): return
 	var dy := (c as Control).global_position.y - y0
