@@ -868,7 +868,8 @@ func _engine() -> void:
 	var verdict := po.find_child("Verdict", true, false) as Label
 	check(verdict != null and verdict.text.begins_with("The run stopped") and not verdict.text.contains("lost:"), "an aborted card prints the engine's abortText whole ('%s')" % (verdict.text if verdict != null else ""))
 	var g2 := po.find_child("Goal_shift", true, false) as Label
-	check(g2 != null and g2.text.begins_with("FAIL"), "the card's own goals are listed (shift FAIL held back)")
+	var g2c := po.find_child("GoalChip_shift", true, false)
+	check(g2 != null and g2c != null and (g2c.find_child("Word", true, false) as Label).text == "FAIL", "the card's own goals are listed (shift FAIL held back)")
 	po.queue_free(); app.end_ui = null; await frames(3)
 	Printout.stub = Notebook.result_stub(true)
 	Printout.stub.histogram = {"metric": "test_burns", "title": "Test burns", "unit": "", "labels": ["8.5", "9.0", "9.5", "10.0", "10.5", "11.0", "11.5", "12.0"], "bins": [2, 5, 9, 14, 8, 3, 1], "edges": [8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12], "you": 9.7, "youBin": 2}

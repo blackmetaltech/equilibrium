@@ -96,7 +96,9 @@ func _win() -> void:
 	check(ptxt.contains("L39"), "the printout names the level")
 	for gk in ["flow", "velocity", "npsh", "curve"]:
 		var gl := po.find_child("Goal_" + gk, true, false) as Label
-		check(gl != null and gl.text.begins_with(PaperStrings.t("PR_PASS")), "goal %s passes on the printout (%s)" % [gk, gl.text if gl != null else "-"])
+		var gc := po.find_child("GoalChip_" + gk, true, false)
+		var gw := (gc.find_child("Word", true, false) as Label).text if gc != null else "-"
+		check(gl != null and gw == PaperStrings.t("PR_PASS"), "goal %s passes on the printout (chip %s, %s)" % [gk, gw, gl.text if gl != null else "-"])
 	var ml := po.find_child("Metric_annual", true, false) as Label
 	check(ml != null and (ml.text.contains("USD") or ml.text.contains("$")) and ml.text.contains("/y"), "the annual cost metric is a yearly sum in the pack's currency (%s)" % (ml.text if ml != null else "-"))
 	var st: Dictionary = (app.b.q("resultCard") as Dictionary).get("stars", {})

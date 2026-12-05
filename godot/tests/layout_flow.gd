@@ -276,6 +276,7 @@ func type_check(tag: String, dim: float) -> void:
 	if not was_hall: app.chrome.hall_hold = false; app.chrome.layout()
 
 ## Art-director pass 11-05: the three small texts the first look flagged are measured by name, at the size the player sees (font x canvas scale x window scale), never under 16.
+const SLOT_NUM_MIN := 18.0   ## parts tray slot numbers: 18 px at 1920x1080 (the 16 floor read as 12 px of digit)
 func small_text_check(tag: String, card: bool) -> void:
 	if card:
 		var pc := card_node()
@@ -285,6 +286,18 @@ func small_text_check(tag: String, card: bool) -> void:
 			if verbose: print("  flask rule %.1f px" % font_px(fl))
 		checks += 1
 		if pc != null and pc.find_children("FlaskRule*", "Label", true, false).is_empty(): fail(tag, "no flask rule line on the card: the check is not looking at it")
+		# art review 6.5: the CALL IT number is a hero figure, each goal has a coloured PASS / FAIL chip with the word
+		var hero := pc.find_child("CallIt", true, false) as Label if pc != null else null
+		checks += 1
+		if hero == null: fail(tag, "no CALL IT figure on the card")
+		elif font_px(hero) < 48.0 - 0.01: fail(tag, "CALL IT figure %.1f px under 48" % font_px(hero))
+		var chips: Array = pc.find_children("GoalChip_*", "PanelContainer", true, false) if pc != null else []
+		checks += 1
+		if chips.is_empty(): fail(tag, "no PASS / FAIL chip on the card's goals")
+		for c in chips:
+			checks += 1
+			var w := (c as Node).find_child("Word", true, false) as Label
+			if w == null or not (w.text in ["PASS", "FAIL"]): fail(tag, "goal chip without its word")
 		return
 	var tab := app.root.find_child("NotebookTab", true, false)
 	checks += 1
@@ -305,6 +318,24 @@ func small_text_check(tag: String, card: bool) -> void:
 			if float(e[0]) < 16.0 - 0.01: fail(tag, "strip chart empty state %.1f px under 16" % float(e[0]))
 			if verbose: print("  chart empty %.1f px" % float(e[0]))
 	if not seen and verbose: print("  chart empty state hidden")
+	# the parts tray's slot numbers (art review 6.5: the digits read about 12 px): the drawn size, 18 px at 1920x1080
+	var rack := app.root.find_child("PartsRack", true, false)
+	var tiles: Array = rack.find_children("*", "Control", true, false) if rack != null else []
+	checks += 1
+	if tiles.is_empty(): fail(tag, "no parts tray tile: the slot-number check is not looking at it"); return
+	EqTheme.drawn.clear(); EqTheme.audit = true
+	for t in tiles: (t as Control).queue_redraw()
+	await frames(3); EqTheme.audit = false
+	var nums := 0
+	for k in EqTheme.drawn.keys():
+		var e: Array = EqTheme.drawn[k]
+		var tx := str(e[1])
+		if tx.length() == 1 and tx.is_valid_int() and str(k).contains("PartsRack"):
+			nums += 1; checks += 1
+			if float(e[0]) < SLOT_NUM_MIN - 0.01: fail(tag, "parts tray slot number '%s' is %.1f px, under %d" % [tx, float(e[0]), int(SLOT_NUM_MIN)])
+			if verbose: print("  slot number %s %.1f px" % [tx, float(e[0])])
+	checks += 1
+	if nums == 0: fail(tag, "no slot number drawn on the parts tray: the check is not looking at it")
 
 func nb_settle(tag: String) -> void:
 	for i in 600:

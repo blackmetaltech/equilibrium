@@ -34,7 +34,12 @@ func _run(tag: String) -> void:
 	var ci := (card as Node).find_child("CallIt", true, false) as Label
 	check(ci != null, "%s: the result has a CALL IT line" % tag)
 	if ci == null: return
-	check(ci.text.contains("200") and ci.text.contains("CALL IT"), "%s: it carries the typed call (%s)" % [tag, ci.text])
+	var cap := (card as Node).find_child("CallItCap", true, false) as Label
+	check(ci.text.contains("200") and cap != null and cap.text.contains("CALL IT"), "%s: the hero figure carries the typed call under a CALL IT caption (%s)" % [tag, ci.text])
+	var chip := (card as Node).find_child("CallChip", true, false)
+	check(chip != null and (chip.find_child("Word", true, false) as Label).text in ["PASS", "FAIL"], "%s: the call has a PASS or FAIL chip with the word" % tag)
+	var shown := str(app.chrome.intercom.last().get("text", ""))
+	check(not shown.begins_with("Goal met"), "%s: the intercom does not repeat the goal line while the card is up (%s)" % [tag, shown])
 	var sc: ScrollContainer = null
 	var n: Node = ci
 	while n != null:

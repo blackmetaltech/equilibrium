@@ -72,20 +72,42 @@ static func _line(vb: Control, text: String, col := INKC, size := 22, name := ""
 	if name != "": l.name = name
 	vb.add_child(l); return l
 
+## A PASS / FAIL stamp: a coloured chip with the word kept for players who cannot tell green from red. It keeps its own colours under the glass skin.
+static func chip(ok: bool, name := "") -> PanelContainer:
+	var pc := PanelContainer.new(); pc.set_meta("no_glass", true); pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if name != "": pc.name = name
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color("#1F7A4A") if ok else Color("#B3302A"); sb.set_corner_radius_all(5)
+	sb.content_margin_left = 9; sb.content_margin_right = 9; sb.content_margin_top = 1; sb.content_margin_bottom = 1
+	pc.add_theme_stylebox_override("panel", sb)
+	var l := EqTheme.label(PaperStrings.t("PR_PASS") if ok else PaperStrings.t("PR_FAIL"), 18, Color.WHITE, "semi"); l.name = "Word"
+	pc.add_child(l); pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return pc
+
 ## Bug 156: the call-it line sits right under the title: at the foot of a long card it was below the fold and the run looked like it had no call.
+## The player's number is the card's hero figure; the engine's number, the tolerance and the PASS / FAIL chip sit beside it.
 static func _call_line(vb: Control, rc: Dictionary) -> void:
 	var ci = rc.get("callIt")
 	if ci is Dictionary:
 		_line(vb, "", INKC, 8)
 		var cok := bool(ci.get("ok", false))
+		_line(vb, PaperStrings.t("PR_CALLIT"), INKC.lerp(Color.WHITE, 0.3), 18, "CallItCap")
 		if not bool(ci.get("answered", true)) or ci.get("value") == null:   # nothing was called: say so, never "0.000 FAIL"
-			_line(vb, "%s: %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.t("PR_NOCALL")], INKC.lerp(Color.WHITE, 0.3), 21, "CallIt")
-		else:
-			var ct := "%s: %s %s" % [PaperStrings.t("PR_CALLIT"), PaperStrings.num(float(ci.get("value", 0))), str(ci.get("unit", ""))]
-			if ci.has("answer"): ct += "   ENGINE %s" % PaperStrings.num(float(ci.answer))
-			elif ci.get("truth") != null: ct += "   ENGINE %s" % PaperStrings.num(float(ci.truth))
-			if str(ci.get("tol", "")) != "": ct += "  (%s)" % str(ci.tol)   # every call result line states its tolerance: "within ±2 %"
-			_line(vb, ct + "   " + (PaperStrings.t("PR_PASS") if cok else PaperStrings.t("PR_FAIL")), INKC if cok else EqTheme.RED.darkened(0.15), 21, "CallIt")
+			_line(vb, PaperStrings.t("PR_NOCALL"), INKC.lerp(Color.WHITE, 0.3), 21, "CallIt")
+			return
+		var row := HBoxContainer.new(); row.name = "CallRow"; row.add_theme_constant_override("separation", 14); vb.add_child(row)
+		var hero := EqTheme.label(PaperStrings.num(float(ci.get("value", 0))), 56, INKC if cok else EqTheme.RED.darkened(0.15), "head"); hero.name = "CallIt"
+		if _k == "print": hero.add_theme_color_override("font_color", EqTheme.PEN_GREEN if cok else EqTheme.RED.darkened(0.15))
+		row.add_child(hero)
+		var side := VBoxContainer.new(); side.size_flags_vertical = Control.SIZE_SHRINK_CENTER; side.add_theme_constant_override("separation", 2); row.add_child(side)
+		var unit := str(ci.get("unit", ""))
+		if unit != "": side.add_child(EqTheme.label(unit, 20, INKC, _k))
+		var et := ""
+		if ci.has("answer"): et = "ENGINE %s" % PaperStrings.num(float(ci.answer))
+		elif ci.get("truth") != null: et = "ENGINE %s" % PaperStrings.num(float(ci.truth))
+		if str(ci.get("tol", "")) != "": et += "  (%s)" % str(ci.tol)   # every call result line states its tolerance: "within ±2 %"
+		if et != "":
+			var el := EqTheme.label(et, 19, INKC, _k); el.name = "CallEngine"; side.add_child(el)
+		row.add_child(chip(cok, "CallChip"))
 
 static func _pad(s: String, n: int) -> String: return s + " ".repeat(maxi(1, n - s.length()))
 
@@ -141,6 +163,9 @@ static func open(app) -> bool:
 		if f.filled: n_stamped += 1; f.name = "Stamp_%d" % i
 		f.pivot_offset = Vector2(23, 23); f.rotation_degrees = [-9.0, 5.0, -3.0][i]; f.modulate = Color(1, 1, 1, 1.0 if f.filled else 0.45); fr.add_child(f)
 	_call_line(vb, rc)   # bug 156 / callit33: headline and flasks, then the CALL IT line, so it is in view at every size; the flask rules and Mara's note follow
+	# art review 6.5: while the card is up the intercom does not repeat its goal line ("Goal met: ..."); it points at the card (the old line stays in the log)
+	if app.chrome != null and app.chrome.intercom != null and str(app.chrome.intercom.last().get("text", "")).begins_with(PaperStrings.t("IC_GOAL_MET").split("%s")[0]):
+		app.chrome.intercom.say("MARA", PaperStrings.t("IC_SEE_CARD"), "info")
 	# every empty flask says why: its rule and, where the level measures it, the value against the target (bug 77)
 	var rules: Array = rc.get("starRules", []) if rc.get("starRules") is Array else []
 	var nows: Array = rc.get("starNow", []) if rc.get("starNow") is Array else []
@@ -180,7 +205,10 @@ static func open(app) -> bool:
 	var goal_rows: Array = rc.get("goals", []) if (rc.get("goals") is Array and not (rc.get("goals") as Array).is_empty()) else li.get("goals", [])   # the card's own verdicts (PASS is held back when the shift ended off spec)
 	for g in goal_rows:
 		var ok := bool(g.get("met", false))
-		_line(vb, "%s  %s" % [PaperStrings.t("PR_PASS") if ok else PaperStrings.t("PR_FAIL"), str(g.text)], INKC if ok else EqTheme.RED.darkened(0.15), 21, "Goal_" + str(g.key))
+		var gr := HBoxContainer.new(); gr.name = "GoalRow_" + str(g.key); gr.add_theme_constant_override("separation", 10); vb.add_child(gr)
+		gr.add_child(chip(ok, "GoalChip_" + str(g.key)))
+		var gl := _line(gr, str(g.text), INKC if ok else EqTheme.RED.darkened(0.15), 21, "Goal_" + str(g.key))
+		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
 	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open

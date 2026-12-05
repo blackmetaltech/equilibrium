@@ -96,7 +96,7 @@ class Tile extends Control:
 			draw_rect(Rect2(3, size.y * 0.30, size.x - 6, 23), Color(0, 0, 0, 0.62))
 			EqTheme.ds(self, lf, Vector2(3, size.y * 0.30 + 17.0), cap, HORIZONTAL_ALIGNMENT_CENTER, size.x - 6.0, cs, EqTheme.TEXT.darkened(0.15))
 		if hint != "":
-			EqTheme.ds(self, mf, Vector2(6, 17), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(13), EqTheme.TEXT.darkened(0.2))
+			EqTheme.ds(self, mf, Vector2(6, 19), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(18), EqTheme.TEXT.darkened(0.1))
 
 static func build(app) -> Control:
 	var rack := PartsRack.new(); rack.app = app
