@@ -32,6 +32,7 @@ func _apply() -> void:
 	elif _pop_t <= 0.0: _jet.set_level(0.0)
 
 func _tick(dt: float) -> void:
+	if not is_instance_valid(_flash) or not is_instance_valid(_cap): return   # the lamp is freed with a ghost's lights
 	if _pop_t > 0.0:
 		_pop_t -= dt; _cap.position.y = 2.4 + 0.12 + sin(_t * 70.0) * 0.03; _flash.light_energy = 4.0 * clampf(_pop_t, 0.0, 1.0)
 	else:

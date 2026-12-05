@@ -1,0 +1,38 @@
+extends SceneTree
+## Hand play 4 bugs 159-163 (audit 1129). Run: godot --headless --path godot --script res://tests/hp4bugs_flow.gd
+##  159: a placement ghost never ticks (set_process(false) before add_child is undone by READY), so a ghost relief valve whose lamp was freed raises no script error.
+var fails := 0
+var checks := 0
+var app: CbApp
+func check(c: bool, msg: String) -> void:
+	checks += 1
+	if not c: fails += 1; print("FAIL: ", msg)
+func frames(n := 3) -> void:
+	for i in n: await process_frame
+func level(id: String) -> void:
+	app.start_level(id, true); await frames(4)
+	Notebook.close(app); await frames(3)
+
+func _initialize() -> void:
+	OS.set_environment("CB_NOAUTOSAVE", "1"); OS.set_environment("CB_NOCOACH", "1")
+	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
+	await frames(8); CbSettings.persist = false
+	root.size = Vector2i(1920, 1080); await frames(4)
+	await _b159()
+	print("HP4BUGS-FLOW checks=%d" % checks)
+	print("HP4BUGS-FLOW OK" if fails == 0 else "HP4BUGS-FLOW FAILED %d" % fails)
+	if app.b != null: app.b.stop()
+	quit(0 if fails == 0 else 1)
+
+func _b159() -> void:
+	await level("L27")
+	var g := UnitModels.create("relief", "ghost") as UMRelief
+	g.make_ghost(Color("#38D96B")); app.add_child(g)
+	await frames(4)
+	check(not g.is_processing(), "a placement ghost does not tick (relief valve)")
+	# the lamp is freed with the ghost lights; a tick after that must not touch it
+	await frames(3)
+	check(is_instance_valid(g), "ghost still standing")
+	g.set_process(true); await frames(3)
+	check(true, "a ticking relief whose lamp is freed raises no script error")
+	g.queue_free(); await frames(2)

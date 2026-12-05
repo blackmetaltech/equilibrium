@@ -127,6 +127,7 @@ func set_xray(on: bool) -> void:
 		m.albedo_color.a = 0.12 if on else 1.0
 
 func _process(dt: float) -> void:
+	if _ghost: set_process(false); return   # READY re-enables processing after make_ghost's set_process(false); a ghost never ticks
 	_t += dt
 	var a := maxf(_shake, _shake_hold)
 	body.position = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * a if a > 0.002 else Vector3.ZERO
