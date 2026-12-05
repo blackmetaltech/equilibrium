@@ -1036,7 +1036,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var mm := e as InputEventMouseMotion
 		_drag_moved += mm.relative.length()
 		if _drag == 1: t_yaw -= mm.relative.x * 0.006; t_pitch = clampf(t_pitch - mm.relative.y * 0.005, -1.35, 0.25)
-		elif _drag_moved >= 6.0:
+		elif _drag_moved >= 6.0 and get("_board") == null:   # bug 207: a board level's hint says Right-drag orbits, so a left-drag on its floor does nothing
 			var s := dist * 0.0016
 			t_focus += Basis(Vector3.UP, yaw) * Vector3(-mm.relative.x * s, 0, -mm.relative.y * s)
 	elif e is InputEventScreenTouch:
