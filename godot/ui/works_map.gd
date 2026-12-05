@@ -440,16 +440,18 @@ class MapView extends RefCounted:
 		var ts = app.get("touch_scroll") if app != null else null
 		return ts != null and bool(ts.get("_dragging"))
 
+	var click_pin := ""   ## the job a click chose (locked: only said why; touch: first tap); hover over other jobs does not take the choice away. Pad focus and the next click do.
 	## A hover chooses a job or chapter only when the mouse moved there: after a wheel turn the list slides under a still pointer, and that is not a choice (bug 68).
 	func hover_ok() -> bool:
 		if CbLayout.touch or WorksMap._touch_override: return false
+		if click_pin != "": return false   # bug 172: a clicked job stays chosen while the pointer travels to START over other jobs
 		return guard == null or guard.moved()
 
 	## A node was pressed. Desktop: starts an open job at once. Touch: the first tap selects, the second starts. A locked job only says why.
 	func pressed(id: String) -> void:
 		var why := WorksMap.Campaign.lock_reason(id)
-		if why != "": select(id); app.toast(why, "info"); return   # bug 68: a lock is a fact, not an alarm: the speaker stays MARA, no alarm sound
-		if (CbLayout.touch or WorksMap._touch_override) and WorksMap.sel_id != id: select(id); return
+		if why != "": click_pin = id; select(id); app.toast(why, "info"); return   # bug 68: a lock is a fact, not an alarm: the speaker stays MARA, no alarm sound
+		if (CbLayout.touch or WorksMap._touch_override) and WorksMap.sel_id != id: click_pin = id; select(id); return
 		WorksMap.start(app, host, id)
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -640,7 +642,7 @@ class SiteCard extends PanelContainer:
 		var tap := maxf(CbLayout.tap(), 46.0)
 		nb.custom_minimum_size = Vector2(tap, tap + (13.0 if CbLayout.phone else 16.0))
 		nb.pressed.connect(func(): if not view.swiping(): view.pressed(id))   # a swipe that began on a lamp scrolls the map: it is never a tap
-		nb.focus_entered.connect(func(): view.select(id))
+		nb.focus_entered.connect(func(): view.click_pin = ""; view.select(id))
 		nb.mouse_entered.connect(func(): if view.hover_ok(): view.select(id))
 		view.nodes[id] = nb
 		return nb

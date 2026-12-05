@@ -92,3 +92,4 @@ bug171_flow 9
 result_plates_flow 4
 pipe_lib_flow 10
 lib_ports_flow 3
+bug172_flow 10

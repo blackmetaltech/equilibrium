@@ -95,8 +95,11 @@ static func open(app) -> bool:
 	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.16)   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host; host.set_meta("won", won)
-	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
-	if GlassSkin.on(): GlassSkin.apply(pn, true)   # pass 2: the result card is lab glass (opaque: on a board level it docks over the worksheet)
+	# bug 172: the dim stands over the whole screen, so a click on the pause gear under it was swallowed: a click on the dim that lands on the gear opens the pause plate
+	var dim := host.get_child(0) as Control
+	if dim != null: dim.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and app.chrome != null and is_instance_valid(app.chrome.gear) and app.chrome.gear.visible \
+				and app.chrome.gear.get_global_rect().has_point(dim.get_global_transform() * ev.position): app.toggle_menu())
 	var bg := Paper.new(); pn.add_child(bg); pn.move_child(bg, 0)
 	var mg := MarginContainer.new(); mg.add_theme_constant_override("margin_left", 30); mg.add_theme_constant_override("margin_right", 26); mg.add_theme_constant_override("margin_top", 18); mg.add_theme_constant_override("margin_bottom", 14)
 	vb0.reparent(mg); pn.add_child(mg)
@@ -234,6 +237,14 @@ static func _console_reserve(app) -> float:
 	if CbLayout.phone or app.chrome == null: return 0.0
 	return app.chrome.console_height() + 8.0
 
+## Bug 172: a tall card ran up under the pause gear (top right) and killed it. The card keeps GEAR_CLEAR px from the top, so the gear (and Esc) always work with a card up.
+const GEAR_CLEAR := 66.0
+static func _clear_gear(pn: Control) -> void:
+	if not is_instance_valid(pn) or not pn.is_inside_tree(): return
+	var top := pn.get_global_rect().position.y
+	if top >= GEAR_CLEAR: return
+	pn.offset_top += GEAR_CLEAR - top; pn.offset_bottom += GEAR_CLEAR - top
+
 const PHONE_TOP := 76.0   ## logical px: under the gear key (10 + 62 + 4)
 static func dock(app, pn: Control, host: Control) -> void:
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
@@ -249,6 +260,7 @@ static func dock(app, pn: Control, host: Control) -> void:
 		pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
 		var lift := -_console_reserve(app) * 0.5   # bug 87: the card stands above the console, so the strip chart's right end stays in view
 		pn.offset_top = lift; pn.offset_bottom = lift; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_clear_gear.call_deferred(pn)
 	if app.plant_world != null:
 		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
 		if app.lvbay != null: app.lvbay.layout()
