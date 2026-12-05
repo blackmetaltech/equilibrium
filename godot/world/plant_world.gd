@@ -523,8 +523,9 @@ func _show_anchors(type: String, rot: int, ignore: String) -> void:
 			var cm := BoxMesh.new(); cm.size = Vector3(GRID, 0.03, GRID) if k == 0 else Vector3(GRID + 0.12, 0.05, 0.12)
 			var mm3 := MultiMesh.new(); mm3.transform_format = MultiMesh.TRANSFORM_3D; mm3.mesh = cm; mi.multimesh = mm3
 			var am := StandardMaterial3D.new(); am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			am.albedo_color = Color(0.4, 0.95, 0.7, 0.035) if k == 0 else Color(0.5, 1.0, 0.78, 0.6)
+			am.albedo_color = Color(0.4, 0.95, 0.7, 0.0) if k == 0 else Color(0.5, 1.0, 0.78, 0.6)
 			mi.material_override = am; _area.add_child(mi)
+			if k == 0: mi.visible = false   # the fill read as a green slab over the dark table (Sigrid's re-shoot): the outline and the dots carry it
 	var mm2: MultiMesh = _anchors.multimesh
 	mm2.instance_count = a.size()
 	var cells := {}
