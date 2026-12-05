@@ -247,6 +247,9 @@ func _begin() -> void:
 	if chrome != null: chrome.reset_shift_seen(); chrome.level_begun()
 	super()
 func game_end_screen() -> bool:
+	for k in Faceplate.plates.keys().duplicate():   # bug 166: the unit plates left open from the build stood over the plant behind the result card; a pinned plate stays (the player asked for it)
+		var fp = Faceplate.plates.get(k)
+		if fp != null and is_instance_valid(fp) and not (fp as Faceplate).pinned: (fp as Faceplate).close()
 	if look2 != null and look2.end_screen(): return true
 	if CareerBoard.review_first(self): return true   # CAREER: the last annual review is read before the result card
 	sfx("printer")
