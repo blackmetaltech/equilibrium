@@ -16,6 +16,11 @@ const NAMES := {"feed": "feed", "compressor": "compressor", "pump": "pump", "mix
 # ---- the model -----------------------------------------------------------------------------------------------------------------------------------
 ## {nodes: [{type, x, y, placed}], edges: [{a, b, solid}], mode: "placed" | "chain"}; x and y in 0..1. A plant the level placed and plumbed is drawn where it stands; anything else is a chain
 ## in process order (feeds, compressors, mixers, heaters, reactors, coolers, separators, tank), the placed parts solid and the rest dashed.
+static func _count(units: Array, t: String) -> int:
+	var n := 0
+	for u in units: if str(u.type) == t: n += 1
+	return n
+
 static func model(li: Dictionary, plant) -> Dictionary:
 	var units: Array = plant.get("units", []) if plant is Dictionary else []
 	var streams: Array = plant.get("streams", []) if plant is Dictionary else []
@@ -34,6 +39,7 @@ static func model(li: Dictionary, plant) -> Dictionary:
 	for au in allowed:
 		var t := str(au.get("type", ""))
 		var more := mini(int(au.get("max", 0)) - int(au.get("used", 0)), 3)
+		if t != "feed": more = mini(more, 1 - _count(units, t))   # bug 10: the sketch shows one of each part the job lets you add (two feeds are two reagents); the tray is not the stock
 		for k in maxi(more, 0): extra.append(t)
 	var plumbed := placed_n >= 3 and streams.size() >= placed_n - 3
 	if plumbed:   # drawn where it stands; the tray's parts go after it, to the right

@@ -148,6 +148,11 @@ func _verbs() -> void:
 	EqVerb.forced = "touch"
 	check(EqVerb.adapt("tap to enter") == "tap to enter" and EqVerb.adapt("Tap the converter R-106.") == "Tap the converter R-106.", "touch: tap")
 	check(EqVerb.adapt("Turn the key to run the procedure.") == "Tap the Commission key to run the procedure.", "touch: the coach does not say Turn the key (bug 126)")
+	var sk: Dictionary = PlantSketch.model({"allowedUnits": [{"type": "feed", "max": 2, "used": 0}, {"type": "eq_reactor", "max": 2, "used": 0}]}, {"units": [], "streams": []})
+	var n_rx := 0; var n_feed := 0
+	for nd in sk.nodes: if str(nd.type) == "eq_reactor": n_rx += 1
+	for nd in sk.nodes: if str(nd.type) == "feed": n_feed += 1
+	check(n_rx == 1 and n_feed == 2, "bug 10: the briefing sketch draws one reactor and two feeds (%d, %d)" % [n_rx, n_feed])
 	EqVerb.forced = "pad"
 	check(EqVerb.adapt("tap to enter") == "press A to enter" and EqVerb.adapt("Tap the converter R-106.") == "Press A on the converter R-106." and EqVerb.adapt("Turn, wheel, or tap the number") == "Turn, wheel, or press A on the number", "pad: press A")
 	EqVerb.forced = "mouse"
