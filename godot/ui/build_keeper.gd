@@ -142,6 +142,7 @@ static func restart(app, keep_build: bool) -> Dictionary:
 	var li = PaperStrings.q(app, "levelInfo")
 	if not (li is Dictionary) or not li.has("id"): app.new_game(app._mode_pref()); return {}
 	var snap := capture(app)
+	var cam_st: Array = app.plant_world.camera_state() if keep_build and app.get("plant_world") != null and app.plant_world.has_method("camera_state") else []   # bug 61: the table keeps its framing
 	if not keep_build: snap.acts = []
 	var met_keys: Array = []
 	for g in li.get("goals", []): if g is Dictionary and bool(g.get("met", false)): met_keys.append(str(g.key))
@@ -162,6 +163,8 @@ static func restart(app, keep_build: bool) -> Dictionary:
 	if int(snap.get("burns", 0)) > 0: app.b.act("carryBurns", [int(snap.burns)])
 	if keep_build: restore_acts(app, snap)
 	if keep_build and (snap.units.size() > 0 or snap.calls.size() > 0): Notebook.started[str(li.id)] = true
+	if not cam_st.is_empty(): app.plant_world.hold_camera(cam_st)
+	if app.get("look2") != null and app.look2 != null: app.look2.gen_flip = false   # bug 29: Retry is the drafting table on every job, never the hall left flipped
 	app.game_on_changed()
 	return {"fails": fails, "missing": last_missing.duplicate(), "kept": snap.units.size(), "calls": snap.calls.size()}
 

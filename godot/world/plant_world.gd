@@ -79,7 +79,7 @@ func _ready() -> void:
 func set_cover(px: float) -> void: cover = 0.0 if app != null and app.is_custom() else px; _apply()   # custom chrome has no side drawer (the blank home screen reports one)
 func set_cover_left(px: float) -> void: cover_left = px; _apply()
 func set_cover_bottom(px: float) -> void:
-	var was := _cam_untouched() and absf(px - cover_bottom) > 4.0 and _fit_n >= 0
+	var was := _cam_untouched() and cover_bottom < 4.0 and px > 4.0 and _fit_n >= 0   # bug 61: only the console arriving frames again; a taller or shorter console later does not move the table
 	cover_bottom = px; _apply()
 	if was and not (_units.is_empty() and _deco_level == ""): fit_view()   # the console arrived after the first fit: frame again until the player has touched the camera
 ## Cute mode (EqSettings): critters get faces, the cat and flamingos appear.
@@ -543,6 +543,7 @@ var _fit_n := -1
 ## Frame the plant: the camera centres on the placed units (plus room to grow) and zooms so they fill the space above the console.
 ## With nothing placed it frames the whole plot. Called when the unit count changes, so a player's own pan/zoom survives knob changes.
 func fit_view() -> void:
+	if not _held.is_empty(): return   # Retry: the table stays framed as the player left it
 	if _units.is_empty():
 		if _deco_level != "": fit_deco(_deco_level); return
 		cam_rig.look_at_ground(Vector3.ZERO); cam_rig.set_size(46.0); _note_fit(); return
@@ -607,6 +608,13 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 
 var _fit_pan := Vector3.ZERO
 var _fit_size := 0.0
+## The camera of the table, to hand back after the plant is rebuilt (Retry): [pan, size, fit pan, fit size]. While it is held nothing re-frames the plant;
+## F or the next job releases it, and a pan or zoom by the player simply moves the camera (nothing re-frames it).
+var _held: Array = []
+func camera_state() -> Array: return [cam_rig._pan_to, cam_rig._size_to, _fit_pan, _fit_size]
+func hold_camera(st: Array) -> void:
+	_held = st.duplicate(); cam_rig.look_at_ground(st[0]); cam_rig.set_size(st[1]); _fit_pan = st[2]; _fit_size = st[3]
+func release_camera() -> void: _held = []
 func _note_fit() -> void: _fit_pan = cam_rig._pan_to; _fit_size = cam_rig._size_to
 ## After a commission the plant is framed again unless the player has moved the camera since the last frame.
 func reframe_if_untouched() -> void:
@@ -992,6 +1000,7 @@ func pad_seed_cursor() -> void:
 ## Frame the plot: the whole fenced plot in view, whatever the pan and zoom were.
 ## F frames the equipment on the sheet (the lone-feed start keeps some plot around it); an empty sheet shows the whole plot.
 func frame_plot() -> void:
+	_held = []
 	if _units.is_empty(): _fit_boxes([[Vector2i.ZERO, Vector2i(NX, NZ)]])
 	else: fit_view()
 	cam_rig._instant = false

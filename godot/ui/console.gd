@@ -260,7 +260,8 @@ func refresh() -> void:
 	var li := level_info()
 	var id := str(li.get("id", "")) if not li.is_empty() else ""
 	if id != _level:
-		_level = id; if id != "" and id != _pred_level: _pred_level = id; BuildKeeper.predict_done.erase(id)
+		_level = id; if app.get("plant_world") != null and app.plant_world.has_method("release_camera"): app.plant_world.release_camera()
+		if id != "" and id != _pred_level: _pred_level = id; BuildKeeper.predict_done.erase(id)
 		intercom.clear(); _coach_id = "<unset>"; _explained_runs = -1; _shift_seen = false; _outcome_said = false; _bank_dup = ""; _fail_sig = ""; _last_fail_msg = ""; _fail_text = ""; _notice_sig = ""
 		_close_paper()
 		if app.bay != null: app.bay.reset()
@@ -268,7 +269,7 @@ func refresh() -> void:
 	_gl = str(app.b.g.get("level", ""))
 	var was_phase := phase
 	phase = engine_phase()
-	if was_phase == "design" and phase != "design" and app.world != null and app.world.has_method("reframe_if_untouched"): app.world.call("reframe_if_untouched")   # F32: after commission the plant is framed again
+	# bug 61: no re-frame at commission: the table stays where the player has it (ports move under the cursor otherwise)
 	# a shift that is running (a level that opens mid-shift, or the key just turned) starts at 1x: nothing moves at pause and the coach seems stuck
 	var running := phase == "shift" or phase == "firstrun"
 	if running and not _shift_seen:
