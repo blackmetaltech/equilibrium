@@ -24,6 +24,7 @@ func _initialize() -> void:
 	await _run()
 	await _dock()
 	await _tags()
+	await _sop()
 	print("HALL_RESIZE-FLOW checks=%d" % checks)
 	print("HALL_RESIZE-FLOW OK" if fails == 0 else "HALL_RESIZE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -105,3 +106,23 @@ func _tags() -> void:
 		for t in b.tags: if (t as Label3D).visible: shown += 1
 		check(shown == 5, "%s: the selected bed shows its five readouts (%d)" % [lid, shown])
 		app.plant_world.selected_id = ""; await frames(3)
+
+## Bug 35: the SOP board (L35) stood under the docked result card with its first letters peeking out at the card's left edge. While the card is docked the board
+## stands wholly left of it (or is hidden), at 1920x1080 and after a resize to 2560x1440.
+func _sop() -> void:
+	root.size = Vector2i(1920, 1080); await frames(4); app._on_resized(CbLayout.kind); await frames(2)
+	app.start_level("L35", true); await frames(4)
+	app.b.env("autoplay", ["expert", 4000]); app._on_changed(); await frames(4)
+	app.look2.sync(); await frames(6)
+	if not (app.end_ui != null and is_instance_valid(app.end_ui)): Printout.open(app)
+	await frames(8)
+	check(app.lvbay != null and app.lvbay.active() and app.lvbay.panel != null, "sop: the SOP board is up")
+	if app.lvbay == null or app.lvbay.panel == null: return
+	for sz in [Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(2560, 1440)]:
+		root.size = sz; await frames(6); app._on_resized(CbLayout.kind); await frames(10)
+		var pn: PanelContainer = null
+		for c in app.end_ui.get_children(): if c is PanelContainer: pn = c
+		check(pn != null, "sop %dx%d: the card panel exists" % [sz.x, sz.y])
+		if pn == null: continue
+		var br: Rect2 = app.lvbay.get_global_rect(); var cr := pn.get_global_rect()
+		check(not app.lvbay.visible or br.end.x <= cr.position.x + 0.5, "sop %dx%d: the board (x %.0f..%.0f) stands left of the card (from x %.0f)" % [sz.x, sz.y, br.position.x, br.end.x, cr.position.x])

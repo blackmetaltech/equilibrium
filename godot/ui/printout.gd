@@ -227,6 +227,7 @@ static func dock(app, pn: Control, host: Control) -> void:
 		pn.offset_top = 0; pn.offset_bottom = 0; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if app.plant_world != null:
 		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
+		if app.lvbay != null: app.lvbay.layout()
 		if not host.tree_exiting.is_connected(_undock.bind(app)): host.tree_exiting.connect(_undock.bind(app))
 		var vp: Viewport = app.get_viewport()
 		if pn.has_meta("redock"): return   # one re-dock per resize is already waiting
@@ -256,6 +257,7 @@ static func _phone_primary(app, pn: Control, host: Control) -> void:
 
 static func _undock(app) -> void:
 	if app != null and is_instance_valid(app) and app.plant_world != null: app.plant_world.end_cover = 0.0; app.plant_world._apply()
+	if app != null and is_instance_valid(app) and app.lvbay != null: app.lvbay.layout()
 
 ## A metric value with its unit. Money units (USD, USD/h, USD/t, USD/yr, $) read the way the rest of the game writes money: "$84,200", "$14.90 /t".
 static func metric_text(v: float, unit: String) -> String:

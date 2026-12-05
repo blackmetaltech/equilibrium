@@ -83,7 +83,8 @@ func layout() -> void:
 		h = vh - top - (6.0 if sheet_state == 2 else cons + 6.0)
 		total_w = HANDLE_W + 8.0 + w if sheet_state != 0 else HANDLE_W
 	set_anchors_preset(Control.PRESET_TOP_RIGHT); grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_right = -10.0; offset_left = -10.0 - total_w; offset_top = top; offset_bottom = top + (h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
+	var ec := float(app.plant_world.end_cover) if (board and not sheet and app.plant_world != null and not portrait) else 0.0   # bug 35: a docked result card has the right edge; the board stands left of it
+	offset_right = -10.0 - ec; offset_left = -10.0 - ec - total_w; offset_top = top; offset_bottom = top + (h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
 	custom_minimum_size = Vector2(total_w, 0); size = Vector2(total_w, h if not (sheet and sheet_state == 0) else HANDLE_W * 2.0 + 6.0)
 	_sync_handle()
 	if sheet and panel is Ch9Board:
