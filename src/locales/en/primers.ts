@@ -105,7 +105,7 @@ export const primers: Record<string, string> = {
   'pr.hess.sum': 'Heat depends on start and end, not on the road.',
   'pr.hess.q': 'Compare the two roads: how do the totals differ, and why?',
   'pr.hess.s1': 'Sulfur can burn to sulfur trioxide in one go, or first to sulfur dioxide and then on to sulfur trioxide. You may think the longer road must cost more heat.',
-  'pr.hess.s2': 'Height belongs to a place on a hill, not to the path walked. Does heat work that way? Predict, then flip the chips.',
+  'pr.hess.s2': 'Height belongs to a place on a hill, not to the path walked. Does heat work that way? Make your guess; on the next step you try both roads.',
   'pr.hess.s3': 'Flip the chips to compare the roads and add the steps.',
   'pr.hess.saw': 'The two steps add up to exactly the one-step heat. Only start and end matter: that is Hess’s law.',
   'pr.hess.f': 'ΔH(one road) = ΔH₁ + ΔH₂',
