@@ -257,9 +257,9 @@ describe('primer cards: the guess-first question', () => {
     expect(v('flammable', 0, 3, 0)).toBe(15);                                         // the leanest fuel share
     expect(v('flammable', 1, 1, 0)).toBeGreaterThan(15); expect(v('flammable', 2, 1, 0)).toBeLessThan(15);   // outside at a hundred degrees, inside at two hundred
     expect(v('reformer', 2, 2, 1) - v('reformer', 1, 2, 1)).toBeGreaterThan(5); expect(v('reformer', 2, 2, 1) - v('reformer', 1, 2, 1)).toBeLessThan(15);   // two to three steam to carbon: about ten points
-    // carbon risk (the engine's Boudouard activity of the exit gas): too little steam at a cool exit marks it, two steam to carbon and more never does
+    // carbon risk (the engine's Boudouard activity of the exit gas): too little steam marks it at the 720 and 780 exits, not at 830 and 900; two steam to carbon and more never does
     expect(demo('reformer', 0, 0).read[4]!.v).toBe(1); for (let j = 0; j < 4; j++) { expect(demo('reformer', 1, j).read[4]!.v).toBe(0); expect(demo('reformer', 2, j).read[4]!.v).toBe(0); }
-    expect(demo('reformer', 0, 3).read[4]!.v).toBe(0); expect(demo('reformer', 0, 0).read[4]!.words).toEqual(['no', 'yes']);
+    expect(demo('reformer', 0, 1).read[4]!.v).toBe(1); expect(demo('reformer', 0, 2).read[4]!.v).toBe(0); expect(demo('reformer', 0, 3).read[4]!.v).toBe(0); expect(demo('reformer', 0, 0).read[4]!.words).toEqual(['no', 'yes']);
     // the Career, the vote, the ratio, the lambda stops and the units
     expect(v('ratio', 0, 3, 1) / v('ratio', 0, 4, 1)).toBeCloseTo(STOPS810.ratio.nominal / 45, 6);   // the leader falls by a quarter: a fixed follower runs a third rich
     expect(STOPS810.ratio.leader).toContain(0.75 * STOPS810.ratio.nominal);

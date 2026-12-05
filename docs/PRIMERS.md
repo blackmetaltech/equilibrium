@@ -254,3 +254,7 @@ Items not applied as written, with the reason:
 ## Educator round 2 (12-05)
 
 Applied items 1 to 12, 14, 15, 16, 18 and 19: setup steps no longer give the answer (hess, ceiling, tube, balance, upkeep, atoms), questions reworded (vote, cascade, recipe, upkeep, catalyst, gibbs, hazop), gibbs.s2 drops K, runaway names ignition, halflife and arrhenius no longer clash, bed.s3 holds one idea. The reformer card now has a "Carbon risk" yes/no readout: the engine's Boudouard carbon activity of the exit equilibrium gas (2 CO to C and CO2, graphite, rigorous K) passes one. Steam to carbon stops are now one, two, three (carbon shows at one and a cool exit; never at two and more). Not applied: 13 (needs the one-"You may think" test relaxed), 17 (the term-order test teaches dry basis on this card).
+
+## Educator round 3 (12-05)
+
+Applied items 1, 2 and 3 and the domain-engineer note: the answer is out of bed.s3, purge.s2, gastest.s1, relief.s1, column.s3 and cascade.s1; halflife says about two and a half times per ten degrees and arrhenius names the copper catalyst; reformer.q asks at the coolest exit, the saw says carbon forms when steam is short and the exit is cool, and s2 says the mark is for the exit gas at 8 bar while plants run at 2.5 to 3.5. Tests pin carbon at 720 and 780 C, none at 830 C.
