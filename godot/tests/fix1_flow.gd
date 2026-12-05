@@ -129,6 +129,15 @@ func _keypad_and_esc() -> void:
 	key(KEY_ESCAPE); await frames(3)
 	check(got2.is_empty() and (app.modal() == null or app.modal().name != "keypad"), "Esc closes the keypad without committing")
 	check(app.menu_ui == null, "...and does not open the pause plate")
+	# bug 67: fast typing loses no digit (same key twice in one frame, a quick echo, digits in one frame), and a slow auto-repeat is still ignored
+	var got3 := []
+	var d3 := Knob.keypad(app, "TEST KNOB", "kg/h", "12", 0.0, 1.0e9, func(v: float): got3.append(v)); await frames(2)
+	key(KEY_6, 54); key(KEY_6, 54); key(KEY_1, 49); key(KEY_2, 50); key(KEY_0, 48)   # no frame between the keys
+	var ek := InputEventKey.new(); ek.keycode = KEY_7; ek.physical_keycode = KEY_7; ek.unicode = 55; ek.pressed = true; Input.parse_input_event(ek)
+	var ec := InputEventKey.new(); ec.keycode = KEY_7; ec.physical_keycode = KEY_7; ec.unicode = 55; ec.pressed = true; ec.echo = true; Input.parse_input_event(ec)   # a fast second tap that arrives flagged as an echo
+	await frames(2)
+	key(KEY_ENTER); await frames(3)
+	check(got3.size() == 1 and absf(float(got3[0]) - 6612077.0) < 1e-9, "fast typing 6,6,1,2,0,7,7 keeps every digit (%s)" % str(got3))
 	# Esc clears everything in one press: stream tag + pipe highlight, faceplates + selection, placement ghost, half-made pipe; only then the pause plate
 	app.start_level("L00", true); await frames(4)
 	var hub = Faceplate.attach(app)
