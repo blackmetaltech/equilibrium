@@ -84,3 +84,8 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   near-level lens would bring back the 11-29 problem (the plant against the glass, half the frame empty floor above it). Instead: own
   sides where two jobs shared a frame (L06 from the converter side, L16/L17 fixed apart), L27 closer and lower on the relief valve,
   and a won run's result frame 2 m back and 8 degrees round from the mid (a missed goal keeps its failed-unit frame).
+- 2026-12-05 · Board levels L29-L38 (c4621f7): the worksheet stands in the hall as a board beside its plant; "Open the sheet" slides the
+  16 px sheet in, "Back to the plant" returns it; the Career opens with its folder in hand. layout_flow, fix17_flow and fix9c_flow press
+  "Open the sheet" before their checks, as a player now must; no check removed. Cost accepted: one press more per board job, and the
+  page at rest is a 6-8 px picture (not text to read). Tester 3 judges whether the extra press confuses; if it does, the sheet opens by
+  default and the board is the place it returns to.
