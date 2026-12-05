@@ -23,6 +23,7 @@ func _initialize() -> void:
 	if app.look2 != null and app.look2.on and app.look2.hud != null:
 		await _b140_dial()
 		await _b140_body()
+		await _b139_dot()
 	print("LOWBUGS-HALL-FLOW checks=%d" % checks)
 	print("LOWBUGS-HALL-FLOW OK" if fails == 0 else "LOWBUGS-HALL-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -57,3 +58,23 @@ func _b140_body() -> void:
 		else: print("miss at height frac %.2f screen %s" % [f, str(s)])
 	check(tried >= 3, "the vessel is on screen at the converter camera (%d points)" % tried)
 	check(hits == tried, "a click on the converter body picks it (%d of %d points)" % [hits, tried])
+
+## 139: the cooling-water pump trips mid-shift (cooler dot red); after the end card's Retry the new attempt starts clean and the cooler's dot is not red.
+func _b139_dot() -> void:
+	app.start_level("L00", true); await frames(6)
+	var hud: HoloHud = app.look2.hud
+	(hud._brief.content.get_node("Begin") as Button).pressed.emit(); await frames(3)
+	var seen_red := false
+	for i in 30:
+		app.b.act("tick", [4]); await frames(2)
+		hud.refresh()
+		if (hud._tags["cooler"].dot as HoloHud.Dot).state == "critical": seen_red = true; break
+	check(seen_red, "precondition: the cooling-water trip turns the cooler dot red during the shift")
+	app.b.act("tick", [120]); await frames(8)
+	var rb := hud._end.find_child("Retry", true, false) if hud._end != null else null
+	check(rb != null, "the end card has Retry")
+	if rb == null: return
+	(rb as Button).pressed.emit()
+	await frames(10)
+	var st := str((hud._tags["cooler"].dot as HoloHud.Dot).state)
+	check(str(app.b.g.status) == "playing" and st != "critical", "after Retry the cooler dot is not red (%s)" % st)

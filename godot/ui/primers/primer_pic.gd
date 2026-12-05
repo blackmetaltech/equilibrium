@@ -17,6 +17,7 @@ const LINE := Color(0.70, 0.85, 0.90, 0.30)
 var scene: Dictionary = {}
 var fsz := 16           ## the smallest label size (the layout floor is 16 px)
 var _rects: Array = []  ## every label drawn this frame (tests: apart and inside)
+var _texts: Array = []
 var _lines: Array = []  ## every line drawn this frame, as [a, b] pairs (labels keep off them where they can)
 var _curves: Array = [] ## each series' screen points (a series' name goes nearer its own curve than any other)
 var used: Array = []    ## the quantity colours drawn this frame
@@ -64,7 +65,7 @@ func _poly(pts: PackedVector2Array) -> void:
 	for k in pts.size() - 1: _lines.append([pts[k], pts[k + 1]])
 
 func _on_line(r: Rect2) -> bool:
-	var rr := r.grow(3.0)
+	var rr := r.grow(5.0)   # the label's dark halo (4 px) must not cover a line
 	var cs := [rr.position, Vector2(rr.end.x, rr.position.y), rr.end, Vector2(rr.position.x, rr.end.y)]
 	for l in _lines:
 		var a: Vector2 = l[0]; var b: Vector2 = l[1]
@@ -165,6 +166,7 @@ func set_scene(s: Dictionary) -> void:
 	scene = s; queue_redraw()
 
 func label_rects() -> Array: return _rects
+func label_texts() -> Array: return _texts   ## the text of each label_rects() entry, in the same order (tests)
 
 func _font(kind := "sans") -> Font: return EqTheme.font(kind)
 
@@ -193,7 +195,7 @@ func _label(p: Vector2, text: String, col: Color, sz := -1, align := HORIZONTAL_
 	# a dark halo behind the text so it reads over lines
 	draw_rect(r.grow(4.0), Color(0.03, 0.08, 0.10, 0.80), true)
 	draw_string(f, Vector2(r.position.x, r.position.y + f.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-	_rects.append(r)
+	_rects.append(r); _texts.append(text)
 	return r
 
 func _hits(r: Rect2) -> bool:
@@ -206,7 +208,7 @@ static func num(v: float, dp: int) -> String:
 	return s
 
 func _draw() -> void:
-	_rects.clear(); _lines.clear(); _curves.clear(); _answered.clear()
+	_rects.clear(); _texts.clear(); _lines.clear(); _curves.clear(); _answered.clear()
 	var before := used.duplicate(); used.clear()
 	_draw_scene()
 	if before != used: drawn.emit(used.duplicate())
@@ -329,8 +331,8 @@ func _xy() -> void:
 			_dash(Vector2(a.x, a.y), Vector2(a.x, c.y), Color(INK, 0.55), 1.5)
 			_label(Vector2(a.x + 6.0, a.y + 4.0), str(b.label), MUTED, fsz)
 	# axes, their titles, then the ticks (a tick label that would cover a title is left out)
-	_label(Vector2(pl.end.x, size.y - 24.0), _axis(xa), _q(str(xa.get("q", ""))) if Q.has(str(xa.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)
-	_label(Vector2(4.0, 4.0), _axis(ya), _q(str(ya.get("q", ""))) if Q.has(str(ya.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
+	_label(Vector2(pl.end.x, size.y - 24.0), _axis(xa), qcol(str(xa.get("q", ""))) if Q.has(str(xa.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_RIGHT, "semi", false)   # an axis title does not put its colour in the legend (bug 139: L06 listed "amount" for a % axis)
+	_label(Vector2(4.0, 4.0), _axis(ya), qcol(str(ya.get("q", ""))) if Q.has(str(ya.get("q", ""))) else MUTED, fsz, HORIZONTAL_ALIGNMENT_LEFT, "semi", false)
 	draw_line(Vector2(pl.position.x, pl.end.y), pl.end, Color(INK, 0.55), 1.5); draw_line(pl.position, Vector2(pl.position.x, pl.end.y), Color(INK, 0.55), 1.5)
 	for tv in _nice(y0, y1, 4):
 		var yy: float = (P.call(x0, float(tv)) as Vector2).y
@@ -375,12 +377,20 @@ func _xy() -> void:
 	for e in ends:   # series names last: above the line at 80 % of its run (where curves have not met yet), else at another point of it
 		var pts: PackedVector2Array = e[0]
 		var at: Array = []; var al: Array = []
-		for f in [0.8, 0.7, 0.6, 0.5, 0.9, 0.4, 0.3, 0.2, 1.0]:
+		for f in [0.8, 0.7, 0.6, 0.5, 0.9, 0.4, 0.3, 0.2, 1.0, 0.85, 0.75, 0.65, 0.55, 0.45, 0.35, 0.25, 0.15, 0.1, 0.05]:   # bug 139: more places before one on the curve is taken
 			var q := _along(pts, f)
 			at.append(q + Vector2(-6.0, -30.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
 			at.append(q + Vector2(14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
 			at.append(q + Vector2(-14.0, -12.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
 			at.append(q + Vector2(8.0, 6.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(-8.0, 10.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
+			at.append(q + Vector2(10.0, -34.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(24.0, 10.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(-24.0, -26.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
+			at.append(q + Vector2(16.0, -52.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(-16.0, -52.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
+			at.append(q + Vector2(16.0, 30.0)); al.append(HORIZONTAL_ALIGNMENT_LEFT)
+			at.append(q + Vector2(-16.0, 30.0)); al.append(HORIZONTAL_ALIGNMENT_RIGHT)
 		_place(at, al, str(e[1]), e[2], fsz, "sans", int(e[3]))
 
 ## The point a fraction `f` of the way along a polyline (by x, the chart's run).
