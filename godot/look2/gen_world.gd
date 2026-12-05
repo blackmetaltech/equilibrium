@@ -1951,7 +1951,7 @@ func _pick_hero() -> Dictionary:
 		var bo: String = by.burner[0]
 		if _lid == "L03" and by.has("boiler"): ids = [by.boiler[0]]; yaw = 0.2 * PI; frac = 0.6   # L03: the waste-heat boiler (its plume), the burner behind it
 		elif _lid == "L05" and by.has("boiler"): ids = [bo, by.boiler[0]]            # L05: the burner and the boiler it feeds
-		elif _lid == "L06" and by.has("splitter"): ids = [bo]; extra_ids = [by.splitter[0]]; yaw = 0.3 * PI; fixed = true   # L06: the burner in the middle, the splitter that sets the bypass kept in frame   # sweep 4: from the converter side, not L05 frame
+		elif _lid == "L06" and by.has("splitter"): ids = [bo]; extra_ids = [by.splitter[0]]; yaw = 0.3 * PI   # L06: the burner in the middle, the splitter that sets the bypass kept in frame   # sweep 4: from the converter side, not L05 frame
 		else: ids = [bo]                                                            # L02
 	elif by.has("stoich_reactor"):                                                  # L01 the bench reactor; L04 (exam) from the other side with its props
 		ids = [by.stoich_reactor[0]]; yaw = (0.2 if _lid != "L04" else -0.32) * PI; frac = 0.7; third = true   # lower and closer, the vessel on a third

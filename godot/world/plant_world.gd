@@ -665,7 +665,7 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var need_w := (hi.x - lo.x) / (ff * free_w)
 	var need_h := (hi.y - lo.y) / (ff * free_h)
 	cam_rig.look_at_ground(pan)
-	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))
+	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 27.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
 	_note_fit()
 
 var _fit_pan := Vector3.ZERO
