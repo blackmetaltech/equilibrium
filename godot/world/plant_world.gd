@@ -669,6 +669,9 @@ func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 		var fw := -bs.z; var tv := tan(deg_to_rad(cam_rig.fov) * 0.5); var vh := maxf(vr.y, 1.0)
 		var hs := (cover + board_cover + end_cover - cover_left) * 0.5; var vs := cover_bottom - cover_top   # the rig's own shifts (_apply): the lens moves sideways and down by these
 		var xc := -hs / (vh * 0.5) * tv; var xh := free_w * tv * ff
+		if has_meta("holo_table") and _has_checklist() and not CbLayout.phone:   # table4 (fix25_flow): the build checklist stands over the top left (BuildChecklist: 12 px in, 30 % of the width, 300-390 px):
+			var e := (12.0 + clampf(vr.x * 0.3, 300.0, 390.0) + 8.0) * tv / vh   # the plant is framed right of its column, so no part's port starts under it (L25's bed 4 inlet took the click)
+			xc += e; xh = maxf(free_w * tv - e, free_w * tv * 0.5) * ff
 		var yc := vs / vh * tv; var yh := free_h * tv * ff
 		var a1 := -1e9; var a2 := 1e9; var b1 := -1e9; var b2 := 1e9
 		for p in cps:   # x / z in [xc - xh, xc + xh] and y / z in [yc - yh, yc + yh], with (x, y, z) the corner from the eye
