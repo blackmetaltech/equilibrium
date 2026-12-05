@@ -606,6 +606,9 @@ func _advance_row(d: Dictionary) -> Control:
 		var kc := key("Continue anyway", func(): continue_anyway(), true, 12); kc.name = "ContinueAnyway"; kc.disabled = _busy or locked or pend
 		kc.tooltip_text = "Acknowledge the open warnings (each one, by plant and due date) and keep running, in one press. Advance 1 month always works."; h.add_child(kc)
 	if _busy:
+	if over and app_ref != null:   # bug 183: the Works is sold or shut: the ledger offers the way forward (a new Career), never a dead board
+		var kne := key("Start a new Career", func(): BuildKeeper.clear_log(); app_ref._career_fresh(), true, 15); kne.name = "CareerNewRun"
+		kne.tooltip_text = "The Works is closed. This starts month 1 of a new Career."; h.add_child(kne)
 		var w := lbl("WORKING... running the months, input is paused", 13, AMBER_INK, "mono_bold"); w.name = "Working"; h.add_child(w)
 	var wn := str(d.get("whyNote", ""))
 	var icv: Variant = d.get("incident", null); var inc_up := icv is Dictionary and bool((icv as Dictionary).get("pending", false))

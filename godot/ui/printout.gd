@@ -356,11 +356,21 @@ static func metric_text(v: float, unit: String) -> String:
 
 ## Retry keeps the design (units, pipes, knob values, answers) and says so: edit it, then commission again.
 static func _retry(app, host: Control) -> void:
+## The Career's ending when the Works was sold or shut down ("sold", "shut"), else "".
+static func career_end(app) -> String:
+	if app == null or app.b == null or str(app.b.g.get("level", "")) != "CAREER": return ""
+	var lv = app.b.q("levelView")
+	var e := str((lv as Dictionary).get("dashboard", {}).get("ending", "")) if lv is Dictionary else ""
+	return e if e in ["sold", "shut"] else ""
+
 	if is_instance_valid(host): host.queue_free()
 	app.end_ui = null
+	var cend := career_end(app)
 	await app.get_tree().process_frame
 	var rr: Dictionary = BuildKeeper.restart(app, true)
 	if app.chrome != null and (app.chrome.engine_phase() == "design" or int(rr.get("fails", 0)) != 0): app.chrome.intercom.say("MARA", PaperStrings.t("IC_RETRY_KEPT") if int(rr.get("fails", 0)) == 0 else PaperStrings.t("IC_STOP_FAIL") % ", ".join(PackedStringArray(rr.get("missing", []))), "info")
+	if cend != "":   # bug 183: a sold Works has no design to keep: Retry is a new Career (the kept acts would play the old run again, to the same sale)
+		BuildKeeper.clear_log(); app._career_fresh(); return
 
 static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h: float) -> void:
 	var tree := pn.get_tree()
