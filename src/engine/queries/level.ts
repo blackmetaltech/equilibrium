@@ -123,7 +123,7 @@ function runLineKey(s: S, spec: LevelSpec): string {
 export const coachReadsRun = (id: string): boolean => /^read_|^pin_window$/.test(id);
 
 /** The coach line: the first step whose predicate is false; null when done, when the level is over or the mode does not coach (DESIGN 7.6: Learner coaches L01-L04, every non-sandbox mode gets L00's two lines). */
-function coachOf(s: S, spec: LevelSpec): { step: number; total: number; speaker: string; text: string; why: string; focus: { unit?: string; rack?: string; key?: boolean; knob?: string } | null; redo: boolean } | null {
+function coachOf(s: S, spec: LevelSpec): { step: number; total: number; speaker: string; text: string; why: string; focus: { unit?: string; rack?: string; key?: boolean; knob?: string } | null; redo: boolean; row?: string } | null {
   if (s.status !== 'playing' || s.mode === 'sandbox' || (spec.id !== 'L00' && s.mode !== 'learner')) return null;
   let i = spec.coach.findIndex((c) => !c.done(s));
   if (i < 0) return null;
@@ -144,7 +144,7 @@ function coachOf(s: S, spec: LevelSpec): { step: number; total: number; speaker:
   const doable = row !== undefined && (row.kind !== 'set' || row.type !== undefined);   // a row with no unit to point at (L24's "start the shift") is not a design-time row
   if (row !== undefined && doable && !aligned) {
     const rf: { unit?: string; rack?: string } | null = row.kind === 'place' ? (row.type ? { rack: row.type } : null) : row.kind === 'pipe' ? (row.from?.unit ? { unit: row.from.unit } : null) : (row.unit ? { unit: row.unit } : null);
-    return { step: i + 1, total: spec.coach.length, speaker: regionOf(s).data.cast[c.role], text: t('lv.coach.checklist.text', { row: row.text }), why: t('lv.coach.checklist.why', {}), focus: rf, redo: i !== i0 };
+    return { step: i + 1, total: spec.coach.length, speaker: regionOf(s).data.cast[c.role], text: t('lv.coach.checklist.text', { row: row.text }), why: t('lv.coach.checklist.why', {}), focus: rf, redo: i !== i0, row: row.text };
   }
   if (c.focus === 'key') focus = { key: true };
   else if (c.focus) {

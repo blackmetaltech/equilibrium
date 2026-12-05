@@ -285,7 +285,7 @@ static func keypad(app, title: String, unit: String, initial: String, lo: float,
 		rv = VBoxContainer.new(); rv.add_theme_constant_override("separation", 8); cols.add_child(rv)
 	var head := HBoxContainer.new(); head.name = "Head"; head.custom_minimum_size = Vector2(0, 60); head.clip_contents = true; lv.add_child(head); var ttl := EqTheme.dymo(title if title != "" else "VALUE", 14); ttl.name = "Title"; ttl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; head.add_child(ttl)
 	var ttl_l := ttl.get_child(0) as Label; ttl_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ttl_l.custom_minimum_size = Vector2(minf(280.0, 24.0 + 9.0 * title.length()), 0)   # a long title wraps on the tape, never truncates
-	var disp := Label.new(); disp.label_settings = EqTheme.settings(30, EqTheme.INK, "mono_bold"); disp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var disp := Label.new(); disp.name = "Display"; disp.label_settings = EqTheme.settings(30, EqTheme.INK, "mono_bold"); disp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var field := PanelContainer.new(); var fsb := StyleBoxFlat.new(); fsb.bg_color = Color("#FFFFFF"); fsb.border_color = EqTheme.INK; fsb.set_border_width_all(2); fsb.set_corner_radius_all(3); fsb.set_content_margin_all(8)
 	field.add_theme_stylebox_override("panel", fsb); field.add_child(disp); lv.add_child(field)
 	var absurd := hi >= 1.0e6 or lo <= -1.0e6   # a bound nobody could type: say only what the number is in
@@ -301,7 +301,7 @@ static func keypad(app, title: String, unit: String, initial: String, lo: float,
 	var buf := [initial if initial != "" else ""]
 	var upd := func() -> void: disp.text = (buf[0] if buf[0] != "" else "0") + (" " + unit if unit != "" else "")
 	upd.call()
-	var fresh := [true]   # the first key replaces the shown value
+	var fresh := [true]   # the first key replaces the shown value (again after a value was refused: typing the right one must not append to the wrong one, "960" for 60)
 	var press := func(ch: String) -> void:
 		if fresh[0]: buf[0] = ""; fresh[0] = false
 		match ch:
@@ -319,8 +319,8 @@ static func keypad(app, title: String, unit: String, initial: String, lo: float,
 		if v < lo - 1e-9 or v > hi + 1e-9:
 			hint.label_settings = EqTheme.settings(14, EqTheme.RED, "semi")
 			if v < 0.0 and lo >= 0.0:   # bug 170: the sign is the issue ("heat released" wants the positive value), not the size
-				reason.text = PaperStrings.t("KEYPAD_NEG_HEAT" if title.to_lower().contains("heat released") else "KEYPAD_NEG"); return
-			reason.text = (PaperStrings.t("KEYPAD_REJECT1") % (PaperStrings.num(v, integer) + (" " + unit if unit != "" else "")) if allow_range else PaperStrings.t("KEYPAD_REJECT") % [PaperStrings.num(v, integer), PaperStrings.num(lo, integer or lo == roundf(lo)), PaperStrings.num(hi, integer or hi == roundf(hi))]); return
+				reason.text = PaperStrings.t("KEYPAD_NEG_HEAT" if title.to_lower().contains("heat released") else "KEYPAD_NEG"); fresh[0] = true; return
+			reason.text = (PaperStrings.t("KEYPAD_REJECT1") % (PaperStrings.num(v, integer) + (" " + unit if unit != "" else "")) if allow_range else PaperStrings.t("KEYPAD_REJECT") % [PaperStrings.num(v, integer), PaperStrings.num(lo, integer or lo == roundf(lo)), PaperStrings.num(hi, integer or hi == roundf(hi))]); fresh[0] = true; return
 		host.queue_free(); on_ok.call(v)
 	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); rv.add_child(grid)
 	for k in ["7", "8", "9", "4", "5", "6", "1", "2", "3", "±", "0", "."]:

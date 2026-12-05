@@ -16,17 +16,8 @@ func _build() -> void:
 	line.add_child(lbl("LOST %s t" % fnum(view.get("lostTonnes", 0)), 13, PENCIL, "mono_bold"))
 	var cost := float(view.get("costUSD", 0.0)); var bud := float(view.get("budgetUSD", 0.0))
 	line.add_child(lbl("COST %s / %s" % [usd(cost), usd(bud)], 13, STAMP_RED if cost > bud else PENCIL, "mono_bold"))
-	var plan := Plan.new(); plan.view = view; plan.custom_minimum_size = Vector2(300, Plan.TOP + Plan.RH * view.get("jobs", []).size() + 2 * 58.0 + 14.0); body.add_child(plan)
-	var ctl := HFlowContainer.new(); ctl.add_theme_constant_override("h_separation", 8); body.add_child(ctl)
-	ctl.add_child(lbl("CRANE", 12, PENCIL, "semi"))
-	for n in view.get("craneOptions", [1, 2]):
-		ctl.add_child(key("%d" % int(n), func(): emit_act("setCrane", [int(n)]), int(view.get("crane", 1)) == int(n), 13))
-	ctl.add_child(key("RESET", func(): emit_act("reset")))
-	ctl.add_child(lbl("hire %s" % usd(float(view.get("craneHireUSD", 0.0))), 12, PENCIL))
-	if str(view.get("hint", "")) != "":
-		var hl := lbl(str(view.hint), 12, PENCIL, "sans"); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); body.add_child(hl)
 	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 8); body.add_child(ph)
-	ph.add_child(lbl("PRIORITY ORDER (drag a chip, or pick one and use the arrows)", 13, PENCIL, "semi"))
+	var pl := lbl("PRIORITY ORDER (drag a chip, or pick one and use the arrows)", 13, PENCIL, "semi"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pl.custom_minimum_size = Vector2(120, 0); ph.add_child(pl)   # the arrows keep their place at the right
 	var pr := Chips.new(); pr.chips = []
 	var back := key("◀", func(): pr.nudge(-1), false, 12); back.name = "ChipEarlier"; back.tooltip_text = "Move the picked job earlier in the order"; ph.add_child(back)
 	var fwd := key("▶", func(): pr.nudge(1), false, 12); fwd.name = "ChipLater"; fwd.tooltip_text = "Move the picked job later in the order"; ph.add_child(fwd)
@@ -36,6 +27,15 @@ func _build() -> void:
 	pr.moved.connect(func(a: int, b: int): _sel_keep = b; emit_act("move", [a, b]))
 	pr.picked.connect(func(i: int): _sel_keep = i)
 	body.add_child(pr)
+	var plan := Plan.new(); plan.view = view; plan.custom_minimum_size = Vector2(300, Plan.TOP + Plan.RH * view.get("jobs", []).size() + 2 * 58.0 + 14.0); body.add_child(plan)
+	var ctl := HFlowContainer.new(); ctl.add_theme_constant_override("h_separation", 8); body.add_child(ctl)
+	ctl.add_child(lbl("CRANE", 12, PENCIL, "semi"))
+	for n in view.get("craneOptions", [1, 2]):
+		ctl.add_child(key("%d" % int(n), func(): emit_act("setCrane", [int(n)]), int(view.get("crane", 1)) == int(n), 13))
+	ctl.add_child(key("RESET", func(): emit_act("reset")))
+	ctl.add_child(lbl("hire %s" % usd(float(view.get("craneHireUSD", 0.0))), 12, PENCIL))
+	if str(view.get("hint", "")) != "":
+		var hl := lbl(str(view.hint), 12, PENCIL, "sans"); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); body.add_child(hl)
 
 var _sel_keep := -1     ## the picked chip survives the rebuild that follows a move
 

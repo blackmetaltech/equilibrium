@@ -127,7 +127,7 @@ export const levelsCh9: Record<string, string> = {
   'lv.L38.hint': 'Critical path {cpm} d needs unlimited crews and cranes. Best with one crane: {one} d. With a second crane ({hire} USD): {two} d, worth {saved} USD of margin, a net {net} USD only if the plan reaches {two} d. Crew use per day is the orange bars (numbers on top) against the limit of {crew}.',
   'lv.L38.hint_blind': 'Best with one crane: {one} d. With a second crane ({hire} USD): {two} d, worth {saved} USD of margin, a net {net} USD only if the plan reaches {two} d. Crew use per day is the orange bars (numbers on top) against the limit of {crew}.',
   'lv.L38.goal.window': 'Plant back in {target} days or fewer', 'lv.L38.goal.budget': 'Lost margin plus crane hire at most {budget}',
-  'lv.L38.star.1': 'Goal met: back inside the window', 'lv.L38.star.2': 'Call it: the shortest the turnaround could be with unlimited crews and cranes, within 5 %', 'lv.L38.star.3': 'Cost at or below the reference plan',
+  'lv.L38.star.1': 'Goal met: back inside the window', 'lv.L38.star.2': 'Call it: the critical path, within 5 %', 'lv.L38.star.3': 'Cost at or below the reference plan',
   'lv.L38.callit': 'Called it: the length of the critical path in days, with unlimited crews and cranes',
   'lv.L38.callit.given': "What you have: the critical path is the longest chain of jobs that must follow one another (each job waits for the jobs it is \"after\"); the durations and the \"after\" links are in the job list. Ignore the crew and crane limits.",
   'lv.L38.hero': 'Days down', 'lv.L38.sec': 'Cost',

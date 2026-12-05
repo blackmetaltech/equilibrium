@@ -13,7 +13,7 @@
 //   sn          the stoichiometric number: the hydrogen the gas has against the hydrogen its carbon needs
 //   column      ethanol and water at 2 bar: stages against top purity, relative volatility, the azeotrope
 //   runaway     heat made (a curve) and heat removed (a line) of a stirred reactor: the steady states
-//   perton      kilograms left unconverted per tonne made, against overall conversion
+//   perton      kilograms of SO2 left unconverted per tonne of acid made, against overall conversion
 //   flammable   the flammable envelope of ammonia in air against temperature
 //   relief      a drum with its outlet shut: pressure against time for four relief valves
 //   reformer    methane converted in a steam reformer at three steam-to-carbon ratios, and the heat the furnace adds
@@ -253,11 +253,11 @@ function runawayDemo(i: number): DemoOut {
       points: st.states.map((x) => ({ x: x.T - C0, y: cstrG(model, inputs, x.T) / 1e6, q: 'temp' as const, label: `${fmt(x.T - C0)} °C` })), bands: [] } };
 }
 
-/** "perton": kilograms of unburnt carbon monoxide per tonne of carbon dioxide made, at an overall conversion X (kmol: n (1 - X) left against n X made, times the molar masses). */
+/** "perton": kilograms of unconverted SO2 per tonne of sulfuric acid made (L25's job), at an overall conversion X (kmol: n (1 - X) left against n X made, times the molar masses). */
 function pertonDemo(i: number): DemoOut {
-  const s = STOPS47.perton, k = idx(s.X, i < 0 ? 1 : i), X = s.X[k]! / 100, rx = reactionOf('R15');
-  if (rx.nu['CO'] !== -1 || rx.nu['CO2'] !== 1) return bad('perton');
-  const loss = (x: number): number => (((1 - x) / x) * SPECIES['CO']!.M) / SPECIES['CO2']!.M * 1000;
+  const s = STOPS47.perton, k = idx(s.X, i < 0 ? 1 : i), X = s.X[k]! / 100, rx = reactionOf('R2');
+  if (rx.nu['SO2'] !== -1 || rx.nu['SO3'] !== 1) return bad('perton');
+  const loss = (x: number): number => (((1 - x) / x) * SPECIES['SO2']!.M) / SPECIES['H2SO4(l)']!.M * 1000;   // one kmol of SO3 absorbed makes one kmol of H2SO4
   const pts: [number, number][] = [90, 92, 94, 95, 96, 97, 98, 99, 99.5, 99.9, 99.99].map((x) => [x, loss(x / 100)]);
   return { ok: true, kind: 'perton', controls: [ctl('X', s.X.map((x) => `${x} %`), k)],
     read: [rd('eq', 'overall', 100 * X, '%', 2), rd('mass', 'left_per_t', loss(X), 'kg/t', 2)],

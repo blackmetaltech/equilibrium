@@ -506,6 +506,7 @@ func _poll_coach(li: Dictionary) -> void:
 	var c = li.get("coach")
 	if not (c is Dictionary): _point(null); _withdraw_coach(li); return
 	var cid := "%s:%s" % [str(li.id), str(c.get("step", ""))]
+	if str(c.get("row", "")) != "": cid += ":" + str(c.row)   # a checklist line keeps its coach step while the row moves on: it is said again for each row (u22: "Place Absorber 1" stayed up for five parts)
 	_point(c.get("focus"))
 	if cid != _coach_id:
 		_coach_id = cid

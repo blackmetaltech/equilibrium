@@ -284,6 +284,14 @@ describe('primer cards: the guess-first question', () => {
   });
 });
 
+describe('primer cards: the card fits its job', () => {
+  it("L25's card (SO2 per tonne of acid) names SO2 and the acid, not CO", () => {
+    const text = Object.entries(en).filter(([k]) => k.startsWith('pr.perton.') || k === 'pr.read.left_per_t' || k === 'pr.axis.perton').map(([, x]) => String(x)).join(' ');
+    expect(text).toMatch(/SO₂/); expect(text).toMatch(/acid/);
+    expect(text).not.toMatch(/\bCO\b|CO₂/);
+  });
+});
+
 describe('primer cards: text rules', () => {
   const steps = Object.entries(en).filter(([k]) => /^pr\.\w+\.s\d$/.test(k));
   it('steps have no digits (numbers come from the demo), no exclamation marks, no "real X", no sarcasm markers', () => {
@@ -389,8 +397,8 @@ describe('primer demos', () => {
     cl.forEach((r, k) => { expect(r[2]!).toBeGreaterThan(1); expect(r[0]!).toBeLessThan(r[3]!); if (k) expect(r[1]!).toBeGreaterThanOrEqual(cl[k - 1]![1]!); });
     // the runaway picture: never more than three states; lowest is at most highest
     for (const [i] of allStops('runaway')) { const r = rd('runaway', i); expect([1, 3]).toContain(r[1]); expect(r[2]!).toBeLessThanOrEqual(r[3]! + 1e-9); }
-    // loss per tonne = (1 - X) / X x M(CO) / M(CO2) x 1000
-    for (const [i] of allStops('perton')) { const [X, loss] = rd('perton', i); expect(loss!).toBeCloseTo(((100 - X!) / X!) * (28.0101 / 44.0095) * 1000, 1); }
+    // loss per tonne = (1 - X) / X x M(SO2) / M(H2SO4) x 1000 (L25's own gas: the card follows the job it opens before, hand play 12-06)
+    for (const [i] of allStops('perton')) { const [X, loss] = rd('perton', i); expect(loss!).toBeCloseTo(((100 - X!) / X!) * (64.058 / 98.072) * 1000, 1); }
     // flammable range: the lower limit is below the upper
     for (const [i, j] of allStops('flammable')) { const r = rd('flammable', i, j); expect(r[1]!).toBeLessThan(r[2]!); }
     // relief capacity goes with orifice area; a valve that passes at least the inflow holds the set pressure

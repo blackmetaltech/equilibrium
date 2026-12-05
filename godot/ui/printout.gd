@@ -94,7 +94,7 @@ static func _call_line(vb: Control, rc: Dictionary) -> void:
 		if not bool(ci.get("answered", true)) or ci.get("value") == null:   # nothing was called: say so, never "0.000 FAIL"
 			_line(vb, PaperStrings.t("PR_NOCALL"), INKC.lerp(Color.WHITE, 0.3), 21, "CallIt")
 			return
-		var row := HBoxContainer.new(); row.name = "CallRow"; row.add_theme_constant_override("separation", 14); vb.add_child(row)
+		var row := HFlowContainer.new(); row.name = "CallRow"; row.add_theme_constant_override("h_separation", 14); row.add_theme_constant_override("v_separation", 4); vb.add_child(row)   # a narrow card wraps the chip under the figure, never cuts it
 		var hero := EqTheme.label(PaperStrings.num(float(ci.get("value", 0))), 56, INKC if cok else EqTheme.RED.darkened(0.15), "head"); hero.name = "CallIt"
 		if _k == "print": hero.add_theme_color_override("font_color", EqTheme.PEN_GREEN if cok else EqTheme.RED.darkened(0.15))
 		row.add_child(hero)

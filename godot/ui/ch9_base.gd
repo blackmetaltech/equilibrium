@@ -23,7 +23,7 @@ func physical() -> bool: return GlassSkin.on() and skin() != "" and not CbLayout
 func ink() -> Color: return BoardSkin.ink(skin()) if physical() else PENCIL
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_PASS; clip_contents = true; EqTheme.wheel_sink(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP; clip_contents = true; EqTheme.wheel_sink(self)   # STOP: a press on the sheet that no control took is the sheet's own, so a left drag on it never turns the hall camera behind (bug 2)
 	_apply_skin()
 	if physical(): set_meta("no_glass", true)   # the object keeps its own colours: the lab glass is for the lab's own panels
 	scroll = ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(scroll)
