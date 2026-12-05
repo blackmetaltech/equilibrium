@@ -61,7 +61,7 @@ func hero(gw: GenWorld, lid: String) -> Dictionary:
 	_g = gw
 	var b: Array = _frame(lid)
 	if b.is_empty(): return {}
-	return {"ids": [], "box": [b[0], b[1]], "yaw": float(b[2]), "frac": float(b[3]), "pitch": float(b[4]), "hfrac": _hfrac(), "extra_ids": [], "third": false, "front": false}
+	return {"ids": [], "box": [b[0], b[1]], "yaw": float(b[2]), "frac": float(b[3]), "pitch": float(b[4]), "hfrac": _hfrac(), "extra_ids": [], "third": false, "front": false, "fixed": true}   # bug 4: the level's own side, facing the glass wall (the candidate sweep turned some to an end-wall corner)
 
 ## Called at the end of GenWorld._frame_hero: the camera pans (the eye stays, the focus moves right) by half the worksheet's width, so the subject stands in the part of
 ## the window it leaves free. A pan moves near and far things alike on the screen; sliding the camera sideways would push the near ones off the edge.
@@ -72,9 +72,16 @@ func shift(gw: GenWorld) -> void:
 	_cover = cover
 	_fr = [gw.t_focus, gw.t_yaw, gw.t_dist]
 
+## Px of the right side the worksheet takes. Bug 75: only the worksheet, never the result card: the card docks where the worksheet stands (the sheet waits behind
+## it), so a stop, a result and a Retry leave the camera where it was. Bug 4: the open ch9 boards and the Career count too (they set no board_cover of their own),
+## so the subject stands in the free part, not under the sheet.
 func _cover_px() -> float:
 	if _g == null or _g.app == null or _g.app.plant_world == null: return 0.0
-	return maxf(float(_g.app.plant_world.board_cover), float(_g.app.plant_world.end_cover))   # the worksheet, or the docked result card
+	var c := float(_g.app.plant_world.board_cover)
+	var bay = _g.app.get("lvbay")
+	if bay != null and is_instance_valid(bay) and (bay as LevelViewBay).kind != "" and not (bay as LevelViewBay).sheet_on():
+		c = maxf(c, (bay as Control).size.x + 14.0)
+	return c
 
 func _hfrac() -> float:
 	var vp := _g.get_viewport().get_visible_rect().size if _g != null and _g.is_inside_tree() else Vector2(1600, 900)
