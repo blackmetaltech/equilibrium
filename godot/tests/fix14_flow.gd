@@ -8,6 +8,13 @@ var app: CbApp
 func check(c: bool, msg: String) -> void:
 	checks += 1
 	if not c: fails += 1; print("FAIL: ", msg)
+## Wait for a state, not a frame count: true as soon as cond holds, false after secs of real time.
+func until(cond: Callable, secs := 8.0) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not cond.call():
+		if Time.get_ticks_msec() - t0 > int(secs * 1000.0): return false
+		await process_frame
+	return true
 func frames(n := 3) -> void:
 	for i in n: await process_frame
 func level(id: String) -> void:
@@ -74,7 +81,7 @@ func _skip(sz: Vector2i) -> void:
 	var b := board(); var tag := " (%dx%d)" % [sz.x, sz.y]
 	check(all_text(b).contains("Next decision runs up to 12 months"), "the note beside the key says what it will stop at" + tag)
 	if bool(view().dashboard.get("needsAck", false)): act("ackWarning", [])   # F31: the supplier's heads-up can be lit at the start: it stops the run until it is acknowledged
-	b.advance_to_decision(); await frames(14); b = board()
+	b.advance_to_decision(); await frames(2); await until(func(): return not is_instance_valid(b) or not b._busy); await frames(4); b = board()
 	var d: Dictionary = view().dashboard
 	check(int(d.month) >= 1 and int(d.month) <= 12, "NEXT DECISION ran %d months" % int(d.month))
 	var w := b.find_child("WhyStopped", true, false) as Label
