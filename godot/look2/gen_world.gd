@@ -201,7 +201,7 @@ func rebuild() -> void:
 	print("LOOK2 gen: %d units, %d pipes" % [at.size(), k])
 	if _lid != _cam_lid:   # pass 3: a board level opens on its hero (its subject left of the worksheet), not on the wide hall where it stood small and far (L29-L33)
 		_cam_lid = _lid
-		if _board != null and _preset == "wide" and _lid in ["L29", "L30", "L31", "L32", "L33"]: _preset = "plant"   # the loop-tuning jobs (their subject is one small vessel); the other board levels keep the wide hall
+		if _board != null and _preset == "wide" and (_lid in ["L29", "L30", "L31", "L32", "L33"] or _board.obj_on()): _preset = "plant"   # the loop-tuning jobs (their subject is one small vessel); look 3 round 2: every board level whose worksheet stands in the hall opens on the two together
 	set_camera(_preset)   # re-frame the new plant
 
 ## 11-29 (Sigrid, L22 wide): the empty floor in front of the plant is a working hall's floor: pallets and totes along the walkways, a spill pallet of drums, a pallet jack,

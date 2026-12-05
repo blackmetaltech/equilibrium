@@ -73,7 +73,7 @@ chip_flow 70
 home_map_wheel_flow 66
 look_place_flow 57
 look_cam_flow 38
-board_cam_flow 75
+board_cam_flow 115
 pipe_overlap_flow 14
 lesson_same_flow 5
 pad_primer_flow 19

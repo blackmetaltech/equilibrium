@@ -21,9 +21,39 @@ var _n := {}                       ## the level's live nodes and materials
 var _cover := -1.0                 ## the worksheet's width (px) the camera was last framed for
 var _fr := [Vector3.ZERO, 0.0, 0.0]   ## the framing this level set: focus, yaw, distance (a moved camera is left alone)
 
+## Look 3 round 2: the worksheet as a thing beside the plant (board_object.gd). Not on a phone (its sheet is a drawer) nor in the classic look.
+var obj: BoardObject = null
+const VIEW_KIND := {"L29": "control", "L30": "control", "L31": "control", "L32": "control", "L33": "control", "L34": "hazop", "L35": "sop", "L36": "permit",
+	"L37": "reconcile", "L38": "gantt", "CAREER": "career"}
+func obj_on() -> bool: return obj != null and is_instance_valid(obj) and obj.page != null
+
+## The object stands in front of the subject and to the right of it as the hero camera sees it, facing the lens: the camera frames the two together,
+## the subject on the left, the board on the right (where the 2D sheet slides in when the player opens it).
+func _place_obj(lid: String) -> void:
+	if CbLayout.phone or not GlassSkin.on() or not VIEW_KIND.has(lid) or _g.plant == null: return
+	var b: Array = _frame(lid)
+	if b.is_empty(): return
+	var lo: Vector3 = b[0]; var hi: Vector3 = b[1]; var yaw := float(b[2])
+	var c := Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.z + hi.z) * 0.5)
+	var d := Vector3(sin(yaw), 0, cos(yaw)); var rt := Vector3(cos(yaw), 0, -sin(yaw))
+	var er := 0.0; var ed := 0.0
+	for x in [lo.x, hi.x]:
+		for z in [lo.z, hi.z]:
+			var v := Vector3(x, 0, z) - c; er = maxf(er, absf(v.dot(rt))); ed = maxf(ed, absf(v.dot(d)))
+	var w := clampf(er * 2.0 * OBJ_SHARE, 1.6, 4.2)
+	obj = BoardObject.new(); _g.plant.add_child(obj)
+	var at := c + rt * (er * 0.85 + w * 0.6) + d * (ed * 0.5 + OBJ_FRONT)   # beside the subject's front half, so the floor in front of both stays above the console
+	at.x = clampf(at.x, LabWorld.HALL_MIN.x + 1.5, LabWorld.HALL_MAX.x - 1.5); at.z = clampf(at.z, LabWorld.HALL_MIN.z + 1.5, LabWorld.HALL_MAX.z - 1.5)   # inside the hall (L38's wide box put it through the wall)
+	obj.position = Vector3(at.x, 0.0, at.z)
+	obj.rotation.y = yaw
+	obj.setup(_g, str(VIEW_KIND[lid]), w)
+const OBJ_SHARE := 0.42   ## the board's width against the subject's width across the view
+const OBJ_FRONT := 1.0    ## metres in front of the subject's box, toward the camera
+
 # ---- the contract ------------------------------------------------------------------------------------------------------------------------------
 func build(gw: GenWorld, lid: String) -> void:
-	_g = gw; _lid = lid; _n = {}; _cover = -1.0
+	_g = gw; _lid = lid; _n = {}; _cover = -1.0; obj = null
+	_place_obj(lid)
 	match lid:
 		"L29": _b29()
 		"L30": _b30()
@@ -61,6 +91,10 @@ func hero(gw: GenWorld, lid: String) -> Dictionary:
 	_g = gw
 	var b: Array = _frame(lid)
 	if b.is_empty(): return {}
+	if obj_on() and obj.is_inside_tree():   # the board stands in the frame with its plant
+		var lo: Vector3 = b[0]; var hi: Vector3 = b[1]
+		for q in obj.corners(): lo = Vector3(minf(lo.x, q.x), minf(lo.y, q.y), minf(lo.z, q.z)); hi = Vector3(maxf(hi.x, q.x), maxf(hi.y, q.y), maxf(hi.z, q.z))
+		b = [lo, hi] + b.slice(2)
 	return {"ids": [], "box": [b[0], b[1]], "yaw": float(b[2]), "frac": float(b[3]), "pitch": float(b[4]), "hfrac": _hfrac(), "extra_ids": [], "third": false, "front": false, "fixed": true}   # bug 4: the level's own side, facing the glass wall (the candidate sweep turned some to an end-wall corner)
 
 ## Called at the end of GenWorld._frame_hero: the camera pans (the eye stays, the focus moves right) by half the worksheet's width, so the subject stands in the part of
@@ -77,6 +111,7 @@ func shift(gw: GenWorld) -> void:
 ## so the subject stands in the free part, not under the sheet.
 func _cover_px() -> float:
 	if _g == null or _g.app == null or _g.app.plant_world == null: return 0.0
+	if obj_on(): return 0.0   # look 3 round 2: the board is in the frame; the sheet, opened, slides over the board's side of it
 	var c := float(_g.app.plant_world.board_cover)
 	var bay = _g.app.get("lvbay")
 	if bay != null and is_instance_valid(bay) and (bay as LevelViewBay).kind != "" and not (bay as LevelViewBay).sheet_on():

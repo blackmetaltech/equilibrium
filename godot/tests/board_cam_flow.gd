@@ -87,8 +87,28 @@ func _wide(lid: String) -> void:
 	app.look2.sync(); await _settle()
 	var gw := _gw()
 	if gw == null or gw._board == null: check(false, "%s: the board level stands in the hall" % lid); return
-	check(gw._preset == "wide", "%s: the job opens on the wide hall (%s)" % [lid, gw._preset])
+	var stands: bool = gw._board.obj_on()
+	check(stands, "%s: the worksheet stands in the hall as a board (look 3 round 2)" % lid)
+	check(gw._preset == ("plant" if stands else "wide"), "%s: the job opens on its plant and its board together (%s)" % [lid, gw._preset])
 	var c0 := _cam()
+	if stands:   # the board is in the frame, on the right of its subject; the sheet waits on it until the player opens it
+		await create_timer(2.0).timeout; await frames(4)
+		var vs: Vector2 = gw.get_viewport().get_visible_rect().size
+		var bo: Vector3 = gw._board.obj.global_transform * Vector3(0, gw._board.obj.base + 0.5, 0)
+		var sp: Vector2 = gw.cam.unproject_position(bo)
+		var b: Array = gw._board._frame(lid); var mid: Vector3 = ((b[0] as Vector3) + (b[1] as Vector3)) * 0.5
+		var sm: Vector2 = gw.cam.unproject_position(mid)
+		check(not gw.cam.is_position_behind(bo) and sp.x > vs.x * 0.45 and sp.x < vs.x and sp.y > 0.0 and sp.y < vs.y, "%s: the board stands in the frame's right part (%.0f, %.0f)" % [lid, sp.x, sp.y])
+		check(sm.x < sp.x, "%s: the subject stands left of its board (%.0f < %.0f)" % [lid, sm.x, sp.x])
+		var bay: LevelViewBay = app.lvbay
+		check(bay.panel != null and not bay.panel.visible, "%s: the sheet waits on its board at the start" % lid)
+		var sk := bay.find_child("SheetKey", true, false) as Button
+		check(sk != null and sk.is_visible_in_tree(), "%s: an Open the sheet key is up" % lid)
+		if sk != null: sk.pressed.emit(); await frames(4)
+		check(bay.panel != null and bay.panel.is_visible_in_tree(), "%s: the key opens the sheet" % lid)
+		check(_same(c0, _cam()), "%s: opening the sheet leaves the camera put" % lid)
+		if sk != null: sk.pressed.emit(); await frames(4)
+		check(bay.panel != null and not bay.panel.visible, "%s: Back to the plant puts the sheet back on its board" % lid)
 	app.b.env("autoplay", ["expert", 40]); app._on_changed(); await _settle()
 	if app.chrome.engine_phase() == "design": app.chrome.turn_key(true)
 	await frames(30); await create_timer(0.5).timeout; await _settle()

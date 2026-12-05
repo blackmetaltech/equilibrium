@@ -204,7 +204,16 @@ func level(id: String) -> void:
 	app.start_level(id, true); await frames(6)
 	if app.lvbay != null: app.lvbay.refresh(true)
 	await frames(4)
+	await open_sheet()
 	await nb_settle("level " + id)   # a level can open with its briefing notebook, which slides in
+
+## Look 3 round 2: a board level's sheet waits on its board in the hall; the audit opens it as the player does (the Open the sheet key), so its text is checked.
+func open_sheet() -> void:
+	if app.lvbay == null: return
+	for i in 10:
+		if app.lvbay.at_rest(): break
+		await frames(2)
+	if app.lvbay.at_rest(): app.lvbay.engage(true); await frames(4)
 
 func scale_note(res: Vector2i) -> void:
 	if not verbose: return
@@ -234,6 +243,7 @@ func career_screens(tag: String) -> void:
 	Notebook.close(app); await frames(3)
 	if app.lvbay != null: app.lvbay.refresh(true)
 	await frames(4)
+	await open_sheet()
 	await career_settle()
 	await audit(tag + " Career board")
 	for i in 8:

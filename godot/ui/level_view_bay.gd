@@ -35,7 +35,7 @@ func _ensure_handle() -> void:
 func _set_sheet(st: int) -> void:
 	sheet_state = st
 	layout()
-	if panel != null: panel.visible = not folded()
+	if panel != null: panel.visible = _shown()
 	_frame_world()
 
 func _sync_handle() -> void:
@@ -115,14 +115,17 @@ func _board_w(vw: float) -> float:
 
 const CASE_RIM := 10.0
 var _case: BoardSkin.Case
+var _case_on := false
 func _cased(portrait: bool) -> bool: return kind == "control" and GlassSkin.on() and not portrait and not CbLayout.phone
 func _sync_case(rim: float) -> void:
 	if rim <= 0.0:
+		_case_on = false
 		if _case != null and is_instance_valid(_case): _case.visible = false
 		return
 	if _case == null or not is_instance_valid(_case):
 		_case = BoardSkin.Case.new(); add_child(_case); move_child(_case, 0)
-	_case.rim = rim; _case.visible = true; _case.position = Vector2(-rim, -rim); _case.size = size + Vector2(rim * 2.0, rim * 2.0); _case.queue_redraw()
+	_case_on = true
+	_case.rim = rim; _case.visible = panel == null or panel.visible; _case.position = Vector2(-rim, -rim); _case.size = size + Vector2(rim * 2.0, rim * 2.0); _case.queue_redraw()
 
 ## F33: L39's local panel of selectors at the bottom left, standing on the console; the camera frames the pump house above it. Returns its height (0 when there is none).
 func _place_station() -> float:
@@ -140,6 +143,9 @@ func _place_station() -> float:
 ## The plant frames itself in the space the control desk leaves, so the desk never sits on the plant (once per level: the camera is not moved by opening panels).
 func _frame_world() -> void:
 	if app == null or app.world == null or not ("board_cover" in app.world): return
+	if _obj() != null:   # look 3 round 2: the board stands in the frame; the camera frames it with the plant and does not move when the sheet comes out
+		if absf(float(app.world.board_cover)) > 0.5: app.world.board_cover = 0.0
+		return
 	if sheet_on():   # the phone drawer: the plant is framed left of the open sheet; folded, it has the whole window
 		var wc := 0.0 if sheet_state == 0 else size.x + 14.0
 		if absf(float(app.world.board_cover) - wc) > 4.0:
@@ -153,6 +159,7 @@ func _frame_world() -> void:
 		if app.world.has_method("_apply"): app.world.call("_apply")
 
 func reset() -> void:
+	engaged = false   # a new job opens on its plant and its board; the sheet waits on the board
 	if slip_panel != null: slip_panel.queue_free(); slip_panel = null; _slip_sig = ""
 	if app != null and app.world != null and "board_cover" in app.world and (kind == "control" or sheet_on()): app.world.board_cover = 0.0
 	if app != null and app.chrome != null and float(app.chrome.extra_cover) > 0.0: app.chrome.extra_cover = 0.0; app.chrome.call_deferred("_notify_height")
@@ -187,6 +194,7 @@ func refresh(force := false) -> void:
 	if k != kind:
 		if panel != null: panel.queue_free(); panel = null
 		kind = k
+		if k == "career": engaged = true   # the Career is worked month by month: its folder opens in hand; Back to the plant lays it on the desk
 		match k:
 			"control":
 				var cp := ControlPanel.new(); cp.app_ref = app; panel = cp; add_child(cp)
@@ -207,7 +215,7 @@ func refresh(force := false) -> void:
 				layout()
 			_: kind = ""; visible = false; return
 	if app.bay != null: app.bay.visible = false
-	visible = true; panel.visible = not folded()
+	visible = true; panel.visible = _shown()
 	_sync_handle()
 	_hide_rack(kind != "control")
 	_frame_world()
@@ -218,6 +226,7 @@ func refresh(force := false) -> void:
 	_sig = sig
 	if panel is Ch9Cards: (panel as Ch9Cards).ran = li1 is Dictionary and str(li1.get("phase", "design")) != "design"   # bug 31: a plan, not a finished plant, until the shift has run
 	panel.set_view(d)
+	_feed_obj(d, li1 is Dictionary and str(li1.get("phase", "design")) != "design")
 	if sheet_on() and panel is Ch9Board:   # the page is built: if it asks for more width than the sheet has, the sheet widens (once) and the page is fitted again
 		var nw: float = (panel as Ch9Board).body.get_combined_minimum_size().x + 28.0
 		if absf(nw - _need_w) > 2.0: _need_w = nw; layout()
@@ -296,6 +305,66 @@ func _process(_dt: float) -> void:
 	var up: bool = eu != null and is_instance_valid(eu) and (eu as Node).is_inside_tree()   # pass 2 (bug 35, L38 result): the docked result card covered half the board; the board waits behind it
 	if panel != null and is_instance_valid(panel):
 		if up and panel.visible: panel.visible = false; _hid_for_card = true
-		elif not up and _hid_for_card: _hid_for_card = false; panel.visible = not folded()
+		elif not up and _hid_for_card: _hid_for_card = false; panel.visible = _shown()
+		elif not up and panel.visible != _shown(): panel.visible = _shown()   # the board came to stand in the hall after the sheet was built
+	_sync_sheet_key(up)
+	if _case != null and is_instance_valid(_case) and _case_on and panel != null and is_instance_valid(panel) and _case.visible != panel.visible: _case.visible = panel.visible   # the recorder's case goes with its sheet
 	if _handle != null and is_instance_valid(_handle) and _handle.visible == up and sheet_on(): _handle.visible = not up   # the result card is up: the drawer keys wait behind it
 	if _dirty: refresh()
+
+# ---- look 3 round 2: the sheet on its board in the hall ------------------------------------------------------------------------------------------
+## With the worksheet standing in the hall (look2/board_object.gd), the 2D sheet is in the player's hands only while they work on it: "Open the sheet"
+## slides it in over the board's side of the window; "Back to the plant" puts it back on the board. A new job opens with the sheet on its board.
+static var engaged := false
+var _sheet_key: Button
+var _obj_id := 0
+
+func _obj() -> BoardObject:
+	if app == null or kind == "" or kind == "pumps" or sheet_on(): return null
+	var l2 = app.get("look2")
+	if l2 == null or not is_instance_valid(l2): return null
+	var g = l2.get("gen")
+	if g == null or not is_instance_valid(g) or not (g as Node).is_inside_tree(): return null
+	var b = g.get("_board")
+	if b == null or not b.obj_on(): return null
+	return b.obj
+
+func at_rest() -> bool: return not engaged and _obj() != null
+func _shown() -> bool: return not folded() and not at_rest()
+
+## Open the sheet (true) or put it back on its board (false).
+func engage(on: bool) -> void:
+	engaged = on
+	if panel != null and is_instance_valid(panel) and not _hid_for_card: panel.visible = _shown()
+	if on: layout(); _sig = ""; refresh(true)   # the sheet is fitted again now it is in view (a hidden panel measured its body at no height)
+	_sync_sheet_key(false)
+
+func li0_ran() -> bool:
+	var li = PaperStrings.q(app, "levelInfo")
+	return li is Dictionary and str(li.get("phase", "design")) != "design"
+
+## The board's own page follows the same view as the sheet (fed again when the board is rebuilt).
+func _feed_obj(d, ran: bool) -> void:
+	var o := _obj()
+	if o == null or not (d is Dictionary): return
+	_obj_id = o.get_instance_id()
+	o.set_view(d, ran)
+
+func _sync_sheet_key(card_up: bool) -> void:
+	var o := _obj()
+	var want := o != null and visible and not card_up
+	if not want:
+		if _sheet_key != null and is_instance_valid(_sheet_key): _sheet_key.visible = false
+		return
+	if o.get_instance_id() != _obj_id and _stub == null:
+		var d = _query()
+		if d is Dictionary: _feed_obj(d, li0_ran())
+	if _sheet_key == null or not is_instance_valid(_sheet_key):
+		_sheet_key = EqTheme.key_button("", true, 16); _sheet_key.name = "SheetKey"; _sheet_key.set_meta("no_glass", true); add_child(_sheet_key)
+		_sheet_key.pressed.connect(func(): engage(not engaged))
+	_sheet_key.visible = true
+	var t := "Back to the plant" if engaged else "Open the sheet"
+	if _sheet_key.text != t: _sheet_key.text = t; _sheet_key.tooltip_text = "Put the sheet back on its board in the hall" if engaged else "Take the sheet off its board to work on it"
+	var ks := _sheet_key.get_combined_minimum_size()
+	_sheet_key.size = ks
+	_sheet_key.position = Vector2(-ks.x - 8.0, 0.0) if engaged else Vector2(size.x - ks.x, 0.0)

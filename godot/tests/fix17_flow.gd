@@ -19,6 +19,10 @@ func level(id: String) -> void:
 	app.start_level(id, true); await frames(4)
 	Notebook.close(app); await frames(3)
 	app.lvbay.refresh(true); await frames(5)
+	for i in 10:   # look 3 round 2: the sheet waits on its board in the hall; the player opens it to work on it (the Open the sheet key)
+		if app.lvbay.at_rest(): break
+		await frames(2)
+	if app.lvbay.at_rest(): app.lvbay.engage(true); await frames(4)
 func lact(args: Array) -> Dictionary:
 	var r: Dictionary = app.b.act("levelAct", args); app.game_on_changed(); return r
 func dials(keys: Array, vals: Array) -> void:

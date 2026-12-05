@@ -138,7 +138,7 @@ func _seq_card(o: Dictionary, i: int, n: int, ev: Dictionary) -> Control:
 
 func _summary() -> Control:
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 16)
-	h.custom_minimum_size = Vector2(0, 56.0 if _is_sop() else 80.0)   # F32: at 16 px the figures wrap onto two or three rows; the room is reserved so the rack below never moves when a number changes width
+	h.custom_minimum_size = Vector2(0, (56.0 if not narrow else 84.0) if _is_sop() else 80.0)   # a narrow sheet (470 px at 1280) wraps the figures onto three rows   # F32: at 16 px the figures wrap onto two or three rows; the room is reserved so the rack below never moves when a number changes width
 	var mins := float(view.get("mins", 0.0))
 	if _is_sop():
 		h.add_child(lbl("MIN %s" % fnum(mins), 13, Color("#1E2A2E"), "mono_bold"))
@@ -157,7 +157,7 @@ func _summary() -> Control:
 	if _is_sop() and not bool(view.get("ready", false)) and miss.size() > 0:
 		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); v.add_child(h)
 		var shown: Array = miss.slice(0, 2) if CbLayout.phone and miss.size() > 2 else miss   # a phone sheet is 330 px of height: the first two missing steps, the rest counted
-		var ml := lbl("NOT READY, missing: " + "; ".join(PackedStringArray(shown)) + (" ... and %d more" % (miss.size() - 2) if shown.size() < miss.size() else ""), 12, AMBER_INK, "sans"); ml.name = "MissingList"; ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ml.custom_minimum_size = Vector2(240, 70 if not CbLayout.phone else 0); v.add_child(ml)   # three 16 px lines are reserved: the cards below never move as the list shortens
+		var ml := lbl("NOT READY, missing: " + "; ".join(PackedStringArray(shown)) + (" ... and %d more" % (miss.size() - 2) if shown.size() < miss.size() else ""), 12, AMBER_INK, "sans"); ml.name = "MissingList"; ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ml.custom_minimum_size = Vector2(240, ((120 if narrow else 96) if physical() else 70) if not CbLayout.phone else 0); v.add_child(ml)   # three 16 px lines are reserved (four on the pinned note, which is narrower): the cards below never move as the list shortens
 		return v
 	return h
 
