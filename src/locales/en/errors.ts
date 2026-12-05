@@ -76,7 +76,7 @@ export const errors: Record<string, string> = {
   'fail.SPEC_RANGE': 'A setting of {unit} is outside what the unit can do. Open its card and bring the knobs back into range.',
   'fail.SPEC_MISSING': '{unit} needs a setting to work from, such as an outlet temperature or a duty. Set one on its card.',
   'fail.FEED_SPEC': 'The feed {unit} is not usable: it needs a positive temperature and pressure, a flow of zero or more, and fractions that add up to something above zero.',
-  'fail.TEMPERATURE_CROSS': 'Heat flows from hot to cold, so the streams in {unit} cannot cross: no outlet can end up beyond the other inlet. Ask for a smaller temperature change.',
+  'fail.TEMPERATURE_CROSS': 'Heat flows hot to cold, so the streams in {unit} cannot cross. Ask for a smaller temperature change.',
   'fail.NOT_A_REACTANT': '{species} is not used up by this reaction, so a conversion of it means nothing. Pick a reactant.',
   'fail.NO_REACTANT': 'There is no {species} in the feed to {unit}. The reaction cannot start without it.',
   'fail.CONVERSION_RANGE': 'A conversion is a share between 0 and 1; {asked} is not possible.',
