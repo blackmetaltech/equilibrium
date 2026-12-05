@@ -9,7 +9,7 @@
 - The bottom bar is empty until the first run: the strip chart and alarm line hide.
 - Picking and placing: parts are centred under the pointer; drag from the tray; only useful port caps show while a pipe is in hand; bodies in front of target ports fade; a tall body the ray crosses beats one it grazes.
 - Career balance: players who follow the review levers lose 3 of 40 seeds by month 36 (was 17); median 111.9 MUSD against the reference's 219.8. Reviews name every turnaround, contract and programme; the projection is steadier; the catalyst charge is in "worth booking"; Retry after a sale starts a fresh Career; the last review card scrolls and keeps Continue; both Choose keys are reachable; a refused BOOK shows its reason; "Works sold" end card.
-- Bugs fixed, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211. Closed by design or not reproduced (BUGS.md): 150, 162, 176, 205, 210, 144. Open: 201.
+- Bugs fixed, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211. Closed by design or not reproduced (BUGS.md): 150, 162, 176, 205, 210, 144. Open: 201.
 - Hand play by mouse on the GPU at 541c76d: L25 pass with 2 flasks (all 26 steps), L07 3, L10 2, L38 2.
 - Frame times, integrated GPU, 1280x800, GPU ms: L01 open compat 4.31 (budget 4.85), low 9.99 (14.33); L01 mid compat 12.46, low 25.14.
 

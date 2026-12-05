@@ -40,7 +40,7 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 - **Career:** players who follow the year reviews lose far fewer runs by month 36 (3 of 40 seeds, was 17). Reviews name every turnaround, contract and programme. The projection is steadier and the catalyst charge is in "worth booking". Retry after a sale starts a new Career. The last review card scrolls and keeps Continue. Both Choose keys are reachable. A refused BOOK shows its reason. A "Works sold" end card.
 - **L38 board:** the job list shows each job's days and what it waits for.
 - **Faceplate:** a cooler or heater on None says it needs a utility, and which.
-- **Fixed:** bugs 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211, each with a check that failed first. Independent sweep 6: mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (target not met for the rest).
+- **Fixed:** bugs 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211, each with a check that failed first. Independent sweep 6: mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (target not met for the rest).
 
 ## [0.13.0] - 2026-11-24 · "Inside the Bed" (LOOK2 phase D, layer 0.13)
 ### Changed

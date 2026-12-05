@@ -23,7 +23,7 @@ Other starts: `make run LEVEL=L28` (one job, no save written), `LEVEL=C` (Career
 - Career: stop lines name the latest catalyst event; a poisoning stops a multi-month advance.
 - Hall look on every hall job: dark hall, warm lit units, haze, eye-level camera.
 - Career balance: players who follow the review levers lose 3 of 40 seeds by month 36 (was 17).
-- Round 4 fixed these hand-play bugs, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211 (open and by-design ones below).
+- Round 4 fixed these hand-play bugs, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211 (open and by-design ones below).
 
 ## Try these first (about 25 minutes)
 1. **The table on L01** (4 min, `SAVE=fresh`). Open L01. Look at the near-square view, the painted scale models, the hall behind the glass and the lamp on the next part. Pick a part from the tray and drag it onto the table. Lay a pipe: only the useful port caps show. The bottom bar is empty until the first run.
@@ -43,7 +43,7 @@ Other starts: `make run LEVEL=L28` (one job, no save written), `LEVEL=C` (Career
 
 ## Open bugs (ledger: `docs/look2/audit-1129/BUGS.md`)
 - High: none.
-- Fixed this round, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 185-200, 202-204, 206-209, 211.
-- Closed by design or not reproduced (reasons in BUGS.md): 150, 162, 176 (L34 hint), 205, 210 (the Hess primer stays on sulfur), 144 (hint bar overlap not reachable).
+- Fixed this round, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211.
+- Closed by design or not reproduced (reasons in BUGS.md): 150, 162, 176 (L34 hint), 194 (Retry double click), 205, 210 (the Hess primer stays on sulfur), 144 (hint bar overlap not reachable).
 - Open: 201 (keys shift under the cursor).
 - 143 needs a core change (pad Controls tab), filed on the factory board with a patch.
