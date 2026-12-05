@@ -25,7 +25,7 @@ fix29_flow 57
 fix2_flow 62
 fix30_flow 23
 fix31_flow 152
-fix33_flow 52
+fix33_flow 57
 fix3_flow 50
 fix4_flow 30
 fix5_flow 38
@@ -68,3 +68,4 @@ primer_flow 12920
 autosave_hidden_flow 4
 career_stable_flow 107
 table_stable_flow 72
+chip_flow 70

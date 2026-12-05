@@ -211,6 +211,11 @@ static func open(app) -> bool:
 static var _detail_open := false   ## the Numbers fold, remembered for the session
 static func dock_w(vs: Vector2) -> float: return minf(clampf(vs.x * 0.28, 460.0, 620.0), vs.x - 24.0)
 
+## Pixels at the bottom the docked card leaves to the console (zero on a phone, where only the thumb clusters stand there).
+static func _console_reserve(app) -> float:
+	if CbLayout.phone or app.chrome == null: return 0.0
+	return app.chrome.console_height() + 8.0
+
 const PHONE_TOP := 76.0   ## logical px: under the gear key (10 + 62 + 4)
 static func dock(app, pn: Control, host: Control) -> void:
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
@@ -224,7 +229,8 @@ static func dock(app, pn: Control, host: Control) -> void:
 	else:
 		pn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 		pn.offset_right = -12.0 - app.inset.z; pn.offset_left = pn.offset_right - w
-		pn.offset_top = 0; pn.offset_bottom = 0; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
+		var lift := -_console_reserve(app) * 0.5   # bug 87: the card stands above the console, so the strip chart's right end stays in view
+		pn.offset_top = lift; pn.offset_bottom = lift; pn.grow_vertical = Control.GROW_DIRECTION_BOTH
 	if app.plant_world != null:
 		app.plant_world.end_cover = w + 24.0; app.plant_world._apply()
 		if app.lvbay != null: app.lvbay.layout()
@@ -289,5 +295,5 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 	if not is_instance_valid(pn) or not is_instance_valid(sc): return
 	var vh: float = app.vs_h()   # the safe area (the viewport is taller by the notch and corner insets)
 	var rest := pn.get_combined_minimum_size().y - sc.custom_minimum_size.y
-	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 + PhoneHud.TAP + PhoneHud.GAP * 2.0 if CbLayout.phone else 48.0) - rest))   # phone: the card stops above the thumb row (its primary key stands there)
+	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 + PhoneHud.TAP + PhoneHud.GAP * 2.0 if CbLayout.phone else 48.0 + _console_reserve(app)) - rest))   # phone: the card stops above the thumb row (its primary key stands there)
 	pn.reset_size(); dock(app, pn, pn.get_parent())

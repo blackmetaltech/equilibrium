@@ -66,6 +66,14 @@ func _empty_flasks() -> void:
 	check(n3 != null and n3.text.contains("best-efficiency flow"), "flask 3 says the measured flow against its window (%s)" % (n3.text.strip_edges() if n3 != null else "none"))
 	var eg := app.find_child("EndGap", true, false) as Control
 	check(eg != null and eg.custom_minimum_size.y >= 12.0 and eg.get_index() == eg.get_parent().get_child_count() - 1, "bug 88: the last line of the card is followed by a gap, not the scroll edge")
+	# bug 87: the docked card stops above the console, so the strip chart's right end (legend, last value) stays uncovered
+	var rec := app.find_child("Recorder", true, false) as Control
+	var card: Control = null
+	for ch in app.end_ui.get_children():
+		if ch is PanelContainer: card = ch
+	var cr := card.get_global_rect() if card != null else Rect2()
+	var rr := rec.get_global_rect() if rec != null else Rect2()
+	check(rec != null and rec.is_visible_in_tree() and card != null and not cr.intersects(rr), "bug 87: the docked card (%s) does not cover the strip chart (%s)" % [cr, rr])
 	if app.end_ui != null: app.end_ui.queue_free(); app.end_ui = null
 	await frames(3)
 
