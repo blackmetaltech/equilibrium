@@ -123,7 +123,7 @@ static func open(app) -> bool:
 	var won := bool(rc.get("won", ed.get("won", false)))
 	var vs: Vector2 = app.get_viewport().get_visible_rect().size
 	_k = "sans" if GlassSkin.on() else "print"
-	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.3 if GlassSkin.on() else 0.16)   # the hall dims behind the glass card   # round 3: docked right, the hall stays lit
+	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.25 if GlassSkin.on() else 0.16)   # the hall dims behind the glass card   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host; host.set_meta("won", won)
 	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
