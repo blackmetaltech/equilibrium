@@ -69,3 +69,4 @@ autosave_hidden_flow 4
 career_stable_flow 107
 table_stable_flow 72
 chip_flow 70
+home_map_wheel_flow 66
