@@ -130,7 +130,7 @@ func _year_popup(sz: Vector2i) -> void:
 	if host == null: return
 	var txt := all_text(host)
 	check(txt.contains("YEAR 1 REVIEW") and txt.contains("MARGIN DRIVERS"), "it is the year's memo" + tag)
-	check(txt.contains("LAST YEAR'S CARD") and txt.contains("you chose") and txt.contains("realised about"), "with last year's card priced: %s%s" % [txt.substr(maxi(0, txt.find("LAST YEAR")), 160), tag])
+	check(txt.contains("This year's card") and txt.contains("you chose") and txt.contains("realised about"), "with the year's card priced: %s%s" % [txt.substr(maxi(0, txt.find("This year's card")), 160), tag])
 	var go := host.find_child("YearReviewContinue", true, false) as Button
 	check(go != null and go.get_global_rect().end.y <= root.size.y, "CONTINUE is on screen" + tag)
 	if go != null: go.pressed.emit(); await frames(5)

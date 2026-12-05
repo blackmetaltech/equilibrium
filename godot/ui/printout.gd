@@ -151,6 +151,8 @@ static func open(app) -> bool:
 	var glass := _k != "print"   # glass card: no asterisks and no "FLASKS" word; the headline is the flask row, the verdict in plain words beside the flasks
 	var banner := _line(vb, PaperStrings.t("PR_DONE") if won else (PaperStrings.t("PR_NOTMET") if not_met else PaperStrings.t("PR_ABORT")), EqTheme.PEN_GREEN if won else (EqTheme.INK if not_met else EqTheme.RED), 30 if _k == "print" else 36, "Banner")
 	if glass: banner.text = PaperStrings.t("PR_DONE_G") if won else (PaperStrings.t("PR_NOTMET_G") if not_met else PaperStrings.t("PR_ABORT_G"))
+	var cend := career_end(app)   # bug 187: a sold or closed Works is not an aborted run
+	if cend != "" and not won and not not_met: banner.text = PaperStrings.t("PR_CAREER_" + cend.to_upper() + ("_G" if glass else ""))
 	# flasks, stamped
 	var stars: Dictionary = rc.get("stars", {})
 	var earned: Array = stars.get("earned", [false, false, false])
@@ -354,8 +356,6 @@ static func metric_text(v: float, unit: String) -> String:
 	if u == "" and is_equal_approx(v, roundf(v)): return PaperStrings.num(v, true)   # a count (trips, lifts) is a whole number, never "2.00"
 	return PaperStrings.num(v) + " " + unit
 
-## Retry keeps the design (units, pipes, knob values, answers) and says so: edit it, then commission again.
-static func _retry(app, host: Control) -> void:
 ## The Career's ending when the Works was sold or shut down ("sold", "shut"), else "".
 static func career_end(app) -> String:
 	if app == null or app.b == null or str(app.b.g.get("level", "")) != "CAREER": return ""
@@ -363,14 +363,16 @@ static func career_end(app) -> String:
 	var e := str((lv as Dictionary).get("dashboard", {}).get("ending", "")) if lv is Dictionary else ""
 	return e if e in ["sold", "shut"] else ""
 
+## Retry keeps the design (units, pipes, knob values, answers) and says so: edit it, then commission again.
+static func _retry(app, host: Control) -> void:
+	var cend := career_end(app)
 	if is_instance_valid(host): host.queue_free()
 	app.end_ui = null
-	var cend := career_end(app)
 	await app.get_tree().process_frame
-	var rr: Dictionary = BuildKeeper.restart(app, true)
-	if app.chrome != null and (app.chrome.engine_phase() == "design" or int(rr.get("fails", 0)) != 0): app.chrome.intercom.say("MARA", PaperStrings.t("IC_RETRY_KEPT") if int(rr.get("fails", 0)) == 0 else PaperStrings.t("IC_STOP_FAIL") % ", ".join(PackedStringArray(rr.get("missing", []))), "info")
 	if cend != "":   # bug 183: a sold Works has no design to keep: Retry is a new Career (the kept acts would play the old run again, to the same sale)
 		BuildKeeper.clear_log(); app._career_fresh(); return
+	var rr: Dictionary = BuildKeeper.restart(app, true)
+	if app.chrome != null and (app.chrome.engine_phase() == "design" or int(rr.get("fails", 0)) != 0): app.chrome.intercom.say("MARA", PaperStrings.t("IC_RETRY_KEPT") if int(rr.get("fails", 0)) == 0 else PaperStrings.t("IC_STOP_FAIL") % ", ".join(PackedStringArray(rr.get("missing", []))), "info")
 
 static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h: float) -> void:
 	var tree := pn.get_tree()

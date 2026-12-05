@@ -19,6 +19,7 @@ var _open := {}               ## plant id -> bool: the player's choice to open o
 var _armed := {}              ## plant id -> true: BUY CATALYST was pressed once and waits (no timeout) for the confirming press or a CANCEL
 var _book_msg := {}           ## plant id -> why BOOK did nothing (no catalyst charge yet), shown until the charge is bought
 var _shown_warn: Array = []   ## the cores of the warnings drawn in this build: one warning is drawn once, however many notes carry it
+var _below_warn: Array = []   ## the part of _shown_warn that is drawn BELOW the action row (the emissions and ending banners): a stop line that repeats one says "see below", never "see above"
 var _lapse_warn := false     ## Advance was pressed with a Choose key armed: it did not run, the card says so (a second Advance lets the decision lapse)
 var _dec_open := -1           ## the pending card's DETAILS: -1 default (open unless compact), 0 folded, 1 open
 var _more := {}               ## banner or note name -> true: the player opened it past its two lines ("more")
@@ -157,10 +158,12 @@ func _build() -> void:
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
 	if month != _hold_month: _hold_h.clear(); _armed.clear(); _insp_slot.clear(); _hold_lbl.clear(); _alert_hold.clear(); _hold_month = month
 	body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
-	_cards.clear(); _anchors.clear(); _shown_warn.clear(); _alert_rows.clear()
+	_cards.clear(); _anchors.clear(); _shown_warn.clear(); _below_warn.clear(); _alert_rows.clear()
 	for k in ["emWarn", "endAhead"]:   # the named warning banners are the ones that stay; the stopped / open-warning lines that repeat them are dropped
 		var wt := str(d.get(k, ""))
-		if wt != "" and not bool(d.over): _shown_warn.append(wt.left(wt.find(" Levers:") if wt.find(" Levers:") >= 0 else wt.length()))
+		if wt != "" and not bool(d.over):
+			var wcut := wt.left(wt.find(" Levers:") if wt.find(" Levers:") >= 0 else wt.length())
+			_shown_warn.append(wcut); _below_warn.append(wcut)
 	for c0 in pin.get_children(): pin.remove_child(c0); c0.queue_free()
 	# pinned: the action row, the strike warning and a pending decision (they are what the manager acts on, so they stay where the thumb is)
 	pin.add_child(_advance_row(d))
@@ -261,7 +264,9 @@ func _alerts(d: Dictionary) -> Control:
 		else: al.append(a0)
 	var v := VBoxContainer.new(); v.name = "AlertStrip"; v.add_theme_constant_override("separation", 3)
 	if al.is_empty() or bool(d.get("over", false)):
-		v.add_child(lbl("ALERTS: none. Every inspection, catalyst and exchanger is in order." if handled.is_empty() else "ALERTS: none need you. A booked turnaround covers the rest.", 12, OKGREEN, "mono_bold"))
+		var al_t := "ALERTS: none. Every inspection, catalyst and exchanger is in order." if handled.is_empty() else "ALERTS: none need you. A booked turnaround covers the rest."
+		if bool(d.get("over", false)): al_t = "The Works is closed: no alerts are tracked."   # bug 188: "none" while the plant lights still burn was untrue
+		v.add_child(lbl(al_t, 12, OKGREEN if not bool(d.get("over", false)) else PENCIL, "mono_bold"))
 		for h0 in handled:
 			var hl := lbl("%s: %s" % [str(PLANT_TAG.get(str(h0.plant), str(h0.plant))), str(h0.text).trim_prefix(str(h0.label) + ": ")], 11, OKGREEN, "sans"); hl.name = "Handled_%s" % str(h0.plant); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); v.add_child(hl)
 		var r0 := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); r0.name = "StrikeRule"; r0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r0.custom_minimum_size = Vector2(200, 0); v.add_child(r0)
@@ -604,17 +609,17 @@ func _advance_row(d: Dictionary) -> Control:
 	if ack and not over:
 		var kc := key("Continue anyway", func(): continue_anyway(), true, 12); kc.name = "ContinueAnyway"; kc.disabled = _busy or locked or pend
 		kc.tooltip_text = "Acknowledge the open warnings (each one, by plant and due date) and keep running, in one press. Advance 1 month always works."; h.add_child(kc)
-	if _busy:
 	if over and app_ref != null:   # bug 183: the Works is sold or shut: the ledger offers the way forward (a new Career), never a dead board
 		var kne := key("Start a new Career", func(): BuildKeeper.clear_log(); app_ref._career_fresh(), true, 15); kne.name = "CareerNewRun"
 		kne.tooltip_text = "The Works is closed. This starts month 1 of a new Career."; h.add_child(kne)
+	if _busy:
 		var w := lbl("WORKING... running the months, input is paused", 13, AMBER_INK, "mono_bold"); w.name = "Working"; h.add_child(w)
 	var wn := str(d.get("whyNote", ""))
 	var icv: Variant = d.get("incident", null); var inc_up := icv is Dictionary and bool((icv as Dictionary).get("pending", false))
 	if wn != "" and not over:
 		var wcore := wn.trim_prefix("Stopped: ").strip_edges(); var wdup := false
 		for prev in _shown_warn: if str(prev).contains(wcore.left(60)) or wcore.contains(str(prev).left(60)): wdup = true
-		if wdup: wn = "Stopped: " + wcore.get_slice(":", 0).to_lower() + " (see above)."   # the stop is always named, short when a banner above already says it (the em stop hid it: fix14)
+		if wdup: wn = "Stopped: " + wcore.get_slice(":", 0).to_lower() + " (%s)." % _see(wcore)   # the stop is always named, short when a banner above already says it (the em stop hid it: fix14)
 		if not wdup: _shown_warn.append(wcore)   # the open-warning line below names this one short
 		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12, false))
 		if str(d.get("whyKind", "")) == "gas":   # bug 85: the warning about the gas price carries the key that does what it says: the rate dials of the gas-burning plants, one press away
@@ -630,7 +635,7 @@ func _advance_row(d: Dictionary) -> Control:
 			var nt := str(n); var dup := false
 			for prev in _shown_warn: if str(prev).contains(nt.left(60)) or nt.contains(str(prev).left(60)): dup = true
 			if inc_up and not sn_noinc.has(n): items.append(nt.get_slice(":", 0) + " incident (see its card)"); continue   # bug 53: the incident card carries the whole text
-			items.append((nt.get_slice(":", 0) + " (see above)") if dup else (nt.get_slice(". Press ", 0) if nt.contains(". Press ") else nt))   # bug 155: the how-to ("Press Inspect beside it...") is on the keys below, not in the line
+			items.append((nt.get_slice(":", 0) + " (%s)" % _see(nt)) if dup else (nt.get_slice(". Press ", 0) if nt.contains(". Press ") else nt))   # bug 155: the how-to ("Press Inspect beside it...") is on the keys below, not in the line
 		var only_inc := true
 		for it in items: if not str(it).ends_with("incident (see its card)"): only_inc = false
 		if only_inc and inc_up:   # bug 155: an open warning that is only the incident does not repeat the card above; the stop is still named, in one short line (fix13)
@@ -649,6 +654,12 @@ func _advance_row(d: Dictionary) -> Control:
 		var ik2 := HFlowContainer.new(); ik2.name = "StoppedInspect"; ik2.add_theme_constant_override("h_separation", 6); ik2.add_theme_constant_override("v_separation", 4)
 		_stop_marks(ik2, {}); v.add_child(ik2)
 	return v
+
+## Where the banner that a stop line repeats stands: the emissions and ending banners are under the action row, the stop and warning lines above them.
+func _see(text: String) -> String:
+	for prev in _below_warn:
+		if str(prev).contains(text.left(60)) or text.contains(str(prev).left(60)): return "see below"
+	return "see above"
 
 func _stop_marks(ik: HFlowContainer, shown: Dictionary) -> void:
 	for pid in _insp_slot.keys():
@@ -682,7 +693,8 @@ func _insp_press(pid: String, k, prefix: String) -> void:
 
 ## What stands where an inspected plant's key stood.
 func _inspected_mark(pid: String, size: Vector2) -> Control:
-	var l := lbl("Inspected", 11, OKGREEN, "mono_bold"); l.name = "InspSettled_" + pid; l.custom_minimum_size = size; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var l := lbl("%s inspected" % str(PLANT_TAG.get(pid, pid)), 11, OKGREEN, "mono_bold"); l.name = "InspSettled_" + pid; l.custom_minimum_size = size; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER   # bug 188: named, so four of them say which plant
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
 ## The notes that go with the keys but need not stay in view: what NEXT DECISION will stop at, last month, the flags +3 MONTHS stops at.
@@ -1084,7 +1096,8 @@ static func review_first(app) -> bool:
 	app.end_ui = host; app.set_meta("career_review_host", host)
 	var ed := str((lv as Dictionary).get("dashboard", {}).get("ending", ""))
 	var title := "YEAR %d REVIEW · THE LAST ONE BEFORE THE RESULT" % int(y.year) if ed == "chief" or ed == "steady" else "LAST ANNUAL REVIEW · YEAR %d" % int(y.year)
-	var memo := tmp._memo(y, title, ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "Year5Review"; vb.add_child(memo)
+	var sc := ScrollContainer.new(); sc.name = "ReviewScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.custom_minimum_size = Vector2(0, minf(320.0, vh * 0.4)); vb.add_child(sc)
+	var memo := tmp._memo(y, title, ys[ys.size() - 2] if ys.size() > 1 else {}); memo.name = "Year5Review"; memo.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(memo)
 	var go := EqTheme.key_button("Continue to the result", true, 16); go.name = "ReviewContinue"
 	go.pressed.connect(func(): host.queue_free(); app.end_ui = null; Printout.open(app))
 	vb.add_child(go); go.grab_focus.call_deferred()
