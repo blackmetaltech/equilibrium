@@ -50,6 +50,7 @@ func _initialize() -> void:
 		await _offer(sz)
 		await _incident(sz)
 		await _sheet(sz)
+		await _band(sz)
 	if backup != "":
 		var f := FileAccess.open(CareerSave.engine_file(), FileAccess.WRITE); f.store_string(backup); f.close()
 	CareerSave.clear(); CareerIncident.clear(); CareerSave.force = false
@@ -133,3 +134,57 @@ func _sheet(sz: Vector2i) -> void:
 		root.push_input(e); await frames(2)
 	await frames(10)
 	for i in cams.size(): check(is_equal_approx(float(cams[i].get("t_dist")), float(d0[i])), "%s: the wheel over the sheet does not zoom the hall camera (%.2f -> %.2f)" % [tag, d0[i], cams[i].get("t_dist")])
+
+## Bug 155 (re-check 12-05): no blank band above the Advance keys after a Decline or after the inspects, and the keys stay put across the inspects.
+## The band is the gap between the top of the board and the Advance row (plus any slack in the pinned strip: the strip is no taller than what is in it).
+var base_gap := -1.0
+func _band_check(tag: String, why: String) -> void:
+	var b := board(); var row := b.pin.find_child("Advance1", true, false) as Control
+	var gap := row.get_global_rect().position.y - b.get_global_rect().position.y
+	if base_gap < 0.0: base_gap = gap
+	var slack := b.pin_scroll.size.y - b.pin.get_combined_minimum_size().y
+	var held := []
+	for c in b.pin.get_children(): if str(c.name).begins_with("Held_"): held.append("%s %.0f at %d" % [c.name, (c as Control).size.y, c.get_index()])
+	print("BAND %s %s gap=%.0f slack=%.0f held=%s" % [tag, why, gap, slack, str(held)])
+	check(gap <= base_gap + 4.0, "%s: %s: no blank band above the Advance keys (%.0f px under the board top, %.0f on a fresh sheet; held %s)" % [tag, why, gap, base_gap, str(held)])
+	check(slack <= 6.0, "%s: %s: the pinned strip has no empty slack (%.0f px)" % [tag, why, slack])
+func _keys_now() -> Dictionary:
+	var out := {}
+	for k in board().find_children("*", "Button", true, false):
+		var bb := k as Button
+		if bb.is_visible_in_tree() and not str(bb.name).begins_with("@") and (board().pin_scroll.get_global_rect().intersects(bb.get_global_rect()) or board().scroll.get_global_rect().intersects(bb.get_global_rect())): out[str(bb.name)] = bb.get_global_rect()
+	return out
+func _band(sz: Vector2i) -> void:
+	var tag := "%dx%d" % [sz.x, sz.y]
+	await fresh(); base_gap = -1.0
+	await _band_check(tag, "fresh sheet")
+	var ok := await run_until(func(): return str(dash().whyKind) == "offer")
+	if not ok: check(false, "%s: an offer stop comes (band)" % tag); return
+	await _band_check(tag, "offer stop")
+	var kd := shown("StopDecline_*")
+	if kd != null:
+		await click(kd); await frames(60); await refresh()
+		await _band_check(tag, "after Decline")
+	# the inspects: press every Inspect key twice (it asks twice); after each the other keys stay where they were
+	var guard := 0
+	while guard < 40 and board().find_children("StopInspect_*", "Button", true, false).size() + board().find_children("StrikeInspect_*", "Button", true, false).size() < 1:
+		act("advance", [1]); guard += 1
+		if bool(dash().decision.pending): act("answer", [1])
+		await refresh()
+	var done := 0
+	for i in 6:
+		var ks: Array = board().find_children("StopInspect_*", "Button", true, false) + board().find_children("StrikeInspect_*", "Button", true, false)
+		ks = ks.filter(func(k): return (k as Button).is_visible_in_tree() and not (k as Button).disabled)
+		if ks.is_empty(): break
+		var nm := str((ks[0] as Button).name)
+		(ks[0] as Button).pressed.emit(); await frames(4)
+		var a := _keys_now(); a.erase(nm)
+		var k2 := board().find_child(nm, true, false) as Button
+		if k2 != null: k2.pressed.emit()
+		await frames(4); await refresh(); done += 1
+		var b := _keys_now(); var mv := []
+		for k in a.keys():
+			if b.has(k) and absf((a[k] as Rect2).position.y - (b[k] as Rect2).position.y) > 0.6: mv.append("%s %.0f -> %.0f" % [k, (a[k] as Rect2).position.y, (b[k] as Rect2).position.y])
+		check(mv.is_empty(), "%s: inspect %d (%s): no key moves (%s)" % [tag, done, nm, str(mv).left(300)])
+		await _band_check(tag, "after inspect %d" % done)
+	check(done >= 1, "%s: at least one inspect was pressed (%d)" % [tag, done])

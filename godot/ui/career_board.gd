@@ -237,13 +237,22 @@ const HOLD_NAMES := ["WhyStopped", "Stopped", "StrikeWarn", "EmWarn", "EndAhead"
 func _top_in_pin(n: Node) -> Node:
 	while n != null and n.get_parent() != pin: n = n.get_parent()
 	return n
+## The block of a pinned line that stands directly in the pinned strip or in the action row (the stop line is in the row, under the keys): its spacer must go back in the same place, not above the keys (bug 155).
+func _slot_of(l: Node) -> Node:
+	var n := l
+	while n != null and n.get_parent() != pin and not (n.get_parent() != null and str(n.get_parent().name) == "ActionRow"): n = n.get_parent()
+	return n
 func _apply_hold() -> void:
 	for nm in _hold_lbl.keys():
 		var rec: Dictionary = _hold_lbl[nm]
 		var l := pin.find_child(str(nm), true, false) as Label
-		if l != null: l.custom_minimum_size.y = maxf(l.custom_minimum_size.y, float(rec.h)); continue
+		if l != null:   # bug 155: the whole block holds its height (on a small screen the block is the line plus its "more" key, and the key goes when the text shrinks to fit)
+			var blk := _slot_of(l) as Control; if blk != null: blk.custom_minimum_size.y = maxf(blk.custom_minimum_size.y, float(rec.h))
+			continue
 		var sp := Control.new(); sp.name = "Held_" + str(nm); sp.custom_minimum_size = Vector2(0, float(rec.h)); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pin.add_child(sp); pin.move_child(sp, mini(int(rec.idx), pin.get_child_count() - 1))
+		var host: Node = pin.find_child("ActionRow", false, false) if str(rec.get("host", "")) == "ActionRow" else pin
+		if host == null: host = pin
+		host.add_child(sp); host.move_child(sp, mini(int(rec.idx), host.get_child_count() - 1))
 
 # ---- alert strip: what needs the manager now, each with a key that jumps to the plant ------------------------------------------------------------
 func _alerts(d: Dictionary) -> Control:
@@ -301,7 +310,7 @@ func emit_act(name: String, args: Array = []) -> void:
 func _hold_layout() -> void:
 	for nm in HOLD_NAMES:
 		var l := pin.find_child(nm, true, false) as Label
-		if l != null and l.is_visible_in_tree() and not _hold_lbl.has(nm): _hold_lbl[nm] = {"h": l.size.y, "idx": _top_in_pin(l).get_index()}
+		if l != null and l.is_visible_in_tree() and not _hold_lbl.has(nm): var sl := _slot_of(l); _hold_lbl[nm] = {"h": (sl as Control).size.y, "idx": sl.get_index(), "host": str(sl.get_parent().name) if sl.get_parent() != pin else "pin"}
 	for id in _cards.keys():
 		var c = _cards[id]
 		if c != null and is_instance_valid(c): _hold_h[id] = maxf(float(_hold_h.get(id, 0.0)), (c as Control).size.y)
