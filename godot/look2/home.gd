@@ -13,6 +13,7 @@ var _t := 0.0
 var _parked_here := false
 var card_host: Control
 const PAPER := Color("#EFE9D8")      ## the brief sheet: a little lighter than the drafting paper under it
+const CALL_SHEET_H := 690.0       ## bug 138: minimum sheet height of a brief with a call-it, so the call-it field is at one height in every brief
 const INK := Color("#1D2330")        ## dark ink: 14:1 on the paper
 const INK_BLUE := Color("#124E78")   ## the Call it line: blue ink, 7:1 on the paper
 
@@ -165,6 +166,9 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 		var l := EqTheme.label(EqVerb.adapt(str(ln)), 19, INK, "sans"); l.name = "CardLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_child(l)
 	var ci = li.get("callIt")
 	if ci is Dictionary and str((ci as Dictionary).get("prompt", "")) != "":
+		# bug 138: the call-it block sits at one height in every brief. The sheet has a fixed minimum height (capped to the window) and this spacer takes the slack above the block.
+		var gap := Control.new(); gap.name = "CardCallGap"; gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(gap)
+		if not CbLayout.phone: (d.panel as Control).custom_minimum_size.y = minf(CALL_SHEET_H, vh - 40.0)
 		var cl := EqTheme.label(EqVerb.adapt(str(ci.prompt)), 18, INK_BLUE, "semi"); cl.name = "CardCallIt"; cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
 		_call_box(app, vb, ci as Dictionary)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
