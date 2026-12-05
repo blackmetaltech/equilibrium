@@ -47,9 +47,26 @@ static func screen_rect(lb: Label3D, cam: Camera3D, vp: Viewport) -> Rect2:
 
 static var _sig := ""
 
+## Does the segment a-b cross the rectangle r (Liang-Barsky)?
+static func seg_hits(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	if r.has_point(a) or r.has_point(b): return true
+	var t0 := 0.0; var t1 := 1.0; var d := b - a
+	var p := [-d.x, d.x, -d.y, d.y]
+	var q := [a.x - r.position.x, r.end.x - a.x, a.y - r.position.y, r.end.y - a.y]
+	for k in 4:
+		if absf(p[k]) < 1e-9:
+			if q[k] < 0.0: return false
+		else:
+			var t: float = q[k] / p[k]
+			if p[k] < 0.0: t0 = maxf(t0, t)
+			else: t1 = minf(t1, t)
+			if t0 > t1: return false
+	return true
+
 ## Round 4 (BUG 22): tags are fixed-size, so whether two overlap depends on the camera. Every visible tag keeps its own spot unless it would sit on a tag placed
 ## before it (older tags win); it then slides up or down by whole tag heights to the nearest free spot. Runs only when the camera, the window or the visible set changed.
-static func declutter(tree: SceneTree, vp: Viewport) -> void:
+## Bugs 55 and 36: `avoid` is the plant's pipes as screen segments [[a, b], ...]; a tag does not stay over a pipe either, and looks sideways as well as up and down.
+static func declutter(tree: SceneTree, vp: Viewport, avoid: Array = []) -> void:
 	var cam := vp.get_camera_3d()
 	if cam == null: return
 	var tags: Array = []
@@ -59,6 +76,9 @@ static func declutter(tree: SceneTree, vp: Viewport) -> void:
 	tags.sort_custom(func(a: Label3D, b: Label3D) -> bool: return a.get_instance_id() < b.get_instance_id())
 	var sig := "%s|%s|%d" % [str(cam.global_transform), str(vp.get_visible_rect().size), tags.size()]
 	for lb in tags: sig += "|%d:%.4f" % [lb.get_instance_id() & 0xffff, lb.pixel_size]
+	var asum := 0.0
+	for sg in avoid: asum += (sg[0] as Vector2).x + (sg[1] as Vector2).y
+	sig += "|%d:%.1f" % [avoid.size(), asum]
 	if sig == _sig: return
 	_sig = sig
 	var placed: Array = []
@@ -67,12 +87,30 @@ static func declutter(tree: SceneTree, vp: Viewport) -> void:
 		var s := px_scale(lb, cam, vp)
 		var r := screen_rect(lb, cam, vp)
 		var step := r.size.y
-		var dy := 0.0
-		for k in 13:
-			dy = 0.0 if k == 0 else (float((k + 1) / 2) * step * (1.0 if k % 2 == 1 else -1.0))   # 0, up 1, down 1, up 2, down 2 ...
-			var cand := Rect2(r.position + Vector2(0, -dy), r.size)
+		# candidate shifts in screen pixels: nearest first (up before down, the old rule), then sideways by thirds of the tag's width
+		var cands: Array = [Vector2.ZERO]
+		for k in range(1, 13): cands.append(Vector2(0, -(float((k + 1) / 2) * step * (1.0 if k % 2 == 1 else -1.0))))
+		if not avoid.is_empty():
+			for ix in range(-3, 4):
+				for iy in range(-5, 6):
+					if ix != 0: cands.append(Vector2(float(ix) * r.size.x * 0.34, -float(iy) * step * 0.8))
+			cands.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+		var pick := Vector2.ZERO; var found := false
+		for c in cands:
+			var cand := Rect2(r.position + Vector2(c.x, c.y), r.size)
 			var hit := false
 			for p in placed: if cand.intersects(p): hit = true; break
-			if not hit: break
-		if dy != 0.0 and s > 0.0: lb.offset = Vector2(0, dy / s)
+			if not hit: for sg in avoid: if seg_hits(sg[0], sg[1], cand): hit = true; break
+			if not hit: pick = c; found = true; break
+		if not found:   # no clear spot: keep the old rule (clear of other tags), pipes or not
+			pick = Vector2.ZERO
+			for k in 13:
+				var dy0 := 0.0 if k == 0 else (float((k + 1) / 2) * step * (1.0 if k % 2 == 1 else -1.0))
+				var cand0 := Rect2(r.position + Vector2(0, -dy0), r.size)
+				var hit0 := false
+				for p in placed: if cand0.intersects(p): hit0 = true; break
+				pick = Vector2(0, -dy0)
+				if not hit0: break
+		# `pick` is a shift of the rect on screen (y down); the label's offset is in font units, y up
+		if pick != Vector2.ZERO and s > 0.0: lb.offset = Vector2(pick.x / s, -pick.y / s)
 		placed.append(screen_rect(lb, cam, vp))

@@ -213,6 +213,7 @@ func has_pipe(id: String) -> bool: return _items.has(id)
 func pipe_ids() -> Array: return _items.keys()
 func endpoints(id: String) -> Array: return [_items[id].from, _items[id].to] if _items.has(id) else []
 func stream_of(id: String) -> Dictionary: return _items[id].get("s", {}) if _items.has(id) else {}
+func polyline(id: String) -> Array: return _items[id].get("pts_r", _items[id].pts) if _items.has(id) else []
 func mid_point(id: String) -> Vector3:
 	if not _items.has(id): return Vector3.ZERO
 	var pts: Array = _items[id].get("pts_r", _items[id].pts)

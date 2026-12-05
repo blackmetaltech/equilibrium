@@ -22,7 +22,8 @@ func _initialize() -> void:
 	for lid in ["LIB_PROPYLENE", "LIB_STYRENE"]: await _ghosts(lid)
 	for sz in [Vector2i(1600, 900), Vector2i(1280, 800)]:
 		for lid in ["L24", "L25"]: await _checklist(lid, sz)
-	for lid in ["L24", "L10", "LIB_PROPYLENE"]: await _job(lid)
+	for lid in ["L24", "L10", "LIB_PROPYLENE", "L28"]: await _job(lid)
+	await _l35_retry()
 	print("TABLE-STABLE-FLOW checks=%d" % checks)
 	print("TABLE-STABLE-FLOW OK" if fails == 0 else "TABLE-STABLE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -54,6 +55,7 @@ func _job(lid: String) -> void:
 	check(not app.look2.gen_flip and w.visible, "%s: Retry shows the drafting table, not the hall (flip %s, table visible %s)" % [lid, str(app.look2.gen_flip), str(w.visible)])
 	check(_same(c0, _cam()), "%s: Retry leaves the table camera where it was (%s -> %s)" % [lid, str(c0), str(_cam())])
 	await _cards(lid)
+	await _tags_vs_pipes(lid)
 	# a camera the player moved is theirs: a later change does not re-frame it
 	w.cam_rig.look_at_ground(Vector3(5, 0, 5)); w.cam_rig.set_size(30.0); await frames(10)
 	var c1 := _cam()
@@ -174,3 +176,67 @@ func _checklist(lid: String, sz: Vector2i) -> void:
 	check(not br.intersects(rr), "%s %s: the build order %s clears the parts rack %s" % [lid, str(sz), str(br), str(rr)])
 	check(br.end.y <= rr.position.y, "%s %s: the build order ends above the rack tiles (%.0f <= %.0f)" % [lid, str(sz), br.end.y, rr.position.y])
 	root.size = Vector2i(1600, 900); await frames(6); app._on_resized(CbLayout.kind); await frames(4)
+
+## Bugs 55 and 36: no name tag or port tag on the table sits over a pipe. Pipes are the table's own polylines projected through its camera.
+func _tags_vs_pipes(lid: String) -> void:
+	var w: PlantWorld = app.plant_world
+	await frames(6)
+	var cam := w.cam; var vp: Viewport = root
+	var segs: Array = []
+	for pid in w.pipes.pipe_ids():
+		var pts: Array = w.pipes._items[pid].get("pts_r", w.pipes._items[pid].pts)
+		for i in range(pts.size() - 1):
+			if cam.is_position_behind(pts[i]) or cam.is_position_behind(pts[i + 1]): continue
+			segs.append([cam.unproject_position(pts[i]), cam.unproject_position(pts[i + 1])])
+	var bad: Array = []; var n := 0
+	for node in get_nodes_in_group(Tag3D.GROUP):
+		var lb := node as Label3D
+		if lb == null or not lb.is_visible_in_tree() or cam.is_position_behind(lb.global_position): continue
+		n += 1
+		var r := Tag3D.screen_rect(lb, cam, vp)
+		var hit := false
+		for sg in segs:
+			var d: Vector2 = sg[1] - sg[0]; var steps := maxi(1, int(d.length() / 3.0))
+			for k in range(steps + 1):
+				if r.has_point(sg[0] + d * (float(k) / float(steps))): hit = true; break
+			if hit: break
+		if hit: bad.append("%s '%s'" % [lb.get_parent().name, lb.text])
+	check(n > 0 and bad.is_empty(), "%s: %d tags on the table, none over a pipe (over: %s)" % [lid, n, ", ".join(PackedStringArray(bad))])
+
+func _stamps(node: Node, text: String) -> int:
+	var n := 0
+	for l in node.find_children("*", "Label", true, false): if (l as Label).text == text: n += 1
+	return n
+func _gauge_state(panel: Node) -> Dictionary:
+	for g in panel.find_children("*", "Control", true, false): if g is Ch9Cards.Gauges: return g.view.get("state", {})
+	return {}
+
+## Bug 31: the start-up cards show a plan, not a finished plant: no DONE stamp and cold gauges until the shift has run; a Retry puts the sheet back to that.
+func _l35_retry() -> void:
+	app.start_level("L35", true); await frames(6)
+	Notebook.close(app); await frames(3)
+	for id in ["cool_on", "flare_on", "purge", "circ_on", "press_test", "heat_slow", "intro_h2", "press_full"]:
+		app.b.act("levelAct", ["add", id]); BuildKeeper.note_act("add", [id])   # as the sheet's own card tap does
+	app.b.act("callIt", [350.0]); app.game_on_changed(); await frames(10); await create_timer(0.3).timeout; app.lvbay.refresh(true); await frames(4)   # the sheet refreshes at most every 120 ms
+	var panel = app.lvbay.panel if app.lvbay != null else null
+	check(panel is Ch9Cards, "L35: the start-up card sheet is up")
+	if not (panel is Ch9Cards): return
+	var v: Dictionary = app.b.q("levelView")
+	var plan_done := 0
+	for e in v.get("trace", []): if str(e.kind) == "done": plan_done += 1
+	check(plan_done >= 6, "L35: the plan simulates as done (%d rows) so the check below means something" % plan_done)
+	check(_stamps(panel, "DONE") == 0, "L35 before the run: no card row says DONE (%d)" % _stamps(panel, "DONE"))
+	var st := _gauge_state(panel)
+	check(not st.is_empty() and float(st.get("p", 99)) < 5.0, "L35 before the run: the pressure gauge is cold (%s)" % str(st.get("p")))
+	app.chrome.turn_key(true); await frames(30); await create_timer(0.3).timeout; app.lvbay.refresh(true); await frames(4)
+	check(app.chrome.engine_phase() != "design", "L35: the start-up has run (phase %s)" % app.chrome.engine_phase())
+	check(app.lvbay.panel is Ch9Cards, "L35: the sheet is still up after the run")
+	if not (app.lvbay.panel is Ch9Cards): return
+	check(_stamps(app.lvbay.panel, "DONE") >= 6, "L35 after the run: the rows say DONE (%d)" % _stamps(app.lvbay.panel, "DONE"))
+	var host := Control.new(); root.add_child(host)
+	await Printout._retry(app, host); await frames(12); await create_timer(0.3).timeout; app.lvbay.refresh(true); await frames(4)
+	check(app.chrome.engine_phase() == "design", "L35: Retry is back in design")
+	check(_stamps(app.lvbay.panel, "DONE") == 0, "L35 after Retry: no card row says DONE (%d)" % _stamps(app.lvbay.panel, "DONE"))
+	if not (app.lvbay.panel is Ch9Cards): check(false, "L35 after Retry: the sheet is up"); return
+	var st2 := _gauge_state(app.lvbay.panel)
+	check(not st2.is_empty() and float(st2.get("p", 99)) < 5.0, "L35 after Retry: the pressure gauge is cold (%s)" % str(st2.get("p")))

@@ -6,6 +6,9 @@ extends Ch9Board
 const FLAG_NAMES := {"cool": "COOLING", "flare": "FLARE", "circ": "CIRC", "leak": "TIGHT", "h2": "H2 IN", "red": "REDUCED", "in1": "IN 1", "in2": "IN 2", "out1": "OUT 1", "out2": "OUT 2",
 	"bleedIn": "BLEED IN", "bleedOut": "BLEED OUT", "passOut": "PASSING", "blind": "BLIND", "dep": "DEPRESS", "drained": "DRAINED", "gas": "GAS TEST", "lock": "LOCKED", "open": "OPEN", "clean": "CLEAN", "back": "BACK IN"}
 const FLAG_BAD := ["passOut"]
+## False while the plant has not run (design phase, a fresh start or a Retry): the sheet shows the plan, so a card is never stamped DONE and the gauges stay at
+## the plant's cold start; hazards and blocked cards still show (they are what the plan is checked for). Bug 31.
+var ran := true
 
 func _draw() -> void:
 	# pegboard holes behind everything
@@ -86,6 +89,7 @@ func _rack_card(c: Dictionary, sop: bool) -> Control:
 
 func _seq_card(o: Dictionary, i: int, n: int, ev: Dictionary) -> Control:
 	var kind := str(ev.get("kind", ""))
+	if kind == "done" and not ran: kind = ""
 	var col := Color("#F6EFD9"); var edge := Color("#8A7A55")
 	match kind:
 		"done": edge = OKGREEN
@@ -137,7 +141,10 @@ func _summary() -> Control:
 	return h
 
 func _gauges() -> Control:
-	var g := Gauges.new(); g.view = view; g.sop = _is_sop(); g.custom_minimum_size = Vector2(300, 74 if _is_sop() else 92); return g
+	var g := Gauges.new(); g.view = view
+	if not ran and view.get("initial") is Dictionary:
+		g.view = view.duplicate(); g.view["state"] = view.initial
+	g.sop = _is_sop(); g.custom_minimum_size = Vector2(300, 74 if _is_sop() else 92); return g
 
 class Gauges extends Control:
 	var view := {}

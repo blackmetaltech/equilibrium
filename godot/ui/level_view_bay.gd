@@ -191,6 +191,7 @@ func refresh(force := false) -> void:
 	var sig := JSON.stringify(d) + "|" + (str(li1.get("phase", "")) if li1 is Dictionary else "")   # the phase locks the dials and shows Stop: a phase change is a redraw
 	if sig == _sig: return
 	_sig = sig
+	if panel is Ch9Cards: (panel as Ch9Cards).ran = li1 is Dictionary and str(li1.get("phase", "design")) != "design"   # bug 31: a plan, not a finished plant, until the shift has run
 	panel.set_view(d)
 	if sheet_on() and panel is Ch9Board:   # the page is built: if it asks for more width than the sheet has, the sheet widens (once) and the page is fitted again
 		var nw: float = (panel as Ch9Board).body.get_combined_minimum_size().x + 28.0

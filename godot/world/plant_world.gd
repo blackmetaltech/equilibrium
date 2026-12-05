@@ -361,6 +361,16 @@ func drop_hover() -> void:
 func world_to_screen(p: Vector3) -> Vector2: return cam.unproject_position(p) if not cam.is_position_behind(p) else Vector2(-9999.0, -9999.0)
 func pick(screen_pos: Vector2) -> String: return _pick_unit(screen_pos)
 func unit_screen_pos(id: String) -> Vector2: return world_to_screen(anchor_world(id)) if _units.has(id) else Vector2(-9999.0, -9999.0)
+## The plant's pipes as screen segments [[a, b], ...] through the current camera: what a name tag must not sit over (bugs 55, 36).
+func pipe_screen_segments() -> Array:
+	var out: Array = []
+	if pipes == null or cam == null or not visible: return out
+	for pid in pipes.pipe_ids():
+		var pts: Array = pipes.polyline(str(pid))
+		for i in range(pts.size() - 1):
+			if cam.is_position_behind(pts[i]) or cam.is_position_behind(pts[i + 1]): continue
+			out.append([cam.unproject_position(pts[i]), cam.unproject_position(pts[i + 1])])
+	return out
 ## Bug 64: the screen points a floating card must not cover while the player edits: a unit's middle and each of its ports.
 func unit_keepout(id: String) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -1082,7 +1092,7 @@ func _pulse_hot(snap: int) -> void:
 		n.scale = Vector3.ONE * far * (beat if i != snap else 1.9)
 
 func _process(dt: float) -> void:
-	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport())
+	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport(), pipe_screen_segments())
 	_coach_tick(); _tick_ghost(); _hover_caps()
 	if has_meta("holo_table") and visible and Engine.get_process_frames() % 10 == 0: HoloTable.settle_ghosts(self)   # bug 65: an orbit changes which ghosts a placed unit covers
 	if _btn_layer != null:
