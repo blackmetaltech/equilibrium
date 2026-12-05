@@ -46,6 +46,9 @@ func _ready() -> void:
 	_hall_mood()
 	floor_wet = 0.4   # a drier floor in the build hall: fewer mirror patches (set_quality applies it)
 	cam = Camera3D.new(); cam.fov = 50.0; cam.near = 0.05; cam.far = 3000.0; add_child(cam)
+	_fill = SpotLight3D.new(); _fill.name = "CamFill"; _fill.light_color = Color(1.0, 0.8, 0.62); _fill.light_energy = FILL_E; _fill.spot_range = 30.0; _fill.spot_angle = 40.0
+	_fill.spot_attenuation = 1.0; _fill.spot_angle_attenuation = 1.2; _fill.light_specular = 0.15; _fill.light_volumetric_fog_energy = 0.0; _fill.shadow_enabled = false
+	_fill.position = Vector3(0.4, 1.1, 0.6); _fill.rotation = Vector3(-0.1, 0.0, 0.0); cam.add_child(_fill)   # roll-out fix: rides with the lens (orbit and zoom too)
 	plant = Node3D.new(); plant.name = "player_plant"; add_child(plant)
 	_hov = Label3D.new(); _hov.name = "HoverTag"; _hov.font_size = 36; _hov.pixel_size = 0.0009; _hov.fixed_size = true; _hov.no_depth_test = true; _hov.render_priority = 10
 	_hov.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _hov.modulate = Color(0.9, 0.95, 1.0, 0.95); _hov.outline_size = 12; _hov.outline_modulate = Color(0, 0, 0, 0.85); _hov.visible = false; add_child(_hov)
@@ -79,9 +82,9 @@ func _hall_mood() -> void:
 		if l is DirectionalLight3D: (l as DirectionalLight3D).light_energy = 0.42; (l as DirectionalLight3D).light_volumetric_fog_energy = 2.6   # the low dusk sun: shafts through the glazing bars
 		elif l is Light3D and l.has_meta("fill"): (l as Light3D).light_energy *= 0.22
 		elif l is SpotLight3D and (l as SpotLight3D).position.y > 16.0: (l as SpotLight3D).light_energy = 0.9; (l as SpotLight3D).light_volumetric_fog_energy = 0.7   # the roof high-bays: faint shafts, not the light the plant is seen by
-	for x in [-18.0, -6.0, 6.0, 18.0]:   # the cold counter-light: blue-grey dusk spilling in through the glazing, rimming the units' backs
+	for x in [-18.0, -6.0, 6.0, 18.0]:   # the cold counter-light: blue-grey dusk spilling in through the glazing, rimming the units' backs. Roll-out fix: no specular (at 0.5 it glinted toward the lens on the damp floor, the hard white-blue blobs of the board and library-result views)
 		var cw := SpotLight3D.new(); cw.light_color = Color(0.55, 0.68, 0.92); cw.light_energy = 2.4; cw.spot_range = 22.0; cw.spot_angle = 55.0; cw.spot_attenuation = 0.6
-		cw.light_specular = 0.5; cw.light_volumetric_fog_energy = 1.2; cw.shadow_enabled = false; cw.set_meta("fill", true); cw.set_meta("cold", true); cw.position = Vector3(x, 9.0, -14.6); add_child(cw); cw.look_at(Vector3(x, 0.0, -2.0), Vector3.UP)
+		cw.light_specular = 0.04; cw.light_volumetric_fog_energy = 1.2; cw.shadow_enabled = false; cw.set_meta("fill", true); cw.set_meta("cold", true); cw.position = Vector3(x, 9.0, -14.6); add_child(cw); cw.look_at(Vector3(x, 0.0, -2.0), Vector3.UP)
 
 func _pos(u: Dictionary) -> Vector3:
 	var p: Dictionary = u.get("pos", {})
@@ -529,14 +532,31 @@ func _back_clutter() -> void:
 ## on the unit. The hero's is shadowed on the GPU tiers. Converters and beds keep the warm spots of rebuild().
 const NO_KEY := ["sink", "valve", "interlock", "eq_reactor", "eq_bed"]
 func _unit_keys() -> void:
+	if _fill != null: _fill.visible = _rich()   # the low tier has its flat ambient and CompatFill (lab_world.gd); a hidden light costs nothing on GL
 	if _at.is_empty(): return
 	var hero: Array = []
 	if _board == null and _lid != "L09": hero = _pick_hero().get("ids", [])
+	var keyed: Array = hero if _lid != "L09" or _board != null or not _rich() else _pick_hero().get("ids", [])   # L09: the bench gets the key, not a pendant in the lab corner (GPU tiers: the low tier had no light for it and gets none)
 	var shade := _enamel(Color(0.3, 0.38, 0.33))
 	var lensm := _flat(Color(1, 0.9, 0.7), 0.0, 0.4, Color(1.0, 0.7, 0.4), 2.2)
 	var bulb := _flat(Color(1, 0.95, 0.85), 0.0, 0.3, Color(1.0, 0.85, 0.6), 9.0)
 	var rod: Material = M.black
 	var nsh := 0
+	_key = null
+	var klo := Vector3(1e9, 1e9, 1e9); var khi := -klo
+	for hid in keyed:   # roll-out fix (L22 black and blue, L10 unlit, L03 a dark drum end): the hero's key comes from the lens side, not from straight above
+		if not _at.has(hid): continue
+		var hc: Vector3 = _at[hid]; var he := _ext(str(_types[hid]))
+		klo = Vector3(minf(klo.x, hc.x + float(he[0])), 0.0, minf(klo.z, hc.z + float(he[2]))); khi = Vector3(maxf(khi.x, hc.x + float(he[1])), maxf(khi.y, float(he[4])), maxf(khi.z, hc.z + float(he[3])))
+	if _board != null and _rich():   # a board level (L29-L39, Career): its subject's box (hall_boards.gd) gets the same warm key (GPU tiers: no new light on the low tier)
+		var bh: Dictionary = _board.hero(self, _lid)
+		if bh.has("box"): klo = (bh.box as Array)[0]; khi = (bh.box as Array)[1]
+	if klo.x < khi.x and _rich():   # the GPU tiers: on the low tier the key from the front touched more pixels than the overhead lamp it replaced (L22 low +1.5 ms GPU), so there the hero keeps its lamp
+		_key_c = (klo + khi) * 0.5; _key_r = maxf((khi - klo).length() * 0.5, 1.0)
+		_key = SpotLight3D.new(); _key.name = "HeroKey"; _key.light_color = Color(1.0, 0.8, 0.58); _key.spot_attenuation = 0.7; _key.spot_angle_attenuation = 1.4
+		_key.light_specular = 0.25; _key.light_volumetric_fog_energy = 1.0; _key.light_size = 0.35   # a soft-edged shadow: the manway's was a hard black blade across the shell
+		_key.shadow_enabled = tier in ["ultra", "high"]; if _key.shadow_enabled: nsh += 1
+		plant.add_child(_key)
 	for id in _at:
 		var ty := str(_types[id])
 		if ty in NO_KEY: continue
@@ -554,15 +574,37 @@ func _unit_keys() -> void:
 		_cyl(0.43, 0.025, lp + Vector3(0, 0.0, 0), M.steel_dull, plant, -1.0, 24)   # the rolled rim
 		if not is_hero and not _rich(): continue   # the low tier: the fixture only (each spot is another light pass on GL)
 		var sp := SpotLight3D.new(); sp.light_color = Color(1.0, 0.8, 0.58)
-		sp.light_energy = (20.0 if is_hero else (5.0 if small else 9.0)) * (0.5 if not _rich() else 1.0)
+		sp.light_energy = (12.0 if _rich() else 10.0) if is_hero else (5.0 if small else 9.0)   # GPU tiers: the hero's lamp is its top light, the key is _key; the low tier as before (20 x 0.5)
 		sp.spot_range = ly + 4.0; sp.spot_attenuation = 0.7; sp.spot_angle_attenuation = 1.6
 		sp.spot_angle = clampf(rad_to_deg(atan((rr + 1.2) / ly)) + 4.0, 16.0, 44.0)
 		sp.light_specular = 0.6; sp.light_volumetric_fog_energy = 3.0 if is_hero else 2.0
-		sp.shadow_enabled = (tier == "ultra" and nsh < 3 and (is_hero or nsh < 2)) or (tier == "high" and is_hero)
+		sp.shadow_enabled = tier == "ultra" and nsh < 3 and not is_hero   # the hero's shadow comes from its key
 		if sp.shadow_enabled: nsh += 1
-		if is_hero: sp.light_size = 0.35   # a soft-edged shadow: the manway's was a hard black blade across the shell
 		sp.position = lp - Vector3(0, 0.05, 0); plant.add_child(sp)
 		sp.look_at(c + Vector3(0, top * 0.4, 0), Vector3.UP if absf(lp.z - c.z) > 0.05 else Vector3.FORWARD)
+
+## Roll-out fix (L03, L12, L17, L21, L24: the units nearest the lens were black cut-outs): a dim warm fill carried by the camera, a little above and behind the
+## lens. It falls off with distance, so the near units read as forms and the far hall stays dark; it puts nothing in the haze.
+const FILL_E := 1.6
+var _fill: SpotLight3D = null
+var _key: SpotLight3D = null   ## the hero's key light (_unit_keys), set on the lens side by _aim_key
+var _key_c := Vector3.ZERO      ## the hero's box centre (m) and half-diagonal
+var _key_r := 1.0
+const KEY_E := 5.0              ## the key's light at the hero, in energy at 1 m (the energy grows with the distance to keep it)
+## The hero's key: 38 degrees round from the lens and 34 degrees up, so the faces the camera sees are lit and the shadow falls to one side.
+## Set with each framing (set_camera), not while the player orbits.
+func _aim_key() -> void:
+	if _key == null or not is_instance_valid(_key) or not _key.is_inside_tree(): return
+	var fl := lens_eye() - _key_c; fl.y = 0.0
+	fl = (fl.normalized() if fl.length() > 0.1 else Vector3(0, 0, 1)).rotated(Vector3.UP, deg_to_rad(38.0))
+	var dd := clampf(_key_r * 1.8 + 3.0, 5.0, 13.0)
+	var p := _key_c + (fl * cos(0.6) + Vector3.UP * sin(0.6)) * dd
+	p = Vector3(clampf(p.x, HALL_MIN.x + 0.5, HALL_MAX.x - 0.5), minf(p.y, ROOF_Y - 1.5), clampf(p.z, HALL_MIN.z + 0.5, HALL_MAX.z - 0.5))
+	_key.global_position = p; _key.look_at(_key_c, Vector3.UP)
+	dd = p.distance_to(_key_c)
+	_key.spot_range = dd + _key_r + 1.0   # just past the hero's far side: a longer reach only lights floor and costs on the low tier
+	_key.spot_angle = clampf(rad_to_deg(atan(_key_r * 1.15 / dd)) + 3.0, 12.0, 60.0)
+	_key.light_energy = KEY_E * pow(dd, 0.7) * (1.0 if _rich() else 0.6)
 
 ## The hovered unit's name (or the selected one's) as a screen-space label; nothing else in the hall is a billboard.
 func _hover_id() -> String:
@@ -2095,6 +2137,7 @@ func _ext(ty: String) -> Array:
 const EYE_Y := 1.5      ## hall look pass: the hero camera's eye height (m) on a build level (attempt 3: 1.65 -> 1.5, inside the 1.4-1.9 rule)
 const EYE_LIFT := 0.065  ## attempt 3: the eye-level focus sits this share of the distance above the hero's middle: the lens tips up a few degrees, the hero's feet come down to the instrument bar and the floor shrinks below a quarter of the frame (it took the bottom third)
 const EYE_FRAC := 0.6  ## and the share of the frame height the hero fills
+const EYE_FRAC_NEAR := 0.8  ## roll-out fix: the closer choice, taken when it is clearer by more than its cost in _frame_hero
 const CLOSE_JOBS := ["L01", "L02", "L03", "L04", "L05", "L06", "L29", "L30", "L31", "L32", "L33"]
 func _pick_hero() -> Dictionary:
 	if _fail_id != "" and _at.has(_fail_id) and _types.has(_fail_id):   # pass 2 (AUDIT step 4): a failed run frames the unit that failed, left of the docked result card
@@ -2181,21 +2224,49 @@ func _fit(target: Vector3, corners: Array, yaw: float, pitch: float, frac := 0.5
 
 ## How much the other units spoil a view from `eye` at `target`: a tall unit nearer than the hero and inside the frame (the L08 stack stood in front of the heater from the
 ## +z side) is a heavy penalty, one near the edge a light one, and a unit the hero hides is free.
+## Roll-out fix (L24: the product tank 7 m off the lens filled the left half and scored as a light edge penalty): what counts is what the frame shows. A unit nearer
+## than the hero costs by the share of the frame its box covers and, more, by the share of the hero's box it hides; a unit beside the hero that hides nothing
+## and covers little is free.
 func _spoil(eye: Vector3, target: Vector3, hero_ids: Array) -> float:
 	var t := tan(deg_to_rad(cam.fov * 0.5 if cam != null else 25.0))
-	var f := (target - eye).normalized(); var r := f.cross(Vector3.UP).normalized()
+	var f := (target - eye).normalized(); var r := f.cross(Vector3.UP).normalized(); var u := r.cross(f).normalized()
 	var zt := (target - eye).dot(f); var pen := 0.0
+	var hb := []
+	for hid in hero_ids:
+		if not _at.has(hid): continue
+		var b := _proj_box(eye, f, r, u, t, _at[hid], _ext(str(_types[hid])))
+		if b.is_empty(): continue
+		hb = b if hb.is_empty() else [minf(hb[0], b[0]), maxf(hb[1], b[1]), minf(hb[2], b[2]), maxf(hb[3], b[3]), minf(hb[4], b[4])]
+	var ha := _clip_area(hb) if not hb.is_empty() else 0.0
 	for id in _at:
 		if hero_ids.has(id): continue
 		var e := _ext(str(_types[id])); var c: Vector3 = _at[id]
 		if eye.x > c.x + float(e[0]) - 1.8 and eye.x < c.x + float(e[1]) + 1.8 and eye.z > c.z + float(e[2]) - 1.8 and eye.z < c.z + float(e[3]) + 1.8 and eye.y < float(e[4]) + 1.5: pen += 100.0   # the lens must not stand in a unit (L03's stack)
 		var q := c + Vector3((e[0] + e[1]) * 0.5, e[4] * 0.5, (e[2] + e[3]) * 0.5)
-		var v := q - eye; var z := v.dot(f)
-		if z < 0.5 or z > zt: continue
-		var nx := v.dot(r) / (z * t * 1.6); var hf := minf(maxf(float(e[4]), (float(e[1]) - float(e[0])) * 0.5) / (z * t * 2.0), 1.5)
-		if absf(nx) < 0.6: pen += 6.0 * hf + 1.0   # 11-29: nothing taller than the plinth stands between the lens and the hero, and a tall unit near the edge is not free either
-		elif absf(nx) < 1.3: pen += 3.5 * hf
+		if (q - eye).dot(f) > zt: continue   # behind the hero's middle: depth, not clutter
+		var pb := _proj_box(eye, f, r, u, t, c, e)
+		if pb.is_empty(): continue
+		var cover := _clip_area(pb) / 4.0
+		var occ := 0.0
+		if ha > 0.0: occ = _clip_area([maxf(pb[0], hb[0]), minf(pb[1], hb[1]), maxf(pb[2], hb[2]), minf(pb[3], hb[3])]) / ha
+		pen += 10.0 * occ + 7.0 * cover
 	return pen
+
+## A unit's extent box through a lens (forward f, right r, up u, tan of the half fov t) in -1..1 of a 16:10 frame: [x0, x1, y0, y1, nearest depth];
+## empty when the whole box is behind the lens. A corner behind the lens is taken at 0.3 m: the box then runs off the frame's edge, as it does on screen.
+func _proj_box(eye: Vector3, f: Vector3, r: Vector3, u: Vector3, t: float, c: Vector3, e: Array) -> Array:
+	var x0 := 1e9; var x1 := -1e9; var y0 := 1e9; var y1 := -1e9; var zn := 1e9; var zf := -1e9
+	for x in [float(e[0]), float(e[1])]: for y in [0.0, float(e[4])]: for z in [float(e[2]), float(e[3])]:
+		var v := c + Vector3(x, y, z) - eye; var dz := v.dot(f); zf = maxf(zf, dz); zn = minf(zn, dz)
+		dz = maxf(dz, 0.3)
+		var nx := v.dot(r) / (dz * t * 1.6); var ny := v.dot(u) / (dz * t)
+		x0 = minf(x0, nx); x1 = maxf(x1, nx); y0 = minf(y0, ny); y1 = maxf(y1, ny)
+	if zf < 0.3: return []
+	return [x0, x1, y0, y1, zn]
+
+## The area of a box [x0, x1, y0, y1] inside the frame (-1..1 both ways; the whole frame is 4).
+func _clip_area(b: Array) -> float:
+	return maxf(0.0, minf(b[1], 1.0) - maxf(b[0], -1.0)) * maxf(0.0, minf(b[3], 1.0) - maxf(b[2], -1.0))
 
 ## Eye-level framing: the rest of the plant standing behind the hero, inside the frame, gives the shot depth (lit islands receding). Up to 2.
 func _depth_bonus(eye: Vector3, foc: Vector3, hero_ids: Array) -> float:
@@ -2244,10 +2315,12 @@ func _frame_hero() -> void:
 	if bool(h.get("fixed", false)): cands = [[float(h.yaw), 0.0]]   # 11-29: a library stage keeps its own side (its dressing is placed for it; the sweep sent all eight to one yaw)
 	var tside0 := float(h.get("tside", 1.0)); var bside := tside0
 	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
-	for i in cands.size():
+	var fracs: Array = [EYE_FRAC, EYE_FRAC_NEAR] if eye_lvl else [0.0]   # roll-out fix (L22, L24): a closer, larger hero is the second choice, for when every side at EYE_FRAC has a unit between the lens and the hero
+	for ii in cands.size() * fracs.size():
+		var fi := ii / cands.size(); var i := ii % cands.size()
 		var yw: float = cands[i][0]
 		var fr := minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.7 if _lid in CLOSE_JOBS else 0.58); var hf := _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86)))
-		if eye_lvl: fr = EYE_FRAC
+		if eye_lvl: fr = float(fracs[fi])
 		var pt := pitch if not eye_lvl else 0.0
 		var d := 10.0
 		for it in (3 if eye_lvl else 1):   # eye level: the pitch follows from the distance (the lens at EYE_Y), the distance from the pitch
@@ -2261,7 +2334,7 @@ func _frame_hero() -> void:
 			if bool(h.get("third", false)) or eye_lvl: foc = target + Vector3(0, (EYE_LIFT if eye_lvl else 0.03) * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd * (1.0 if bool(h.get("third", false)) else 0.0)
 			var eye := foc + dir * d
 			var sp := _spoil(eye, foc, h.ids)
-			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + sp + maxf(0.0, absf(yw) / PI - (0.42 if eye_lvl else 0.3)) * 10.0   # from the side the runs to the rack cross the whole frame
+			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + 0.9 * float(fi) + sp + maxf(0.0, absf(yw) / PI - (0.42 if eye_lvl else 0.3)) * 10.0   # from the side the runs to the rack cross the whole frame
 			if eye_lvl: pen -= _depth_bonus(eye, foc, h.ids)
 			if eye_lvl and pen < best and not _line_clear(eye, foc, true): pen += 8.0   # nothing (a riser, a post, a rack column) between the lens and the hero
 			if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3: pen += 50.0   # the hall's walls and roof clamp the camera
@@ -2308,6 +2381,9 @@ var _fr_seen: Array = []     ## the hero frame of a build level, to tell an unto
 var _cov_seen := 0.0
 ## The result frame's pull-back: the first of these (metres back, radians round) whose lens is clear (_lens_clear). A mid frame that itself stands against
 ## the roof or a wall (L38's board view) is walked in toward the subject until the lens is clear; none clear, the mid frame stays.
+## Roll-out fix (L08: the result walked in to a close-up of the heater's casing): a build level's result only ever pulls back; the walk-ins are for a board
+## view that stands against the roof. Each pull also turns a little round.
+const RESULT_PULLS_BUILD := [[2.5, 0.3], [2.5, -0.3], [2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [3.5, 0.2], [3.5, -0.2], [5.0, 0.12], [5.0, -0.12], [7.0, 0.1], [7.0, -0.1]]   # every one turns too: a straight pull is the mid shot from further back (look_cam_flow, styrene)
 const RESULT_PULLS := [[2.5, 0.3], [2.5, -0.3], [2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [0.8, 0.0], [-1.5, 0.1], [-3.0, 0.1], [-5.0, 0.0], [-7.0, 0.0], [-9.0, 0.0]]
 ## BUGS 166: the projected extent of every built unit (feeds aside) through the lens the camera is heading to, in -1..1 of the frame: [x0, x1, y0, y1],
 ## empty when a unit stands behind the lens.
@@ -2351,8 +2427,9 @@ func _train_frame(dmin := 10.0) -> void:   # round 4: dmin, one step behind the 
 		if str(_types.get(id, "")) in ["", "feed"]: continue
 		var c: Vector3 = _at[id]; lo = Vector3(minf(lo.x, c.x), 0, minf(lo.z, c.z)); hi = Vector3(maxf(hi.x, c.x), 0, maxf(hi.z, c.z))
 	if lo.x > hi.x: return
-	var yaws: Array = [0.0]
+	var yaws: Array = []   # roll-out fix (look_cam_flow, styrene): turned first, straight last; the straight train frame is the mid shot from further back
 	for k in range(1, 9): yaws.append(k * 0.06 * PI); yaws.append(-k * 0.06 * PI)
+	yaws.append(0.0)
 	for d_start in [maxf(10.0, dmin), 10.0]:
 		for yo in yaws:
 			var d: float = d_start
@@ -2373,14 +2450,20 @@ func _train_frame(dmin := 10.0) -> void:   # round 4: dmin, one step behind the 
 func _result_pull() -> void:
 	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist; var p0 := t_pitch
 	var hids: Array = _pick_hero().get("ids", []) if _board == null else []
+	var bsp := 1e9; var bpull: Array = []
 	var ey := lens_eye().y if _board == null and lens_eye().y < 2.5 else -1.0   # round 4: an eye-level hero keeps its eye height when it pulls back (L10: a lens tipped up at the converter sank to 0.96 m)
-	for rp in RESULT_PULLS:
+	for rp in (RESULT_PULLS if _board != null else RESULT_PULLS_BUILD):
 		t_focus = f0; t_yaw = y0 + float(rp[1]); t_dist = d0 + float(rp[0])
 		if ey > 0.0 and t_dist > 0.5: t_pitch = asin(clampf((f0.y - ey) / t_dist, -0.6, 0.6))
 		if _board == null:   # hall look pass: a build level's result is its own clean shot: no post or tank in the foreground, no unit cut at the frame's edge
-			if t_dist > 3.0 and _line_clear(lens_eye(), t_focus, true) and _spoil(lens_eye(), t_focus, hids) < 2.0: return
+			if t_dist > 3.0 and _line_clear(lens_eye(), t_focus, true):
+				var sp := _spoil(lens_eye(), t_focus, hids)
+				if sp < 2.0: return
+				if sp < bsp: bsp = sp; bpull = [t_yaw, t_dist, t_pitch]
 			continue
 		if t_dist > 3.0 and _lens_clear(): return
+	if not bpull.is_empty():   # no pull is spotless: the least spoiled clear one, still back from the mid
+		t_focus = f0; t_yaw = bpull[0]; t_dist = bpull[1]; t_pitch = bpull[2]; return
 	for yo in [0.0, 0.14, -0.14]:   # a mid frame from outside the hall (L38's board view stood 40 m off, clamped to the roof corner): come in along the line to the subject until the lens is inside and clear
 		t_yaw = y0 + yo; t_pitch = p0
 		var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
@@ -2470,6 +2553,7 @@ func set_camera(spec: String) -> void:
 		if _lib != null and not _units_in_view():   # BUGS 166 (propylene's snake of beds): the won result's own frame cut a unit, so the whole train from a corner of the hall
 			_train_frame(dmid + 1.2)
 		if _board == null: _fr_seen = [t_focus, t_yaw, t_dist]
+	_aim_key()
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")
