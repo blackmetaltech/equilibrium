@@ -147,8 +147,11 @@ func _verbs() -> void:
 	check(EqVerb.adapt("tap to enter") == "click to enter" and EqVerb.adapt("Tap the converter R-106.") == "Click the converter R-106.", "mouse: click")
 	EqVerb.forced = "touch"
 	check(EqVerb.adapt("tap to enter") == "tap to enter" and EqVerb.adapt("Tap the converter R-106.") == "Tap the converter R-106.", "touch: tap")
+	check(EqVerb.adapt("Turn the key to run the procedure.") == "Tap the Commission key to run the procedure.", "touch: the coach does not say Turn the key (bug 126)")
 	EqVerb.forced = "pad"
 	check(EqVerb.adapt("tap to enter") == "press A to enter" and EqVerb.adapt("Tap the converter R-106.") == "Press A on the converter R-106." and EqVerb.adapt("Turn, wheel, or tap the number") == "Turn, wheel, or press A on the number", "pad: press A")
+	EqVerb.forced = "mouse"
+	check(EqVerb.adapt("Turn the key to run the procedure.") == "Turn the key to run the procedure.", "mouse: the key line stays")
 	check(EqVerb.adapt("tapped out, no word here") == "tapped out, no word here" and EqVerb.adapt("Start work") == "Start work", "only the word tap changes")
 	EqVerb.forced = ""
 	# the last input decides: a touch, then a real mouse move

@@ -18,8 +18,9 @@ static func device() -> String:
 
 ## "tap to enter" -> "click to enter" / "tap to enter" / "press A to enter"; "Tap the converter" -> "Click the converter" / "Press A on the converter".
 static func adapt(text: String) -> String:
-	if not text.to_lower().contains("tap"): return text
 	var d := device()
+	if d == "touch" and text.contains("Turn the key to"): text = text.replace("Turn the key to", "Tap the Commission key to")   # a phone has no key switch, it has the Commission key (bug 126)
+	if not text.to_lower().contains("tap"): return text
 	if d == "touch": return text
 	var re := RegEx.new(); re.compile("\\b([Tt])ap\\b( to\\b)?")
 	var out := text; var ms := re.search_all(text); ms.reverse()
