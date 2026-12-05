@@ -34,6 +34,7 @@ var _rack_any := true
 var rack_hold := false            ## F33: a board level (L39's pump house, the Career) has no parts to place: no tray and no tab, whatever layout() runs
 var hall_hold := false            ## 0.12: the new look shows the hall: the parts rack is a drafting-table tool, hidden whatever the level view bay restores
 var extra_cover := 0.0            ## F33: px a level's own panel stands above the console (L39's local panel of selectors): the camera frames above it
+var _ran := false                 ## a run has happened in this job (sticky until the level changes): until then the strip chart and the alarm line are hidden and the bar gives the room back
 var rack_tab := false             ## F33: the plant stood ready when the level opened (levelInfo.prebuilt): the tray folds to a small PARTS tab
 var phase := "design"
 var _enamel_panel: StyleBoxFlat   ## the drafting table's console (flat enamel); the hall swaps it for smoked glass (_skin)
@@ -168,6 +169,18 @@ func layout() -> void:
 	hud_top_left.size = Vector2(minf(420.0, vw - tap - 40.0), tap)
 	call_deferred("_notify_height")
 
+## Before the first run of a job the strip chart ("No runs yet") and the annunciator ("Nothing is alarming", "Goal not met yet") are hidden and Mara's line takes the room;
+## both appear with the first run and stay after a Retry (BuildKeeper.run_prior counts the runs a Retry carries over). An alarm that fires before any run shows the annunciator at once.
+func _bar_parts(runs: Array) -> void:
+	if not _ran and (not runs.is_empty() or phase == "shift" or phase == "firstrun" or not recorder.samples.is_empty()): _ran = true
+	var an_on := _ran or not annunciator.lit_windows().is_empty()
+	if annunciator.visible != an_on: annunciator.visible = an_on
+	if recorder.visible != _ran: recorder.visible = _ran
+	var fill := Control.SIZE_EXPAND_FILL if not (an_on or _ran) else Control.SIZE_FILL
+	if intercom.size_flags_horizontal != fill: intercom.size_flags_horizontal = fill
+
+func bar_parts_shown() -> bool: return _ran
+
 ## 0.13: over the hall the strip is dark smoked glass (the look HoloHud has), not the flat teal slab of the drafting table. Same controls, same places; only the paint changes.
 func _skin() -> void:
 	if panel == null or hall_hold == _hall_skin: return
@@ -262,7 +275,7 @@ func refresh() -> void:
 	if id != _level:
 		_level = id; if app.get("plant_world") != null and app.plant_world.has_method("release_camera"): app.plant_world.release_camera()
 		if id != "" and id != _pred_level: _pred_level = id; BuildKeeper.predict_done.erase(id)
-		intercom.clear(); _coach_id = "<unset>"; _explained_runs = -1; _shift_seen = false; _outcome_said = false; _bank_dup = ""; _fail_sig = ""; _last_fail_msg = ""; _fail_text = ""; _notice_sig = ""
+		_ran = int(BuildKeeper.run_prior.get(id, 0)) > 0; intercom.clear(); _coach_id = "<unset>"; _explained_runs = -1; _shift_seen = false; _outcome_said = false; _bank_dup = ""; _fail_sig = ""; _last_fail_msg = ""; _fail_text = ""; _notice_sig = ""
 		_close_paper()
 		if app.bay != null: app.bay.reset()
 		if app.lvbay != null: app.lvbay.reset()
@@ -283,6 +296,7 @@ func refresh() -> void:
 	if tab != rack_tab: rack_tab = tab; rack_open = false; layout()
 	var runs: Array = qa_runs if not qa_li.is_empty() else (app.b.q("runs") if app.b.q("runs") is Array else [])
 	recorder.feed(li, runs, int(app.b.g.get("tick", 0)))
+	_bar_parts(runs)
 	_sync_key()
 	_poll_coach(li)
 	if not li.is_empty() and intercom.lines.is_empty() and qa_li.is_empty():   # no coach (Engineer mode): the intercom is never blank at the start of a job

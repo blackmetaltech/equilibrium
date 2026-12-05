@@ -58,7 +58,10 @@ func _run() -> void:
 	check(an.window_count() == 5, "the data is the same: five windows")
 	_can([{"key": "goal", "legend": "GOAL MET", "state": "off"}, {"key": "a", "legend": "SULFUR FUME", "state": "off"}])
 	t = await _drawn_texts(an)
-	check(t.has("Goal not met yet") and t.has("Nothing is alarming."), "no alarms and no goal: two quiet lines: %s" % str(t))
+	check(not an.visible and not t.has("Goal not met yet") and not t.has("Nothing is alarming."), "before the first run the two quiet lines are hidden: %s" % str(t))
+	app.chrome.qa_li["phase"] = "shift"; app.chrome.refresh(); await frames(3)   # the run has started: the bar shows them
+	t = await _drawn_texts(an)
+	check(an.visible and t.has("Goal not met yet") and t.has("Nothing is alarming."), "no alarms and no goal, once a run has begun: two quiet lines: %s" % str(t))
 	# a classic level keeps the caps windows
 	OS.set_environment("CB_LOOK2", "0")   # 0.14: every level stands in the hall now; the classic look (CB_LOOK2=0, make run CLASSIC=1) is where the caps windows stay
 	app.start_level("L28", true); await frames(8)

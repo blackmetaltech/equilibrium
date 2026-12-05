@@ -192,6 +192,8 @@ func _legends() -> void:
 		var sec: Dictionary = li.get("secondary", {}) if li is Dictionary and li.get("secondary") is Dictionary else {}
 		check(str(hero.get("legend", "")).length() <= 12 and str(sec.get("legend", "")).length() <= 12 and str(hero.get("legend", "")) != "", "%s has short pen legends (%s / %s)" % [id, str(hero.get("legend", "")), str(sec.get("legend", ""))])
 		var rec: ChartRecorder = app.chrome.recorder
+		app.chrome._ran = true; app.chrome._bar_parts([]); await frames(2)   # the strip chart is hidden until the first run (0.14): put it on show, as a run would, to read its legends
+		check(rec.visible, "%s: the strip chart is on show for the legend read" % id)
 		EqTheme.drawn.clear(); EqTheme.audit = true; rec.queue_redraw(); await frames(2); EqTheme.audit = false
 		var tapes := 0; var cut := false; var clip := false
 		for k in EqTheme.drawn:
@@ -219,7 +221,7 @@ func _tray() -> void:
 
 func _intercom() -> void:
 	var ic: Intercom = app.chrome.intercom
-	await frames(3)
+	app.chrome._ran = true; app.chrome._bar_parts([]); await frames(3); ic._show_last(); await frames(2)   # 0.14: before the first run Mara's line is wider (the chart and alarm line are hidden); this is the narrow strip with the chart beside it
 	check(ic.max_lines == 3 and ic.fit_lines() == 3, "the 1280x800 intercom holds three lines (%d / fit %d)" % [ic.max_lines, ic.fit_lines()])
 	ic.say("MARA", "A long line on purpose: the teleprinter must read itself all the way down to the very last word of this sentence, which goes on and on past three lines of the strip so that it has to scroll at least twice before it ends with the word omega.", "info")
 	ic.chars = 1.0e6; await frames(2)
