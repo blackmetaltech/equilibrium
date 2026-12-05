@@ -6,7 +6,7 @@ import { LEVELS } from './levels';
 import { SPEC_BY_ID } from './levels/registry';
 import { PERSONAS } from './personas';
 import { REGIONS } from './regions';
-import { MAX_SPECIES, MAX_UNITS, PHASES, THERMO_DETAILS, DEFAULT_PLOT, emptyFlowsheet, emptyProgress, type EqState } from './state';
+import { MAX_SPECIES, MAX_UNITS, PHASES, THERMO_DETAILS, DEFAULT_PLOT, blankState, type EqState } from './state';
 import { designActions } from './engine/actions/design';
 import { metaActions, recordStars } from './engine/actions/meta';
 import { runActions } from './engine/actions/run';
@@ -70,12 +70,7 @@ export const GAME: GameDef<EqState> = {
   /** Generic level scores (snake_case with units, always finite; 1e9 = no product / not commissioned). M2.1 selects the three of each level. */
   metrics: (s) => metricsOf(s),
   newGame: (seed, mode, ctx) => {
-    const s: EqState = {
-      ...baseState(GAME_ID, seed, mode, ctx.region.id),
-      phase: 'design', thermoDetail: 'rigorous', species: [], flowsheet: emptyFlowsheet(), feeds: {}, solved: null, shift: null,
-      trends: {}, replay: [], runs: [], prediction: null, progress: emptyProgress(), ui: { pinned: [], coachStep: null }, lv: {},
-      warm: null, palette: null, limits: {}, presets: {}, plot: { ...DEFAULT_PLOT }, undo: { past: [], future: [] },
-    };
+    const s: EqState = blankState(baseState(GAME_ID, seed, mode, ctx.region.id));
     log(s, t('log.start', { works: ctx.region.strings[ctx.region.data.setting.worksName] ?? '' }));
     return s;
   },

@@ -1,5 +1,6 @@
 extends SceneTree
 ## Hand play 4 bugs 159-163 (audit 1129). Run: godot --headless --path godot --script res://tests/hp4bugs_flow.gd
+##  161: no brief the Works map lists holds a {placeholder}.
 ##  159: a placement ghost never ticks (set_process(false) before add_child is undone by READY), so a ghost relief valve whose lamp was freed raises no script error.
 var fails := 0
 var checks := 0
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	await frames(8); CbSettings.persist = false
 	root.size = Vector2i(1920, 1080); await frames(4)
 	await _b159()
+	_b161()
 	print("HP4BUGS-FLOW checks=%d" % checks)
 	print("HP4BUGS-FLOW OK" if fails == 0 else "HP4BUGS-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -36,3 +38,10 @@ func _b159() -> void:
 	g.set_process(true); await frames(3)
 	check(true, "a ticking relief whose lamp is freed raises no script error")
 	g.queue_free(); await frames(2)
+
+func _b161() -> void:
+	var n := 0
+	for l in app.b.levels():
+		var br := str((l as Dictionary).get("brief", "")); n += 1
+		check(not br.contains("{"), "%s brief has no raw placeholder: %s" % [str((l as Dictionary).get("id", "")), br.left(80)])
+	check(n >= 30, "the map lists the levels (%d)" % n)

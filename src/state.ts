@@ -133,3 +133,13 @@ export const DEFAULT_PLOT = { w: 24, h: 16 };
 
 export const emptyProgress = (): Progress => ({ stars: {}, best: {}, codex: [], rank: 0, flags: [], pendingScores: 0 });
 export const emptyFlowsheet = (): Flowsheet => ({ units: [], streams: [], nextId: 1 });
+
+/** A design-phase state of any region, for text that needs the engine's own numbers before a game exists (the Works map briefs). Same fields as GAME.newGame. */
+export function blankState(base: BaseState): EqState {
+  return {
+    ...base,
+    phase: 'design', thermoDetail: 'rigorous', species: [], flowsheet: emptyFlowsheet(), feeds: {}, solved: null, shift: null,
+    trends: {}, replay: [], runs: [], prediction: null, progress: emptyProgress(), ui: { pinned: [], coachStep: null }, lv: {},
+    warm: null, palette: null, limits: {}, presets: {}, plot: { ...DEFAULT_PLOT }, undo: { past: [], future: [] },
+  };
+}
