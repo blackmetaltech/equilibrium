@@ -65,3 +65,14 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   window at a time, never the owner's screen. Tester 1 plays from an empty save through chapters 0-3; later chapters, the library and
   the Career are played on an unlocked separate save (CB_UNLOCK_ALL=1), because one agent cannot play forty jobs in order in one
   sitting. Why: same game code and the same jobs; only the unlock order is skipped, and chapter 0-3 covers the fresh-save path.
+- 2026-12-05 · Bug 134/135 (pipe drops): the rule for where a drag ends. 1) A pip under the pointer wins, but if another unit's pip
+  stands on it, the unit under the pointer keeps the drop when one of its own lit pips is within 30 px. 2) A drop on a unit's body takes
+  its lit port when there is one, the nearest lit port when it is clearly nearest, and when the two nearest differ by less than 14 px it
+  connects nothing, keeps the pipe in hand and names the ports that fit ("drop the pipe on a lit one"). 3) The success toast names the
+  ports used ("Piped D-104 V to T-105 IN"). Why not match liquid or vapour: a pipe begun at an inlet has no phase yet, so the nearest
+  port or a question is the only honest rule. A click on a pipe selecting only the pipe, and its bin key, pass in the headless
+  hall layout (pipe_overlap_flow); the hand-play failure there is not reproduced.
+- 2026-12-05 · Holo-table angle (22eb235): every job opens at 45 degrees again (OWN_SIDES=false). The per-job angles hid units behind
+  others (L25 coolers behind the beds) and broke the pad walk (L01, L10); a picking fix for all angles broke the 45-degree case.
+  Playable beats varied. Jobs get their own framing through hall angles and table zoom instead. The look_place_flow check written this
+  session for distinct angles now asserts the shared angle; build_guide_flow (254) and pad_build_flow (275) are green at their floors.
