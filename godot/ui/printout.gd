@@ -60,6 +60,12 @@ static func card(app) -> Dictionary:
 	return stub
 
 static var _k := "print"   ## the card's one typeface: VT323 on the classic paper, the lab's sans on glass
+## Where the first sentence of a note ends (the index just after its full stop, "?" or "!" followed by a space), or -1 when it is one sentence. "3.1" and "kg/h." mid-number are not ends.
+static func _first_sentence_end(t: String) -> int:
+	for i in range(1, t.length() - 1):
+		if (t[i] == "." or t[i] == "?" or t[i] == "!") and t[i + 1] == " ": return i + 1
+	return -1
+
 static func _line(vb: Control, text: String, col := INKC, size := 22, name := "") -> Label:
 	if _k != "print" and text != "": size = maxi(size, 18)   # glass card: no line under 18 (Sigrid: 11-13 px lines)
 	var l := EqTheme.label(text, size, col, _k); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -87,7 +93,7 @@ static func _pad(s: String, n: int) -> String: return s + " ".repeat(maxi(1, n -
 static func open(app) -> bool:
 	var real = PaperStrings.q(app, "resultCard")
 	var in_level = PaperStrings.q(app, "levelInfo")
-	if (not (real is Dictionary) or (real as Dictionary).is_empty()) and in_level is Dictionary and not (in_level as Dictionary).is_empty(): return false   # no result until the win (the first run is still playing)
+	if stub.is_empty() and (not (real is Dictionary) or (real as Dictionary).is_empty()) and in_level is Dictionary and not (in_level as Dictionary).is_empty(): return false   # (a gallery or test stub is a card on purpose)   # no result until the win (the first run is still playing)
 	var rc := card(app)
 	if rc.is_empty(): return false
 	var ed: Dictionary = app.end_data()
@@ -145,13 +151,17 @@ static func open(app) -> bool:
 		var own: Array = rc.get("starOwn", []) if rc.get("starOwn") is Array else []
 		var met_not_paid := not got and i > 0 and own.size() > i and bool(own[i])   # bug 150: this flask's own condition holds; it is awarded once the goals are met too
 		var col := INKC if (got or met_not_paid) else EqTheme.RED.darkened(0.15)
-		_line(vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 18, "FlaskRule%d" % (i + 1))
+		_line(vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 19, "FlaskRule%d" % (i + 1))
 		var now := str(nows[i]) if i < nows.size() and nows[i] != null else ""
 		if now != "" and not got and not met_not_paid: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
-	# Mara's note in blue pen, at the margin
+	# Mara's note in blue pen, at the margin: the first sentence here, the rest under the Numbers key (the card was a wall of text)
+	var lesson_rest := ""
 	if str(rc.get("lesson", "")) != "":
+		var lt := str(rc.lesson); var cut := _first_sentence_end(lt)
+		var lead := lt.left(cut) if cut > 0 else lt
+		if cut > 0: lesson_rest = lt.substr(cut).strip_edges()
 		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
-		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), str(rc.lesson)], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
+		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), lead], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
 		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt)
 		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
@@ -180,6 +190,9 @@ static func open(app) -> bool:
 		_detail_open = not _detail_open; dv.visible = _detail_open; dk.text = "Numbers ▴" if _detail_open else "Numbers ▾"
 		if is_instance_valid(sc) and is_instance_valid(vb): _fit.call_deferred(app, pn, sc, vb, max_h))
 	vb.add_child(dk); vb.add_child(dv)
+	if lesson_rest != "":
+		var nr := _line(dv, lesson_rest, EqTheme.PEN_BLUE if _k == "print" else INKC, 19, "MarginRest"); nr.add_theme_constant_override("line_spacing", 2)
+		_line(dv, "", INKC, 8)
 	_line(dv, PaperStrings.t("PR_METRICS"), INKC, 22)
 	for m in rc.get("metrics", []):
 		var vtxt := metric_text(float(m.value), str(m.unit))

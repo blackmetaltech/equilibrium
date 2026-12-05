@@ -329,11 +329,12 @@ func _draw() -> void:
 	for it in _legend_layout().items: _tape(Vector2(it.x, it.y), it.text, it.accent, it.w, 1.0e6, true)
 	if n == 0 and pl.size.y >= 26.0 and pl.size.x > 80.0:   # no runs yet: the line sits at the top of the plot
 		# bug 87: the line sits midway between the first two grid lines, on a paper patch, so no grid line strikes through it
+		var efs := EqTheme.fs(20)   # the empty-state line is the first thing read on a new plant: a size above the axis numbers
 		var et := EqStrings.T("REC_EMPTY"); var ef: Font = EqStrings.font("body")
-		var ew := minf(ef.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, pl.size.x - 10.0)
-		var ey := pl.position.y + pl.size.y * 0.125 + float(fsz) * 0.35
-		draw_rect(Rect2(pl.position.x + 5.0, ey - float(fsz) * 0.85, ew + 6.0, float(fsz) + 3.0), EqTheme.PORCELAIN)
-		EqTheme.ds(self, ef, Vector2(pl.position.x + 8.0, ey), et, HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, fsz, Color("#0B1210"))
+		var ew := minf(ef.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, efs).x, pl.size.x - 10.0)
+		var ey := pl.position.y + pl.size.y * 0.125 + float(efs) * 0.35
+		draw_rect(Rect2(pl.position.x + 5.0, ey - float(efs) * 0.85, ew + 6.0, float(efs) + 3.0), EqTheme.PORCELAIN)
+		EqTheme.ds(self, ef, Vector2(pl.position.x + 8.0, ey), et, HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, efs, Color("#0B1210"))
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, ph)), Color("#4B5B55"), false, 1.0)
 	var st := _strip_text()
 	if st != "":   # its own line under the paper (Priya's gate: never a silent wait before the printout)

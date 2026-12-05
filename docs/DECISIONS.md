@@ -135,3 +135,10 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   sentence case beside the flasks (classic paper keeps "*** RUN COMPLETE ***"). Checks that read the old banner text keep their strength and now match
   either look, case-blind: paper_flow ("run aborted" and the Equation line) and hp2bugs_flow ("goals not met", bug 148). New in layout_flow: type_check
   (every bar and card label and drawn string at least 16 px, the bar's at least 18, 4.5:1 against the glass counting the dim, the headline words).
+
+- 2026-12-05 (Kofi): result card and drafting table, small type. The flask rule lines are 19 px (were 18), the notebook chip 17 (was 15), the strip chart's
+  empty state 20 (was 18); it stays visible (a new player reads it first), not hidden. Measured on screen at 1920x1080 and 1280x800 they were all already
+  at least 16 (18 / 21 / 18): the art director's 14-15 was a visual estimate, so the new layout_flow small_text_check pins 16 as a floor by name. Two holes
+  found: type_check looked for a node "printout" under the root and found none, and Printout.open refused its own test stub on a level, so the card was never
+  measured; both fixed (card_node(), stub allowed). Mara's note on the card shows its first sentence; the rest sits under Numbers (MarginRest); the full
+  text still goes to the intercom log, so lesson_same_flow is unchanged. The camera hint banner hides while the result card is up and returns when it closes.

@@ -218,7 +218,8 @@ func _banner_place() -> void:
 		_flip_btn.position = Vector2(app.inset.x + app.vw() - EqTheme.PHONE_TAP - 10.0 - 8.0 - _flip_btn.size.x, app.inset.y + 10.0)   # phone pass 3: in the top row, left of the gear
 	else:
 		_banner_lbl.position = Vector2(400, 10)
-		_banner_lbl.visible = not PrimerCard.is_open()   # a concept card is open: the plate would peek out above its edge
+		var card_up: bool = app.end_ui != null and is_instance_valid(app.end_ui) and not (app.end_ui as Node).is_queued_for_deletion()
+		_banner_lbl.visible = not PrimerCard.is_open() and not card_up   # a concept card is open: the plate would peek out above its edge; a finished run's card is up: the camera hint is not for that moment (back when it closes)
 		if _flip_btn != null: _flip_btn.visible = false
 
 func _hint_off() -> void:

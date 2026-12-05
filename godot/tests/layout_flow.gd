@@ -216,12 +216,18 @@ func glass_ink(c: Color) -> Color:
 	var s2 := pow(oL - 0.0894841775 * oA - 1.2914855480 * oB, 3.0)
 	return Color(_srgb(4.0767416621 * l2 - 3.3077115913 * m2 + 0.2309699292 * s2), _srgb(-1.2684380046 * l2 + 2.6097574011 * m2 - 0.3413193965 * s2), _srgb(-0.0041960863 * l2 - 0.7034186147 * m2 + 1.7076953078 * s2))
 
+## The result card is the dialog host the app keeps in end_ui (it is not a child of the root named "printout": looking it up that way found nothing and the card was never measured).
+func card_node() -> Node:
+	var n := app.root.get_node_or_null("printout")
+	if n == null and app.end_ui != null and is_instance_valid(app.end_ui): n = app.end_ui
+	return n
+
 func type_check(tag: String, dim: float) -> void:
 	if app.chrome == null or app.chrome.panel == null: fail(tag, "no bottom bar to check"); return
 	var bar: Control = app.chrome.panel
 	var was_hall: bool = app.chrome.hall_hold
 	if not was_hall: app.chrome.hall_hold = true; app.chrome.layout()   # the bar over the hall is smoked glass: that is the paint to judge
-	var all0: Array = []; walk(bar, all0); var card0 := app.root.get_node_or_null("printout")
+	var all0: Array = []; walk(bar, all0); var card0 := card_node()
 	if card0 != null: walk(card0, all0)
 	EqTheme.drawn.clear(); EqTheme.audit = true
 	for n in all0: if n is CanvasItem: (n as CanvasItem).queue_redraw()
@@ -230,7 +236,7 @@ func type_check(tag: String, dim: float) -> void:
 	var g := bar.get_theme_stylebox("panel") as StyleBoxFlat
 	var bg := (g.bg_color if g != null else Color(0.04, 0.06, 0.08))
 	bg = Color(bg.r * bg.a + 0.12 * (1.0 - bg.a), bg.g * bg.a + 0.12 * (1.0 - bg.a), bg.b * bg.a + 0.12 * (1.0 - bg.a))   # the hall shows through the glass: count it at a dim grey (the hall is dark; the strip over it measures about #0A0F11)
-	var card := app.root.get_node_or_null("printout")
+	var card := card_node()
 	var all: Array = []; walk(bar, all)
 	if card != null: walk(card, all)
 	if card != null and GlassSkin.on():   # the headline is the flask row: plain words, no asterisks, the flasks beside them
@@ -268,6 +274,37 @@ func type_check(tag: String, dim: float) -> void:
 	if n_text < 12: fail(tag, "only %d text items found in the bar and the card: the check is not looking at them" % n_text)
 	if verbose: print("  type check %s: %d text items" % [tag, n_text])
 	if not was_hall: app.chrome.hall_hold = false; app.chrome.layout()
+
+## Art-director pass 11-05: the three small texts the first look flagged are measured by name, at the size the player sees (font x canvas scale x window scale), never under 16.
+func small_text_check(tag: String, card: bool) -> void:
+	if card:
+		var pc := card_node()
+		for fl in (pc.find_children("FlaskRule*", "Label", true, false) if pc != null else []):
+			checks += 1
+			if font_px(fl) < 16.0 - 0.01: fail(tag, "flask rule line %.1f px under 16 '%s'" % [font_px(fl), text_of(fl).left(30)])
+			if verbose: print("  flask rule %.1f px" % font_px(fl))
+		checks += 1
+		if pc != null and pc.find_children("FlaskRule*", "Label", true, false).is_empty(): fail(tag, "no flask rule line on the card: the check is not looking at it")
+		return
+	var tab := app.root.find_child("NotebookTab", true, false)
+	checks += 1
+	if tab == null or not (tab as Control).visible: fail(tag, "no notebook chip on the drafting table"); return
+	var btn := tab.get_child(0) as Control
+	checks += 1
+	if font_px(btn) < 16.0 - 0.01: fail(tag, "notebook chip %.1f px under 16 '%s'" % [font_px(btn), text_of(btn).left(30)])
+	if verbose: print("  notebook chip %.1f px" % font_px(btn))
+	var rec := app.root.find_child("Recorder", true, false) as Control
+	checks += 1
+	if rec == null: fail(tag, "no strip chart"); return
+	EqTheme.drawn.clear(); EqTheme.audit = true; rec.queue_redraw(); await frames(3); EqTheme.audit = false
+	var seen := false
+	for k in EqTheme.drawn.keys():
+		var e: Array = EqTheme.drawn[k]
+		if str(e[1]) == EqStrings.T("REC_EMPTY"):
+			seen = true; checks += 1
+			if float(e[0]) < 16.0 - 0.01: fail(tag, "strip chart empty state %.1f px under 16" % float(e[0]))
+			if verbose: print("  chart empty %.1f px" % float(e[0]))
+	if not seen and verbose: print("  chart empty state hidden")
 
 func nb_settle(tag: String) -> void:
 	for i in 600:
@@ -363,11 +400,12 @@ func run_screens(res: Vector2i, kind: String) -> void:
 	if want("notebook"):
 		for id in ["L01", "L39", FIX]:
 			await level(id); await frames(3); await close_all(); Notebook.open(app); await frames(6); await nb_settle("notebook " + id + " " + at); await audit("notebook %s %s" % [id, at]); await close_all()
+	if want("open"): await level("L01"); await frames(12); await close_all(); await small_text_check("drafting table " + at, false)
 	if want("printout"):
 		for won in [true, false]:
 			await level("L07"); await frames(3); await close_all()
 			Notebook.stub = Notebook.stub_info(); Printout.stub = Notebook.result_stub(won); Printout.open(app); await frames(6)
-			await audit("printout %s %s" % ["won" if won else "lost", at]); await type_check("printout %s %s" % ["won" if won else "lost", at], 0.30); await close_all()
+			await audit("printout %s %s" % ["won" if won else "lost", at]); await type_check("printout %s %s" % ["won" if won else "lost", at], 0.30); await small_text_check("printout %s %s" % ["won" if won else "lost", at], true); await close_all()
 		Printout.stub = {}; Notebook.stub = {}
 	if want("faceplates"):
 		for id in ["L07", FIX, "L39"]:

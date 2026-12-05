@@ -80,7 +80,7 @@ static func result_stub(won: bool) -> Dictionary:
 	return {"won": won, "verdictKey": "ok", "verdictText": "Ammonia on spec.", "cause": "" if won else "Hydrogen left through the vent: 41 kmol/h gone.",
 		"equation": "" if won else "n(H2) = 3 x n(N2) = 3 x 5.0 = 15.0 kmol/h, you fed 3.0",
 		"metrics": [{"key": "nh3", "label": "NH3 made", "value": 31.2, "unit": "kmol/h"}, {"key": "cost", "label": "Spend", "value": 84200, "unit": "$"}, {"key": "vent", "label": "Vent", "value": 0.4, "unit": "%"}],
-		"stars": {"have": 2 if won else 0, "earned": [true, true, false] if won else [false, false, false]},
+		"stars": {"have": 2 if won else 0, "earned": [true, true, false] if won else [false, false, false]}, "starRules": ["Goals met", "Vent under 1 %", "Call it: the kg/h of H2 the job needs, within 1 %"],
 		"histogram": {"metric": "cost", "bins": [2, 5, 9, 14, 8, 3, 1], "edges": [60000, 70000, 80000, 90000, 100000, 110000, 120000, 130000], "you": 84200.0, "youBin": 2} if won else null,
 		"callIt": {"prompt": "H2 for 140 kg/h N2", "unit": "kg/h", "value": 30.0, "answer": 30.24, "ok": true}, "lesson": "Moles react in 1 : 3. By mass that is 6 kg H2 to 28 kg N2, about 1 : 4.7, not 1 : 3.", "designCode": "EQ1-L01-7K2F9Q"}
 
@@ -395,7 +395,7 @@ class Tab extends PanelContainer:
 	var btn: Button
 	func _init() -> void:
 		name = "NotebookTab"; add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		btn = EqTheme.key_button("", false, 15); btn.custom_minimum_size = Vector2(0, 36); btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS; btn.pressed.connect(func(): Notebook.open(app)); add_child(btn)   # opens on the press: a click that drifts or loses focus before the release still counts
+		btn = EqTheme.key_button("", false, 17); btn.custom_minimum_size = Vector2(0, 36); btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS; btn.pressed.connect(func(): Notebook.open(app)); add_child(btn)   # opens on the press: a click that drifts or loses focus before the release still counts
 		custom_minimum_size = Vector2(380, 36); btn.clip_text = true; btn.alignment = HORIZONTAL_ALIGNMENT_LEFT   # a fixed place and width: the title never moves the button
 		btn.add_theme_stylebox_override("normal", Notebook._tab_sb("normal")); btn.add_theme_stylebox_override("hover", Notebook._tab_sb("hover"))
 		if GlassSkin.on(): GlassSkin.apply(self)
