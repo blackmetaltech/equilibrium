@@ -206,3 +206,6 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   table where nothing has run). The earlier call to keep the empty chart visible (UI type pass) is overruled: before the first run of a
   job the strip chart and the alarm line are hidden and the bar gives the space back; they appear with the first run. Rejected: more
   table lighting passes (three passes moved the score inside its noise).
+- 2026-12-06 · Hess primer stays on sulfur (Ingrid). GPU hand play said "the L07 primer is about sulfur but the job is coke"; a helper
+  moved the demo to C -> CO -> CO2 (5efe294) and overrode the PRIMERS.md rule "never L07's own carbon road". Reverted (5af7375): the rule
+  keeps the primer from doing the job's own sum for the player; a concept primer on a parallel example is the design. Bug 210 by design.
