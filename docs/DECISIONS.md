@@ -120,3 +120,12 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   L14 reference frame is at eye level. look_cam_flow's "24-31 degrees down" check (bug 12) is replaced by the new rule, checked as strictly:
   eye height in 1.4-1.9 m, hero share of frame height at least 35 %, and the old bug 12 case (a view asked before the plant stands) still
   checked against the new band. Rejected: keeping both rules (they contradict). Owner of the change: the graphics programmer in the rollout.
+- 2026-12-05 · Hall look benchmark (L01) after two attempts (Ingrid): independent art director 6.0 both times (a1: open 5.5, mid 6.5,
+  result 6.0; a2: open 5.5, mid 6.5, result 6.5). Target 7 not reached, so no rollout yet. What blocks it, in order: (1) the open frame is
+  the classic drafting table, a separate world (plant_world + HoloTable) with cyan holograms on a black grid, a blurred photo wall and a
+  framing we could not move through fit_view; it reads as another game and holds the job at 5.5; (2) the mid plant reads as loose parts:
+  pipes do not run in process order between units and the floor takes the bottom third; (3) HUD text at 13-15 px and a debug-looking
+  "*** RUN COMPLETE ***" banner. Approach 3, chosen: the drafting table becomes a lit object inside the dark hall (GenWorld behind it, a
+  perspective camera at a seated eye height, ghosts in warm paper/brass instead of cyan, a blueprint sheet on the table); the plant gets
+  process-order pipe runs and a lower camera; UI text to 16 px minimum with 4.5:1 contrast and a flask-row headline in plain words.
+  Graphics (scene) and UI (bar and card) are split between two programmers on disjoint files.
