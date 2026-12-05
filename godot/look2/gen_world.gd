@@ -1766,6 +1766,7 @@ func _failure_live(g: Dictionary) -> void:
 	var fid := ""
 	if f is Dictionary and f.get("unitId") != null: fid = str(f.get("unitId", ""))
 	if not _at.has(fid): fid = ""
+	if fid == "" and _goal_fail_on: return   # a missed goal owns the failure frame until the card goes (_goal_fail)
 	if _fail_fx != null and not is_instance_valid(_fail_fx): _fail_fx = null   # a rebuild freed it with the plant
 	if fid == _fail_id and (fid == "" or _fail_fx != null): return
 	_fail_id = fid
@@ -1820,6 +1821,41 @@ func _process(dt: float) -> void:
 			(gw.light as OmniLight3D).light_energy = float(gw.lamp) * (0.86 + 0.09 * sin(_t * 11.0 + float(str(id).hash() % 7)) + 0.05 * sin(_t * 23.0))
 	if _fail_fx != null and is_instance_valid(_fail_fx) and _fail_fx.has_meta("beacon"): (_fail_fx.get_meta("beacon") as OmniLight3D).light_energy = 2.5 + 2.5 * maxf(0.0, sin(_t * 6.0))   # the failed unit's light throbs
 	_ft_tick(dt)
+	_gf_t += dt
+	if _gf_t > 0.4: _gf_t = 0.0; _goal_fail()
+
+## Sweep 2 (Sigrid: "no fail frame shows the failure on a unit"; L30, propylene): a run that ends with a goal missed (the solver ran, so there is no failed unit)
+## marks the level's subject as the failure: the beacon, the lit ring and the effect the missed goal suggests (too cool: frost; too hot: glow; pressure: plume),
+## and the hero camera frames it left of the result card. It goes when the card goes (Retry, an edit).
+var _goal_fail_on := false
+var _gf_t := 0.0
+func _goal_fail() -> void:
+	if app == null or app.b == null or _at.is_empty(): return
+	if _fail_id != "" and not _goal_fail_on: return   # a solver failure has its own unit
+	var eu = app.get("end_ui")
+	var missed: Array = []
+	if eu != null and is_instance_valid(eu):
+		var li = app.b.q("levelInfo")
+		if li is Dictionary: for gl in li.get("goals", []): if gl is Dictionary and not bool(gl.get("met", true)): missed.append(str(gl.get("text", "")).to_lower())
+	var on := not missed.is_empty()
+	if on == _goal_fail_on: return
+	_goal_fail_on = on
+	if _fail_fx != null and is_instance_valid(_fail_fx): _fail_fx.queue_free()
+	_fail_fx = null; _fail_id = ""
+	if on:
+		var h := _pick_hero()
+		var ids: Array = h.get("ids", [])
+		if (ids.is_empty() or not _at.has(str(ids[0]))) and h.has("box"):   # a board level frames a box: the unit nearest its middle is its subject
+			var bc: Vector3 = ((h.box[0] as Vector3) + (h.box[1] as Vector3)) * 0.5; var best := 1e9
+			for id in _at: var dd := Vector2((_at[id] as Vector3).x - bc.x, (_at[id] as Vector3).z - bc.z).length(); if dd < best: best = dd; ids = [id]
+		if ids.is_empty() or not _at.has(str(ids[0])): _goal_fail_on = false; return
+		var fid := str(ids[0]); var txt := " ".join(PackedStringArray(missed))
+		var kind := "red"
+		if txt.contains("cool") or txt.contains("cold") or txt.contains("freez") or txt.contains("frost"): kind = "cold"
+		elif txt.contains("hot") or txt.contains("°c") or txt.contains("temp"): kind = "hot"
+		elif txt.contains("pressure") or txt.contains("relief") or txt.contains("vent"): kind = "plume"
+		_fail_id = fid; _fail_fx = _fail_effect(_at[fid], _height(str(_types.get(fid, ""))), kind)
+	if _preset == "plant": set_camera("plant")
 
 ## Half-extents round a unit's floor position, for framing: [x0, x1, z0, z1, height] (m), the whole unit with its platform, fan set or stack.
 func _ext(ty: String) -> Array:
@@ -1993,7 +2029,9 @@ func _frame_hero() -> void:
 	var sides: Array = [tside0, -tside0] if (bool(h.get("third", false)) and tside0 != 0.0) else [tside0]   # 11-29: the hero stands on whichever third leaves the near tall units out of the frame
 	for i in cands.size():
 		var yw: float = cands[i][0]
-		var d := _fit(target, corners, yw, pitch, minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.7 if _lid in CLOSE_JOBS else 0.58), _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86))), 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
+		var fr := minf(float(h.frac) if float(h.frac) > 0.0 else (0.62 if bool(h.get("front", false)) else 0.5), 0.7 if _lid in CLOSE_JOBS else 0.58); var hf := _hfrac_cap(float(h.get("hfrac", 0.62 if bool(h.get("third", false)) else 0.86)))
+		var d := _fit(target, corners, yw, pitch, fr, hf, 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
+		if not extra.is_empty() and not h.has("box"): d = minf(d, _fit(target, corners, yw, pitch, fr, hf, 1.6) * 1.3)   # sweep 2 (Sigrid, L06: "high, far camera"): a prop kept in frame may be cut at the edge; it never shrinks the hero by more than a quarter
 		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch) * Vector3(0, 0, 1)
 		for si in sides.size():
 			var sd: float = sides[si]
@@ -2054,7 +2092,7 @@ func _cover_watch() -> void:
 
 const GEN_PRESETS := {
 	"wide": [Vector3(0.0, 2.5, -4.0), PI * 0.12, -0.26, 24.0],
-	"plant": [Vector3(0.0, 2.2, -4.0), -PI * 0.2, -0.22, 15.0],   # phase C: low and close, so the vessels loom
+	"plant": [Vector3(0.0, 2.2, -4.0), -PI * 0.2, -0.46, 15.0],   # the hero's stand-in until the plant stands (bug 12: at -0.22 a hero asked for at load came out 8-12 degrees down); the hero itself is 25-30 degrees down
 	"close": [Vector3(0.0, 2.0, -6.0), PI * 0.05, -0.12, 9.0],
 }
 func set_camera(spec: String) -> void:
