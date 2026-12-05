@@ -253,7 +253,12 @@ export const L24: LevelSpec = {
   card: (s, m): Record<string, string | number> => (m.ok ? { states_c: l24AtFeed(l24FullFrac()).states.map((x) => Math.round(C(x.T) * 10) / 10).join(' / '), ignition_c: m.v.ignition_C! } : {}),
   beforeCommission: (s) => {
     const rx = unitsOfType(s, 'cstr')[0];
-    if (rx && rx.params.Tc !== K7_GAME.Tc) rx.params.Tc = K7_GAME.Tc;
+    if (rx && rx.params.Tc !== K7_GAME.Tc) {
+      const was = typeof rx.params.Tc === 'number' ? C(rx.params.Tc) : null;
+      rx.params.Tc = K7_GAME.Tc;
+      if (was !== null) return t('lv.L24.coolant_reset', { was: f(s, Math.round(was)), now: f(s, Math.round(C(K7_GAME.Tc))) });
+    }
+    return undefined;
   },
   actions: {
     /** resetInterlock(): release the latched trip of I-106 once the reactor is back below the trip point (the Reset button of the interlock card). */

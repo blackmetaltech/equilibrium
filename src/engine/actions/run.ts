@@ -67,7 +67,7 @@ function freezeCallTruths(s: EqState): void {
 const commission: Fn = (s) => {
   needEditable(s);
   need(s.species.length > 0 && s.flowsheet.units.some((u) => u.type === 'feed'), t('err.commission.empty'));
-  specOf(s)?.beforeCommission?.(s);
+  const resetNote = specOf(s)?.beforeCommission?.(s);
   const registry = bindRegistry(s.species);
   const units = unitsForSolve(s);
   const strays = strayUnitsOf(s);
@@ -137,7 +137,7 @@ const commission: Fn = (s) => {
   // L01-L04: a commission that meets every goal first runs the plant for 30 plant seconds; the win comes when it has rolled (levels/registry goal)
   const spec = specOf(s);
   if (spec !== undefined && s.status === 'playing' && entersFirstRun(spec, s)) { s.phase = 'firstrun'; s.lv.firstRuns = ((s.lv.firstRuns as number | undefined) ?? 0) + 1; }
-  const message = t('log.commissioned', { units: s.flowsheet.units.length, streams: s.flowsheet.streams.length, passes: sol.passes });
+  const message = t('log.commissioned', { units: s.flowsheet.units.length, streams: s.flowsheet.streams.length, passes: sol.passes }) + (typeof resetNote === 'string' && resetNote !== '' ? ' ' + resetNote : '');
   log(s, message, 'good');
   return ok(message, { commissioned: true });
 };
