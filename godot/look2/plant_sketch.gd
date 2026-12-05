@@ -131,14 +131,26 @@ func _line(pts: Array, a: float, dashed: bool, key: int, faint := false) -> void
 		for i in rs.size(): jp.append(rs[i] + Vector2(_n(i + key, 1.0 + pass_i), _n(i + key, 2.0 + pass_i)) * (1.5 if pass_i == 0 else 2.2))
 		var col := Color(GRAPHITE, (0.88 if pass_i == 0 else 0.38) * a * (0.6 if (faint or dashed or _faint) else 1.0))
 		var w := 1.7 if pass_i == 0 else 1.0
-		if not dashed: draw_polyline(jp, col, w, true)
-		else:   # a dash of about 9 px, a gap of 6
-			var run := 0.0; var on := true
-			for i in range(jp.size() - 1):
-				var seg := jp[i].distance_to(jp[i + 1])
-				if on: draw_line(jp[i], jp[i + 1], col, w, true)
+		var run := 0.0; var on := true   # dashed: a dash of about 9 px, a gap of 6
+		for i in range(jp.size() - 1):
+			var seg := jp[i].distance_to(jp[i + 1])
+			if (on or not dashed) and not _in_label(jp[i].lerp(jp[i + 1], 0.5)): draw_line(jp[i], jp[i + 1], col, w, true); _drawn_pts.append(jp[i].lerp(jp[i + 1], 0.5))   # bug 67: a line breaks round a label (pencil lines stopped short of the words)
+			if dashed:
 				run += seg
 				if run >= (9.0 if on else 6.0): run = 0.0; on = not on
+
+## Bug 67 (Mateo: sketch labels struck by dashed lines): the part names' boxes; the joins and arrow heads leave a gap round them.
+var _labels: Array = []   ## Rect2 per drawn label (with a 3 px margin)
+var _drawn_segs := 0
+var _drawn_pts := PackedVector2Array()   ## QA: midpoints of the segments drawn in the last draw
+var _crossed := 0
+func _in_label(p: Vector2) -> bool:
+	_drawn_segs += 1
+	for r in _labels:
+		if (r as Rect2).has_point(p): _crossed += 1; return true
+	return false
+## QA: how many line samples of the last draw fell inside a label's box (drawn or skipped). 0 after the fix means none is drawn over a word.
+func label_hits() -> int: return _crossed
 
 func _arc(c: Vector2, rx: float, ry: float, a0: float, a1: float, n := 14) -> Array:
 	var out: Array = []
@@ -159,6 +171,13 @@ func _draw() -> void:
 	var s := clampf(sqrt(inner.size.x * inner.size.y / maxf(float(nodes.size()), 1.0)) / 3.4, 9.0, 21.0)
 	var pos: Array = []
 	for n in nodes: pos.append(inner.position + Vector2(float(n.x), float(n.y)) * inner.size)
+	_labels = []; _crossed = 0; _drawn_segs = 0; _drawn_pts = PackedVector2Array()
+	if labels:
+		var f0 := EqStrings.font("sans")
+		for i in nodes.size():
+			var nm0 := str(NAMES.get(str(nodes[i].type), str(nodes[i].type)))
+			var tw := f0.get_string_size(nm0, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			_labels.append(Rect2(pos[i] + Vector2(-tw * 0.5 - 3.0, s * 1.5 + 17.0 - 15.0), Vector2(tw + 6.0, 21.0)))
 	var edges: Array = data.get("edges", [])
 	for ei in edges.size():
 		var e: Dictionary = edges[ei]
