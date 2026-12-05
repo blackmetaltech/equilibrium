@@ -162,7 +162,7 @@ static func _env() -> Environment:
 ## The table at the plot's scale (the 54 m plot is a 2 m table top, about 27 times life): a wooden top with a brass edge, a blueprint sheet taped on it,
 ## a dark steel apron and four legs down to the office floor.
 const FLOOR_Y := -24.0     ## the office floor under the table top (about 0.9 m at the table's scale)
-const ROOM := Vector3(75.0, 90.0, 58.0)   ## half width (x), glass head above the table top (y), half depth (z) of the drafting office (about 5.5 x 4.3 m). The long lens stands
+const ROOM := Vector3(75.0, 45.0, 58.0)   ## half width (x), glass head above the table top (y; 12-06: 45, was 90, so the glass reads at yaw -10, about 2.6 m off the floor), half depth (z) of the drafting office (about 5.5 x 4.3 m). The long lens stands
                                           ## outside it (the near walls cull from behind); the far glass fills the top quarter of the frame
 const SHEET := """
 shader_type spatial;
@@ -394,7 +394,9 @@ const OWN_SIDES := false
 ## the lens faces the glass so closely that only its lowest fifth (floor to table top) is in the frame, and look_place_flow's "a wall of the room is in the frame"
 ## samples a fifth to four fifths of its height (L01-L06, L22: 0 walls; at -10 the north wall's point at table-top height sits 75 px above the frame). LIB_PROPYLENE
 ## also hides more ports there (lib_ports_flow: 3 at -10, 2 at -20, 1 at 45). Needs a decision on the room (a lower glass head) or on that check, not a quiet edit.
-const TABLE_YAW_OFF := 0.0
+## 12-06 (table5, decision "Drafting table closer view"): kept. The room's glass head comes down from 90 to 45 above the table top (ROOM.y), so a fifth of a wall
+## stands in the frame at yaw -10 (look_place_flow passes up to about 55; 45 keeps a margin). A job where the turn hides or misclicks more parts stays at 45 (job_side).
+const TABLE_YAW_OFF := -55.0   ## the rig's 45 degrees plus this: yaw -10, nearly square on
 const JOB_YAW_OFF := [-25.0, -12.0, 0.0, 12.0, -78.0, -90.0, -102.0, -65.0]   ## added to the rig's 45 degrees: 20, 33, 45, 57, -33, -45, -57, -20
 static func job_side(pw: Node3D) -> void:
 	var app = pw.get("app")
