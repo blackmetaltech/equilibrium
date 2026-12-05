@@ -134,6 +134,7 @@ static func open(app) -> bool:
 		var f := Notebook.Flask.new(); f.filled = bool(earned[i]) if i < earned.size() else false
 		if f.filled: n_stamped += 1; f.name = "Stamp_%d" % i
 		f.pivot_offset = Vector2(23, 23); f.rotation_degrees = [-9.0, 5.0, -3.0][i]; f.modulate = Color(1, 1, 1, 1.0 if f.filled else 0.45); fr.add_child(f)
+	_call_line(vb, rc)   # bug 156 / callit33: headline and flasks, then the CALL IT line, so it is in view at every size; the flask rules and Mara's note follow
 	# every empty flask says why: its rule and, where the level measures it, the value against the target (bug 77)
 	var rules: Array = rc.get("starRules", []) if rc.get("starRules") is Array else []
 	var nows: Array = rc.get("starNow", []) if rc.get("starNow") is Array else []
@@ -153,7 +154,6 @@ static func open(app) -> bool:
 		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), str(rc.lesson)], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
 		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt)
 		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
-	_call_line(vb, rc)   # bug 156: above the long verdict (look pass: the verdict line, flasks and note come first; the card is short enough that it stays above the fold)
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
 	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
 	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
