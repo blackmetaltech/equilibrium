@@ -36,6 +36,23 @@ export const TERMS: [RegExp, string][] = [
   [/\bsinter/i, 'bed'],
   [/Le Chatelier/i, 'shift'],
   [/\bKp\b|\bK_p\b|K<sub>p/, 'kp'],
+  // chapters 4 to 7
+  [/rate constant/i, 'arrhenius'],
+  [/activation energy|\bEa\b/i, 'arrhenius'],
+  [/Arrhenius/i, 'arrhenius'],
+  [/half-?life/i, 'halflife'],
+  [/first[- ]order/i, 'halflife'],
+  [/\brecycl/i, 'recycle'],
+  [/overall conversion|per[- ]pass/i, 'recycle'],
+  [/\bpurge/i, 'purge'],
+  [/vapou?r pressure|Raoult/i, 'condense'],
+  [/hot spot/i, 'tube'],
+  [/stoichiometric number/i, 'sn'],
+  [/relative volatility|azeotrope/i, 'column'],
+  [/heat made|heat removed|runaway/i, 'runaway'],
+  [/flammab/i, 'flammable'],
+  [/relief capacity|relieving|set pressure|accumulation/i, 'relief'],
+  [/steam[- ]to[- ]carbon(?! (mon|di)oxide)/i, 'reformer'],
 ];
 
 const ORDER = SPECS.filter((s) => !s.id.startsWith('LIB_')).map((s) => s.id);

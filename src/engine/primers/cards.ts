@@ -43,12 +43,27 @@ export const CARDS: readonly CardDef[] = [
   { id: 'excess', chapter: 3, stages: ['L12', 'LIB_ETHYL_ACETATE', 'LIB_ETHYLBENZENE'], needs: ['ceiling'], demo: 'excess', steps: 3 },
   { id: 'kp', chapter: 3, stages: ['L12', 'L14'], needs: ['partial', 'ceiling'], demo: 'kp', steps: 3 },
   { id: 'bed', chapter: 3, stages: ['L13', 'LIB_PROPYLENE'], needs: ['shift', 'flame'], demo: 'bed', steps: 3 },
+  { id: 'rate', chapter: 4, stages: ['L15'], needs: ['ceiling'], demo: 'rate', steps: 3 },
+  { id: 'arrhenius', chapter: 4, stages: ['L16'], needs: ['rate'], demo: 'arrh', steps: 3 },
+  { id: 'catalyst', chapter: 4, stages: ['L17'], needs: ['arrhenius', 'shift'], demo: 'cat', steps: 3 },
+  { id: 'halflife', chapter: 4, stages: ['L18'], needs: ['arrhenius'], demo: 'halflife', steps: 3 },
+  { id: 'recycle', chapter: 5, stages: ['L19'], needs: ['ceiling'], demo: 'recycle', steps: 3 },
+  { id: 'purge', chapter: 5, stages: ['L20'], needs: ['recycle', 'inerts'], demo: 'purge', steps: 3 },
+  { id: 'condense', chapter: 5, stages: ['L21'], needs: ['partial'], demo: 'condense', steps: 3 },
+  { id: 'tube', chapter: 5, stages: ['L22'], needs: ['rate', 'heat', 'bed'], demo: 'tube', steps: 3 },
+  { id: 'sn', chapter: 5, stages: ['L22'], needs: ['recipe'], demo: 'sn', steps: 3 },
+  { id: 'column', chapter: 5, stages: ['L23'], needs: ['condense'], demo: 'column', steps: 3 },
+  { id: 'runaway', chapter: 6, stages: ['L24'], needs: ['heat', 'arrhenius'], demo: 'runaway', steps: 3 },
+  { id: 'perton', chapter: 6, stages: ['L25'], needs: ['recycle'], demo: 'perton', steps: 3 },
+  { id: 'flammable', chapter: 6, stages: ['L26'], needs: ['air'], demo: 'flammable', steps: 3 },
+  { id: 'relief', chapter: 6, stages: ['L27'], needs: ['partial'], demo: 'relief', steps: 3 },
+  { id: 'reformer', chapter: 7, stages: ['L28'], needs: ['excess', 'gibbs'], demo: 'reformer', steps: 3 },
 ];
 
 export const CARD_BY_ID: Readonly<Record<string, CardDef>> = Object.fromEntries(CARDS.map((c) => [c.id, c]));
 
 /** Chapters whose stages all have their cards (docs/PRIMERS.md lists the ones still to write). */
-export const PRIMER_CHAPTERS: readonly number[] = [0, 1, 2, 3];
+export const PRIMER_CHAPTERS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /** The cards a stage introduces, in card order. */
 export const cardsOfStage = (stage: string): string[] => CARDS.filter((c) => c.stages.includes(stage)).map((c) => c.id);

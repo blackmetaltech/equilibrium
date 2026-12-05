@@ -6,7 +6,8 @@ import { en } from '../../locales/en';
 import { SPECS, SPEC_BY_ID } from '../../levels/registry';
 import type { EqState } from '../../state';
 import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from './cards';
-import { DEMOS, demo } from './demos';
+import { DEMOS, STOPS47, demo } from './demos';
+import { ORIFICE_MM2 } from '../../data/vle';
 import { Engine } from '@core/kit';
 
 const ORDER = SPECS.map((s) => s.id);
@@ -75,7 +76,7 @@ describe('primer cards: the gate', () => {
   });
   it('a card already seen is not shown again; a stage with nothing new shows nothing', () => {
     expect(dueCards('L01', ['moles', 'recipe'])).toEqual([]);
-    expect(dueCards('L19', [])).toEqual([]);
+    expect(dueCards('L29', [])).toEqual([]);   // chapter 8 has no cards yet (L19 used to be the example; chapter 5 has them now)
   });
 });
 
@@ -165,6 +166,30 @@ describe('primer cards: the guess-first question', () => {
     expect(v('kp', 2, 3)).toBeCloseTo(v('kp', 0, 3), 6);                              // Kp does not move with pressure
     expect(v('bed', 0, 2)).toBe(0);                                                   // below light-off nothing reacts
   });
+  it('chapters four to seven: the engine’s demo gives each question the answer the card teaches', () => {
+    const v = (kind: string, i: number, r: number, j = -1): number => demo(kind, i, j).read[r]!.v;
+    expect(v('rate', 0, 3)).toBeGreaterThan(v('rate', 2, 3));                         // a hotter bed: a lower ceiling
+    expect(v('rate', 0, 2)).toBeLessThan(v('rate', 0, 3));                            // a short bed of catalyst is far from its ceiling
+    expect(v('arrh', 4, 1)).toBeGreaterThan(10 * v('arrh', 0, 1));                    // hotter: k climbs a lot, not a little
+    expect(v('cat', 3, 3)).toBeCloseTo(v('cat', 0, 3), 6);                            // a better catalyst: the same ceiling
+    expect(v('cat', 3, 2)).toBeGreaterThan(v('cat', 0, 2));                           // ...reached sooner
+    expect(v('halflife', 3, 2)).toBeLessThan(v('halflife', 0, 2));                    // warmer: a shorter half-life
+    expect(v('recycle', 2, 3)).toBeGreaterThan(v('recycle', 0, 3));                   // less per pass: a bigger recycle
+    expect(v('purge', 0, 1)).toBeGreaterThan(v('purge', 3, 1));                       // a smaller purge: more argon in the loop
+    expect(v('condense', 0, 3, 1)).toBeLessThan(v('condense', 3, 3, 1));              // a colder drum: less product left in the gas
+    const tube = demo('tube', 1); expect(tube.read[1]!.v).toBeGreaterThan(tube.read[3]!.v);   // the hottest gas is inside the tube, not at the outlet
+    expect(tube.read[2]!.v).toBeLessThan(STOPS47.tube.W / 2);                         // ...in the first half of the catalyst
+    expect(v('sn', 2, 4, 0)).toBeGreaterThan(v('sn', 2, 4, 2));                       // more CO2 at the same hydrogen: SN falls
+    expect(v('column', 3, 2)).toBeLessThan(v('column', 0, 2));                        // nearer the azeotrope: volatility falls toward one
+    expect(Math.max(...STOPS47.column.xD)).toBeLessThan(v('column', 0, 3));           // every top the demo reaches is below the wall
+    expect(v('runaway', 0, 1)).toBe(3); expect(v('runaway', 3, 1)).toBe(1);           // the curve and the line cross three times, then once
+    expect(v('perton', 2, 1)).toBeLessThan(v('perton', 1, 1) / 9);                    // ten times less left: about ten times less lost
+    expect(v('flammable', 3, 1, 0)).toBeLessThan(v('flammable', 0, 1, 0));            // hotter: the lower limit falls
+    expect(v('flammable', 3, 2, 0)).toBeGreaterThan(v('flammable', 0, 2, 0));         // ...and the upper limit rises: a wider range
+    expect(v('relief', 0, 3)).toBeGreaterThan(v('relief', 0, 2));                     // a valve too small: past the set pressure
+    expect(v('relief', 3, 3)).toBeCloseTo(v('relief', 3, 2), 6);                      // a big valve: held at the set pressure
+    expect(v('reformer', 1, 2, 1)).toBeGreaterThan(v('reformer', 0, 2, 1));           // more steam: more methane converted
+  });
   it('the engine hands the question and the two keys to the card', () => {
     const e = new Engine(GAME);
     const all = e.q('primers') as { cards: { id: string; question: string }[]; ui: Record<string, string> };
@@ -208,7 +233,7 @@ describe('primer demos', () => {
         for (const r of d.read) {
           expect(Number.isFinite(r.v), `${kind} ${r.label}`).toBe(true);
           expect(r.label.startsWith('pr.'), `${kind}: label key ${r.label} has text`).toBe(false);
-          expect(['amount', 'mass', 'temp', 'heat', 'pressure', 'eq']).toContain(r.q);
+          expect(['amount', 'mass', 'temp', 'heat', 'pressure', 'eq', 'rate']).toContain(r.q);
         }
         for (const c of d.controls) expect(c.label.startsWith('pr.'), `${kind} control ${c.id}`).toBe(false);
       }
@@ -227,9 +252,48 @@ describe('primer demos', () => {
     for (let k = 1; k < e.length; k++) expect(e[k]!).toBeGreaterThan(e[k - 1]!);   // fewer molecules: higher pressure, higher ceiling
     expect(demo('bed', 0).read[2]!.v).toBe(0);   // below light-off the catalyst is asleep
   });
+  it('chapters four to seven: the physics holds (Arrhenius from two points, balances, vapour pressure over pressure, SN, area, equilibrium)', () => {
+    const R = 8.314462618, rd = (kind: string, i: number, j = -1): number[] => demo(kind, i, j).read.map((x) => x.v);
+    // Arrhenius: one Ea from every pair, and the ratio matches the law
+    const ea = allStops('arrh').map(([i]) => rd('arrh', i)[3]!);
+    for (const e of ea) expect(e).toBeCloseTo(ea[0]!, 3);
+    const T = STOPS47.arrh.T;
+    allStops('arrh').forEach(([i]) => { const want = Math.exp((ea[0]! * 1000) / R * (1 / (STOPS47.arrh.T0 + 273.15) - 1 / (T[i]! + 273.15))); expect(Math.abs(rd('arrh', i)[1]! / want - 1)).toBeLessThan(1e-3); });   // the law carries its own R, a hair off the CODATA one
+    // a catalyst never moves the ceiling, and never lowers conversion
+    const cat = allStops('cat').map(([i]) => rd('cat', i));
+    cat.forEach((r, k) => { expect(r[3]).toBeCloseTo(cat[0]![3]!, 6); expect(r[1]!).toBeGreaterThanOrEqual(1); if (k) expect(r[2]!).toBeGreaterThanOrEqual(cat[k - 1]![2]! - 1e-9); expect(r[2]!).toBeLessThanOrEqual(r[3]! + 1e-6); });
+    // first order: half-life = ln 2 / k, left = exp(-k t)
+    for (const [i] of allStops('halflife')) { const [, k, h, left] = rd('halflife', i); expect(h).toBeCloseTo(Math.LN2 / k!, 2); expect(left).toBeCloseTo(100 * Math.exp(-k! * STOPS47.halflife.at), 2); }
+    // the loop: fresh feed = into the converter - recycle, whatever the conversion per pass; all of it ends up as product
+    for (const [i] of allStops('recycle')) { const r = rd('recycle', i); expect(r[2]! - r[3]!).toBeCloseTo(300, 3); expect(r[4]).toBeCloseTo(100, 6); }
+    // the purge: argon in = argon out; a bigger purge loses more CO
+    const pg = allStops('purge').map(([i]) => rd('purge', i));
+    pg.forEach((r, k) => { expect(r[2]).toBeCloseTo(r[3]!, 6); if (k) { expect(r[4]!).toBeGreaterThan(pg[k - 1]![4]!); expect(r[1]!).toBeLessThan(pg[k - 1]![1]!); } });
+    // a cold drum: y = psat / P, and psat climbs with temperature
+    for (const [i, j] of allStops('condense')) { const r = rd('condense', i, j); expect(r[3]!).toBeCloseTo((100 * r[2]!) / r[1]!, 3); if (i) expect(r[2]!).toBeGreaterThan(rd('condense', i - 1, j)[2]!); }
+    // the tube: the hot spot is above the coolant and above the outlet; cooler water, cooler hot spot
+    const tb = allStops('tube').map(([i]) => rd('tube', i));
+    tb.forEach((r, k) => { expect(r[1]!).toBeGreaterThan(r[0]!); expect(r[1]!).toBeGreaterThan(r[3]!); if (k) expect(r[1]!).toBeGreaterThan(tb[k - 1]![1]!); });
+    // SN = (H2 - CO2) / (CO + CO2); the gas adds to a hundred; SN is two exactly when the hydrogen is what the carbon needs
+    for (const [i, j] of allStops('sn')) { const [h, co, c2, need, sn] = rd('sn', i, j); expect(h! + co! + c2!).toBeCloseTo(100, 6); expect(sn!).toBeCloseTo((h! - c2!) / (co! + c2!), 6); expect(need).toBeCloseTo(2 * co! + 3 * c2!, 6); expect(Math.sign(sn! - 2)).toBe(Math.sign(h! - need!)); }
+    // the column: stages never fall as the top gets purer; volatility stays above one below the wall
+    const cl = allStops('column').map(([i]) => rd('column', i));
+    cl.forEach((r, k) => { expect(r[2]!).toBeGreaterThan(1); expect(r[0]!).toBeLessThan(r[3]!); if (k) expect(r[1]!).toBeGreaterThanOrEqual(cl[k - 1]![1]!); });
+    // the runaway picture: never more than three states; lowest is at most highest
+    for (const [i] of allStops('runaway')) { const r = rd('runaway', i); expect([1, 3]).toContain(r[1]); expect(r[2]!).toBeLessThanOrEqual(r[3]! + 1e-9); }
+    // loss per tonne = (1 - X) / X x M(CO) / M(CO2) x 1000
+    for (const [i] of allStops('perton')) { const [X, loss] = rd('perton', i); expect(loss!).toBeCloseTo(((100 - X!) / X!) * (28.0101 / 44.0095) * 1000, 1); }
+    // flammable range: the lower limit is below the upper
+    for (const [i, j] of allStops('flammable')) { const r = rd('flammable', i, j); expect(r[1]!).toBeLessThan(r[2]!); }
+    // relief capacity goes with orifice area; a valve that passes at least the inflow holds the set pressure
+    const area = STOPS47.relief.valves.map((l) => (ORIFICE_MM2 as Record<string, number>)[l]!), cap = allStops('relief').map(([i]) => rd('relief', i));
+    cap.forEach((r, k) => { expect(r[0]! / cap[0]![0]!).toBeCloseTo(area[k]! / area[0]!, 3); if (k) expect(r[3]!).toBeLessThanOrEqual(cap[k - 1]![3]! + 1e-9); if (r[0]! >= r[1]!) expect(r[3]).toBeCloseTo(r[2]!, 6); else expect(r[3]!).toBeGreaterThan(r[2]!); });
+    // reformer: more steam and more heat each convert more methane, and cost more furnace heat
+    for (const [i, j] of allStops('reformer')) { const r = rd('reformer', i, j); if (i) expect(r[2]!).toBeGreaterThan(rd('reformer', i - 1, j)[2]!); if (j) { expect(r[2]!).toBeGreaterThan(rd('reformer', i, j - 1)[2]!); expect(r[3]!).toBeGreaterThan(rd('reformer', i, j - 1)[3]!); } }
+  });
   it('no demo number equals a stage’s answer (every Call it of every stage, at the stage’s own expert design)', () => {
     const answers: { id: string; key: string; v: number; unit: string }[] = [];
-    for (const s of SPECS.filter((x) => x.chapter >= 0 && x.chapter <= 3 || x.id.startsWith('LIB_'))) {
+    for (const s of SPECS.filter((x) => x.chapter >= 0 && x.chapter <= 7 || x.id.startsWith('LIB_'))) {
       const env = new Env(GAME); env.reset({ seed: 7, level: s.id });
       const agent = s.solver?.(7);
       if (agent) for (let k = 0; k < 60 && env.state.status === 'playing'; k++) { for (const a of agent(env.state, env.ctx({} as never))) env.step(a); if (env.state.status === 'playing') env.step({ name: 'tick' }); }

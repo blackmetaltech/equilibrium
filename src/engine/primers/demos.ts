@@ -7,10 +7,10 @@
 //
 // Every demo returns the same shape (DemoOut): the controls with their stops, the readouts (a quantity key, a number, its unit, decimals) and the
 // scene the card draws (one of four kinds: dots, bars, xy, ladder). Quantity keys pick the colour on the card (one colour per quantity):
-//   amount (mol, kmol, mole fraction), mass (kg), temp (°C), heat (kJ/mol, MW), pressure (bar), eq (conversion and the equilibrium ceiling).
+//   amount (mol, kmol, mole fraction), mass (kg), temp (°C), heat (kJ/mol, MW), pressure (bar), eq (conversion and the equilibrium ceiling),
+//   rate (rate constants and half-life: how fast; chapter 4). Chapters 4 to 7 live in demos_ch47.ts.
 import { findCatalyst } from '../../data/catalysts';
 import { reactionOf } from '../../data/reactions';
-import { SPECIES } from '../../data/species';
 import { BFW, STEAM } from '../../data/vle';
 import { airFeed, elementsOf, limitingReagent, o2Demand, type Nu } from '../../sim/chem/stoich';
 import { Keq, rxnDG, rxnDH, rxnDS } from '../../sim/chem/reactions';
@@ -20,37 +20,11 @@ import { cpFlow, enthalpyFlowAt, makeMixture, solveT } from '../../sim/thermo';
 import { effCounter, U_TABLE } from '../../sim/units/hx';
 import { AIR_O2 } from '../../levels/l02';
 import { t } from '../../i18n';
-import { speciesName } from '../solved';
+import { C0, MEOH, MEOH_SP, R, bad, ctl, dots, fmt, idx, M, meohAt, meohFeed, nm, pick, rd, type BarSeg, type Control, type DemoOut, type Quantity, type Readout, type Series, type XyScene } from './demo_kit';
+export * from './demo_kit';
+import { DEMOS47 } from './demos_ch47';
+export { STOPS47 } from './demos_ch47';
 
-export type Quantity = 'amount' | 'mass' | 'temp' | 'heat' | 'pressure' | 'eq';
-export interface Readout { q: Quantity; label: string; v: number; unit: string; dp: number }
-export interface Control { id: string; label: string; stops: string[]; at: number }
-export interface Dot { sp: string; name: string; n: number }
-export interface DotsScene { kind: 'dots'; boxes: { label: string; dots: Dot[]; note?: string; q?: Quantity }[]; arrow?: string }
-export interface BarSeg { sp: string; name: string; v: number }
-export interface BarsScene { kind: 'bars'; q: Quantity; unit: string; groups: { label: string; segs: BarSeg[]; total: number; q?: Quantity }[] }
-/** `lq`: the quantity the series' name is (a curve of conversion named by its pressure: lq 'pressure'); defaults to q. */
-export interface Series { q: Quantity; label: string; pts: [number, number][]; dash?: boolean; arrow?: boolean; lq?: Quantity }
-export interface XyScene {
-  kind: 'xy'; x: { label: string; min: number; max: number; unit: string; q: Quantity | 'none' }; y: { label: string; min: number; max: number; unit: string; q: Quantity | 'none' };
-  series: Series[]; points: { x: number; y: number; q: Quantity; label: string }[]; bands: { x0: number; x1: number; label: string }[];
-}
-export interface Level { label: string; h: number }
-export interface LadderScene { kind: 'ladder'; title: string; unit: string; levels: Level[]; arrows: { from: number; to: number; label: string; v: number; q: Quantity; dash?: boolean }[] }
-export type Scene = DotsScene | BarsScene | XyScene | LadderScene;
-export interface DemoOut { ok: boolean; kind: string; controls: Control[]; read: Readout[]; scene: Scene; reason?: string }
-
-const R = 8.314462618;
-const C0 = 273.15;
-const M = (id: string): number => SPECIES[id]!.M;   // g/mol = kg/kmol
-const nm = (id: string): string => speciesName(id);
-const rd = (q: Quantity, key: string, v: number, unit: string, dp: number, vars: Record<string, string | number> = {}): Readout => ({ q, label: t(`pr.read.${key}`, vars), v, unit, dp });
-const ctl = (id: string, stops: (string | number)[], at: number): Control => ({ id, label: t(`pr.ctl.${id}`), stops: stops.map(String), at: Math.max(0, Math.min(stops.length - 1, Math.trunc(at) || 0)) });
-const pick = <T>(xs: readonly T[], i: number): T => xs[Math.max(0, Math.min(xs.length - 1, Math.trunc(i) || 0))]!;
-const idx = (xs: readonly unknown[], i: number): number => Math.max(0, Math.min(xs.length - 1, Math.trunc(i) || 0));
-const fmt = (x: number, dp = 0): string => x.toFixed(dp);
-/** Dots for a box: one dot per `per` kmol, at least one when there is any. */
-const dots = (n: Record<string, number>, per: number): Dot[] => Object.entries(n).filter(([, v]) => v > 1e-9).map(([sp, v]) => ({ sp, name: nm(sp), n: Math.max(1, Math.round(v / per)) }));
 
 // ---- stops (the controls of every demo; none of them is a stage's own setup) ----
 export const STOPS = {
@@ -75,20 +49,7 @@ export const STOPS = {
   both: { side: ['feed', 'product'], P: 50, T: 240 },
 } as const;
 
-const MEOH = 'R3';
-const MEOH_SP = ['CO', 'H2', 'CH3OH', 'Ar'];
 const meohWin = (): { lo: number; hi: number } => { const c = findCatalyst('cu_zn_meoh'); return { lo: c?.Tmin ?? 200, hi: c?.Tmax ?? 280 }; };
-/** The demo converter's feed per 100 kmol/h of CO: H2 at `ratio` per CO, inert as `inertPct` % of the whole feed. */
-function meohFeed(ratio = 2, inertPct = 0): number[] {
-  const co = 100, h2 = ratio * co, ar = inertPct > 0 ? ((co + h2) * inertPct) / (100 - inertPct) : 0;
-  return [co, h2, 0, ar];
-}
-function meohAt(TC: number, Pbar: number, n0: number[]): { X: number; y: number; n: number[]; K: number } | null {
-  const r = solveEquilibrium({ species: MEOH_SP, n0, T: TC + C0, P: Pbar * 1e5, reactions: [MEOH], detail: 'rigorous', mode: 'isothermal' });
-  if (!r.ok) return null;
-  const n = r.value.n, tot = n.reduce((a, b) => a + b, 0);
-  return { X: (n0[0]! - n[0]!) / n0[0]!, y: n[2]! / tot, n, K: r.value.K[0]! };
-}
 function meohCurve(Pbar: number, n0: number[], lo = 150, hi = 400): [number, number][] {
   const grid: number[] = []; for (let T = lo; T <= hi + 1e-9; T += 5) grid.push(T + C0);
   const c = eqCurve({ species: MEOH_SP, n0, P: Pbar * 1e5, reactions: [MEOH], detail: 'rigorous' }, grid, 'CO');
@@ -374,14 +335,11 @@ function kp(i: number): DemoOut {
     scene: { kind: 'bars', q: 'pressure', unit: 'bar', groups: [{ label: t('pr.bar.total'), segs: [0, 1, 2].map((k) => ({ sp: MEOH_SP[k]!, name: nm(MEOH_SP[k]!), v: pp(k) })), total: P }] } };
 }
 
-function bad(kind: string): DemoOut {
-  return { ok: false, kind, controls: [], read: [], scene: { kind: 'bars', q: 'amount', unit: '', groups: [] }, reason: 'pr.err.solve' };
-}
-
 export const DEMOS: Record<string, (i: number, j: number) => DemoOut> = {
   night: (i) => night(i), moles, recipe, air: (i) => air(i), atoms: (i) => atoms(i), limiting: (i) => limiting(i),
   heat, duty: (i) => duty(i), flame: (i) => flame(i), hess: (i) => hess(i), hx: (i) => hxDemo(i), bomb: (i) => bomb(i), gibbs: (i) => gibbs(i),
   equil, both: (i) => both(i), partial: (i) => partial(i), inerts: (i) => inerts(i), excess: (i) => excess(i), bed: (i) => bed(i), kp: (i) => kp(i),
+  ...DEMOS47,
 };
 
 /** One demo at a stop (i, j are control stop indices; -1 = the default). Unknown kinds answer ok: false. */

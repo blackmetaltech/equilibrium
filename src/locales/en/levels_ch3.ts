@@ -138,7 +138,7 @@ export const levelsCh3: Record<string, string> = {
   'lv.L13.cause.short': 'Conversion is {conv} % after {beds} beds; the target is {want} %. Cool harder between beds, or add one.',
   'lv.L13.cause.sinter': 'The hottest bed reaches {T} °C against the {max} °C limit with a {Tin} °C inlet. Above it the catalyst sinters for good. Lower the inlet temperature.',
   'lv.L13.cause.asleep': 'A bed inlet is below the {min} °C light-off: the catalyst sleeps and the gas passes unreacted (the feed is at {Tin} °C).',
-  'lv.L13.lesson': 'Overall conversion is {conv} % in {beds} beds. Bed 1 converts {bed1} % and leaves at {exit} °C with a {Tin} °C inlet: the gas climbs its own heat line until it meets the equilibrium curve. The boiler takes the heat off, the next bed climbs again, and the hottest bed reached {tmax} °C. The staircase is the way round the wall.',
+  'lv.L13.lesson': 'Total conversion is {conv} % in {beds} beds. Bed 1 converts {bed1} % and leaves at {exit} °C with a {Tin} °C inlet: the gas climbs its own heat line until it meets the equilibrium curve. The boiler takes the heat off, the next bed climbs again, and the hottest bed reached {tmax} °C. The staircase is the way round the wall.',
   'lv.L13.metric.conv': 'SO₂ converted, overall', 'lv.L13.metric.cost_usd_t': 'Cost per tonne of acid, steam credit in', 'lv.L13.metric.steam_t_h': 'Steam raised',
 
   // ---- L14 Exam Bridge: The Brown Gas

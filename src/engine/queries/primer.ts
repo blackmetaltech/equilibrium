@@ -3,7 +3,7 @@
 import type { QueryFn } from '@core/kit';
 import { t } from '../../i18n';
 import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from '../primers/cards';
-import { STOPS, demo } from '../primers/demos';
+import { STOPS, STOPS47, demo } from '../primers/demos';
 import { SPECS } from '../../levels/registry';
 import type { EqState } from '../../state';
 
@@ -14,6 +14,8 @@ const UI_KEYS = ['kicker', 'kicker.basics', 'kicker.again', 'page', 'step', 'ski
 const CAP_VARS: Record<string, Record<string, number>> = {
   night: { P: STOPS.night.P }, duty: { bar: 10 }, ceiling: { P: STOPS.both.P, T: STOPS.both.T }, partial: { T: STOPS.kp.T },
   inerts: { P: STOPS.inerts.P, T: STOPS.inerts.T }, excess: { P: STOPS.excess.P, T: STOPS.excess.T }, bed: { P: STOPS.bed.P }, kp: { T: STOPS.kp.T },
+  rate: { P: STOPS47.rate.P }, arrhenius: { dT: STOPS47.arrh.step }, catalyst: { T: STOPS47.cat.T, P: STOPS47.cat.P }, recycle: { P: STOPS47.recycle.P }, purge: { P: STOPS47.purge.P, T: STOPS47.purge.T },
+  tube: { P: STOPS47.tube.P, T: STOPS47.tube.Tin }, column: { P: STOPS47.column.P, xB: 100 * STOPS47.column.xB }, reformer: { P: STOPS47.reformer.P, Tin: STOPS47.reformer.Tin },
 };
 
 function cardOut(id: string) {
