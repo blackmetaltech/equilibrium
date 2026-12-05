@@ -6,11 +6,11 @@ extends Control
 ##   xy      a chart: axes with ticks, series in their quantity's colour (dashed = the other choices), operating points, shaded bands
 ##   ladder  energy levels with the heat of each step as an arrow
 ## One colour per quantity (Q), the same on every card and in the readouts: amount sky, mass brass, temperature coral, heat pink, pressure lavender,
-## conversion and the equilibrium ceiling teal (the game's equilibrium colour). Species never use those colours: they are told apart by four quiet
+## conversion and the equilibrium ceiling teal (the game's equilibrium colour), rate lime, money jade. Species never use those colours: they are told apart by four quiet
 ## neutrals and a mark (filled, ring, or a core dot), always with their name. Every label is placed so it does not overlap another label
 ## (label_rects()) and, where it can, no drawn line. `drawn` reports which quantity colours the frame used, so the card's legend lists only those.
 
-const Q := {"amount": Color("#7FD4FF"), "mass": Color("#E0B05C"), "temp": Color("#FF8A65"), "heat": Color("#FF6FB5"), "pressure": Color("#B9A6FF"), "eq": Color("#3FE0CF"), "rate": Color("#C9E85A")}
+const Q := {"amount": Color("#7FD4FF"), "mass": Color("#E0B05C"), "temp": Color("#FF8A65"), "heat": Color("#FF6FB5"), "pressure": Color("#B9A6FF"), "eq": Color("#3FE0CF"), "rate": Color("#C9E85A"), "money": Color("#6FE39B")}
 const INK := Color("#F6FCFB")
 const MUTED := Color(0.74, 0.85, 0.88, 0.86)
 const LINE := Color(0.70, 0.85, 0.90, 0.30)
@@ -117,6 +117,19 @@ const GUESS := {
 	"flammable": {"series": "all", "point": "all"},
 	"relief": {"series": [0], "point": "all"},
 	"reformer": {"series": "all", "point": "all"},
+	"feedback": {"series": [0], "point": "all"},   # the level trace and where it ends (the set point stays)
+	"tuning": {"series": "all", "point": "all"},   # the bump response and its marks
+	"ratio": {"bar": [1, 2]},   # the two follower flows
+	"cascade": {"series": "all", "point": "all"},
+	"vote": {"bar": "all"},
+	"hazop": {"bar": "all"},
+	"inerting": {"bar": [0]},
+	"gastest": {"bar": [0]},
+	"balance": {"bar": "all"},
+	"critical": {"bar": [1]},
+	"pump": {"series": [1], "point": "all"},   # the system curve and where it meets the pump
+	"margin": {"bar": [2]},
+	"upkeep": {"series": "all", "point": "all"},
 	"bed": {"series": [1], "point": "all", "band": "all", "stub": true},   # the asleep and sinter bands answer "does anything react below light-off"
 }
 

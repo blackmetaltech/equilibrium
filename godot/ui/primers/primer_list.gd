@@ -1,7 +1,7 @@
 class_name PrimerList
 extends RefCounted
 ## The Concepts list (pause menu, "Concepts"): every concept card in play order, grouped by chapter, each one opens again; closing a card comes
-## back here. A card that was offered only as a basics row and never opened says "unread". A line says which chapters have no cards yet and that the Chemical library stages use the cards of chapters one to three.
+## back here. A card that was offered only as a basics row and never opened says "unread". A line says that the Chemical library stages use the cards of chapters one to three.
 
 static var _host: Control = null
 
@@ -30,7 +30,7 @@ static func open(app) -> void:
 		var ch := int(c.chapter)
 		if ch != shown:
 			shown = ch
-			var head := PrimerCard.ui(app, "list.ch0") if ch == 0 else PrimerCard.ui(app, "list.ch").replace("{n}", str(ch))
+			var head := PrimerCard.ui(app, "list.ch0") if ch == 0 else (PrimerCard.ui(app, "list.career") if ch == 11 else PrimerCard.ui(app, "list.ch").replace("{n}", str(ch)))   # chapter 11 is the Career
 			rows.add_child(PrimerCard._lbl(head, 16, HoloTheme.TEAL_HI, "mono"))
 		var id := str(c.id)
 		var unread := EqSettings.primers_seen.has(id) and not EqSettings.primers_read.has(id)   # offered on a basics screen, never opened
@@ -41,7 +41,6 @@ static func open(app) -> void:
 		rows.add_child(b)
 		if first == null: first = b
 	rows.add_child(PrimerCard._lbl(PrimerCard.ui(app, "list.lib"), 16, PrimerCard.MUTED, "sans", true))
-	rows.add_child(PrimerCard._lbl(PrimerCard.ui(app, "list.later"), 16, PrimerCard.MUTED, "sans", true))
 	var close := PrimerCard._key(PrimerCard.ui(app, "close"), true, 19); close.name = "ListClose"; close.custom_minimum_size = Vector2(180, 48); close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(func(): close_now())
 	vb.add_child(close)

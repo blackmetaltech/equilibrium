@@ -283,7 +283,7 @@ static func _page(app) -> void:
 	if live and not compact:
 		var tr := _lbl(ui(app, "try"), 16, HoloTheme.TEAL_HI, "semi"); tr.name = "PrimerTry"; ctl.add_child(tr)
 	pic.drawn.connect(func(u: Array): _legend(u))
-	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id
+	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id; _d["left"] = left
 	_build_controls(app, id, str(c.get("demo", "")), live)
 	_refresh(app)
 	_foot(app, body, had)
@@ -448,6 +448,7 @@ static func _refresh(app) -> void:
 		row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 0 if cell else 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
 		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans", true); nl.name = "Name"; row.add_child(nl)   # a long name wraps, it is never cut with "..."
 		var vl := _lbl("–" if hide else value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)) if not hide else MUTED, "mono"); vl.name = "Value"; row.add_child(vl)
+	_saw(app, hide)
 	var sc: Dictionary = last.get("scene", {})
 	pic.fsz = 16
 	pic.demo = str(last.get("kind", ""))
@@ -455,13 +456,32 @@ static func _refresh(app) -> void:
 	pic.set_scene(sc)
 	_legend(pic.used)
 
+## "What you saw": the card's verdict sentence (`saw`), drawn only after the first press on the demo step (a chip or Show), never before it: the steps
+## give the setup and the mechanism, and the guess is the player's. It takes the place of the question under the picture (the left column), so the
+## step, the readouts and the keys keep their room. Cards without a `saw` sentence draw nothing.
+static func _saw(app, hide: bool) -> void:
+	var panel: Control = _d.panel
+	var old = panel.find_child("PrimerSaw", true, false)
+	if old != null: old.get_parent().remove_child(old); (old as Node).queue_free()
+	var text := str(card(app, str(_d.get("id", ""))).get("saw", ""))
+	if hide or text == "" or not bool(_d.get("live", false)): return
+	var left: Control = _d.get("left")
+	if left == null or not is_instance_valid(left): return
+	var compact := CbLayout.phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
+	var box := VBoxContainer.new(); box.name = "PrimerSaw"; box.add_theme_constant_override("separation", 2)
+	if not compact: box.add_child(_lbl(ui(app, "saw"), 16, HoloTheme.TEAL_HI, "mono"))
+	var l := _lbl(text, 16 if compact else 18, INK, "sans", true); l.name = "SawText"; box.add_child(l)
+	left.add_child(box)
+	var reads: Control = _d.get("reads")
+	if reads != null and is_instance_valid(reads) and reads.get_parent() == left: left.move_child(box, reads.get_index())   # a phone: the readouts sit in the left column, under it
+
 ## The legend under the picture: the quantity colours the picture drew, in the fixed order; none when it would name a single colour.
 static func _legend(u: Array) -> void:
 	if not is_open() or _d.get("legend") == null or not is_instance_valid(_d.legend): return
 	var legend: HFlowContainer = _d.legend
 	for ch in legend.get_children(): legend.remove_child(ch); ch.queue_free()
 	var qs: Array = []
-	for q in ["amount", "mass", "temp", "heat", "pressure", "eq", "rate"]: if u.has(q): qs.append(q)
+	for q in ["amount", "mass", "temp", "heat", "pressure", "eq", "rate", "money"]: if u.has(q): qs.append(q)
 	if qs.size() < 2: return
 	for q in qs:
 		var it := HBoxContainer.new(); it.name = "Legend_" + q; it.add_theme_constant_override("separation", 6)

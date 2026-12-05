@@ -12,6 +12,7 @@ extends SceneTree
 ##  - every card, every step, at 1920x1080, 1280x800, 2560x1440 and on the phone layout (2424x1080): the card fits the safe area, stays above the
 ##    console band in a level, every text is on the card at 16 px or more, the picture's labels are apart and inside, nothing is over the card,
 ##    and Skip, Back and Next keep the same place on every step of every card.
+##  - "what you saw" (`pr.<id>.saw`): the verdict sentence is not on the card before the first press and is there after it (Show or a chip), at every size, and the card still fits.
 ##  - guess first: on a card's demo step the card asks its question and the readouts are dashes (names stay) until a chip or Show is pressed; Skip,
 ##    Back and Next do not move; after the press the numbers are the engine's.
 ##    The picture too: what answers the question (the ceiling curves, the "after" molecules, a bar's height, a ladder's later levels; PrimerPic.GUESS) is
@@ -95,8 +96,12 @@ func _gate() -> void:
 	var stages: Array = []
 	for c in cat().cards:
 		for st in c.stages: if not str(st).begins_with("LIB_") and not stages.has(str(st)): stages.append(str(st))
-	stages.sort_custom(func(a, b): return a < b)
-	check(stages.size() >= 29, "the campaign stages with cards (%d): %s" % [stages.size(), str(stages)])
+	stages.sort_custom(func(a, b):
+		var ra := 1 if str(a).begins_with("CAREER") else 0
+		var rb := 1 if str(b).begins_with("CAREER") else 0   # the Career stages come last, as in play
+		if ra != rb: return ra < rb
+		return a < b)
+	check(stages.size() >= 40 and stages.has("L29") and stages.has("L39") and stages.has("CAREER"), "the campaign stages with cards, chapters 0 to 10 and the Career (%d): %s" % [stages.size(), str(stages)])
 	for id in stages:
 		var pl: Dictionary = app.b.q("primerDue", [id, seen.duplicate()])
 		var want: Array = pl.due
@@ -379,9 +384,14 @@ func _demos() -> void:
 					check(total - hidden > 0, "demo %s: the caption names a %s but the picture draws none before the first press (%s)" % [id, k, (capn as Label).text])
 		if id == "bed":
 			check(ans_all.has("band:0") and ans_all.has("band:1"), "demo bed: the asleep and sinter bands answer the question, so they wait for the first press (%s)" % str(ans_all))
+		var saw_txt := str(PrimerCard.card(app, str(id)).get("saw", ""))
+		check(host.find_child("PrimerSaw", true, false) == null, "demo %s: the \"what you saw\" sentence is not on the card before the first press" % id)
 		var foot0 := {}
 		for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]: foot0[nm] = btn(host, nm).get_global_rect()
 		await press(btn(host, "PrimerShow"))
+		var sawn: Node = host.find_child("SawText", true, false)
+		if saw_txt != "": check(sawn != null and (sawn as Label).text == saw_txt and (sawn as Label).is_visible_in_tree(), "demo %s: after the first press the card says what you saw" % id)
+		else: check(sawn == null, "demo %s: a card without a saw sentence draws none" % id)
 		var ans_after: Array = pic0.answer_drawn(); ans_after.sort()
 		check(ans_after == ans_all, "demo %s: after Show every answer-bearing element is drawn (%s of %s)" % [id, str(ans_after), str(ans_all)])
 		check(host.find_child("PrimerGuess", true, false) == null, "demo %s: Show takes the question away" % id)
@@ -473,6 +483,12 @@ func _layout(sz: Vector2i, kind: String) -> void:
 			if st > 0: await press(btn(PrimerCard.host_node(), "PrimerNext"))
 			await frames(2)
 			_check_layout("%s %s step %d" % [tag, id, st + 1], kind, keys0)
+			if st == steps_of(str(id)) - 1 and str(PrimerCard.card(app, str(id)).get("saw", "")) != "":   # the demo step after the first press: the verdict is there, and the card still fits
+				var host2 := PrimerCard.host_node()
+				check(host2.find_child("PrimerSaw", true, false) == null, "%s %s: no \"what you saw\" before the first press" % [tag, id])
+				await press(btn(host2, "PrimerShow")); await frames(2)
+				check(PrimerCard.host_node().find_child("SawText", true, false) != null, "%s %s: \"what you saw\" is there after the first press" % [tag, id])
+				_check_layout("%s %s step %d after the first press" % [tag, id, st + 1], kind, keys0)
 		PrimerCard.close_now(); await frames(2)
 	await frames(3)
 	if plate != null and kind != "phone": check((plate as Label).is_visible_in_tree(), "%s: the view plate is back when the card is closed" % tag)
