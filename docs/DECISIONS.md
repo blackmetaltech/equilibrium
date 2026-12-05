@@ -52,3 +52,6 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
 - 2026-12-05 · fix1_flow (e45588a): "plate docked on the right half" now also passes when the plate stands beside its unit and covers none of
   its unit's points or ports. Accepted, not a weakening: bug 64's fix makes the right half wrong when the unit is there; the new check asserts
   the requirement (no plate over its unit), which the old one did not.
+- 2026-12-05 · Lead change (Ingrid, second session). The three review lists (educator r1, domain r1, r2) move from the scratchpad into
+  docs/reviews-1205/ so they survive. Flow slots: helpers wait until fewer than two run-flow.sh processes run before starting one (the
+  machine limit of two flows holds across all helpers). Phone step: adb showed no device at 13:20; the phone pass is skipped and noted.

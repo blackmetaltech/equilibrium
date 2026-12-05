@@ -1,0 +1,8 @@
+Domain check ch8-10 + Career (Anjali, 12-05). Physics mostly sound; fix these (exact text may be shortened to fit the phone, keep the meaning):
+- vote (real defect): demo has 1oo1 and 1oo2 tied at 28 false trips a year; 2oo2 and 2oo3 at 6, and those 6 are the real cooling upset. q: "Why does a vote that needs only one sensor trip for nothing far more often than two of three?" saw: "One of two, like one of one, trips on any single bad reading. Two of three ignores one bad sensor: what is left is the one real upset, and nothing is missed." s3: count the trips, including the one real upset every sensor reads. (No digits in steps; numbers come from the demo.)
+- ratio: q says "drops by a third" but stops are 30/45/60/90. Either add a 40 stop or ask "The leader falls by a quarter: how far is the mix off with a fixed follower?"
+- balance: the biased meter also reads highest, so the saw "not the size of a reading" is not shown. Show the four readings in the demo, or reword saw: "A high reading alone does not tell you which meter; the open balances do." Say what counts as an open balance (the demo's threshold).
+- upkeep: label "Highest risk" as "Incident chance per cycle" (or define its basis); the inspected-vs-never gap is flat, so do not say it climbs; "costs more days" not shown: add a turnaround-days-per-year readout. Add one plain line that the Career runs a catalyst life faster than a plant does (decision 12-05: decay kept at 0.014/month on purpose).
+- gastest: readout units "% LEL", not bare "%".
+- tuning: lambda stops start at one dead time: [1, 2, 4, 8].
+- hazop: q: "Of the cells on one node, how many mean something?"
