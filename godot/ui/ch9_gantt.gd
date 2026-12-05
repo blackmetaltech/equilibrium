@@ -16,7 +16,6 @@ func _build() -> void:
 	line.add_child(lbl("LOST %s t" % fnum(view.get("lostTonnes", 0)), 13, PENCIL, "mono_bold"))
 	var cost := float(view.get("costUSD", 0.0)); var bud := float(view.get("budgetUSD", 0.0))
 	line.add_child(lbl("COST %s / %s" % [usd(cost), usd(bud)], 13, STAMP_RED if cost > bud else PENCIL, "mono_bold"))
-	_job_list()
 	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 8); body.add_child(ph)
 	var pl := lbl("PRIORITY ORDER (drag a chip, or pick one and use the arrows)", 13, PENCIL, "semi"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pl.custom_minimum_size = Vector2(120, 0); ph.add_child(pl)   # the arrows keep their place at the right
 	var pr := Chips.new(); pr.chips = []
@@ -28,6 +27,7 @@ func _build() -> void:
 	pr.moved.connect(func(a: int, b: int): _sel_keep = b; emit_act("move", [a, b]))
 	pr.picked.connect(func(i: int): _sel_keep = i)
 	body.add_child(pr)
+	_job_list()   # below the chips, which stay at the top of the sheet in view
 	var plan := Plan.new(); plan.view = view; plan.custom_minimum_size = Vector2(300, Plan.TOP + Plan.RH * view.get("jobs", []).size() + 2 * 58.0 + 14.0); body.add_child(plan)
 	var ctl := HFlowContainer.new(); ctl.add_theme_constant_override("h_separation", 8); body.add_child(ctl)
 	ctl.add_child(lbl("CRANE", 12, PENCIL, "semi"))
