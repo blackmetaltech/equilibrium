@@ -184,10 +184,24 @@ static func close(app) -> void:
 	if h != null: h.queue_free()
 
 static func _rebuild(app, host: Control, vb: VBoxContainer) -> void:
-	for c in vb.get_children(): c.queue_free()
+	# bug 173: a rebuild after an entry (a call-it, a named part, a mode chip) puts the page and the call-it sheet back where they were, not at the top
+	var keep := {}
+	for nm in ["PageScroll", "CallScroll"]:
+		var sc0 := host.find_child(nm, true, false) as ScrollContainer
+		if sc0 != null: keep[nm] = sc0.scroll_vertical
+	for c in vb.get_children(): vb.remove_child(c); c.queue_free()   # out of the tree at once: a node waiting to be freed would keep its name and rename the new "CallScroll" to "@ScrollContainer@n"
 	var fv0 = vb.get_meta("fvb", null)
-	if fv0 != null: for c in (fv0 as Control).get_children(): c.queue_free()
+	if fv0 != null: for c in (fv0 as Control).get_children(): (fv0 as Control).remove_child(c); c.queue_free()
 	_fill(app, host, vb, info(app))
+	if not keep.is_empty(): _restore_scroll.call_deferred(host, keep)
+
+static func _restore_scroll(host: Control, keep: Dictionary) -> void:
+	if not is_instance_valid(host): return
+	for i in 4: await host.get_tree().process_frame   # the sheets size themselves a frame or two late
+	if not is_instance_valid(host): return
+	for nm in keep:
+		var sc := host.find_child(nm, true, false) as ScrollContainer
+		if sc != null and not sc.is_queued_for_deletion(): sc.scroll_vertical = int(keep[nm])
 
 ## Outside tap or a swipe down from the top of the page puts the notebook away (the Start key and the tab are the other ways).
 static func _dismiss(app, host: Control, sc: ScrollContainer) -> void:
