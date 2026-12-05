@@ -304,3 +304,76 @@ Three fixes that would lift the most jobs:
 3. **Material and frame pass (about 12 jobs)**: kill the orange pipe bands and red vessel bands (L11, L13, L19, L20, L21), halve the cabin glow (L10, L12, LIB_DME), give L05/L06, L16/L17 and the library opens their own angles.
 
 Sigrid Halvorsen, Art Director
+
+# Sweep 5 (2026-12-05, final of the finish pass)
+
+Method: 151 shots from fresh throwaway saves at 1920x1080 on the GPU (sweep5/: open, mid and result for every job, fail shots for L01, L30 and LIB_PROPYLENE, the library wall open only), same 50 jobs and method as sweep 4. Judged on the six contact sheets cut into three-row strips (nothing judged at thumbnail size), then single frames at native size for Career open, the L29 board, L34 board, L38 result and LIB_PROPYLENE result. Same scale: 7 means a player would call it good-looking and readable. Nothing in the game was run or changed by me.
+
+**Verdict: 0 of 50 jobs at 7 or better. Mean 5.53 (276.5 / 50), up 0.11 from 5.42 in sweep 4.** The worksheets finally stand in the plant and the benches have a room behind them, but the new result camera backs into steel on two jobs and every other result is still the mid frame with a card on it. Best: L14 6.5; L00, L02, L16, L17, L22, L26, L29, L30, L32, L39, the library wall, LIB_STYRENE and LIB_ETHYLENE 6. Worst: L38 4, Career 4.5, then L07, L08, L24, L27, L28, L31, L34 at 5.
+
+| Job | Open | Mid | Result | Job score | Change vs sweep 4 | Worst problem | Fix |
+|---|---|---|---|---|---|---|---|
+| L00 | 6.5 | 6.5 | 6 | 6 | 0 | Result is still the mid frame: same camera, same panel, the shift never visibly ends | End-of-shift frame: CW pump lamp green, camera pulled back 2 m (collision-checked) |
+| L01 | 6 | 5 | 5.5 | 5.5 | 0 | Mid reactor small, lower centre, under pipe rack | Mid camera 1.7 m, reactor at 40 % of height |
+| L02 | 5.5 | 6 | 6 | 6 | 0 | Open grid half empty at the shared 45 degree angle | Keep the angle; zoom so the five ghosts fill 60 % of the table |
+| L03 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Mid has nothing that says excess air | Flue analyser on a post in front of the stack, lit |
+| L04 | 6 | 5.5 | 5.5 | 5.5 | 0 | Vessel alone in empty floor, high camera | Camera 1.7 m, sign and vessel fill left 60 % |
+| L05 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Own angle now, but the heat ledger is still web bars top right | Two needle gauges on the boiler house wall |
+| L06 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Own angle from the blower side; still high and wide, burner small | Push in 3 m, burner at 45 % height |
+| L07 | 5.5 | 5 | 5 | 5 | 0 | Gasifier small in a wide, high frame; ledger bars again | Camera 1.7 m, 8 m from gasifier; ledger as gauges |
+| L08 | 5.5 | 5 | 5 | 5 | 0 | Still looking down from the roof onto the heater | Camera beside the exchanger at 1.7 m |
+| L09 | 5.5 | 5.5 | 5.5 | 5.5 | +0.5 | Half-glazed partition gives the bench a room; whiteboard graph still a bare line | Keep; one window light on the bench, board 20 % smaller |
+| L10 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Cabin glow halved but the floating flask and hexagon icons still pull the eye | Remove the icon billboards over the cabin |
+| L11 | 5.5 | 6 | 5.5 | 5.5 | 0 | Pipe stripes now dull; the yellow coupling is the loudest thing | Coupling guard to grey; nameplate on the compressor |
+| L12 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Cabin icons and holo still beat the converter | Same as L10 |
+| L13 | 6 | 5 | 5 | 5.5 | 0 | Vessels still carry a fat red band; only the pipes were toned down | Vessel bands to a thin weathered stripe like the pipes |
+| L14 | 7 | 6 | 6 | 6.5 | 0 | Two text panels still cover a third of the lab | One drawer, 35 % of width max |
+| L15 | 5 | 5.5 | 5.5 | 5.5 | 0 | Open two ghosts on an empty grid; mid half bare rack | Zoom open to the occupied quarter; mid push in on the bed |
+| L16 | 5.5 | 6 | 6 | 6 | 0 | Rack still crowds the top third | Lower camera, rack above frame |
+| L17 | 5.5 | 6 | 6 | 6 | +0.5 | Own angle: glowing bed large on the left, drum behind; reads at once | Keep |
+| L18 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | Bench now in front of the glazed partition; open still three tiny rigs on a huge grid | Open zoom to the rigs, 30 % of frame |
+| L19 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Same compressor hero and angle as L11 | Own hero: loop separator and recycle line |
+| L20 | 6 | 5.5 | 5.5 | 5.5 | 0 | Pipes dull now; purge valve still small in the lower left | Camera on valve and vent at 1.7 m |
+| L21 | 6 | 5.5 | 5.5 | 5.5 | 0 | Mid still looks down onto the flash drum lid | Camera at drum height |
+| L22 | 6 | 6 | 6 | 6 | 0 | Filled green footprint on the open still shouts | Footprint outline only, 30 % alpha |
+| L23 | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Build checklist rows still about 11 px | 16 px, five rows at a time |
+| L24 | 5.5 | 5 | 5 | 5 | 0 | Checklist still covers the left third on mid and result | Collapse to the active step once running |
+| L25 | 5 | 5.5 | 5.5 | 5.5 | 0 | 30-row checklist over the open | Paged checklist, blocks of 5 |
+| L26 | 6 | 6 | 6 | 6 | 0 | Burner pot good; pipe tangle on the right | Crop the right third |
+| L27 | 6 | 5 | 5 | 5 | +0.5 | "Closer" is a few metres; still a high shot, drum and relief valve small | Camera 1.5 m, 4 m from drum; steam plume on lift |
+| L28 | 6 | 5 | 5 | 5 | 0 | Mid looks down on the reformer roof | Camera at the furnace door |
+| L29 | 5.5 | 6 | 5.5 | 6 | +0.5 | Recorder is now a board on a post by the drum: object and unit in one frame. Board text about 10 px until the sheet is opened | Camera 3 m closer so the board is 35 % wide; 16 px on its face |
+| L30 | 5.5 | 6 | 5.5 | 6 | +0.5 | Board beside the heater; fail ring on the heater | Same board fix as L29 |
+| L31 | 5 | 5 | 5 | 5 | +0.5 | Board gives a focal point; still no hero, bare pipe on an empty floor | Ratio station as a lit cabinet with two gauges in front |
+| L32 | 5.5 | 6 | 6 | 6 | +0.5 | Bed glow plus board read together; cabin still a third of the frame | Push 3 m in on the bed |
+| L33 | 5.5 | 5.5 | 5.5 | 5.5 | +0.5 | Trip table on a board with one red cell; the trip in the hall is still one small lamp | Trip box with three big lamps by the reactor |
+| L34 | 5 | 5 | 5 | 5 | +0.5 | HAZOP is a board in the hall now, but pure white: the brightest thing on screen | Board albedo 0.8, slight paper grain |
+| L35 | 5.5 | 5.5 | 5.5 | 5.5 | +0.5 | Cork board stands in the plant; hall well lit | Board to 35 % width, camera 2 m closer |
+| L36 | 5.5 | 5.5 | 5.5 | 5.5 | +0.5 | Red and green lock tags on the valves read; clipboard text small at frame | Camera 2 m closer to the exchanger |
+| L37 | 5 | 5.5 | 5.5 | 5.5 | +0.5 | One meter now shows red; the others still say nothing | Dot per meter coloured by error, bad one blinking |
+| L38 | 4.5 | 4.5 | 3 | 4 | -0.5 | Open and mid under an orange crane beam filling the top third; result camera backs into a dark beam that covers half the frame (sweep5/L38-result.png) | Collision-check the result pull-back; camera from the cabin at desk height |
+| L39 | 6 | 6 | 6 | 6 | 0 | Plotter and dial strip cramped | Dial strip 20 % wider |
+| C | 4.5 | 4.5 | 4.5 | 4.5 | 0 | No desk and no open folder in these shots: the same cream form with ALL-CAPS mono and red text over the right third | Ship the desk scene; 16 px proportional type; ledger behind "Numbers" |
+| LIBRARY | 6 | n/a | n/a | 6 | 0 | Clean and readable; full-window panel | Let the lab show at the edges |
+| LIB_ETHYL_ACETATE | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Open is the shared four-ghost layout | Own blueprint per chemical |
+| LIB_STYRENE | 5.5 | 6 | 6 | 6 | 0 | Superheater glow gives it a face | Keep |
+| LIB_DME | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Converter reads; cabin and icons still bright behind | Remove cabin icons |
+| LIB_CYCLOHEXANE | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Same layout as the others but red cylinders | Own hero unit |
+| LIB_ETHYLBENZENE | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Same frame as cyclohexane, purple cylinders | Own hero unit |
+| LIB_PROPYLENE | 6 | 5.5 | 4 | 5.5 | -0.5 | Result camera pulled back into a column and beam: two-thirds of the frame is black steel (sweep5/LIB_PROPYLENE-result.png) | Collision-check the result pull-back |
+| LIB_ETHYLENE | 5.5 | 6 | 6 | 6 | 0 | Furnace coil reads at once | Keep |
+| LIB_ISOBUTENE | 5.5 | 5.5 | 5.5 | 5.5 | 0 | Left half of the mid is empty dark wall | Turn camera 30 degrees onto the vacuum skid |
+
+What lifted: L29-L38 worksheets are now boards standing in the plant, so those frames have an object and a unit together (11 jobs at +0.5 except L38); the half-glazed partition gives the L09 and L18 benches a room; L17 has its own angle and it is a good one; pipe stripes are dull at last.
+What did not: the result frame is still the mid camera plus the printout card on about 44 of 47 results; where the camera does pull back without a collision check it lands inside steel (L38, LIB_PROPYLENE: high severity, looks broken); mid cameras on L07, L08, L21, L27, L28, L38 and the library are still the high, wide sweep 3 cameras; vessel bands on L13 are still red; Career in these shots is still the cream form, not a desk; board faces are about 10 px at frame until the sheet is opened.
+Smallest text, measured at native 1080p: result card flask line about 13 px and code line about 11 px; L23-L25 checklist rows about 11 px; L29 board hint line about 10 px; Career alert lines about 13 px. Still under 16 px.
+
+## What the next look pass should do
+
+1. **Result camera with a collision check and an end state (about 44 jobs)**: one result rule: pull back 2 m along a ray that is sphere-cast against the hall (fall back to the mid pose on a hit), unit in its finished state (lamp green, glow steady), card docked at 30 % width. Fixes the two broken frames (L38, LIB_PROPYLENE) and stops results being the mid plus a card.
+2. **Eye-height mid cameras (about 20 jobs: L01, L03, L04, L06, L07, L08, L15, L20, L21, L27, L28, L38 and the eight library mids)**: camera 1.5-1.7 m, hero unit at 40-45 % of frame height, nothing between camera and hero, cabin out of the top third.
+3. **Overlays into objects (about 14 jobs)**: heat ledger as two needle gauges on the wall (L05, L07, L08); remove the flask and hexagon billboards over the cabin (L10, L12, L22, L25, L31-L35, LIB_DME, LIB_ETHYLENE); equilibrium chart at 70 % size.
+4. **Worksheet boards framed to be read (10 jobs, L29-L38)**: camera so the board is 30-35 % of frame width beside its unit, 16 px minimum on the board face without opening it, albedo 0.8 (L34), L38 camera out from under the crane beam.
+5. **Checklists, bands and the Career desk (6 jobs)**: collapse the build checklist to the active step at 16 px (L23-L25), thin weathered vessel bands (L13), and ship the Career desk with the open folder that these shots do not show.
+
+Sigrid Halvorsen, Art Director
