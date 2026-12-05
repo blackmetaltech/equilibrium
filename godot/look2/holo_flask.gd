@@ -95,7 +95,9 @@ func _build_list() -> void:
 func layout(compact: bool) -> void:
 	_list.custom_minimum_size.x = (240.0 if compact else 300.0) - 28.0
 
-func setup() -> void: pass
+func setup() -> void:   # a fresh job: nothing of an earlier run or call is shown (bug 177)
+	last = {"has": false, "P": 0.0, "alpha": 0.0, "kp": 0.0}
+	if call_edit != null: call_edit.text = ""
 
 func process(_dt: float) -> void: pass
 
@@ -185,7 +187,7 @@ func refresh(li: Dictionary, g: Dictionary) -> void:
 	f_P.set_value(fP / 1.0e5); f_A.set_value(aflow)
 	# the last run: kept while the player turns the knobs (the engine marks the reading pending until the next run)
 	var hero = li.get("hero", {}); var sec = li.get("secondary", {})
-	if hero is Dictionary and not bool(hero.get("pending", true)):
+	if hero is Dictionary and not bool(hero.get("pending", true)) and int(li.get("burns", 0)) > 0:   # no run yet: the gauge is not a reading
 		last = {"has": true, "P": float(hero.get("value", 0.0)), "alpha": float(sec.get("value", 0.0)) if sec is Dictionary else 0.0, "kp": _kp_of(str(h._stream_of.get("flask", "")))}
 	if bool(last.has):
 		for k in ["P", "alpha", "kp"]: (_run_nums[k] as HoloNum).set_value(float(last[k]))

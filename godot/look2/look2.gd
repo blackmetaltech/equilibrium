@@ -16,6 +16,7 @@ var hud: HoloHud
 var on := false
 var tier := ""
 var level := ""
+var _entries := -1   ## app.level_entries at the last sync: a change is a job entered again (Retry, Works map)
 var ids := {}   ## role -> engine unit id (found by type in the plant query)
 var gen: GenWorld          ## the chapter 3 plant in the hall (gen mode keeps the classic chrome)
 var gen_level := ""
@@ -84,6 +85,9 @@ func sync() -> void:
 			if r == "feed" and ids.has("feed"): r = "argon"   # L14: the second feed bank is the argon
 			if r != "" and not ids.has(r): ids[r] = str(u.get("id", ""))
 		lab.setup(ids); hud.setup(ids)
+	if _entries != app.level_entries:
+		if _entries >= 0 and hud._fl != null: hud._fl.setup()   # bug 177: nothing of the earlier run or call survives into the new job
+		_entries = app.level_entries
 	lab.set_snapshot(app.b.g)
 	hud.refresh()
 

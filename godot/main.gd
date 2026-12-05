@@ -15,6 +15,7 @@ func chrome_shown() -> bool: return _chrome_on
 
 ## Every level start draws its seed here. A Retry / restart pins the seed of the attempt it replaces, so the level's random draw (L03's unknown fuel) is the same fuel again.
 var last_seed := 0
+var level_entries := 0   ## counts start_level calls: the look2 HUD clears what it remembers of the last run when a job is entered again
 var pinned_seed := -1
 func _seed() -> int:
 	var env_seed := OS.get_environment("CB_SEED")   # 0.12: tests pin the level seed (the wall-clock seed made layouts vary run to run: fix18, build_guide)
@@ -346,6 +347,7 @@ func start_level(id: String, force := false) -> void:
 			else:
 				_career_choice(inf, force); return
 		elif not inf.is_empty(): CareerSave.clear()   # CB_NEW: the old run is dropped
+	level_entries += 1
 	super(rid, force)
 
 func _career_resume() -> void:
