@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await _legends()
 	await _tray()
 	await _intercom()
+	await _empty_flasks()
 	CbLayout.forced = ""
 	print("FIX33-FLOW checks=%d" % checks)
 	print("FIX33-FLOW OK" if fails == 0 else "FIX33-FLOW FAILED %d" % fails)
@@ -50,6 +51,21 @@ func _press(hb: HydBoard, nm: String) -> HydBoard:
 	if k != null: k.pressed.emit()
 	await frames(2)
 	return await board()
+
+## Bug 77: a won L39 card with flasks 2 and 3 empty says why for each (the rule and the measured value against the target).
+func _empty_flasks() -> void:
+	await level("L39")
+	for a in [["setPipe", "suction", "5"], ["setPipe", "discharge", "4"], ["setPump", "P4"], ["setTrim", 85]]: app.b.act("levelAct", a)
+	app.b.act("commission", []); app.game_on_changed(); await frames(4)
+	Printout.open(app); await frames(8)
+	var r2 := app.find_child("FlaskRule2", true, false) as Label
+	var n2 := app.find_child("FlaskNow2", true, false) as Label
+	var n3 := app.find_child("FlaskNow3", true, false) as Label
+	check(r2 != null and r2.text.begins_with("FLASK 2:"), "an empty flask 2 states its rule (%s)" % (r2.text.left(50) if r2 != null else "none"))
+	check(n2 != null and n2.text.contains("Annual cost") and n2.text.contains("the target is"), "and the measured cost against the target (%s)" % (n2.text.strip_edges() if n2 != null else "none"))
+	check(n3 != null and n3.text.contains("best-efficiency flow"), "flask 3 says the measured flow against its window (%s)" % (n3.text.strip_edges() if n3 != null else "none"))
+	if app.end_ui != null: app.end_ui.queue_free(); app.end_ui = null
+	await frames(3)
 
 func _pipes_and_gauge() -> void:
 	await level("L39")

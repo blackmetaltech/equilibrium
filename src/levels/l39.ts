@@ -163,6 +163,10 @@ export const L39: LevelSpec = {
     m.ok && m.v.annual! <= m.v.ref! * (1 + L39_STAR_TOL),
     m.ok && m.v.bep! >= L39_BEP[0] && m.v.bep! <= L39_BEP[1],
   ],
+  starNow: (s, m) => [
+    t('lv.L39.starnow.2', { now: moneyText(s, m.v.annual!), target: moneyText(s, m.v.ref! * (1 + L39_STAR_TOL)) }),
+    t('lv.L39.starnow.3', { now: Math.round((m.v.bep ?? 0) * 100), lo: Math.round(L39_BEP[0] * 100), hi: Math.round(L39_BEP[1] * 100) }),
+  ],
   callIt: { key: 'head_old', unit: 'm', tol: L39_CALL_TOL, truth: () => L39_CALL_TRUTH, min: 0, max: 1000 },
   hero: (_s, m) => ({ key: 'q', unit: 'm³/h', value: m.v.q ?? 0, lo: L39_Q, hi: L39_Q * 1.5 }),
   secondary: (_s, m) => ({ key: 'margin', unit: 'm', value: m.v.margin ?? 0, limit: L39_MARGIN }),

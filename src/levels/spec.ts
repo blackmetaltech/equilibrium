@@ -94,6 +94,8 @@ export interface LevelSpec {
   lost?: (s: Readonly<EqState>, m: Measures) => string | null;
   /** ★★ and ★★★ conditions (★ is `won`). */
   extraStars: (s: Readonly<EqState>, m: Measures, g: GoalEval[]) => [boolean, boolean];
+  /** Optional: for the second and third flask, one plain line each with the measured value against the target (shown on the result card when the flask is empty). */
+  starNow?: (s: Readonly<EqState>, m: Measures) => [string | null, string | null];
   callIt: CallItSpec | null;
   /** Several predictions in one level (L09's four exam items, L18's two): the full list, the first being `callIt`. Answers are made with `callIt(value, key)` or `predict(key, value)` before the first commission. */
   callIts?: (CallItSpec & { /** i18n key suffix under lv.<ID>.callit. */ })[];

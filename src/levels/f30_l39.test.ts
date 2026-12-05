@@ -160,4 +160,17 @@ describe('L39 Size the Line', () => {
     const b = play(SPEC_BY_ID.L39!.solver, { mode: 'engineer' });
     expect(hashOf(e.state)).toBe(hashOf(b.state));
   });
+
+  it('bug 77: every empty flask on the card carries its rule, and flasks 2 and 3 say the measured value against the target', () => {
+    let found = false;
+    for (const pump of ['P1', 'P2', 'P3', 'P4']) for (const trim of [75, 85, 93, 100]) for (const discharge of ['4', '5']) {
+      const e = design({ suction: '5', discharge, pump, trim }), c = card(e);
+      expect(c.starRules, `${pump}/${trim}/${discharge}`).toHaveLength(3);
+      if (!c.won || c.stars.earned[1]) continue;
+      found = true;
+      expect(c.starNow[1]).toMatch(/^Annual cost .*the target is/);
+      expect(c.starRules[1]).toMatch(/Annual cost/);
+    }
+    expect(found, 'a won design with an empty second flask exists in the sweep').toBe(true);
+  });
 });

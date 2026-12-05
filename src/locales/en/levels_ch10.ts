@@ -17,6 +17,8 @@ export const levelsCh10: Record<string, string> = {
   'lv.L39.goal.capex.pending': 'Installed pipe and pump at most {budget}',
   'lv.L39.star.1': 'Goal met: the deaerator gets its condensate without cavitation',
   'lv.L39.star.2': 'Annual cost (capital plus electricity) within 5 % of the economic optimum',
+  'lv.L39.starnow.2': 'Annual cost {now}; the target is {target} or less',
+  'lv.L39.starnow.3': 'Pump at {now} % of its best-efficiency flow; the target is {lo} to {hi} %',
   'lv.L39.star.3': 'The pump runs at 70 to 110 % of its best-efficiency flow',
   'lv.L39.callit': 'Called it: the head a pump would have to give at {q} m³/h on the fitter\'s old {old} mm line',
   'lv.L39.callit.given': "What you have: the fitter wants to reuse the old 2½-inch line (schedule 40, ID {old} mm, steel roughness {eps} mm) for both legs, pump near the tank: {L} m of pipe in all and fittings with K = {K} in all. Condensate: ρ = {rho} kg/m³, μ = {mu} mPa·s. Lift {dz} m; the tank is vented and the deaerator is at {pd} bar g. Head = lift + Δp ÷ ρg + (f·L/D + ΣK)·v²/2g, g = 9.81 m/s², with f from Swamee-Jain f = 0.25 ÷ [log₁₀(ε/3.7D + 5.74/Re⁰·⁹)]² or a Moody chart. A hand value within 5 % passes.",

@@ -112,9 +112,17 @@ static func open(app) -> bool:
 		var f := Notebook.Flask.new(); f.filled = bool(earned[i]) if i < earned.size() else false
 		if f.filled: n_stamped += 1; f.name = "Stamp_%d" % i
 		f.pivot_offset = Vector2(23, 23); f.rotation_degrees = [-9.0, 5.0, -3.0][i]; f.modulate = Color(1, 1, 1, 1.0 if f.filled else 0.45); fr.add_child(f)
-	var rule3 := str(rc.get("starRule3", ""))   # the slip says what the third flask asks, whether or not it is filled
-	if rule3 != "" and not rule3.begins_with("lv."):
-		_line(vb, "FLASK 3: %s" % rule3, INKC if (earned.size() > 2 and bool(earned[2])) else EqTheme.RED.darkened(0.15), 18, "FlaskRule3")
+	# every empty flask says why: its rule and, where the level measures it, the value against the target (bug 77)
+	var rules: Array = rc.get("starRules", []) if rc.get("starRules") is Array else []
+	var nows: Array = rc.get("starNow", []) if rc.get("starNow") is Array else []
+	for i in range(3):
+		var got := earned.size() > i and bool(earned[i])
+		var rule := str(rules[i]) if i < rules.size() else (str(rc.get("starRule3", "")) if i == 2 else "")
+		if rule == "" or rule.begins_with("lv.") or (got and i != 2): continue   # flask 3 is always told (the slip says what it asks)
+		var col := INKC if got else EqTheme.RED.darkened(0.15)
+		_line(vb, "FLASK %d: %s" % [i + 1, rule], col, 18, "FlaskRule%d" % (i + 1))
+		var now := str(nows[i]) if i < nows.size() and nows[i] != null else ""
+		if now != "" and not got: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
 	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
 	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open
