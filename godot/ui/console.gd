@@ -352,7 +352,7 @@ func _explain_run(li: Dictionary, runs: Array) -> void:
 	var who := str(li.get("setter", "mara"))
 	if missed:
 		var lesson := str(li.get("lesson", ""))
-		if lesson != "" and float(li.get("shiftLen", 0)) > 0.0 and ph == "commissioned": lesson = PaperStrings.t("IC_LESSON_AT_COMMISSION") % lesson   # F25: a shift's printout carries the end-of-shift numbers; this line is the commission-time basis, and says so
+		if lesson != "" and float(li.get("shiftLen", 0)) > 0.0 and ph == "commissioned": lesson = ""   # bug 137: a shift's printout carries the end-of-shift numbers; the log says the lesson with the printout (printout.gd), never with the commission-time numbers
 		if lesson != "": intercom.say(who, lesson, "info"); _outcome_said = true
 		# round 4 (BUG 24): a job with no shift is judged on its commission, so a commission that missed ends the run: its printout (GOALS NOT MET, what to change) opens like a lost run's does
 		if float(li.get("shiftLen", 0)) <= 0.0 and ph == "commissioned" and app.end_ui == null and app.modal() == null and not (app.look2 != null and app.look2.on) and str(app.b.g.get("status", "playing")) == "playing": app.call_deferred("game_end_screen")   # (a flask-lab level in the lab look is run over and over in place: its HUD is its readout)
