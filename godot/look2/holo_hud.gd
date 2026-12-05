@@ -768,6 +768,7 @@ func _retry() -> void:
 	_close_end(); app.end_ui = null
 	await app.get_tree().process_frame
 	BuildKeeper.restart(app, true)
+	if _fl == null and lab != null and lab.has_method("set_camera"): lab.set_camera("wide")   # bug 180: a trip left the view on the flare; a new attempt starts on the plant
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 func key(e: InputEventKey) -> bool:
