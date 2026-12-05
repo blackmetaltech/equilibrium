@@ -306,6 +306,7 @@ class MapView extends RefCounted:
 	var start_btn: Button
 	var bay: Bay
 	var scroll: ScrollContainer
+	var guard: WheelGuard
 	var levels_by_id: Dictionary = {}
 	var site := false              ## the lab site model: stops (chapter -> HomeMap.StopBtn), groups (chapter -> its sheet group), the chapter shown
 	var stops: Dictionary = {}
@@ -315,6 +316,7 @@ class MapView extends RefCounted:
 	func build(vb: VBoxContainer) -> void:
 		var compact := CbLayout.compact
 		for l in app.b.levels(): levels_by_id[str((l as Dictionary).id)] = l
+		guard = WheelGuard.new(); host.add_child(guard)
 		if site: HomeMap.build(self, vb); return
 		# header: title, rank plate, close
 		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); vb.add_child(hb)
@@ -438,12 +440,30 @@ class MapView extends RefCounted:
 		var ts = app.get("touch_scroll") if app != null else null
 		return ts != null and bool(ts.get("_dragging"))
 
+	## A hover chooses a job or chapter only when the mouse moved there: after a wheel turn the list slides under a still pointer, and that is not a choice (bug 68).
+	func hover_ok() -> bool:
+		if CbLayout.touch or WorksMap._touch_override: return false
+		return guard == null or guard.moved()
+
 	## A node was pressed. Desktop: starts an open job at once. Touch: the first tap selects, the second starts. A locked job only says why.
 	func pressed(id: String) -> void:
 		var why := WorksMap.Campaign.lock_reason(id)
 		if why != "": select(id); app.toast(why, "info"); return   # bug 68: a lock is a fact, not an alarm: the speaker stays MARA, no alarm sound
 		if (CbLayout.touch or WorksMap._touch_override) and WorksMap.sel_id != id: select(id); return
 		WorksMap.start(app, host, id)
+
+# ---------------------------------------------------------------------------------------------------------------------
+## Sees the wheel and the mouse before the controls do: `still` is true from a wheel turn until the pointer moves to another place.
+class WheelGuard extends Node:
+	var still := false
+	var at := Vector2.ZERO
+	## the pointer is somewhere new (the viewport has the new place before this node's _input sees the event)
+	func moved() -> bool:
+		if still and not get_viewport().get_mouse_position().is_equal_approx(at): still = false
+		return not still
+	func _input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]: still = true; at = e.position
+		elif e is InputEventMouseMotion and still and not e.position.is_equal_approx(at): still = false
 
 # ---------------------------------------------------------------------------------------------------------------------
 ## The bay: the background, the pipes between the sites, the site cards (a grid in landscape, one column in portrait) and the ship band.
@@ -621,7 +641,7 @@ class SiteCard extends PanelContainer:
 		nb.custom_minimum_size = Vector2(tap, tap + (13.0 if CbLayout.phone else 16.0))
 		nb.pressed.connect(func(): if not view.swiping(): view.pressed(id))   # a swipe that began on a lamp scrolls the map: it is never a tap
 		nb.focus_entered.connect(func(): view.select(id))
-		nb.mouse_entered.connect(func(): if not (CbLayout.touch or WorksMap._touch_override): view.select(id))
+		nb.mouse_entered.connect(func(): if view.hover_ok(): view.select(id))
 		view.nodes[id] = nb
 		return nb
 

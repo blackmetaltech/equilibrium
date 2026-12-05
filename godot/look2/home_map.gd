@@ -113,7 +113,7 @@ static func _row(view: WorksMap.MapView, id: String, bridge: bool) -> WorksMap.N
 	nb.custom_minimum_size = Vector2(0, maxf(CbLayout.tap(), 50.0)); nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nb.pressed.connect(func(): if not view.swiping(): view.pressed(id))
 	nb.focus_entered.connect(func(): view.select(id))
-	nb.mouse_entered.connect(func(): if not (CbLayout.touch or WorksMap._touch_override): view.select(id))
+	nb.mouse_entered.connect(func(): if view.hover_ok(): view.select(id))
 	view.nodes[id] = nb
 	return nb
 
@@ -193,7 +193,7 @@ class StopBtn extends Button:
 	func set_selected(on: bool) -> void:
 		if sel != on: sel = on; queue_redraw()
 	func _on_focus() -> void: view.select_chapter(chapter)
-	func _on_hover() -> void: if not (CbLayout.touch or WorksMap._touch_override): view.select_chapter(chapter)
+	func _on_hover() -> void: if view.hover_ok(): view.select_chapter(chapter)
 	func _on_press() -> void:
 		view.select_chapter(chapter)
 		if CbKit.pad_mode:   # A on a stop moves into its sheet
