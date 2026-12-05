@@ -307,6 +307,8 @@ const resultCard: QueryFn<EqState> = (s) => {
     verdictKey = 'solve_fail';
     const fl = s.solved.failure;
     cause = messageOf({ code: fl.code, severity: 'fail', ...(fl.unitId !== undefined ? { unitId: fl.unitId } : {}), ...(fl.species !== undefined ? { species: fl.species } : {}), data: fl.data }, s.region);
+    const failKey = `lv.${spec.id}.fail.${fl.code}`;   // a level that knows what to change says so (bug 148)
+    if (failKey in en) cause = t(failKey, spec.lessonVars(s, m));
   } else if (s.status === 'lost' && spec.lost === undefined && spec.shiftLen > 0 && s.shift?.ended !== 'time') { verdictKey = 'lost'; cause = s.statusReason in en ? t(s.statusReason, { unit: s.shift?.incident?.kind === 'loss' ? s.shift.incident.unit : s.shift?.mon.find((x) => x.tier >= 3)?.u ?? '' }).replace(/ {2,}/g, ' ') : s.statusReason; }
   else ({ key: verdictKey, cause } = spec.verdict(s, m, goals));
   const own = `lv.${spec.id}.verdict.${verdictKey}`;
@@ -318,11 +320,13 @@ const resultCard: QueryFn<EqState> = (s) => {
   const histOut = histogram && histMetric ? { ...histogram, title: histMetric.label, unit: histMetric.unit, labels: edgeLabels(histogram.edges, s.region, histogram.you) } : histogram;
   const grade = gradeCallIt(s, spec, m);
   const shiftOver = !won && s.status === 'lost' && s.shift?.ended === 'time';   // the shift ran its full length, nothing lost: not an abort
-  const notMet = !won && verdictKey !== 'solve_fail' && (s.status === 'playing' || shiftOver);
+  const notMet = !won && (s.status === 'playing' || shiftOver);   // a plant that will not settle is also an open job: change it and run again (bug 148)
   const eq = m.ok || spec.shiftLen === 0 ? spec.equation(s, m) : null;
   return {
     won, verdictKey, verdictText, ...(cause !== null ? { cause } : {}), ...(eq !== null ? { equation: eq } : {}), metrics,
-    stars: { have: st.have, earned: st.earned }, starRule3: t(`lv.${spec.id}.star.3`, spec.textVars?.(s)),
+    stars: { have: st.have, earned: st.earned },
+    /** Each flask's own condition, whether or not the goals were met (a flask is only awarded with the goals): the card tells a met condition from a miss (bug 150). */
+    starOwn: ((x: [boolean, boolean]) => [goals.every((g) => g.met) && m.ok, x[0], x[1]])(spec.extraStars(s, m, rawGoals)), starRule3: t(`lv.${spec.id}.star.3`, spec.textVars?.(s)),
     starRules: [1, 2, 3].map((k) => t(`lv.${spec.id}.star.${k}`, spec.textVars?.(s))), /** One entry per flask (the first is always null): the measured value against the target, or null. */ starNow: m.ok && spec.starNow ? [null, ...spec.starNow(s, m)] : [null, null, null], histogram: histOut,
     goals: goals.map((g) => ({ key: g.key, text: goalText(s, spec, g), met: g.met })),
     /** True when the run did not end in a win; `abortText` is a whole sentence for the banner (never a fragment to wrap in parentheses). */

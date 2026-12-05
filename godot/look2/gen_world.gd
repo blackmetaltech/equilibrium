@@ -1375,7 +1375,7 @@ func _tubular(id: String, c: Vector3, u := {}) -> void:
 	for sx in [-1.0, 1.0]:   # 22 bolt heads on the frame's face
 		for k in 7: _bolt(Vector3(sx * (W * 0.5 + 0.08), -PH * 0.5 + 0.1 + float(k) * (PH - 0.2) / 6.0, 0.11), Vector3.BACK, 0.032, port, zn)
 	for sy in [-1.0, 1.0]: for k in 4: _bolt(Vector3(-0.3 + float(k) * 0.2, sy * (PH * 0.5 + 0.08), 0.11), Vector3.BACK, 0.032, port, zn)
-	var gl := StandardMaterial3D.new(); gl.albedo_color = Color(0.5, 0.58, 0.6, 0.07); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gl.roughness = 0.4; gl.specular = 0.25; gl.metallic = 0.0; gl.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var gl := StandardMaterial3D.new(); gl.albedo_color = Color(0.5, 0.58, 0.6, 0.07); gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gl.roughness = 0.4; gl.metallic_specular = 0.25; gl.metallic = 0.0; gl.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_box(Vector3(W, PH, 0.012), Vector3(0, 0, 0.1), gl, port)   # glass, tinted and a little rough
 	# 11-29 (Sigrid round 2: "the port glass reads as an emissive fridge light"): the glass emits nothing. A small caged lamp sits on the top flange bar and hangs a bulb in front
 	# of the glass; ONE warm (3200 K) spot from the top inside edge lights the tubes and falls to dark in the lower third. Only the bulb blooms. A cable runs to a junction box.

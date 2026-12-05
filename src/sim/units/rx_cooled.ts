@@ -14,7 +14,7 @@ import { guardInlets, has, num } from './utilities';
  *  and dH(R4) = -49.5 kJ/mol; the engine's rigorous dH(R4) at 520 K is -58.7 kJ/mol, so the same hot spot needs about twice the heat-transfer capacity. */
 export const TUBE_UAW = 52;
 export const TUBE_TC = 523.15;
-const CATALYST = 'cu_zn_meoh';
+export const CATALYST = 'cu_zn_meoh';
 
 export const tubular: UnitOp = (inlets, u, ctx) => {
   const g = guardInlets<never>(inlets, u); if (g) return g;

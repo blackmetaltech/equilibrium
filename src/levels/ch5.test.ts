@@ -16,6 +16,7 @@ import type { EqState } from '../state';
 import { ledgerOf, pricesOf } from '../engine/solved';
 import { refrigerationCostPerH } from '../sim/econ/opex';
 import { NAIVE, SPEC_BY_ID } from './registry';
+import { scripted } from './bench';
 import { L19_COST_MAX, L19_KW_MAX, L19_REF, P_LOOP, DP_RX, T_RX, T_SEP } from './l19';
 import { L20_COST_MAX, L20_PART_A_PCT, L20_REF, purgeScript } from './l20';
 import { L21_COST_MAX, L21_REF, chillScript, raoultPct } from './l21';
@@ -144,8 +145,17 @@ describe('L22 The Methanol Loop', () => {
     const mh = m(hot, 'L22').v, mc = m(cold, 'L22').v;
     expect(mh.hot_c!).toBeGreaterThan(280); expect(mh.sinter).toBe(1); expect(mc.hot_c!).toBeLessThan(280); expect(mc.sinter).toBe(0);
     const sp = SPEC_BY_ID.L22!;
-    expect(sp.verdict(hot.state, m(hot, 'L22'), sp.goals(hot.state, m(hot, 'L22'))).key).toBe('sintered'); expect(sp.extraStars(hot.state, m(hot, 'L22'), [])[0]).toBe(false); expect(sp.extraStars(cold.state, m(cold, 'L22'), [])[0]).toBe(true);
+    expect(sp.verdict(hot.state, m(hot, 'L22'), sp.goals(hot.state, m(hot, 'L22'))).key).toBe('sintered_met');   // goals met, copper over its limit (bug 149)
+     expect(sp.extraStars(hot.state, m(hot, 'L22'), [])[0]).toBe(false); expect(sp.extraStars(cold.state, m(cold, 'L22'), [])[0]).toBe(true);
     expect(mh.hot_w!).toBeGreaterThan(0); // the peak is inside the tube, not at the inlet or the outlet
+  });
+  it('bug 149: goals met with the copper over its limit is not a clean pass: the card says so, and still tells the cause', () => {
+    const tcs = [225, 230, 235, 240, 245], hit = tcs.map((tc) => play('L22', scripted(methanolScript(tc + 273.15, 6000, 0.2, true)), { ticks: 40 })).find((e) => e.state.status === 'won' && m(e, 'L22').v.sinter === 1);
+    expect(hit, 'some coolant between 225 and 245 C meets the goals and sinters').toBeDefined();
+    const c = hit!.engine.q('resultCard') as any;
+    expect(c.won).toBe(true); expect(c.verdictKey).toBe('sintered_met');
+    expect(c.verdictText).toMatch(/^Goals met, but the copper is cooking/); expect(c.cause).toMatch(/above the/);
+    const cold = play('L22', scripted(methanolScript(493.15, 10000, 0.2, true)), { ticks: 40 }); expect((cold.engine.q('resultCard') as any).verdictKey).toBe('pass');
   });
   it('no purge: NO_EXIT (the inerts and the surplus hydrogen have no way out); a 3 % purge swells the loop and starves the hot spot', () => {
     const e = run('L22', methanolScript(493.15, 10000, 0, false));

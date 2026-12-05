@@ -36,7 +36,7 @@ export const levelsCh4: Record<string, string> = {
   'lv.L15.cause.hot': 'The gas enters at {tin} °C and leaves at {tout} °C. The bed reached equilibrium ({eta} %), but a hot bed has a low ceiling: {y} % NH₃ is all there is to get. Lower the inlet temperature.',
   'lv.L15.cause.over': 'The ammonia is fine ({y} %), but the catalyst peaks at {tmax} °C. Above {lim} °C the iron sinters. Lower the inlet temperature.',
   'lv.L15.cause.load': 'The catalyst load is fixed at {w0} kg for this level; the bed now holds {w} kg. Put it back and use the temperature.',
-  'lv.L15.lesson': 'Rate against ceiling. Your gas entered at {tin} °C and left at {tout} °C with {y} % NH₃. The conversion reached {x} of the {xeq} equilibrium allows at that outlet temperature: an approach of {eta} %. Colder is a higher ceiling but a slower bed; hotter is faster but a lower ceiling. Runs tried: {runs}.',
+  'lv.L15.lesson': 'Rate against ceiling. Your gas entered at {tin} °C and left at {tout} °C with {y} % NH₃. The conversion reached {x} of the {xeq} equilibrium allows at that outlet temperature: an approach of {eta} %. Colder is a higher ceiling but a slower bed; hotter is faster but a lower ceiling.',
   'lv.L15.metric.nh3_pct': 'NH₃ at the outlet', 'lv.L15.metric.tmax_c': 'Hottest catalyst', 'lv.L15.metric.eta_pct': 'Approach to equilibrium',
 
   // ---- L16 Light-off
@@ -75,7 +75,7 @@ export const levelsCh4: Record<string, string> = {
   'lv.L16.cause.asleep': 'The gas enters at {tin} °C, below the light-off, and only {x} % is converted against the {want} % asked. The rate is an Arrhenius cliff: raise the inlet past about {off} °C and the bed lights itself.',
   'lv.L16.cause.hot': 'The bed converts {x} %, but its hottest point is {tmax} °C, above {lim} °C. The heat of reaction lifts the gas by about 200 K: take the inlet lower so the peak stays under the limit.',
   'lv.L16.cause.load': 'The catalyst load is fixed at {w0} kg for this level; the bed now holds {w} kg.',
-  'lv.L16.lesson': 'Light-off is a cliff, not a slope. Your gas entered at {tin} °C and left at {tout} °C with {x} % converted, against {xeq} % that equilibrium allows at that outlet temperature. The heater burned {kw} kW of fuel: heat from the bed, through the exchanger, is free. Runs tried: {runs}.',
+  'lv.L16.lesson': 'Light-off is a cliff, not a slope. Your gas entered at {tin} °C and left at {tout} °C with {x} % converted, against {xeq} % that equilibrium allows at that outlet temperature. The heater burned {kw} kW of fuel: heat from the bed, through the exchanger, is free.',
   'lv.L16.metric.conv_pct': 'SO₂ converted', 'lv.L16.metric.tmax_c': 'Hottest catalyst', 'lv.L16.metric.heater_kw': 'Heater fuel',
 
   // ---- L17 Faster Road, Same Destination
@@ -112,7 +112,7 @@ export const levelsCh4: Record<string, string> = {
   'lv.L17.cause.warm': 'The caesium bed reached equilibrium at {x} %, short of {want} %. Start colder: the ceiling climbs as the inlet falls, until the catalyst stops lighting.',
   'lv.L17.cause.hot': 'The bed converts {x} % but peaks at {tmax} °C, above {lim} °C. Take the inlet lower.',
   'lv.L17.cause.load': 'The catalyst load is fixed at {w0} kg for this level; the bed now holds {w} kg.',
-  'lv.L17.lesson': 'A catalyst changes the rate, never the equilibrium. Your gas entered at {tin} °C and left at {tout} °C with {x} % converted. K at 600 °C is {k} bar⁻½ with either catalyst; what the caesium catalyst bought was a colder start, and a colder start has a higher ceiling. Runs tried: {runs}.',
+  'lv.L17.lesson': 'A catalyst changes the rate, never the equilibrium. Your gas entered at {tin} °C and left at {tout} °C with {x} % converted. K at 600 °C is {k} bar⁻½ with either catalyst; what the caesium catalyst bought was a colder start, and a colder start has a higher ceiling.',
   'lv.L17.metric.conv_pct': 'SO₂ converted', 'lv.L17.metric.in_c': 'Bed inlet', 'lv.L17.metric.cost_per_t': 'Cost per tonne',
 
   // ---- L18 Exam Bridge: The Oxygen Rig
@@ -147,6 +147,6 @@ export const levelsCh4: Record<string, string> = {
   'lv.L18.verdict.pass': 'The rig delivered, cold.', 'lv.L18.verdict.heated': 'The charge was heated.', 'lv.L18.verdict.short': 'Not enough oxygen.', 'lv.L18.verdict.not_run': 'Not run yet.',
   'lv.L18.cause.heated': 'The charge ran at {t} °C. The header has no heater: the rig must work at 25 °C. A catalyst lowers Ea; a hot charge only borrows the rate.',
   'lv.L18.cause.short': 'The rig delivered {o2} L of O₂ in ten minutes against {want} L asked. Its half-life is {thalf} s, with Ea of {ea} kJ/mol. A lower Ea means a bigger k at 25 °C: choose the catalyst that lowers it most.',
-  'lv.L18.lesson': 'A catalyst opens a lower-Ea road and the rate constant grows like exp(−Ea/RT). Your rig (catalyst: {cat}) has k = {k} s⁻¹ and a half-life of {thalf} s, so {x} % of the peroxide went and the burette read {o2} L at {t} °C. Runs tried: {runs}.',
+  'lv.L18.lesson': 'A catalyst opens a lower-Ea road and the rate constant grows like exp(−Ea/RT). Your rig (catalyst: {cat}) has k = {k} s⁻¹ and a half-life of {thalf} s, so {x} % of the peroxide went and the burette read {o2} L at {t} °C.',
   'lv.L18.metric.o2_l': 'O₂ delivered', 'lv.L18.metric.thalf_s': 'Half-life', 'lv.L18.metric.runs': 'Runs',
 };

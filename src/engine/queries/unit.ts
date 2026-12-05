@@ -10,6 +10,7 @@ import type { KnobSpec } from '../registry';
 import { DISPLAY_PAIRS } from '../../sim/si';
 import { fmtSci, messageOf } from '../solved';
 import { CATALYSTS, findCatalyst } from '../../data/catalysts';
+import { CATALYST as TUBE_CATALYST } from '../../sim/units/rx_cooled';
 import { findLaw } from '../../data/kinetics';
 import { rigK } from '../../sim/units/rx_batch';
 
@@ -84,7 +85,7 @@ export const unitQueries: Record<string, QueryFn<EqState>> = {
       id: u.id, type: u.type, label: t(`label.unit.${('label.unit.' + u.type) in en ? u.type : 'other'}`), pos: u.pos, rot: u.rot, footprint: footprint(u.type, u.rot), cat: m.cat,
       params: u.params, catalystId: u.catalystId ?? null,
       /** The catalyst choice knob of a reactor: the current id and the catalysts that run the same law (all packed-bed catalysts when none is set). Act with setCatalyst(unit, id). */
-      catalyst: m.catalyst === true ? (u.type === 'batch' ? { id: u.catalystId ?? 'none', options: rigOptions(String(u.params.law ?? 'K6'), s.region) } : catalystKnob(u.catalystId)) : null,
+      catalyst: m.catalyst === true ? (u.type === 'batch' ? { id: u.catalystId ?? 'none', options: rigOptions(String(u.params.law ?? 'K6'), s.region) } : catalystKnob(u.catalystId ?? (u.type === 'tubular' ? TUBE_CATALYST : undefined))) : null,
       /** A batch rig (L18): its catalyst by name, k at 25 °C and at the charge temperature in one notation, Ea; null for other units. */
       rig: u.type === 'batch' ? rigOf(s, u) : null,
       knobs: m.knobs.filter((k) => !(k.key === 'utility' && s.presets[u.type]?.process === 1)).map((k) => { const cur = par(k.key) ?? (k.kind === 'choice' && k.def === '' ? '' : k.def); return { ...k, label: t(`label.knob.${k.key}`), value: aim(k.key, cur), isDefault: aim(k.key, cur) === k.def, ...dispOf(k, aim(k.key, cur) as number) }; }),

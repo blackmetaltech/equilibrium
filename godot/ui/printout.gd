@@ -90,6 +90,8 @@ static func open(app) -> bool:
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
 	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
 	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
+	if won and str(rc.get("cause", "")) != "":   # a win that still broke a stated limit (bug 149): the card says why, in the warning colour
+		_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
 	if not won:
 		if str(rc.get("cause", "")) != "" and abort_t == "":
 			_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
@@ -119,10 +121,12 @@ static func open(app) -> bool:
 		var got := earned.size() > i and bool(earned[i])
 		var rule := str(rules[i]) if i < rules.size() else (str(rc.get("starRule3", "")) if i == 2 else "")
 		if rule == "" or rule.begins_with("lv.") or (got and i != 2): continue   # flask 3 is always told (the slip says what it asks)
-		var col := INKC if got else EqTheme.RED.darkened(0.15)
-		_line(vb, "FLASK %d: %s" % [i + 1, rule], col, 18, "FlaskRule%d" % (i + 1))
+		var own: Array = rc.get("starOwn", []) if rc.get("starOwn") is Array else []
+		var met_not_paid := not got and i > 0 and own.size() > i and bool(own[i])   # bug 150: this flask's own condition holds; it is awarded once the goals are met too
+		var col := INKC if (got or met_not_paid) else EqTheme.RED.darkened(0.15)
+		_line(vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 18, "FlaskRule%d" % (i + 1))
 		var now := str(nows[i]) if i < nows.size() and nows[i] != null else ""
-		if now != "" and not got: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
+		if now != "" and not got and not met_not_paid: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
 	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
 	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open

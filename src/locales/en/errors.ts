@@ -125,7 +125,7 @@ export const errors: Record<string, string> = {
   'fail.NO_EXIT': '{species} enters the loop at {inflow} and nothing removes it: no purge, product or reaction takes it out. Add a purge or a separator.',
   'fail.ACCUMULATION': '{species} builds up by {gain} per pass and leaves too slowly. In steady state it would make up {extrapolated} of the loop. Open the purge wider.',
   'fail.LOOP_GAIN_GE_1': 'Everything that leaves the loop comes back: the loop gain is {gain}, so there is no way out for anything. Send some of it to a product or purge.',
-  'fail.LOOP_OSCILLATING': 'The loop flips between two states because of {species} (ratio {ratio}). Look for a unit with two possible steady states, or damp the recycle.',
+  'fail.LOOP_OSCILLATING': 'The loop did not settle: the amount of {species} swings up and down on every pass. Find the hottest or most sensitive unit in the loop and make it gentler, or send less round the recycle.',
   'fail.NUMERIC_GUARD': 'Something went off-scale in {unit}. Values were reset to the last good state; check its settings.',
   'fail.ELEMENT_BALANCE': 'Atoms went missing across the plant (imbalance {imbalance}). A unit is breaking conservation: this should never happen.',
   'fail.UNKNOWN': 'Something went wrong in {unit} (code {code}). Check its settings and the streams around it.',

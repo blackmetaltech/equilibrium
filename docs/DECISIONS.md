@@ -89,3 +89,13 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   "Open the sheet" before their checks, as a player now must; no check removed. Cost accepted: one press more per board job, and the
   page at rest is a 6-8 px picture (not text to read). Tester 3 judges whether the extra press confuses; if it does, the sheet opens by
   default and the board is the place it returns to.
+- 2026-12-05 · L22 sintering window (bug 149): the copper window stays a flask rule (flask 2), not a goal. A goal would block the
+  learner from the next job for a hot but working tube, and the level's lesson is that the same run can meet the goals and still cook the
+  catalyst. What changes is the reading of that run: when every goal is met and the bed is over its limit, the result card's title line
+  says "Goals met, but the copper is cooking." and the cause line (hot spot, limit, coolant) is printed on a won card too. A clean pass is
+  now only goals met and the bed inside the window. Rejected: adding the window to the goal list (hides the two-part lesson), and calling
+  the run failed (it is not: the plant meets the job). Pinned by ch5.test.ts and hp2bugs_flow.
+- 2026-12-05 · Result card on a solver failure (bug 148): a loop that will not settle (LOOP_OSCILLATING, ACCUMULATION, LOOP_GAIN_GE_1,
+  no unit named) opens the result card at once, as "goals not met, the job is still open", with the reason. L22 names its own fix
+  (lower the coolant). Unit-named failures keep the fail camera and the intercom line only. The generic loop sentence no longer
+  quotes a ratio or "steady states".

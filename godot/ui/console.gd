@@ -421,7 +421,7 @@ func _failure() -> void:
 	if msg == "": msg = _last_fail_msg
 	if msg == "" and f is Dictionary and f.get("message") != null: msg = str(f.message)   # the engine's own sentence for this failure
 	if msg == "": msg = PaperStrings.fail_text(str(f.get("code", "")))
-	_fail_text = PaperStrings.t("FAIL_AT") % [uid if uid != "" else "-", msg]
+	_fail_text = (PaperStrings.t("FAIL_AT") % [uid, msg]) if uid != "" else msg   # a loop-wide fault names no unit: the sentence stands alone (no "- failed to solve")
 	intercom.say("TOMAS", _fail_text, "bad")
 	app.sfx("bad")
 
@@ -545,7 +545,11 @@ func turn_key(skip_predict := false) -> Dictionary:
 			_last_fail_msg = str(r.get("message", "")) if str(r.get("message", "")) != "" else EqStrings.T("KEY_SOLVE_FAIL")
 			_failure()   # names the failed tag (a no-op when the changed signal already did)
 			if not (app.b.g.get("failure") is Dictionary): app.toast(_last_fail_msg, "bad")
-			keys.set_pos(0); return r
+			keys.set_pos(0)
+			var fl = app.b.g.get("failure")
+			if fl is Dictionary and (fl.get("unitId") == null or str(fl.get("unitId")) == "") and str(fl.get("code", "")) in ["LOOP_OSCILLATING", "ACCUMULATION", "LOOP_GAIN_GE_1"]:
+				Printout.open(app)   # bug 148: a loop that will not settle gets the result card with the reason; the job stays open
+			return r
 		keys.set_pos(1); Notebook.started[str(level_info().get("id", ""))] = true
 		# a level with a shift: commissioning starts the shift clock (no silent second turn that leaves 0 of N s on the board)
 		if int(level_info().get("shiftLen", 0)) > 0:

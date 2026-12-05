@@ -273,10 +273,10 @@ func _rebuild() -> void:
 	# fixed slots: error text never moves the fields above it (a heater also has a loud 0 kW warning slot)
 	_warn = null
 	if str(card.type) in ["heater", "cooler"]:
-		_warn = EqTheme.label("", 15, Color("#FFFFFF"), "semi"); _warn.name = "Warn"; _warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _warn.custom_minimum_size = Vector2(210, 44)
-		_warn.max_lines_visible = 2; _warn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_warn = EqTheme.label("", 15, Color("#FFFFFF"), "semi"); _warn.name = "Warn"; _warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _warn.custom_minimum_size = Vector2(210, 66)
+		_warn.max_lines_visible = 4; _warn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var wp := PanelContainer.new(); wp.name = "WarnBox"; var wsb := StyleBoxFlat.new(); wsb.bg_color = Color("#C4262F"); wsb.set_corner_radius_all(3); wsb.set_content_margin_all(4); wp.add_theme_stylebox_override("panel", wsb); wp.add_child(_warn); _body.add_child(wp); _warn.set_meta("box", wp)
-	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 46); _need.max_lines_visible = 2; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _body.add_child(_need)
+	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 74); _need.max_lines_visible = 4; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _body.add_child(_need)
 	var bt := HBoxContainer.new(); bt.add_theme_constant_override("separation", 4); (_outer if _outer != null else _body).add_child(bt); _foot = bt   # phone: Why? / Lens / Window stay pinned under the scrolling body
 	_why = _btn(PaperStrings.t("FP_WHY"), _on_why); _lens = _btn(PaperStrings.t("FP_LENS"), func(): _open_extra("open_lens")); _win = _btn(PaperStrings.t("FP_WINDOW"), func(): _open_extra("open_window"))
 	for b in [_why, _lens, _win]: bt.add_child(b)
@@ -355,6 +355,8 @@ func _add_knob(k: Dictionary) -> void:
 		kn.setup(lab, PaperStrings.usym(ulab), lo, hi, coarse, fine, float(dp.value) if has_dp else EqFmt.to_disp(float(k.value), unit), bool(k.get("int", false)))
 	if not kn.integer and kn.unit.begins_with("bar") and kn.coarse >= 1.0 and kn.hi > 10.0 and kn.lo < 1.0:   # bug 59: the engine's 5 bar notch skips the whole 0.3 to 2 bar vacuum window
 		kn.tiers = [[2.0, 0.1], [10.0, 0.5]]; kn.engine_steps = true; kn.fine = 0.02
+	if str(k.key) == "xD" and not kn.integer and kn.hi > 90.0:   # bug 147: a distillate purity steps 5 under 70, 1 under 85, then 0.5: the spirit's 83 and the wall near 88 are one or two clicks apart
+		kn.tiers = [[70.0, 5.0], [85.0, 1.0], [100.0, 0.5]]; kn.engine_steps = true; kn.fine = 0.1
 	kn.tooltip_text = "%s. Click the number to type it." % lab
 	if str(k.key) == "Pfix": kn.zero_text = "off"   # the flask holds its volume while this is 0: no "0.000 bar(a)" setpoint
 	kn.nudge_fine = kn.engine_steps and kn.unit == "°C"   # an interlock set point and a coolant move 1 degC per - / + click, not the 5 degC wheel notch

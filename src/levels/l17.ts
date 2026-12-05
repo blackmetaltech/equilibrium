@@ -125,7 +125,7 @@ export const L17: LevelSpec = {
     if (m.v.conv! < L17_CONV) return { key: m.v.cs === 1 ? 'warm' : 'ceiling', cause: t(m.v.cs === 1 ? 'lv.L17.cause.warm' : 'lv.L17.cause.ceiling', vars) };
     return { key: 'hot', cause: t('lv.L17.cause.hot', vars) };
   },
-  equation: (s, m) => (m.ok && m.v.xeq! > 0 ? `${f(s, shown(m.v.conv!))} ÷ ${f(s, shown(m.v.xeq!))} = ${f(s, shown(shown(m.v.conv!) / shown(m.v.xeq!)))}` : null),
+  equation: (s, m) => (m.ok && m.v.xeq! > 0 ? `${f(s, shown(m.v.conv!))} ÷ ${f(s, shown(m.v.xeq!))} = ${f(s, shown(shown(m.v.conv!) / shown(m.v.xeq!)))} the conversion reached over the equilibrium conversion` : null),
   lessonVars: (s, m) => ({ tin: f(s, m.v.in_c!), tout: f(s, m.v.out_c!), x: f(s, m.v.conv! * 100), k: f(s, m.v.k600!), runs: commissions(s) }),
   metrics: (_s, m) => [
     { key: 'conv_pct', unit: '%', value: m.v.conv! * 100 },

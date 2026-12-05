@@ -130,7 +130,7 @@ export const L22: LevelSpec = {
     if (!m.ok) return { key: 'not_run', cause: null };
     if (g.every((x) => x.met) && m.v.sinter === 0) return { key: 'pass', cause: null };
     if (m.v.carbon_eff! < L22_CARBON_MIN) return { key: 'leaky', cause: t('lv.L22.cause.leaky', { c: f(s, m.v.carbon_eff!), want: f(s, L22_CARBON_MIN), purge: f(s, m.v.purge_pct!) }) };
-    if (m.v.sinter === 1) return { key: 'sintered', cause: t('lv.L22.cause.sintered', { hot: f(s, m.v.hot_c!), lim: f(s, L22_SINTER_K - 273.15), tc: f(s, m.v.tc_c!), w: f(s, m.v.hot_w!) }) };
+    if (m.v.sinter === 1) return { key: g.every((x) => x.met) ? 'sintered_met' : 'sintered', cause: t('lv.L22.cause.sintered', { hot: f(s, m.v.hot_c!), lim: f(s, L22_SINTER_K - 273.15), tc: f(s, m.v.tc_c!), w: f(s, m.v.hot_w!) }) };
     return { key: 'short', cause: t('lv.L22.cause.short', { meoh: f(s, m.v.meoh_t_h!), want: f(s, L22_MEOH_MIN_T_H), tc: f(s, m.v.tc_c!) }) };
   },
   equation: (s) => {
