@@ -95,7 +95,7 @@ lib_ports_flow 3
 bug172_flow 10
 card_gap_flow 289
 sheet_wheel_flow 20
-build_order_cap_flow 12
+build_order_cap_flow 18
 bug177_flow 22
 bug181_flow 4
 bug178_flow 3

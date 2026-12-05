@@ -65,7 +65,7 @@ func _process(_dt: float) -> void:
 	var vp: Vector2 = Vector2(app.vw(), app.vs_h())   # this panel lives in the shell root, which is inside the safe area (camera hole, rounded corners)
 	var ch = app.get("chrome")
 	# phone: a column on the left (not the full width: the camera keys on the right stay free), under the notebook chip
-	var w := clampf(vp.x * 0.3, 300.0, 390.0) if not CbLayout.phone else clampf(vp.x * 0.46, 360.0, 520.0)
+	var w := minf(clampf(vp.x * 0.3, 300.0, 390.0), maxf(300.0, vp.x * 0.25)) if not CbLayout.phone else clampf(vp.x * 0.46, 360.0, 520.0)   # bug 175: at 1280 wide the panel is a quarter of the window (320), so the next part's target ghost beside it stays in view
 	var chh := float(ch.console_height()) if ch != null and ch.has_method("console_height") else 190.0
 	var top := 58.0 if not CbLayout.phone else 80.0
 	var floor_y := vp.y - chh - 16.0
