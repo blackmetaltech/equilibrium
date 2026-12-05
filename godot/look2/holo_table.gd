@@ -397,6 +397,12 @@ const OWN_SIDES := false
 ## 12-06 (table5, decision "Drafting table closer view"): kept. The room's glass head comes down from 90 to 45 above the table top (ROOM.y), so a fifth of a wall
 ## stands in the frame at yaw -10 (look_place_flow passes up to about 55; 45 keeps a margin). A job where the turn hides or misclicks more parts stays at 45 (job_side).
 const TABLE_YAW_OFF := -55.0   ## the rig's 45 degrees plus this: yaw -10, nearly square on
+## 12-06 (lib_ports_flow, pipe_lib_flow): a stage whose own layout needs its own side. LIB_PROPYLENE's heaters stand between its beds in a zigzag: square on (-10)
+## three pips go behind a bed or a heater (F-101.out, H-102.in and .out) and pipe clicks at 1280x800 open the unit under the pipe; at 45 H-102's outlet still
+## sits half a metre under bed R-105's top at 1920x1080. At 33 degrees (-12) every pip shows at both sizes and the pipes take their clicks.
+## Tried and not kept: a measured rule (pips hidden from the framed lens) at blueprint time; the lens's distance there differs from the final frame by about
+## a tenth, enough to flip the count either way on this layout.
+const STAGE_YAW_OFF := {"LIB_PROPYLENE": -12.0}
 const JOB_YAW_OFF := [-25.0, -12.0, 0.0, 12.0, -78.0, -90.0, -102.0, -65.0]   ## added to the rig's 45 degrees: 20, 33, 45, 57, -33, -45, -57, -20
 static func job_side(pw: Node3D) -> void:
 	var app = pw.get("app")
@@ -410,6 +416,7 @@ static func job_side(pw: Node3D) -> void:
 	var rig = pw.get("cam_rig")
 	if rig == null or not rig.has_method("set_job_yaw"): return
 	var off := float(JOB_YAW_OFF[i0]) if OWN_SIDES else TABLE_YAW_OFF   # 12-05: own sides off (see OWN_SIDES); attempt 5: see TABLE_YAW_OFF
+	if STAGE_YAW_OFF.has(lid) and not OWN_SIDES: rig.set_job_yaw(float(STAGE_YAW_OFF[lid]), 0); return
 	if hidden_parts(pw, PlantCamera.YAW0 + off) > hidden_parts(pw, PlantCamera.YAW0): off = 0.0
 	if OS.get_environment("CB_CAMDBG") == "4": print("JOBSIDE %s off %.0f hidden %d/%d misclicked %d/%d" % [lid, off, hidden_parts(pw, PlantCamera.YAW0 + off), hidden_parts(pw, PlantCamera.YAW0), misclicked_parts(pw, PlantCamera.YAW0 + off), misclicked_parts(pw, PlantCamera.YAW0)])
 	if off != 0.0 and misclicked_parts(pw, PlantCamera.YAW0 + off) > misclicked_parts(pw, PlantCamera.YAW0): off = 0.0   # table4: L25's beds stand in rows; square on, a click on one bed's middle opened the bed beside it (build_guide_flow)
