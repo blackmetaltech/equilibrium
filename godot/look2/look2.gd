@@ -143,12 +143,15 @@ func _gen_sync(lid: String) -> void:
 	if show:
 		gen.visible = true; app.plant_world.visible = false; app.plant_world.hold_back()
 		if _parked.is_empty(): _park_env(true)
+		_gen_env(true)   # after the table's is parked: the hall's own environment is the world's again
 		gen.make_current()
 		var built: bool = gen.anchors.size() > 0   # playtest: a drawn plant that is not commissioned yet is not "nothing built"
 		_b_state = "board" if board else ("hall" if phase != "design" else ("ready" if built else "empty"))
 	else:
 		gen.visible = false; app.plant_world.visible = true; app.plant_world.release()
+		_gen_env(false)
 		if not _parked.is_empty(): _park_env(false)
+		else: _reapply_table_env()
 		if app.plant_world.cam != null: app.plant_world.cam.make_current()
 		_b_state = "classic" if board else "table"
 		if not board:   # pass 2: the plant still to build, as a blueprint on the holo-table
@@ -386,6 +389,21 @@ func key(e: InputEventKey) -> bool:
 	if not on: return false
 	if hud != null and hud.key(e): return true
 	return lab != null and lab.key(e)
+
+## Hall look attempt 3: the hall (GenWorld) is built after the table, so its WorldEnvironment took the world's environment and kept it while the table showed
+## (the table was lit and tonemapped by the hall's: exposure 1.45, sky ambient, SDFGI). The hall's environment now yields while the table shows.
+func _gen_env(on: bool) -> void:
+	if gen == null: return
+	for w in gen.find_children("*", "WorldEnvironment", true, false):
+		var we := w as WorldEnvironment
+		if on and we.environment == null and gen.get("env") is Environment: we.environment = gen.env
+		elif not on and we.environment != null: we.environment = null
+func _reapply_table_env() -> void:   # the table's environment was never parked, but the hall's took the world from it: set it again
+	if app.plant_world == null: return
+	for w in app.plant_world.find_children("*", "WorldEnvironment", true, false):
+		var we := w as WorldEnvironment; var e := we.environment
+		var wd: World3D = we.get_viewport().find_world_3d() if we.is_inside_tree() else null
+		if e != null and wd != null and wd.environment != e: we.environment = null; we.environment = e
 
 ## A scene has one environment: the plant world's WorldEnvironment (fog, sky, tonemap tuned for the 0.9 look) is parked while the slice is on.
 var _parked := {}

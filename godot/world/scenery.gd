@@ -307,6 +307,7 @@ func set_hour(h: float) -> void:
 	_hour = h
 	var p := get_parent()
 	if p == null: return
+	if p.has_meta("holo_table"): return   # hall look 3: the drafting table has its own light (holo_table.gd); the island's sun and ambient lit it as a sunny afternoon
 	var env: Environment = null; var sun: DirectionalLight3D = null
 	for c in p.get_children():
 		if c is WorldEnvironment: env = (c as WorldEnvironment).environment

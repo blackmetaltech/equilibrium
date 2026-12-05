@@ -25,10 +25,13 @@ static func setup(lb: Label3D) -> Label3D:
 static func refit(tree: SceneTree, vp: Viewport) -> void:
 	var h := window_h(vp)
 	if h < 1.0: return
+	var cam := vp.get_camera_3d()
+	var k := 1.0   # hall look 3: the holo-table's perspective lens ("tag_ortho_design") draws a fixed-size tag at ps x h / (2 tan(fov/2)), not ps x h / 2: its tags keep their design size
+	if cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE and cam.has_meta("tag_ortho_design"): k = tan(deg_to_rad(cam.fov) * 0.5)
 	for n in tree.get_nodes_in_group(GROUP):
 		var lb := n as Label3D
 		if lb == null or not lb.has_meta("ps0"): continue
-		var want := maxf(float(lb.get_meta("ps0")), MIN_PX / (float(lb.font_size) * h * 0.5))
+		var want := maxf(float(lb.get_meta("ps0")) * k, MIN_PX * k / (float(lb.font_size) * h * 0.5))
 		if absf(lb.pixel_size - want) > 1e-6: lb.pixel_size = want
 
 ## Screen pixels per font pixel of a fixed-size label under this camera (the layout_flow measure: perspective follows the fov, orthographic is half the window height).

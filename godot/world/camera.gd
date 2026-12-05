@@ -30,6 +30,10 @@ var _twist_a0 := 0.0
 var _twist_done := false
 var _flick := false
 var h_shift_px := 0.0
+## Hall look attempt 3: the holo-table's lens. fov 0 is the orthographic rig (the classic look); fov > 0 a perspective lens at the same view height
+## through the focus point (size = the height of the view where the camera looks at the ground), so fit, zoom, pan and size checks keep their meaning.
+var fov := 0.0
+var pitch := PITCH   ## degrees down
 var v_shift_px := 0.0   ## +px = the bottom of the screen is covered (console): the view centres in the space above
 
 func _init() -> void:
@@ -39,6 +43,15 @@ func _init() -> void:
 func _ready() -> void: cam.current = true
 
 func yaw_degrees() -> float: return YAW0 + 90.0 * yaw_step
+
+func set_lens(fov_deg: float, pitch_deg: float) -> void:
+	fov = fov_deg; pitch = pitch_deg
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE if fov > 0.0 else Camera3D.PROJECTION_ORTHOGONAL
+	if fov > 0.0: cam.fov = fov
+	_instant = true
+	if is_inside_tree(): apply()
+## The lens's distance from the focus point.
+func lens_dist() -> float: return _size * 0.5 / tan(deg_to_rad(fov) * 0.5) if fov > 0.0 else 120.0
 func ortho_size() -> float: return cam.size
 func pan_target() -> Vector3: return _pan_to
 
@@ -79,7 +92,7 @@ func snap() -> void: _instant = true
 func pan_pixels(rel: Vector2) -> void:
 	var mpp := _size / maxf(1.0, get_viewport().get_visible_rect().size.y)
 	var right := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(_yaw)); var fwd := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(_yaw))
-	pan_ground((-right * rel.x + fwd * rel.y / sin(deg_to_rad(PITCH))) * mpp)
+	pan_ground((-right * rel.x + fwd * rel.y / sin(deg_to_rad(pitch))) * mpp)
 	_instant = false
 
 ## A GUI control (any that takes the mouse: a panel, a knob, the key switch) is under the cursor: the world camera must not zoom.
@@ -121,8 +134,9 @@ func _process(dt: float) -> void:
 func apply() -> void:
 	if _instant: _yaw = _yaw_to; _pan = _pan_to; _size = _size_to
 	position = _pan
-	rotation_degrees = Vector3(-PITCH, _yaw, 0.0)
+	rotation_degrees = Vector3(-pitch, _yaw, 0.0)
 	cam.size = _size
+	if fov > 0.0: cam.position = Vector3(0, 0, lens_dist())
 	var vr := get_viewport().get_visible_rect().size
 	cam.h_offset = h_shift_px * _size / maxf(1.0, vr.y)
 	cam.v_offset = -v_shift_px * 0.5 * _size / maxf(1.0, vr.y)

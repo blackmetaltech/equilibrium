@@ -398,7 +398,8 @@ func game_smoke() -> void:
 	var p = b.q("plant")
 	CbSmoke._check(p is Dictionary and str(p.get("phase", "")) == "design" and (p.get("units", null) is Array) and (p.get("streams", null) is Array) and (p.get("species", null) is Array), "the plant query answers")
 	CbSmoke._check(plant_world.unit_count() == 0, "the plot starts empty")
-	CbSmoke._check(plant_world.lamp_count() > 0 and plant_world.cam.projection == Camera3D.PROJECTION_ORTHOGONAL, "the world is lit and the camera is orthographic")
+	var lens := Camera3D.PROJECTION_PERSPECTIVE if plant_world.has_meta("holo_table") else Camera3D.PROJECTION_ORTHOGONAL   # hall look 3: the drafting table has a perspective lens; the classic island keeps the orthographic rig
+	CbSmoke._check(plant_world.lamp_count() > 0 and plant_world.cam.projection == lens, "the world is lit and the camera has its look's lens (%s)" % ("perspective" if lens == Camera3D.PROJECTION_PERSPECTIVE else "orthographic"))
 	var y0 := plant_world.yaw_degrees()
 	plant_world.set_camera("rot+")
 	CbSmoke._check(absf(plant_world.yaw_degrees() - y0 - 90.0) < 0.01 or y0 >= 315.0, "the view turns in quarter steps")

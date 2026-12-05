@@ -25,7 +25,7 @@ const NX := 24
 const NZ := 16
 const LAND := Vector2(84.0, 60.0)          # land incl. the apron around the fence, m
 const YAW0 := PlantCamera.YAW0
-const PITCH := PlantCamera.PITCH
+const PITCH := PlantCamera.PITCH   ## the classic rig's pitch; the holo-table's lens has its own (cam_rig.pitch)
 const LAMP := Color("#FFB35A")
 const TEAL := Color("#2EC4B6")
 var app
@@ -640,33 +640,55 @@ const FIT_FILL := 0.9
 const FIT_FILL_HOLO := 0.9  ## look pass: the plant to build fills the middle (was 0.78);   ## sweep 2 (Sigrid): on the holo-table the plant takes about 60 % of the frame, so the table's edge and the lab round it show
 func _fit_boxes(boxes: Array, keep_plot := false) -> void:
 	var yaw := deg_to_rad(cam_rig._yaw_to)
-	var bs := Basis.from_euler(Vector3(-deg_to_rad(PITCH), yaw, 0.0))
+	var bs := Basis.from_euler(Vector3(-deg_to_rad(cam_rig.pitch), yaw, 0.0))
 	var right := bs.x; var up := bs.y
-	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+	var cps: Array = []
 	for bx in boxes:
 		var c0 := tile_to_world(bx[0], bx[1]); var half := Vector3(bx[1].x * GRID * 0.5, 0, bx[1].y * GRID * 0.5)
 		var top: float = float(bx[2]) if bx.size() > 2 else 4.0
 		top += 1.6   # the name tag stands above the model
 		for x in [-half.x, half.x]:
 			for z in [-half.z, half.z]:
-				for y in [0.0, top]:
-					var p := c0 + Vector3(x, y, z)
-					var q := Vector2(p.dot(right), p.dot(up))
-					lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
-	var cc := (lo + hi) * 0.5
-	if keep_plot: cc = cc.lerp(Vector2.ZERO, 0.4)
-	# the ground point whose projection is the box centre: pan . right = cc.x, pan . up = cc.y with pan.y = 0
-	var det := right.x * up.z - right.z * up.x
-	var pan := Vector3.ZERO
-	if absf(det) > 1e-4: pan = Vector3((cc.x * up.z - right.z * cc.y) / det, 0.0, (right.x * cc.y - cc.x * up.x) / det)
+				for y in [0.0, top]: cps.append(c0 + Vector3(x, y, z))
 	var vr := get_viewport().get_visible_rect().size
 	var free_w := maxf(vr.x - board_cover - cover_left * 0.0, 1.0) / maxf(vr.y, 1.0)
 	var free_h := clampf((vr.y - cover_bottom - cover_top) / maxf(vr.y, 1.0), 0.4, 1.0)
 	var ff := FIT_FILL_HOLO if has_meta("holo_table") else FIT_FILL
-	var need_w := (hi.x - lo.x) / (ff * free_w)
-	var need_h := (hi.y - lo.y) / (ff * free_h)
+	var det := right.x * up.z - right.z * up.x
+	var floor_size := 22.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
+	var pan := Vector3.ZERO; var size := 46.0
+	if cam_rig.fov > 0.0:   # hall look 3: the holo-table's perspective lens. The tightest eye that keeps every corner inside the free part of the frame, solved per axis
+		var fw := -bs.z; var tv := tan(deg_to_rad(cam_rig.fov) * 0.5); var vh := maxf(vr.y, 1.0)
+		var hs := (cover + board_cover + end_cover - cover_left) * 0.5; var vs := cover_bottom - cover_top   # the rig's own shifts (_apply): the lens moves sideways and down by these
+		var xc := -hs / (vh * 0.5) * tv; var xh := free_w * tv * ff
+		var yc := vs / vh * tv; var yh := free_h * tv * ff
+		var a1 := -1e9; var a2 := 1e9; var b1 := -1e9; var b2 := 1e9
+		for p in cps:   # x / z in [xc - xh, xc + xh] and y / z in [yc - yh, yc + yh], with (x, y, z) the corner from the eye
+			var pr: float = (p as Vector3).dot(right); var pu: float = (p as Vector3).dot(up); var pf: float = (p as Vector3).dot(fw)
+			a1 = maxf(a1, pr - (xc + xh) * pf); a2 = minf(a2, pr - (xc - xh) * pf); b1 = maxf(b1, pu - (yc + yh) * pf); b2 = minf(b2, pu - (yc - yh) * pf)
+		var c := minf((a2 - a1) / (2.0 * xh), (b2 - b1) / (2.0 * yh))   # the eye's place along the view: the binding axis sets it
+		var ea := (a1 + (xc + xh) * c + a2 + (xc - xh) * c) * 0.5; var eb := (b1 + (yc + yh) * c + b2 + (yc - yh) * c) * 0.5   # centred in what the other axis leaves free
+		var eye := right * ea + up * eb + fw * c
+		var dl := -eye.y / minf(fw.y + vs * tv * up.y / vh, -0.05)   # the lens distance whose shifted eye is this eye, with the focus on the ground
+		var shift := right * (hs * 2.0 * dl * tv / vh) - up * (vs * dl * tv / vh)
+		pan = eye - shift + fw * dl; pan.y = 0.0
+		if keep_plot: pan = pan.lerp(Vector3.ZERO, 0.4)
+		size = clampf(maxf(2.0 * dl * tv, floor_size), PlantCamera.ZMIN, PlantCamera.ZMAX)
+	else:
+		var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+		for p in cps:
+			var q := Vector2((p as Vector3).dot(right), (p as Vector3).dot(up))
+			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+		var cc := (lo + hi) * 0.5
+		if keep_plot: cc = cc.lerp(Vector2.ZERO, 0.4)
+		# the ground point whose projection is the box centre: pan . right = cc.x, pan . up = cc.y with pan.y = 0
+		if absf(det) > 1e-4: pan = Vector3((cc.x * up.z - right.z * cc.y) / det, 0.0, (right.x * cc.y - cc.x * up.x) / det)
+		var need_w := (hi.x - lo.x) / (ff * free_w)
+		var need_h := (hi.y - lo.y) / (ff * free_h)
+		size = clampf(maxf(maxf(need_h, need_w), floor_size), PlantCamera.ZMIN, PlantCamera.ZMAX)
 	cam_rig.look_at_ground(pan)
-	cam_rig.set_size(clampf(maxf(maxf(need_h, need_w), 22.0 if (has_meta("holo_table") and boxes.size() >= 3 and not keep_plot) else 35.0), PlantCamera.ZMIN, PlantCamera.ZMAX))   # sweep 4 (L18: three small rigs on a huge grid): a plant of three or more parts on the holo-table may be framed closer
+	cam_rig.set_size(size)
+	if OS.get_environment("CB_CAMDBG") == "4": print("FITDBG pan %s size %.1f boxes %d free %.2fx%.2f fov %.0f" % [str(pan), size, boxes.size(), free_w, free_h, cam_rig.fov])
 	_note_fit()
 
 var _fit_pan := Vector3.ZERO

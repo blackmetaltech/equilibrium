@@ -183,20 +183,24 @@ func rebuild() -> void:
 		if not _out.has(fu): _out[fu] = str(s.id)
 		if _lid == "L09" and (str(_types[fu]) in ["stoich_reactor", "stack"] or str(_types[tu]) in ["stoich_reactor", "stack"]): continue   # 0.13: the bench has its own tubing; a rack pipe rose out of the bomb cabinet
 		var a: Vector3 = at[fu]; var b: Vector3 = at[tu]
+		var recyc: bool = _loop and ((rk.has(fu) or rk.has(tu)) if not rk.is_empty() else (str(_types.get(fu, "")) == "compressor" or str(_types.get(tu, "")) == "compressor"))
 		var y := _y_lo if k % 2 == 0 else _y_hi   # phase C: every run lies on one of the rack's two levels
 		var zr := _rack_z
-		var xa := _corridor(a.x + 0.6, a.z, zr, y, [fu, tu]); var xb := _corridor(b.x - 0.6, b.z, zr, y, [fu, tu])   # 0.14: a run to the rack goes round the units in its way, never through them
-		var pts := [a + Vector3(0.6, 0.9, 0), a + Vector3(0.6, y, 0)]
+		var pts: Array = [] if is_board or recyc else _direct_run(a, b, DIRECT_Y[k % 2], [fu, tu])   # hall look 3: a run goes straight from unit to unit where it can
+		var on_rack := pts.is_empty()
+		if not on_rack: y = (pts[1] as Vector3).y
 		for ep in [[a, 0.6], [b, -0.6]]:   # look pass: each riser's foot turns into its unit through a flanged nozzle (it stood in the air beside it)
 			var uc: Vector3 = ep[0]; var sx: float = ep[1]
 			var ft := uc + Vector3(sx, 0.9, 0)
 			_sph(0.092, ft, M.steel_dull, plant); _seg(ft, uc + Vector3(sx * 0.35, 0.9, 0), 0.09, M.steel_dull, plant); _flange(uc + Vector3(sx * 0.62, 0.9, 0) - Vector3(signf(sx) * 0.12, 0, 0), Vector3(signf(sx), 0, 0), 0.09, plant)
-		if absf(xa - (a.x + 0.6)) > 0.01: pts.append(Vector3(xa, y, a.z))
-		pts.append_array([Vector3(xa, y, zr), Vector3(xb, y, zr)])
-		if absf(xb - (b.x - 0.6)) > 0.01: pts.append(Vector3(xb, y, b.z))
-		pts.append_array([Vector3(b.x - 0.6, y, b.z), b + Vector3(-0.6, 0.9, 0)])
-		if OS.get_environment("CB_CAMDBG") == "1": print("PIPEDBG %s>%s %s" % [fu, tu, str(pts)])
-		var recyc: bool = _loop and ((rk.has(fu) or rk.has(tu)) if not rk.is_empty() else (str(_types.get(fu, "")) == "compressor" or str(_types.get(tu, "")) == "compressor"))
+		if on_rack:
+			var xa := _corridor(a.x + 0.6, a.z, zr, y, [fu, tu]); var xb := _corridor(b.x - 0.6, b.z, zr, y, [fu, tu])   # 0.14: a run to the rack goes round the units in its way, never through them
+			pts = [a + Vector3(0.6, 0.9, 0), a + Vector3(0.6, y, 0)]
+			if absf(xa - (a.x + 0.6)) > 0.01: pts.append(Vector3(xa, y, a.z))
+			pts.append_array([Vector3(xa, y, zr), Vector3(xb, y, zr)])
+			if absf(xb - (b.x - 0.6)) > 0.01: pts.append(Vector3(xb, y, b.z))
+			pts.append_array([Vector3(b.x - 0.6, y, b.z), b + Vector3(-0.6, 0.9, 0)])
+		if OS.get_environment("CB_CAMDBG") == "1": print("PIPEDBG %s>%s %s %s" % [fu, tu, "rack" if on_rack else "direct", str(pts)])
 		_pipe(pts, 0.09 if not recyc else 0.13, (M.clad if k % 2 == 0 else M.steel_dull) if not recyc else _loop_paint(), plant, true)
 		if recyc:   # chapter 5: the recycle line is the loop's own colour, with flow arrows stencilled along its rack run
 			var a0: Vector3 = pts[2]; var a1: Vector3 = pts[3]; var dd := (a1 - a0)
@@ -204,7 +208,11 @@ func rebuild() -> void:
 		for qi in pts.size() - 1:   # a run longer than 3 m that is not on the rack is carried on T-posts every 4 m, never left hanging in the air
 			var q0: Vector3 = pts[qi]; var q1: Vector3 = pts[qi + 1]
 			if absf(q0.y - y) < 0.01 and absf(q1.y - y) < 0.01 and q0.distance_to(q1) > 3.0 and absf(q0.z - zr) > 0.5 and absf(q1.z - zr) > 0.5: _tposts(q0, q1, y)
-		if absf(b.x - a.x) > 2.2: _valve(Vector3((a.x + b.x) * 0.5, y, zr), Vector3(signf(b.x - a.x), 0, 0), 0.09, plant)   # a block valve on each line
+		if on_rack and absf(b.x - a.x) > 2.2: _valve(Vector3((a.x + b.x) * 0.5, y, zr), Vector3(signf(b.x - a.x), 0, 0), 0.09, plant)   # a block valve on each line
+		elif not on_rack:   # a direct run: the block valve sits on its longest level leg, near the upstream unit (the leg's middle put its wheel in the frame's corner)
+			var li := 1; var ll := 0.0
+			for qi in range(1, pts.size() - 2): if (pts[qi] as Vector3).distance_to(pts[qi + 1]) > ll: ll = (pts[qi] as Vector3).distance_to(pts[qi + 1]); li = qi
+			if ll > 2.2: _valve((pts[li] as Vector3).lerp(pts[li + 1], 0.3), ((pts[li + 1] as Vector3) - (pts[li] as Vector3)).normalized(), 0.09, plant)
 		k += 1
 	# pipe rack posts along the main run
 	if at.size() > 1:   # phase C: a two-level pipe rack under the pipe runs, spanning the plant only
@@ -621,6 +629,59 @@ func _corridor(x: float, z0: float, z1: float, y: float, skip: Array) -> float:
 			continue
 		if clear: return xc
 	return x if is_nan(fallback) else fallback
+
+## Hall look attempt 3 (art director, L01 mid: "no pipe visibly connects one vessel to the next"): a stream runs from A's outlet nozzle straight to B's
+## inlet nozzle at height y, about the height of a bench unit, so the flowsheet's order reads from the floor. Empty (the run goes by the rack, as before)
+## when B does not stand downstream in x (a recycle runs back), when a leg would pass through another unit taller than the run, or when a leg would
+## stand in front of the hero in the hero view.
+const DIRECT_Y := [2.25, 2.6]
+func _direct_run(a: Vector3, b: Vector3, y: float, skip: Array) -> Array:
+	var xa := a.x + 0.6; var xb := b.x - 0.6
+	if xb < xa + 0.4: return []
+	var routes: Array = []
+	if absf(a.z - b.z) < 0.05: routes.append([Vector3(xa, y, a.z), Vector3(xb, y, b.z)])
+	else:
+		routes.append([Vector3(xa, y, a.z), Vector3(xb, y, a.z), Vector3(xb, y, b.z)])   # along x, then into B along z
+		routes.append([Vector3(xa, y, a.z), Vector3(xa, y, b.z), Vector3(xb, y, b.z)])   # out of A along z, then along x
+	if not _sight.is_empty() and skip.size() == 2:   # a dog-leg behind both units, on the side away from the hero lens: a line that would pass by the lens runs there
+		var ea := _ext(str(_types.get(skip[0], ""))); var eb := _ext(str(_types.get(skip[1], "")))
+		var back := -1.0 if float((_sight.eye as Vector2).y) > (a.z + b.z) * 0.5 else 1.0
+		var zb := (minf(a.z + float(ea[2]), b.z + float(eb[2])) - 0.7) if back < 0.0 else (maxf(a.z + float(ea[3]), b.z + float(eb[3])) + 0.7)
+		routes.append([Vector3(xa, y, a.z), Vector3(xa, y, zb), Vector3(xb, y, zb), Vector3(xb, y, b.z)])
+	for r in routes:
+		var ok := true
+		for i in (r as Array).size() - 1:
+			if not _leg_clear(r[i], r[i + 1], y, skip, [Vector2(xa, a.z), Vector2(xb, b.z)]): ok = false; break
+		if ok: return [a + Vector3(0.6, 0.9, 0)] + r + [b + Vector3(-0.6, 0.9, 0)]
+	return []
+
+func _leg_clear(p: Vector3, q: Vector3, y: float, skip: Array, risers: Array) -> bool:
+	var lo := Vector2(minf(p.x, q.x), minf(p.z, q.z)); var hi := Vector2(maxf(p.x, q.x), maxf(p.z, q.z))
+	for id in _at:
+		if skip.has(id): continue
+		var e := _ext(str(_types[id])); var u: Vector3 = _at[id]
+		if float(e[4]) < y - 0.3: continue   # a unit lower than the run does not block it
+		if hi.x > u.x + float(e[0]) - 0.35 and lo.x < u.x + float(e[1]) + 0.35 and hi.y > u.z + float(e[2]) - 0.2 and lo.y < u.z + float(e[3]) + 0.2: return false
+	var n := maxi(1, int(p.distance_to(q) / 0.5))
+	for i in n + 1:
+		var f := float(i) / float(n)
+		var pp := Vector2(lerpf(p.x, q.x, f), lerpf(p.z, q.z, f)); var at_riser := false
+		for rs in risers: if pp.distance_to(rs) < 0.6: at_riser = true   # the risers stand at the nozzles whatever the route (the rack's too)
+		if _before_hero(pp, at_riser): return false
+	return true
+
+## Does a point (plan) stand between the hero view's lens and the hero, inside the hero's silhouette? An angular test: a pipe beside the hero, or
+## leaving it toward the lens's side, is in the frame but not in front of the hero.
+func _before_hero(p: Vector2, at_riser := false) -> bool:
+	if _sight.is_empty(): return false
+	var eye: Vector2 = _sight.eye; var c: Vector2 = _sight.c; var rh := maxf(float(_sight.r) - 0.8, 0.4)
+	if p.distance_to(eye) < 3.5 and not at_riser: return true   # a line passing by the lens fills a corner of the frame (attempt 3, first try: the valve wheel over the top right)
+	var d := c - eye; var L := d.length()
+	if L < 0.5: return false
+	if p.distance_to(c) < rh + 1.5: return false   # the hero's own nozzle and the first metres of its line belong to the hero
+	var q := p - eye; var f := q.dot(d) / L
+	if f < 0.3 or f > L - rh: return false
+	return atan2(absf(q.cross(d)) / L, f) < atan(rh / L) + 0.05
 
 ## The hero's line of sight in plan: where the hero view's lens stands and the footprint it looks at (hero ids or the board box), from the same framing the camera uses.
 func _hero_sight() -> Dictionary:
@@ -2031,7 +2092,8 @@ func _ext(ty: String) -> Array:
 
 ## Which units the level's hero view frames, and from which side. Each level gets its own: the story unit, not the first unit in the list.
 ## Pass 2 (manager review): chapter 1 and the loop-tuning jobs are framed closer (the hero up to 70 % of the frame height): the red columns and shelving took the frame.
-const EYE_Y := 1.65     ## hall look pass: the hero camera's eye height (m) on a build level
+const EYE_Y := 1.5      ## hall look pass: the hero camera's eye height (m) on a build level (attempt 3: 1.65 -> 1.5, inside the 1.4-1.9 rule)
+const EYE_LIFT := 0.065  ## attempt 3: the eye-level focus sits this share of the distance above the hero's middle: the lens tips up a few degrees, the hero's feet come down to the instrument bar and the floor shrinks below a quarter of the frame (it took the bottom third)
 const EYE_FRAC := 0.6  ## and the share of the frame height the hero fills
 const CLOSE_JOBS := ["L01", "L02", "L03", "L04", "L05", "L06", "L29", "L30", "L31", "L32", "L33"]
 func _pick_hero() -> Dictionary:
@@ -2191,12 +2253,12 @@ func _frame_hero() -> void:
 		for it in (3 if eye_lvl else 1):   # eye level: the pitch follows from the distance (the lens at EYE_Y), the distance from the pitch
 			d = _fit(target, corners, yw, pt, fr, hf, 1.6, extra)   # 11-29: the hero fills 40-50 % of the frame height (frac <= 0.58 of the fitted box), and on a third it must still fit
 			if not extra.is_empty() and not h.has("box"): d = minf(d, _fit(target, corners, yw, pt, fr, hf, 1.6) * 1.3)   # sweep 2 (Sigrid, L06: "high, far camera"): a prop kept in frame may be cut at the edge; it never shrinks the hero by more than a quarter
-			if eye_lvl: pt = asin(clampf((target.y + 0.03 * d - EYE_Y) / d, -0.3, 0.35))   # eye.y = focus.y - sin(pitch) * d
+			if eye_lvl: pt = asin(clampf((target.y + EYE_LIFT * d - EYE_Y) / d, -0.3, 0.35))   # eye.y = focus.y - sin(pitch) * d
 		var dir := Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pt) * Vector3(0, 0, 1)
 		for si in sides.size():
 			var sd: float = sides[si]
 			var foc := target - Vector3(0, 0.06 * d, 0)
-			if bool(h.get("third", false)) or eye_lvl: foc = target + Vector3(0, 0.03 * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd * (1.0 if bool(h.get("third", false)) else 0.0)
+			if bool(h.get("third", false)) or eye_lvl: foc = target + Vector3(0, (EYE_LIFT if eye_lvl else 0.03) * d, 0) + Vector3(cos(yw), 0, -sin(yw)) * 0.17 * d * sd * (1.0 if bool(h.get("third", false)) else 0.0)
 			var eye := foc + dir * d
 			var sp := _spoil(eye, foc, h.ids)
 			var pen := float(cands[i][1]) + 0.05 * float(i) + 0.4 * float(si) + sp + maxf(0.0, absf(yw) / PI - (0.42 if eye_lvl else 0.3)) * 10.0   # from the side the runs to the rack cross the whole frame
@@ -2210,9 +2272,9 @@ func _frame_hero() -> void:
 	if _board == null and not eye_lvl: bd = minf(bd, maxf(8.0, (13.4 - target.y) / sin(-pitch)))   # 11-29: the lens stays under the crane bridge and clear of the roof; a wide scene is cropped at its edges before the eye climbs into the girders
 	t_yaw = by; t_pitch = pitch; t_dist = bd
 	t_focus = target - Vector3(0, 0.06 * bd, 0)   # the unit sits a little above the middle: the instrument bar takes the bottom of the frame
-	if eye_lvl: t_focus = target + Vector3(0, 0.03 * bd, 0)
+	if eye_lvl: t_focus = target + Vector3(0, EYE_LIFT * bd, 0)
 	if bool(h.get("third", false)):   # the vessel on the left third and lower, the rack behind it, not half a frame of floor
-		t_focus = target + Vector3(0, 0.03 * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.17 * bd * bside
+		t_focus = target + Vector3(0, (EYE_LIFT if eye_lvl else 0.03) * bd, 0) + Vector3(cos(by), 0, -sin(by)) * 0.17 * bd * bside
 	t_focus.y += float(h.get("lift", 0.0))
 	if _board != null: _board.shift(self)   # 0.14: a board level's subject stands left of its worksheet
 	if OS.get_environment("CB_CAMDBG") == "1":

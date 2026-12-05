@@ -15,7 +15,7 @@ var env: Environment
 var focus := Vector3(0, 3.5, -2); var yaw := 0.0; var pitch := -0.22; var dist := 30.0
 var t_focus := focus; var t_yaw := yaw; var t_pitch := pitch; var t_dist := dist
 const HALL_MIN := Vector3(-28.8, 0.35, -13.3)   # inside the crane columns (z = +-14.3) and the end walls
-const HALL_MAX := Vector3(28.8, 15.5, 13.3)
+const HALL_MAX := Vector3(28.8, 14.7, 13.3)   # y: 0.3 m under the roof truss's lower chord (15.0); 15.5 let the eye into the truss (cam_clear_flow, L38 and Career)
 var _drag := 0          ## 0 none, 1 orbit, 2 pan
 var _drag_moved := 0.0
 var xray := false
