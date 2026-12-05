@@ -68,11 +68,11 @@ static func replay(app, snap: Dictionary) -> int:
 			map[id] = id
 			var mv: Dictionary = {"x": int(now[id].pos.x), "y": int(now[id].pos.y)}
 			if int(now[id].pos.x) != int(u.x) or int(now[id].pos.y) != int(u.y) or int(now[id].rot) != int(u.rot):
-				b.act("deleteUnit", [id]); var rp: Dictionary = b.act("placeUnit", [u.type, u.x, u.y, u.rot])
+				b.act("deleteUnit", [id]); var rp: Dictionary = b.act("placeUnit", [u.type, u.x, u.y, u.rot, str(u.id)])   # bug 30: the part keeps its id
 				if bool(rp.get("ok", false)): map[id] = str(rp.id)
 				else: fails += 1; map.erase(id); continue
 		else:
-			var r2: Dictionary = b.act("placeUnit", [u.type, u.x, u.y, u.rot])
+			var r2: Dictionary = b.act("placeUnit", [u.type, u.x, u.y, u.rot, str(u.id)])
 			if bool(r2.get("ok", false)): map[id] = str(r2.id)
 			else: fails += 1; continue
 		var nid: String = map[id]

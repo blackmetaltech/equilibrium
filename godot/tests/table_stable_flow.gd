@@ -24,11 +24,16 @@ func _initialize() -> void:
 		for lid in ["L24", "L25"]: await _checklist(lid, sz)
 	for lid in ["L24", "L10", "LIB_PROPYLENE", "L28"]: await _job(lid)
 	await _l35_retry()
+	for lid in ["L10", "L01"]: await _ids_after_edit(lid)
 	print("TABLE-STABLE-FLOW checks=%d" % checks)
 	print("TABLE-STABLE-FLOW OK" if fails == 0 else "TABLE-STABLE-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
 	quit(0 if fails == 0 else 1)
 
+func _unit_ids() -> Array:
+	var out: Array = []
+	for u in app.b.q("plant").units: out.append(str(u.id))
+	out.sort(); return out
 func _cam() -> Array: return [app.plant_world.cam_rig._pan_to, app.plant_world.cam_rig._size_to]
 func _same(a: Array, b: Array) -> bool: return (a[0] as Vector3).is_equal_approx(b[0]) and absf(float(a[1]) - float(b[1])) < 0.01
 
@@ -45,6 +50,7 @@ func _job(lid: String) -> void:
 	app.b.env("autoplay", ["expert", 40]); app._on_changed(); await frames(6)
 	app.look2.sync(); await frames(30)
 	check(app.chrome.engine_phase() != "design", "%s: the plant is commissioned" % lid)
+	var ids_run := _unit_ids()
 	check(_same(c0, _cam()), "%s: Commission leaves the table camera where it was (%s -> %s)" % [lid, str(c0), str(_cam())])
 	# the player flips to the table during the shift, then Retries: back on the table, same camera
 	app.look2.gen_flip = true; app.look2.sync(); await frames(6)
@@ -53,6 +59,7 @@ func _job(lid: String) -> void:
 	app.look2.sync(); await frames(30)
 	check(app.chrome.engine_phase() == "design", "%s: Retry is back in design" % lid)
 	check(not app.look2.gen_flip and w.visible, "%s: Retry shows the drafting table, not the hall (flip %s, table visible %s)" % [lid, str(app.look2.gen_flip), str(w.visible)])
+	check(_unit_ids() == ids_run, "%s: Retry keeps every part's id (%s -> %s)" % [lid, str(ids_run), str(_unit_ids())])
 	check(_same(c0, _cam()), "%s: Retry leaves the table camera where it was (%s -> %s)" % [lid, str(c0), str(_cam())])
 	await _cards(lid)
 	await _tags_vs_pipes(lid)
@@ -240,3 +247,19 @@ func _l35_retry() -> void:
 	if not (app.lvbay.panel is Ch9Cards): check(false, "L35 after Retry: the sheet is up"); return
 	var st2 := _gauge_state(app.lvbay.panel)
 	check(not st2.is_empty() and float(st2.get("p", 99)) < 5.0, "L35 after Retry: the pressure gauge is cold (%s)" % str(st2.get("p")))
+
+## Bug 30: a part keeps its id through Retry even when the player deleted and re-placed parts before (the counter had run on): the hall tag and the table tag are one id.
+func _ids_after_edit(lid: String) -> void:
+	app.start_level(lid, true); await frames(4)
+	Notebook.close(app); await frames(3)
+	for p in app.b.q("blueprint"): app.b.act("placeUnit", [str(p.type), int(p.x), int(p.y), int(p.rot)])
+	var us: Array = app.b.q("plant").units
+	var victim: Dictionary = us[us.size() - 1]
+	app.b.act("deleteUnit", [str(victim.id)])
+	var rp: Dictionary = app.b.act("placeUnit", [str(victim.type), int(victim.pos.x), int(victim.pos.y), int(victim.rot)])
+	check(bool(rp.get("ok", false)) and str(rp.id) != str(victim.id), "%s: a part deleted and placed again has a new id (%s -> %s)" % [lid, victim.id, str(rp.get("id", ""))])
+	app.game_on_changed(); await frames(4)
+	var before := _unit_ids()
+	var host := Control.new(); root.add_child(host)
+	await Printout._retry(app, host); await frames(8)
+	check(_unit_ids() == before, "%s: Retry keeps every part's id after an edit (%s -> %s)" % [lid, str(before), str(_unit_ids())])

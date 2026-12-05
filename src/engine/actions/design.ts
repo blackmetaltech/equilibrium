@@ -50,6 +50,15 @@ const PREFIX: Record<string, string> = {
   eq_reactor: 'R', eq_bed: 'R', packed_bed: 'R', multibed: 'R', cstr: 'R', stoich_reactor: 'R', burner: 'R', gasifier: 'R', co_burner: 'R', tubular: 'R', gauze_burner: 'R', n2o_abater: 'R', reformer: 'R', methanator: 'R', hno3_absorber: 'A', co2_removal: 'A', fermenter: 'R', column: 'D', batch: 'R',
 };
 const nextName = (s: EqState, prefix: string): string => `${prefix}-${100 + s.flowsheet.nextId++}`;
+/** A rebuild (Retry) asks for the id a part had: it is given when it is well formed for this type and free, and the counter then never falls behind it. */
+const takeName = (s: EqState, prefix: string, want: unknown): string => {
+  const m = typeof want === 'string' ? /^([A-Z]+)-(\d+)$/.exec(want) : null;
+  if (m && m[1] === prefix && Number(m[2]) >= 101 && !s.flowsheet.units.some((u) => u.id === want)) {
+    s.flowsheet.nextId = Math.max(s.flowsheet.nextId, Number(m[2]) - 99);
+    return want as string;
+  }
+  return nextName(s, prefix);
+};
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
@@ -94,7 +103,7 @@ function missingContract(s: EqState): FeedSpec | null {
   return c ? structuredClone(c.spec) : null;
 }
 
-const placeUnit: Fn = (s, type: unknown, x: unknown, y: unknown, rot: unknown = 0) => {
+const placeUnit: Fn = (s, type: unknown, x: unknown, y: unknown, rot: unknown = 0, wantId: unknown = undefined) => {
   needEditable(s);
   need(typeof type === 'string' && hasUnitType(type), t('err.place.unknown_type', { type: String(type) }));
   need(rot === 0 || rot === 1 || rot === 2 || rot === 3, t('err.place.rot'));
@@ -105,7 +114,7 @@ const placeUnit: Fn = (s, type: unknown, x: unknown, y: unknown, rot: unknown = 
   need(s.flowsheet.units.length < MAX_UNITS, t('err.place.full', { max: MAX_UNITS }));
   checkSpot(s, type, x, y, rot);
   return edit(s, () => {
-    const id = nextName(s, PREFIX[type] ?? 'U');
+    const id = takeName(s, PREFIX[type] ?? 'U', wantId);
     const u: UnitInst = { id, type, pos: { x, y }, rot, params: { ...defaultParams(type), ...(s.presets[type] ?? {}) } };
     s.flowsheet.units.push(u);
     if (type === 'feed') { s.feeds[id] = missingContract(s) ?? defaultFeed(s); syncFeed(u, s.feeds[id]!, s.species); }

@@ -8,6 +8,16 @@ import { buildLoop, must, newEngine, reject } from './test-helpers';
 const placeAt = (e: ReturnType<typeof newEngine>, type: string, x: number, y: number) => must(e, 'placeUnit', type, x, y, 0).id as string;
 const lockPhase = (e: ReturnType<typeof newEngine>, phase: EqState['phase']) => { const s = structuredClone(e.state) as EqState; s.phase = phase; e.setState(s); };
 
+describe('placeUnit with a wanted id (Retry keeps ids)', () => {
+  it('gives the id asked for when it is free and fits the type, moves the counter past it, and falls back to the next id otherwise', () => {
+    const e = newEngine();
+    expect(must(e, 'placeUnit', 'mixer', 0, 0, 0, 'M-107').id).toBe('M-107');
+    expect(placeAt(e, 'compressor', 6, 6)).toBe('K-108');   // the counter moved past the id that was asked for
+    expect(must(e, 'placeUnit', 'vent', 12, 12, 0, 'M-107').id).toBe('Y-109');   // taken, and the wrong letter for a vent
+    expect(must(e, 'placeUnit', 'splitter', 16, 0, 0, 'nonsense').id).toBe('X-110');
+  });
+});
+
 describe('placeUnit', () => {
   it('rejects an unknown type, bad rotation, fractional tiles, a locked palette, a count limit, bounds, overlap and a running plant', () => {
     const e = newEngine();
