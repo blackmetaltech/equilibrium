@@ -291,15 +291,19 @@ func _pipe_caps() -> void:
 		lb.visible = str(m.unit) == str(_ghost_from.get("unit", "")) or near
 
 ## With a pipe in hand a body standing between the camera and a lit target's pip fades, so the pip reads as the port of the unit behind it, not of the one
-## in front (L25 hand play u34: a cooler's inlet pip sat on the bed in front of it). Everything is solid again once the pipe is put down.
+## in front (L25 hand play u34: a cooler's inlet pip sat on the bed in front of it). Without a pipe the same holds for the pips of the selected (picked)
+## unit (L10 hand play t8: a vent the player stood in front of the separator hid its L port). A body is solid again once nothing it hides is on show.
 const PIPE_FADE := 0.7          ## GeometryInstance3D.transparency of a faded body
 var _faded: Dictionary = {}     ## unit id -> true
 func _pipe_fade() -> void:
 	var want := {}
-	if pipe_ghost_active():
+	var piping := pipe_ghost_active()
+	if piping or selected_id != "":
 		for i in range(mini(_mark_nodes.size(), _marks.size())):
 			var m: Dictionary = _marks[i]
-			if not bool(m.get("hot", false)) or not is_instance_valid(_mark_nodes[i]): continue
+			if not is_instance_valid(_mark_nodes[i]): continue
+			if piping and not bool(m.get("hot", false)): continue
+			if not piping and (str(m.unit) != selected_id or bool(m.get("subtle", false))): continue   # L10 hand play t8: the picked unit's own ports (hover fades nothing: a sweep of the pointer must not flash bodies)
 			var f := port_frame(str(m.unit), str(m.port), bool(m.inlet))
 			if f.is_empty(): continue
 			var h := body_between(pip_world(f), str(m.unit))
