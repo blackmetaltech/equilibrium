@@ -104,3 +104,9 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   as objects, board text at rest 16 px. Why: each further round moved the mean by about 0.1; the remaining budget goes to bugs a player
   meets. The next look pass starts from the "What the next look pass should do" list in AUDIT.md sweep 5. The one regression (won-run
   camera pulling back into steel on L38 and LIB_PROPYLENE) is fixed in this pass.
+- 2026-12-05 · L10 Equilibrium Window against the goal (bug 168): the window was right and the goal was right, they were two quantities. The curve
+  is the equilibrium conversion of the key reactant (31.9 % of N2 at 50 bar / 380 C); the goal reads the NH3 mole percent at the outlet
+  (19.0 % for the same state; 25 bar: 20.4 % conversion = 11.37 % NH3). The converter is an equilibrium unit, so the run sits on the curve;
+  it is not kinetics-limited. `eqBeam` now also returns the product's mole fraction (`window.Y`, `point.Y`, `prod`), and the window draws it as
+  a dashed second curve and names it in the point's tape ("NOW 380 C 31.9 %  .  NH3 19.0 %"). Rejected: replacing the conversion axis (every
+  other level teaches on it). Pinned by src/levels/bug168_window.test.ts.

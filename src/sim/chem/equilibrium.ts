@@ -373,7 +373,7 @@ export function qOverK(spec: Omit<EqSpec, 'mode'> & { mode?: EqMode }): SimResul
   }
 }
 
-export interface EqCurve { T: number[]; X: number[]; xi: number[][]; ref: string }
+export interface EqCurve { T: number[]; X: number[]; xi: number[][]; ref: string; n: number[][] }
 
 /** X_eq(T) on a temperature grid: conversion of `ref` (default: the limiting reactant of the first reaction), isobaric. */
 export function eqCurve(feed: Omit<EqSpec, 'T' | 'mode'>, Tgrid: readonly number[], ref?: string): SimResult<EqCurve> {
@@ -388,7 +388,7 @@ export function eqCurve(feed: Omit<EqSpec, 'T' | 'mode'>, Tgrid: readonly number
   }
   const ir = feed.species.indexOf(r);
   if (ir < 0 || !(feed.n0[ir]! > 0)) return failResult('NO_REACTANT', { reaction: 0 });
-  const out: EqCurve = { T: [], X: [], xi: [], ref: r };
+  const out: EqCurve = { T: [], X: [], xi: [], ref: r, n: [] };
   let last: readonly number[] | undefined;
   for (const T of Tgrid) {
     try {
@@ -396,6 +396,7 @@ export function eqCurve(feed: Omit<EqSpec, 'T' | 'mode'>, Tgrid: readonly number
       out.T.push(T);
       out.X.push((feed.n0[ir]! - s.n[ir]!) / feed.n0[ir]!);
       out.xi.push(s.xi);
+      out.n.push([...s.n]);
       last = s.xi;
     } catch {
       return failResult('NUMERIC_GUARD', { T });

@@ -156,8 +156,16 @@ export const instrumentQueries: Record<string, QueryFn<EqState>> = {
     const c = eqCurve({ species: s.species, n0: st.n, P: st.P, reactions: rxns, detail: s.thermoDetail }, grid, key >= 0 ? s.species[key] : undefined);
     if (!c.ok) return none(c.code);
     const w = windowOf(u);
+    // Bug 168: the curve is the conversion of `ref`, the goal of a level is often the product's mole fraction (L10: 31.9 % conversion of N2 = 19 % NH3). Both are carried.
+    const sum = (a: readonly number[]): number => a.reduce((x, y) => x + y, 0);
+    const last = c.value.n[c.value.n.length - 1] ?? st.n;
+    let ip = -1, gain = 1e-12;
+    st.n.forEach((n0, i) => { if (last[i]! - n0 > gain) { gain = last[i]! - n0; ip = i; } });
+    const Yc = ip >= 0 ? c.value.n.map((n) => (sum(n) > 0 ? n[ip]! / sum(n) : 0)) : null;
+    const outId = pl.outPipe(u.id, 'out'), os = outId ? sol.streams[outId] : undefined;
+    const Yp = ip >= 0 && os && sum(os.n) > 0 ? os.n[ip]! / sum(os.n) : null;
     return {
-      window: { T: c.value.T, X: c.value.X, ref: c.value.ref }, ref: c.value.ref ?? (key >= 0 ? s.species[key] : null), estimate: !s.solved?.ok, pBar: st.P / 1e5, point: { T: Tout, X: fin(info.X), TIn: Tin },
+      window: { T: c.value.T, X: c.value.X, ref: c.value.ref, ...(Yc ? { Y: Yc } : {}) }, prod: ip >= 0 ? s.species[ip]! : null, ref: c.value.ref ?? (key >= 0 ? s.species[key] : null), estimate: !s.solved?.ok, pBar: st.P / 1e5, point: { T: Tout, X: fin(info.X), TIn: Tin, ...(Yp !== null ? { Y: Yp } : {}) },
       beam: { out: fin(info.QK_out), in: fin(info.QK_in) }, lightOffT: w.Tmin ?? null, sinterT: w.Tmax ?? null, reason: null,
     };
   },

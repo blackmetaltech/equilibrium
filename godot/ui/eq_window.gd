@@ -67,6 +67,13 @@ func _draw_body() -> void:
 	for i in ts.size(): pts.append(Vector2(px.call(float(ts[i])), py.call(float(xs[i]))))
 	draw_polyline(pts, EqTheme.TEAL.darkened(0.35), 4.0 if big else 3.0, true)
 	draw_polyline(pts, EqTheme.TEAL, 2.0, true)
+	# bug 168: the goal is often the product's mole fraction (L10: 31.9 % conversion of N2 is 19 % NH3): its own dashed curve, named in the point's tape
+	var prod := str(data.get("prod", "")) if data.get("prod") != null else ""
+	var ys: Array = arr(w.get("Y", []))
+	if prod != "" and ys.size() == ts.size():
+		var ypts := PackedVector2Array()
+		for i in ts.size(): ypts.append(Vector2(px.call(float(ts[i])), py.call(float(ys[i]))))
+		for i in range(0, ypts.size() - 1, 2): draw_line(ypts[i], ypts[i + 1], EqTheme.PEN_BLUE, 2.0, true)
 	# the ceiling says the pressure it is drawn at (the reactor's own inlet pressure, so a moved dial moves the curve); the point label keeps clear of it
 	var refsp := str(data.get("ref", "")) if data.get("ref") != null else ""
 	var cap := (T_("INS_EQ") + " " + (T_("INS_X_OF") % refsp if refsp != "" else T_("INS_X"))) if pl.size.x >= 190.0 else "ceiling %"
@@ -93,6 +100,8 @@ func _draw_body() -> void:
 		if lo != null and px.call(num(lo)) > pl.position.x + 60.0:   # bug 67: the "asleep" tape stands bottom left; the point's tape never touches it (it moves up over it)
 			var ar := Rect2(pl.position.x + 4.0, pl.end.y - 20.0, px.call(num(lo)) - pl.position.x - 6.0, float(EqTheme.fs(11)) + 5.0)
 			if Rect2(lx, ly, lw, lh).grow(4.0).intersects(ar): ly = ar.position.y - lh - 5.0
+		if prod != "" and pt.has("Y") and pl.size.x >= 190.0: label += "  ·  %s %.1f %%" % [prod, num(pt.Y) * 100.0]
+		lw = _tape_w(label.to_upper(), 12); lx = clampf(lx, pl.position.x + 2.0, maxf(pl.end.x - lw, pl.position.x + 2.0))
 		tape(Vector2(lx, ly), label, EqTheme.PEN_RED, pl.size.x)
 	if lo != null and px.call(num(lo)) > pl.position.x + 60.0:   # 0.12: one line only (a wrapped tape ran over the axis numbers); "asleep" when the band is narrow
 		var aw: float = px.call(num(lo)) - pl.position.x - 6.0

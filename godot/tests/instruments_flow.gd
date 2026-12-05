@@ -59,6 +59,11 @@ func _run() -> void:
 	for i in 40: T.append(500.0 + i * 12.0); X.append(clampf(1.0 - float(i) / 40.0, 0.0, 1.0))
 	ew.set_data({"window": {"T": T, "X": X, "ref": "N2"}, "point": {"T": 700.0, "X": 0.4, "TIn": 650.0}, "beam": {"out": 1.2, "in": 1.2}, "lightOffT": 653.0, "sinterT": 900.0, "reason": null}); await frames(3)
 	check(ew.has_reading(), "an Equilibrium Window with a curve has a reading")
+	# bug 168: a product curve and the run's product fraction draw too (L10: 31.9 % conversion is 19 % NH3)
+	var Y := []
+	for i in 40: Y.append(float(X[i]) * 0.6)
+	ew.set_data({"window": {"T": T, "X": X, "Y": Y, "ref": "N2"}, "prod": "NH3", "point": {"T": 700.0, "X": 0.4, "Y": 0.24, "TIn": 650.0}, "beam": {"out": 0.0, "in": 0.0}, "pBar": 50.0, "reason": null}); await frames(3)
+	check(ew.has_reading() and ew.data.get("prod") == "NH3", "an Equilibrium Window with a product curve and a product point draws")
 	# wait on the condition (the ease stops within 0.002 of its target), with a wall-clock timeout, never a frame count
 	var t0 := Time.get_ticks_msec()
 	while absf(ew._beam - ew._beam_to) > 0.003 and Time.get_ticks_msec() - t0 < 8000: await process_frame
