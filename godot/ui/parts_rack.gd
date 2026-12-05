@@ -43,12 +43,20 @@ class Tile extends Control:
 		if w == NOTIFICATION_MOUSE_ENTER: _hover = true; queue_redraw()
 		elif w == NOTIFICATION_MOUSE_EXIT: _hover = false; queue_redraw()
 		elif w == NOTIFICATION_FOCUS_ENTER or w == NOTIFICATION_FOCUS_EXIT: queue_redraw()
+	## The frame as [colour, width]. Bug 163: only an armed tile (the world is placing its part) wears the heavy teal frame; keyboard, pad or click focus on a tile
+	## that is not armed is a thin pale ring, so a focused slot is never read as a selected one.
+	func frame_style() -> Array:
+		if selected: return [EqTheme.TEAL, 3.0]
+		if has_focus() or focused: return [Color("#E8F1EC"), 2.0]
+		return [EqTheme.ENAMEL_LO, 1.5]
+	## True when the player would read this tile as the armed one.
+	func looks_selected() -> bool: return frame_style() == [EqTheme.TEAL, 3.0]
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var bg := EqTheme.ENAMEL_HI if not _hover else EqTheme.ENAMEL_HI.lightened(0.1)
 		if selected: bg = EqTheme.ENAMEL_HI.lerp(EqTheme.TEAL, 0.25)
 		draw_rect(r.grow(-1), bg); draw_rect(Rect2(1, 1, size.x - 2, 2), Color(1, 1, 1, 0.18))
-		draw_rect(r.grow(-1), EqTheme.TEAL if (selected or has_focus() or focused) else EqTheme.ENAMEL_LO, false, 3.0 if (selected or has_focus() or focused) else 1.5)
+		var fr := frame_style(); draw_rect(r.grow(-1), fr[0], false, fr[1])
 		if coach:
 			var a := 0.45 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
 			draw_rect(r.grow(2), Color(EqTheme.TEAL, a), false, 4.0)
