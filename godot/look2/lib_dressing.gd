@@ -355,16 +355,66 @@ func _fuel_gas() -> void:   # every reheat furnace burns fuel: a knock-out drum 
 	_gauge(n, Vector3(0, 1.3, 0.42), Vector3.BACK)
 	_key(n, 0.5, 0.5, 2.3)
 	var hd := _grp("FuelGasHeader", p)
+	# Bug 180 (hand play 8): the header ran straight along the drum's line, through the beds standing between the furnaces. It now runs on the floor
+	# 0.7 m clear of every unit's footprint along its span, in front of them or, where a bed stands in front of a furnace, behind them; a leg joins the
+	# drum to it, and each riser reaches its furnace's face along a line no other unit stands on.
 	var x0 := 0.0; var x1 := 0.0
+	for h in hs: x0 = minf(x0, (_at(h) - p).x); x1 = maxf(x1, (_at(h) - p).x)
+	var zf := -1e9; var zb := 1e9
+	for id in _g._at:
+		var e: Array = _g._ext(str(_g._types[id])); var c: Vector3 = _at(str(id)) - p
+		if c.x + float(e[1]) > x0 - 2.5 and c.x + float(e[0]) < x1 + 2.5: zf = maxf(zf, c.z + float(e[3])); zb = minf(zb, c.z + float(e[2]))
+	var plan := {}   # heater -> [riser x, face z]
+	var hz := 0.0
+	for side in [maxf(zf + 0.7, 0.0), minf(zb - 0.7, 0.0)]:
+		hz = side; plan = {}
+		var lx := _leg_x(p, hz); var ok := not is_nan(lx)   # the drum's leg
+		for h in hs:
+			var c := _at(h) - p
+			var ez := c.z + 2.35 if hz > c.z else c.z - 1.55   # the furnace's face toward the header (heater footprint z -1.5 to +2.3), 5 cm off it
+			var rx := c.x; var free := false
+			for k in 15:   # the furnace's centre line first, then out along its width
+				var cx: float = c.x + 0.25 * ((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+				if cx < c.x - 1.5 or cx > c.x + 2.0: continue
+				if _riser_free(p, h, cx, ez, hz): rx = cx; free = true; break
+			ok = ok and free
+			plan[h] = [rx, ez]
+		plan["leg"] = 0.0 if is_nan(lx) else lx
+		if ok: break
+	var lg: float = plan.leg
+	if absf(lg) > 0.01: _g._seg(Vector3(0, 0.4, 0), Vector3(lg, 0.4, 0), 0.07, M.yellow, hd)   # the drum's outlet, out to a clear lane
+	if absf(hz) > 0.01: _g._seg(Vector3(lg, 0.4, 0), Vector3(lg, 0.4, hz), 0.07, M.yellow, hd)   # and along it to the header
+	x0 = minf(x0, lg); x1 = maxf(x1, lg)
 	for h in hs:
-		var c := _at(h) - p
-		x0 = minf(x0, c.x); x1 = maxf(x1, c.x)
-		var ez := c.z + (2.3 if c.z < 0.0 else -1.5)   # the heater's face toward the header
-		_g._seg(Vector3(c.x, 0.4, 0), Vector3(c.x, 0.4, ez), 0.05, M.yellow, hd); _g._seg(Vector3(c.x, 0.4, ez), Vector3(c.x, 0.9, ez), 0.05, M.yellow, hd)
-		_g._valve(Vector3(c.x, 0.4, (ez) * 0.5), Vector3(0, 0, 1), 0.05, hd)
-	_g._seg(Vector3(x0, 0.4, 0), Vector3(x1, 0.4, 0), 0.07, M.yellow, hd)
+		var rx: float = plan[h][0]; var ez: float = plan[h][1]
+		_g._seg(Vector3(rx, 0.4, hz), Vector3(rx, 0.4, ez), 0.05, M.yellow, hd); _g._seg(Vector3(rx, 0.4, ez), Vector3(rx, 0.9, ez), 0.05, M.yellow, hd)
+		_g._valve(Vector3(rx, 0.4, (ez + hz) * 0.5), Vector3(0, 0, 1), 0.05, hd)
+		x0 = minf(x0, rx); x1 = maxf(x1, rx)
+	_g._seg(Vector3(x0, 0.4, hz), Vector3(x1, 0.4, hz), 0.07, M.yellow, hd)
 	var x := x0
-	while x <= x1: _g._box(Vector3(0.12, 0.3, 0.4), Vector3(x, 0.15, 0), M.paint_grey, hd); x += 3.0   # sleepers
+	while x <= x1: _g._box(Vector3(0.12, 0.3, 0.4), Vector3(x, 0.15, hz), M.paint_grey, hd); x += 3.0   # sleepers
+
+## The x (relative to p) of a clear lane for the drum's leg: out from the drum along x at its own z, then along z to the header; NAN if none within 6 m.
+func _leg_x(p: Vector3, hz: float) -> float:
+	for k in 49:
+		var lx: float = 0.25 * ((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+		if _riser_free(p, "", lx, 0.0, hz) and _cross_free(p, 0.0, lx): return lx
+	return NAN
+
+## True when a run along x at the drum's z (relative to p) from xa to xb crosses no unit's footprint.
+func _cross_free(p: Vector3, xa: float, xb: float) -> bool:
+	for id in _g._at:
+		var e: Array = _g._ext(str(_g._types[id])); var c: Vector3 = _at(str(id)) - p
+		if 0.0 > c.z + float(e[2]) - 0.1 and 0.0 < c.z + float(e[3]) + 0.1 and minf(xa, xb) < c.x + float(e[1]) and maxf(xa, xb) > c.x + float(e[0]): return false
+	return true
+
+## True when a run at x = rx (relative to p) from the header (z = hz) to z = ez crosses no unit's footprint but its own furnace's ("" for none).
+func _riser_free(p: Vector3, own: String, rx: float, ez: float, hz: float) -> bool:
+	for id in _g._at:
+		if str(id) == own: continue
+		var e: Array = _g._ext(str(_g._types[id])); var c: Vector3 = _at(str(id)) - p
+		if rx > c.x + float(e[0]) - 0.1 and rx < c.x + float(e[1]) + 0.1 and minf(ez, hz) < c.z + float(e[3]) and maxf(ez, hz) > c.z + float(e[2]): return false
+	return true
 
 # ---- ethylene: the cracking furnace and the quench exchanger ------------------------------------------------------------------------------------
 func _furnace(p: Vector3) -> void:

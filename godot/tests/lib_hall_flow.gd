@@ -88,6 +88,25 @@ func _near_unit(gw: GenWorld, p: Vector3) -> float:
 		best = minf(best, Vector2(dx, dz).length())
 	return best
 
+## Bug 180 (hand play 8, propylene: pipes through equipment): no prop's mesh runs through a unit (propylene's fuel-gas drum and header; the other
+## stages' props are fitted to their reactor on purpose: the agitator, the jacket, the flanges). Each mesh's box in the plant's frame (6 cm in from
+## its faces, so a pipe may touch a face) must miss every unit's footprint box (GenWorld._ext) below the unit's top.
+func _clear_of_units(gw: GenWorld, dr: Node3D, lid: String) -> void:
+	var hits: Array = []
+	var inv := gw.plant.global_transform.affine_inverse()
+	for mi in dr.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null: continue
+		var bb: AABB = (inv * m.global_transform) * m.mesh.get_aabb()
+		var x0 := bb.position.x + 0.06; var x1 := bb.end.x - 0.06; var z0 := bb.position.z + 0.06; var z1 := bb.end.z - 0.06
+		if x1 < x0: x0 = bb.get_center().x; x1 = x0
+		if z1 < z0: z0 = bb.get_center().z; z1 = z0
+		for id in gw._at:
+			var e: Array = gw._ext(str(gw._types[id])); var c: Vector3 = gw._at[id]
+			if x0 < c.x + float(e[1]) and x1 > c.x + float(e[0]) and z0 < c.z + float(e[3]) and z1 > c.z + float(e[2]) and bb.position.y < c.y + float(e[4]):
+				hits.append("%s/%s %s through %s at %s" % [m.get_parent().name, m.name, str(bb), id, str(c)]); break
+	check(hits.is_empty(), "%s: no prop runs through a unit (%d: %s)" % [lid, hits.size(), ", ".join(hits.slice(0, 6))])
+
 func _run() -> void:
 	var eyes := {}; var palettes := {}
 	for lid in STAGES:
@@ -109,6 +128,7 @@ func _run() -> void:
 		for p in dr.get_children():
 			var d := _near_unit(gw, (p as Node3D).position)
 			check(d <= 3.0, "%s: %s stands within 3 m of the player's units (%.2f m)" % [lid, p.name, d])
+		if lid == "LIB_PROPYLENE": _clear_of_units(gw, dr, lid)
 		check(gw.anchors.size() == gw._types.size(), "%s: only the player's units can be picked (%d anchors, %d units)" % [lid, gw.anchors.size(), gw._types.size()])
 		# feed racks painted by chemical
 		var want: Array = LibDressing.feed_colors(lid)
