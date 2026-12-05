@@ -196,3 +196,7 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   Known limit, stated: the projection is more optimistic than the old one for a Works that keeps wearing (market-neutral and 18 months of memory, median
   +20 MUSD over the final score at month 36 on the maintained runs). The text says "last 18 months"; fix22's check of the old words was changed to match.
   Rejected: slew-limiting the shown number (hides real change), a forward simulation of the Works (heavy, and jumps when a plant turns around).
+- 2026-12-06 · Bisect warning (Ingrid): commits b0449d5..44070e2 (Career UI, bugs 195-198) were cut with misplaced -U0 hunks and leave
+  printout.gd / career_board.gd broken on their own; d271a47 restores the tested state. No history rewrite (manager rule): skip that range
+  when bisecting. Career balance (87a6014, game designer): accepted; the five changed career assertions carry the catalyst term and the
+  18-month pace window and are as strict as before.
