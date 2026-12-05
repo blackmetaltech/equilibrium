@@ -611,7 +611,8 @@ func _update() -> void:
 		var wrong := ""
 		if str(card.type) == "heater" and (utl == "cw" or utl == "refrig"): wrong = PaperStrings.t("UT_COLD")   # a heater on cooling water cannot heat: say so loudly
 		elif str(card.type) == "cooler" and (utl == "fired" or utl == "steam"): wrong = PaperStrings.t("UT_HOT")
-		_warn.text = wrong if wrong != "" else (PaperStrings.t("UT_ZERO") % str(card.get("label", card.get("type", "unit"))).to_lower() if zero else "")
+		var none_key := ("UT_NONE_" + str(card.type).to_upper()) if (has_utl and utl == "" and str(card.type) in ["cooler", "heater"]) else ""   # bug 211: on None the part has no utility to draw on; say so
+		_warn.text = wrong if wrong != "" else (PaperStrings.t(none_key) if none_key != "" and zero else (PaperStrings.t("UT_ZERO") % str(card.get("label", card.get("type", "unit"))).to_lower() if zero else ""))
 		(_warn.get_meta("box") as Control).modulate.a = 1.0 if (zero or wrong != "") else 0.0
 	_lens.disabled = app == null or not app.has_method("open_lens"); _win.disabled = app == null or not app.has_method("open_window")
 	reset_size()
