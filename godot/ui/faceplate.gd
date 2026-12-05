@@ -228,10 +228,10 @@ func _rebuild() -> void:
 	_all = _tiny(PaperStrings.t("FP_CLOSE_ALL"), func(): Faceplate.close_all()); _all.name = "CloseAll"; _all.visible = true; head.add_child(_all)   # two cards open: one key clears the plot
 	var x := _tiny("×", func(): close()); x.name = "Close"; head.add_child(x)
 	_scroll = null; _head_box = head; _outer = null; _foot = null
-	if CbLayout.phone:   # a phone plate is taller than the strip above the console: header pinned, the rest scrolls by swipe
-		_scroll = ScrollContainer.new(); _scroll.name = "PlateScroll"; _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_scroll.add_child(inner); _body.add_child(_scroll); _outer = _body; _body = inner
+	# bug 152: a plate taller than the strip above the console (phone and desktop alike): header pinned, the rest scrolls
+	_scroll = ScrollContainer.new(); _scroll.name = "PlateScroll"; _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(inner); _body.add_child(_scroll); _outer = _body; _body = inner
 	# body: PV bar + knobs
 	var mid := HBoxContainer.new(); mid.add_theme_constant_override("separation", 6); _body.add_child(mid)
 	_pv = PvBar.new(); mid.add_child(_pv)
@@ -849,10 +849,11 @@ func _phone_pos(vr: Vector2, sz: Vector2, bottom: float, sp: Vector2) -> Vector2
 
 func _process(_dt: float) -> void:
 	if _pad_hint != null: _pad_hint.visible = CbKit.pad_mode
-	if CbLayout.phone and _scroll != null and app != null:
+	if _scroll != null and app != null:
 		var ch = app.get("chrome")
 		var vh := _room().y
-		_fit_scroll(vh - (float(ch.console_height()) if ch != null and ch.has_method("console_height") else 100.0) - 10.0 - PHONE_TOP)
+		var top := PHONE_TOP if CbLayout.phone else 56.0   # a desktop plate docks at 56 px at the highest
+		_fit_scroll(vh - (float(ch.console_height()) if ch != null and ch.has_method("console_height") else (100.0 if CbLayout.phone else 190.0)) - 10.0 - top)
 	_place()
 	for b in _boxes: if is_instance_valid(b) and bool(b.get_meta("coach", false)): (b as Control).queue_redraw()
 
