@@ -2089,6 +2089,48 @@ func _cover_px() -> float:
 
 var _fr_seen: Array = []     ## the hero frame of a build level, to tell an untouched camera
 var _cov_seen := 0.0
+## The result frame's pull-back: the first of these (metres back, radians round) whose lens is clear (_lens_clear). A mid frame that itself stands against
+## the roof or a wall (L38's board view) is walked in toward the subject until the lens is clear; none clear, the mid frame stays.
+const RESULT_PULLS := [[2.0, 0.14], [2.0, -0.14], [1.2, 0.08], [1.2, -0.08], [0.8, 0.0], [-1.5, 0.1], [-3.0, 0.1], [-5.0, 0.0], [-7.0, 0.0], [-9.0, 0.0]]
+func _result_pull() -> void:
+	var f0 := t_focus; var y0 := t_yaw; var d0 := t_dist
+	for rp in RESULT_PULLS:
+		t_focus = f0; t_yaw = y0 + float(rp[1]); t_dist = d0 + float(rp[0])
+		if t_dist > 3.0 and _lens_clear(): return
+	for yo in [0.0, 0.14, -0.14]:   # a mid frame from outside the hall (L38's board view stood 40 m off, clamped to the roof corner): come in along the line to the subject until the lens is inside and clear
+		t_yaw = y0 + yo
+		var dir := Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1)
+		var t_exit := INF
+		for a in 3:
+			if absf(dir[a]) > 1e-5:
+				var lim: float = (HALL_MAX[a] - 0.3 - f0[a]) / dir[a] if dir[a] > 0.0 else (HALL_MIN[a] + 0.3 - f0[a]) / dir[a]
+				t_exit = minf(t_exit, lim)
+		var d := minf(d0, t_exit - 0.5)
+		while d > 4.0:
+			t_dist = d
+			if _lens_clear(): return
+			d -= 1.5
+	t_focus = f0; t_yaw = y0; t_dist = d0
+
+## The eye the camera's targets give.
+func lens_eye() -> Vector3: return t_focus + Basis(Vector3.UP, t_yaw) * Basis(Vector3.RIGHT, t_pitch) * Vector3(0, 0, 1) * t_dist
+## Sweep 5 (Sigrid: the result camera sat in black steel): the lens is inside the hall, nothing stands within 0.5 m of it, and nothing crosses the first
+## 60 % of the line to the subject. Models whose box holds the subject point (the subject itself, the floor, the hall shell) do not count.
+func _lens_clear() -> bool:
+	var eye := lens_eye()
+	if OS.get_environment("CB_CAMDBG") == "3": print("LENSDBG %s eye %s focus %s dist %.1f" % [_lid, str(eye), str(t_focus), t_dist])
+	if eye.x < HALL_MIN.x or eye.x > HALL_MAX.x or eye.z < HALL_MIN.z or eye.z > HALL_MAX.z or eye.y > HALL_MAX.y - 0.3 or eye.y < 0.4: return false
+	var near_end := eye.lerp(t_focus, 0.6)
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.is_visible_in_tree() or m.mesh == null: continue
+		var bb: AABB = m.global_transform * m.get_aabb()
+		if bb.has_point(t_focus): continue
+		if bb.grow(0.5).has_point(eye) or bb.intersects_segment(eye, near_end):
+			if OS.get_environment("CB_CAMDBG") == "3": print("LENSDBG blocked by %s %s" % [m.get_path(), str(bb)])
+			return false
+	return true
+
 ## A won run's card is up (a missed goal frames its failed unit instead, _goal_fail).
 func _result_frame() -> bool:
 	if app == null or _fail_id != "": return false
@@ -2114,9 +2156,7 @@ func set_camera(spec: String) -> void:
 	for part in spec.replace(" ", ",").split(",", false):   # CB_CAM hands "nbclose plant": spaces separate too (every 0.11 hall shot had silently been "wide")
 		var p := part.strip_edges()
 		if p == "plant" and not _at.is_empty():   # the hero view: the unit that tells the level's story, whole, 45-55 % of the frame high, three-quarter, ~30 degrees down
-			_preset = p; _frame_hero()
-			if _result_frame(): t_dist += 2.0; t_yaw += 0.14   # sweep 4 (Sigrid: the result was the mid frame plus a card): a won run is seen 2 m back and a little round
-			continue
+			_preset = p; _frame_hero(); continue
 		if p == "port" and _port_at != Vector3.ZERO:   # QA only: the L22 inspection port close up
 			_preset = p; t_focus = _port_at; t_yaw = 1.25; t_pitch = -0.1; t_dist = 3.2; continue
 		if p == "stack" and not _analyser.is_empty():   # the flue analyser close up
@@ -2137,6 +2177,9 @@ func set_camera(spec: String) -> void:
 		t_focus = rp + Vector3(0, hr * 0.5 + 0.03 * t_dist, 0) + Vector3(cos(t_yaw), 0, -sin(t_yaw)) * 0.34 * t_dist * tf * 1.6
 	if _board == null or _preset != "plant":   # round 3: the view stands left of the result card (a board level's hero already stands left of its worksheet, in _frame_hero)
 		pan_for_cover(_cover_px() if _board == null else 0.0); _fr_seen = [t_focus, t_yaw, t_dist]   # bug 75: a board level's result card docks where its worksheet stands: the wide view does not pan for it (it moved on every result and back on Retry)
+	if _preset == "plant" and not _at.is_empty() and _result_frame():   # sweep 4: a won run is seen from its own place, back and a little round; sweep 5: never into a beam, a column or through a wall
+		_result_pull()
+		if _board == null: _fr_seen = [t_focus, t_yaw, t_dist]
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")

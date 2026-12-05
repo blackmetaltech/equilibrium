@@ -27,6 +27,7 @@ func _initialize() -> void:
 	await _l08()
 	for lid in ["LIB_PROPYLENE", "L30"]: await _goal_fail(lid)
 	await _hero_sweep()
+	for lid in ["L38", "LIB_PROPYLENE", "L02", "L13", "L26", "L10"]: await _result_lens(lid)
 	print("LOOK-CAM-FLOW checks=%d" % checks)
 	print("LOOK-CAM-FLOW OK" if fails == 0 else "LOOK-CAM-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -142,3 +143,29 @@ func _hero_sweep() -> void:
 		check(app.end_ui != null and bool(app.end_ui.get_meta("won", false)), "%s: the expert run is won and its card is up" % lid)
 		gw.set_camera("plant"); await frames(2)
 		check(gw.t_dist > float(mid[1]) + 1.0 and absf(gw.t_yaw - float(mid[0])) > 0.05, "%s: the result has its own frame, back and round from the mid (dist %.1f -> %.1f, yaw %.2f -> %.2f)" % [lid, mid[1], gw.t_dist, mid[0], gw.t_yaw])
+
+## Sweep 5 (Sigrid: the result camera pulled back into black steel on L38 and propylene): from the result frame, no more than 3 of 25 rays across the frame
+## meet a model within 1.5 m of the lens (models whose box holds the subject point, the subject, floor and shell, do not count).
+func _result_lens(lid: String) -> void:
+	var gw := await _play(lid)
+	if gw == null: return
+	if app.end_ui == null or not is_instance_valid(app.end_ui): Printout.open(app); await frames(6)
+	if app.end_ui == null or not bool(app.end_ui.get_meta("won", false)): check(false, "%s: the expert run is won and its card is up" % lid); return
+	gw.set_camera("plant"); gw._snap_cam(); await frames(2)
+	var vr := gw.get_viewport().get_visible_rect().size
+	var boxes: Array = []
+	for mi in gw.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if not m.is_visible_in_tree() or m.mesh == null: continue
+		var bb: AABB = m.global_transform * m.get_aabb()
+		if not bb.has_point(gw.t_focus): boxes.append(bb)
+	var near := 0
+	for i in 5: for j in 5:
+		var sp := Vector2(vr.x * (0.1 + 0.2 * i), vr.y * (0.1 + 0.2 * j))
+		var o := gw.cam.project_ray_origin(sp); var n := gw.cam.project_ray_normal(sp)
+		for bb in boxes:
+			var hit = (bb as AABB).intersects_segment(o, o + n * 1.5)
+			if hit != null or (bb as AABB).has_point(o): near += 1; break
+	var eye := gw.cam.global_position
+	var inside := eye.x > LabWorld.HALL_MIN.x and eye.x < LabWorld.HALL_MAX.x and eye.z > LabWorld.HALL_MIN.z and eye.z < LabWorld.HALL_MAX.z
+	check(inside and near <= 3, "%s result: the lens stands inside the hall with a clear view (%d of 25 rays meet steel within 1.5 m; eye %s)" % [lid, near, str(eye)])

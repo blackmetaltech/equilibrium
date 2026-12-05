@@ -72,7 +72,7 @@ table_stable_flow 72
 chip_flow 70
 home_map_wheel_flow 66
 look_place_flow 57
-look_cam_flow 38
+look_cam_flow 50
 board_cam_flow 115
 pipe_overlap_flow 14
 lesson_same_flow 5
