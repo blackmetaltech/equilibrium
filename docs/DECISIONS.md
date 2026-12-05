@@ -200,3 +200,9 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   printout.gd / career_board.gd broken on their own; d271a47 restores the tested state. No history rewrite (manager rule): skip that range
   when bisecting. Career balance (87a6014, game designer): accepted; the five changed career assertions carry the catalyst term and the
   18-month pace window and are as strict as before.
+- 2026-12-06 · Drafting table scores and the empty bottom bar (Ingrid). Independent art directors on L01 open: 6.4 (closer view),
+  6.9 (painted models, hall behind the glass), 6.6 (lamp on the next part, label plates); spread is scorer noise of about 0.3. All three
+  named the same top drag: the bottom bar before the first run (an empty "No runs yet" chart and "Nothing is alarming" line under a
+  table where nothing has run). The earlier call to keep the empty chart visible (UI type pass) is overruled: before the first run of a
+  job the strip chart and the alarm line are hidden and the bar gives the space back; they appear with the first run. Rejected: more
+  table lighting passes (three passes moved the score inside its noise).
