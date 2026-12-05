@@ -114,3 +114,9 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   unpinned plates when the result card opens, by decision; pinning is the player's way to keep one). fix20_flow: "F frames the placed
   equipment" now asserts 27 <= size < 50 instead of size > 34, because 3179f37 deliberately frames a small plant closer; the check gains an
   upper bound, so a frame that misses the plant still fails. Not a weakening of what the check protects.
+- 2026-12-05 · Hall camera rule, round 3 (Ingrid): the hero view of a hall job is at eye level, not 25-30 degrees down. Eye 1.5-1.7 m,
+  hero unit about 40-45 % of the frame height, nothing between the lens and the hero; the result frame is its own shot (pulled back and
+  turned, collision-checked by cam_clear_flow). Why: sweep 5 named the high, wide camera as the single largest drag on ~35 jobs, and the
+  L14 reference frame is at eye level. look_cam_flow's "24-31 degrees down" check (bug 12) is replaced by the new rule, checked as strictly:
+  eye height in 1.4-1.9 m, hero share of frame height at least 35 %, and the old bug 12 case (a view asked before the plant stands) still
+  checked against the new band. Rejected: keeping both rules (they contradict). Owner of the change: the graphics programmer in the rollout.
