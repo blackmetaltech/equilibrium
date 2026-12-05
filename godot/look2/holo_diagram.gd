@@ -17,6 +17,15 @@ var _morph := 1.0
 var _t := 0.0
 var mini := false            ## docked in the corner: the curve, the point and the Q/K line only (click to enlarge)
 
+## The Q/K line: two decimals, or scientific form below 0.01 (Godot's % has no %e, so the exponent is built by hand).
+static func qk_text(qk: float) -> String:
+	if qk >= 0.01: return "Q/K %.2f" % qk
+	if qk < 1e-30: return "Q/K 0"
+	var e := int(floor(log(qk) / log(10.0)))
+	var m := int(roundf(qk / pow(10.0, e)))
+	if m >= 10: m = 1; e += 1
+	return "Q/K %de%d" % [m, e]
+
 func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; custom_minimum_size = Vector2(340, 280)
 
 func set_data(d: Dictionary, m: Dictionary) -> void:
@@ -170,6 +179,6 @@ func _draw() -> void:
 		draw_line(Vector2(cx, by - 9.0), Vector2(cx, by + 9.0), Color(1, 1, 1, 0.55), 1.5)
 		draw_colored_polygon(PackedVector2Array([Vector2(nx, by - 4.0), Vector2(nx - 6.0, by - 15.0), Vector2(nx + 6.0, by - 15.0)]), ncol)
 	var qk := pow(10.0, _beam_to)
-	var qt := "Q/K %s" % (("%.2f" % qk) if qk >= 0.01 else "%.0e" % qk)
+	var qt := qk_text(qk)
 	var st := ("at equilibrium" if absf(_beam_to) < 0.05 else ("short" if _beam_to < 0.0 else "past")) if mini else ("at equilibrium" if absf(_beam_to) < 0.05 else ("short of equilibrium" if _beam_to < 0.0 else "past equilibrium"))
 	draw_string(fb, Vector2(0, pl.end.y + (46.0 if mini else 86.0)), qt + "  " + st, HORIZONTAL_ALIGNMENT_LEFT, size.x, fz, HoloTheme.INK if not far else HoloTheme.AMBER)
