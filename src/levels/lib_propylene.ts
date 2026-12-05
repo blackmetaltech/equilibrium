@@ -62,6 +62,14 @@ export function prMeasures(s: S): Measures {
   return { ok: true, v };
 }
 
+/** Where each bed's heater and reactor stand (tiles, top-left), and the tank. Bug 165: the beds are 10 m tall and hide what is behind them from the table's
+ *  camera, so a bed stands clear of the band behind the one in front of it: every port of the three-bed plant shows at the default camera (lib_ports_flow).
+ *  The fourth bed is only for the limit tests (it sits in the open corner). */
+export const PR_LAYOUT: ReadonlyArray<{ h: [number, number]; r: [number, number] }> = [
+  { h: [2, 4], r: [1, 9] }, { h: [7, 12], r: [9, 6] }, { h: [14, 11], r: [17, 4] }, { h: [4, 1], r: [7, 0] },
+];
+export const PR_TANK_AT: [number, number] = [20, 12];
+
 /** The player's build on the pre-placed propane feed F-101: `beds` x (heater at `tC`, adiabatic bed), then the tank. Every unit is placed before any
  *  pipe (pipes take ids from the same counter): heaters and beds H-102, R-103, H-104, R-105, ..., then the tank. */
 export function prBuild(beds: number, tC = PR_T_MAX_C): Action[] {
@@ -69,14 +77,14 @@ export function prBuild(beds: number, tC = PR_T_MAX_C): Action[] {
   let n = 102, prev = 'F-101';
   for (let i = 0; i < beds; i++) {
     const H = `H-${n++}`, R = `R-${n++}`;
-    const x = 3 + 11 * (i % 2), y = 6 * Math.floor(i / 2);              // two rows of two on the 24 x 16 plot
-    place.push({ name: 'placeUnit', args: ['heater', x, y, 0] }, { name: 'placeUnit', args: ['eq_reactor', x + 3, y, 0] });
+    const at = PR_LAYOUT[i]!;
+    place.push({ name: 'placeUnit', args: ['heater', at.h[0], at.h[1], 0] }, { name: 'placeUnit', args: ['eq_reactor', at.r[0], at.r[1], 0] });
     pipe.push({ name: 'connect', args: [prev, 'out', H, 'in'] }, { name: 'connect', args: [H, 'out', R, 'in'] });
     if (tC !== PR_T_MAX_C) set.push({ name: 'setParam', args: [H, 'T', fromC(tC)] });
     prev = R;
   }
   const T = `T-${n++}`;
-  place.push({ name: 'placeUnit', args: ['product', 20, 12, 0] });
+  place.push({ name: 'placeUnit', args: ['product', PR_TANK_AT[0], PR_TANK_AT[1], 0] });
   pipe.push({ name: 'connect', args: [prev, 'out', T, 'in'] });
   return [...place, ...pipe, ...set, { name: 'commission' }];
 }
