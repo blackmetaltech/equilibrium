@@ -66,7 +66,7 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
-	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117", "card107"]:
+	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117", "card107", "career125"]:
 		if not only.is_empty() and not only.has(step): continue
 		var c0 := checks
 		await call("_" + step)
@@ -1101,4 +1101,30 @@ func _card107() -> void:
 		if st != null: size_ok(st, "%s: Start work" % lid)
 		card.queue_free(); await frames(4)
 	EqSettings.home_lab = was
+	await _inset_off()
+
+# ---- bug 125: the Career's short sheet shows a pending decision as two equal cards, the cost large, both Choose keys above the fold ---------------
+func _career125() -> void:
+	var vp := await _inset_on()
+	LevelViewBay.sheet_state = 1   # the short sheet
+	OS.set_environment("CB_NEW", "1"); app.pinned_seed = 11
+	await level("CAREER"); await create_timer(0.8).timeout
+	OS.unset_environment("CB_NEW")
+	var bay: LevelViewBay = app.lvbay
+	var kb := bay.find_child("Choose_B", true, false) as Button; var ka := bay.find_child("Choose_A", true, false) as Button
+	check(ka != null and kb != null, "Career short sheet: Choose A and Choose B are on the sheet")
+	if ka != null and kb != null:
+		var sheet := (bay.panel as Control).get_global_rect()
+		check(sheet.size.y < 420.0, "the Career sheet is the short one (%.0f px)" % sheet.size.y)
+		check(sheet.encloses(ka.get_global_rect().grow(-1.0)) and sheet.encloses(kb.get_global_rect().grow(-1.0)), "both Choose keys are inside the short sheet, above its fold (%s %s in %s)" % [str(ka.get_global_rect()), str(kb.get_global_rect()), str(sheet)])
+		var pin_r: Rect2 = (bay.panel as CareerBoard).pin_scroll.get_global_rect()
+		check(pin_r.encloses(ka.get_global_rect().grow(-1.0)) and pin_r.encloses(kb.get_global_rect().grow(-1.0)), "...and inside the pinned strip without scrolling it (strip %s, A %s, content %.0f, fit_h %.0f)" % [str(pin_r), str(ka.get_global_rect()), (bay.panel as CareerBoard).pin.get_combined_minimum_size().y, (bay.panel as CareerBoard).fit_h])
+		check(absf(ka.size.x - kb.size.x) < 2.0 and absf(ka.get_global_rect().position.y - kb.get_global_rect().position.y) < 1.0, "A and B are two equal cards side by side (%.0f and %.0f px wide)" % [ka.size.x, kb.size.x])
+		size_ok(ka, "Choose A"); size_ok(kb, "Choose B")
+		var ca := bay.find_child("Cost_A", true, false) as Label
+		check(ca != null and ca.label_settings.font_size > ka.get_theme_font_size("font_size"), "the cost is larger than the key text (%s against %d)" % [str(ca.label_settings.font_size) if ca != null else "none", ka.get_theme_font_size("font_size")])
+		var r0 := ka.get_global_rect()
+		ka.pressed.emit(); await frames(4)
+		var ka2 := bay.find_child("Choose_A", true, false) as Button
+		check(ka2 != null and absf(ka2.get_global_rect().position.x - r0.position.x) < 0.6 and absf(ka2.size.x - r0.size.x) < 0.6, "the first press keeps the key where it was and as wide")
 	await _inset_off()

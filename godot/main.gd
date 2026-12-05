@@ -124,6 +124,7 @@ func game_top_stats() -> Array:
 
 func game_coach_steps() -> Array:
 	# One shell step (a read-only hello on the intercom); the level's own coach (engine query levelInfo.coach) speaks through the intercom as well.
+	if b != null and str(b.g.get("level", "")) == "CAREER": return []   # bug 78: the build-grid hello is about the plot, and the Career has no plot: a resumed Career opens on the board, not on Mara's first lesson
 	return [{"id": "plot", "kind": "read", "title": tr("COACH_PLOT_TITLE"), "body": tr("COACH_PLOT_BODY"), "why": tr("COACH_PLOT_WHY")}]
 
 ## CB_CAM for screenshots: parts separated by '|'. `act=name/arg/arg` runs an engine action (numbers, true/false or text args), `ff=n` advances n ticks,

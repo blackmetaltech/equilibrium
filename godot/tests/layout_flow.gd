@@ -212,6 +212,20 @@ func scale_note(res: Vector2i) -> void:
 	print("  scale at %s: canvas %.3f x final %.3f (content %.3f, kind %s)" % [str(res), c.get_global_transform_with_canvas().get_scale().y, c.get_viewport().get_final_transform().get_scale().y, root.content_scale_factor, CbLayout.kind])
 	c.queue_free()
 
+## Bug 3: the Career board is audited only when it has settled: no month advancing, no lock running, the pinned strip and the scroll height the same for six checks in a row (the deferred caps, the
+## "more" keys and the incident card's reading box land a few frames after the refresh, and the count of checks used to depend on which side of them the audit sampled).
+func career_settle() -> void:
+	var b := app.lvbay.panel as CareerBoard
+	var last := ""; var stable := 0
+	for i in 120:
+		await frames(2)
+		var sig := "%s|%s|%s|%s" % [str(b.pin_scroll.size), str(b.pin.get_combined_minimum_size()), str(b.scroll.get_v_scroll_bar().max_value), str(b.body.get_combined_minimum_size())]
+		if sig == last: stable += 1
+		else: stable = 0; last = sig
+		if stable >= 6 and not b._busy and Time.get_ticks_msec() >= b._lock_until: break
+	await frames(2)
+	b.scroll.scroll_vertical = 0; await frames(2)   # the audit counts what is in view: it samples the board from its top
+
 func career_screens(tag: String) -> void:
 	OS.set_environment("CB_NEW", "1")
 	app.pinned_seed = 11
@@ -220,6 +234,7 @@ func career_screens(tag: String) -> void:
 	Notebook.close(app); await frames(3)
 	if app.lvbay != null: app.lvbay.refresh(true)
 	await frames(4)
+	await career_settle()
 	await audit(tag + " Career board")
 	for i in 8:
 		var v = app.b.q("levelView")
@@ -229,6 +244,7 @@ func career_screens(tag: String) -> void:
 		app.game_on_changed()
 	if app.lvbay != null: app.lvbay.refresh(true)
 	await frames(5)
+	await career_settle()
 	await audit(tag + " Career incident card")
 
 func run_screens(res: Vector2i, kind: String) -> void:

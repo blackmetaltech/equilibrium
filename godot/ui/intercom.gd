@@ -147,11 +147,16 @@ func _show_last() -> void:
 	# a long line steps its type down (15 -> 12) until it fits the box, so no word is cut; only then does it scroll (the log has the whole text)
 	var col := _color(str(l.get("kind", "info")))
 	var full := str(l.get("text", "")) if not l.is_empty() else ""
+	_text.visible_characters = -1   # bug 86: the line count is of the characters shown, so a half-typed line counted as fitting and was cut when it finished: count the whole line
 	for fs in [15, 14, 13, 12]:
 		_text.label_settings = EqStrings.ls(fs, col); _text.lines_skipped = 0; _text.max_lines_visible = fit_lines(); _text.text = full
 		if _text.get_line_count() <= _text.max_lines_visible or _text.size.x < 40.0: break
 	_text.text = full   # the whole line is laid out from the first letter (no re-wrap while it types) and revealed by visible_characters
 	_overflow = _text.get_line_count() > _text.max_lines_visible
+	# bug 86: a line that still does not fit ends in an ellipsis (it never stops in the middle of a sentence), and the whole text is in the tooltip and behind a click (the log)
+	if max_lines > 1: _text.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS if _overflow else TextServer.OVERRUN_NO_TRIMMING
+	_text.tooltip_text = full if _overflow else ""
+	_text.mouse_filter = Control.MOUSE_FILTER_PASS if _overflow else Control.MOUSE_FILTER_IGNORE
 	var max_back := maxi(0, _text.get_line_count() - _text.max_lines_visible)
 	if full != _last_full:   # a NEW line starts at its first word (the paragraph is never cut mid-sentence at the top); only a line that does not fit then scrolls on
 		_last_full = full; _start = true; _auto_t = 0.0; _user_scrolled = false

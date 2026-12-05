@@ -261,6 +261,11 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	var bud := HBoxContainer.new(); bud.add_theme_constant_override("separation", 12); vb.add_child(bud)
 	bud.add_child(EqTheme.dymo(PaperStrings.t("NB_BUDGET"), 13))
 	var btxt := "$%s   %s $%s" % [CbKit.num(float(li.get("budgetUSD", 0)), 0), PaperStrings.t("NB_SPENT"), CbKit.num(float(li.get("spentUSD", 0)), 0)]
+	if str(li.get("id", "")) == "CAREER":   # bug 78: the Career has cash, not a build budget: the brief of a resumed run shows what the Works holds now
+		var lvw = app.b.q("levelView")
+		if lvw is Dictionary and (lvw as Dictionary).get("dashboard") is Dictionary:
+			((bud.get_child(0) as Node).get_child(0) as Label).text = "Cash"
+			btxt = "%.1f MUSD" % (float(((lvw as Dictionary).dashboard as Dictionary).get("cashUSD", 0.0)) / 1e6)
 	var bl := EqTheme.label(btxt, 18, EqTheme.INK, "mono_bold"); bl.name = "Budget"; bud.add_child(bl)
 	# flasks
 	var st: Dictionary = li.get("stars", {"have": 0, "rules": []})

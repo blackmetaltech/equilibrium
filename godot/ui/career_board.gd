@@ -13,7 +13,7 @@ var _ta := {}                 ## plant -> {m, crane, crew}: the turnaround being
 var _cards := {}              ## plant id -> its card (the alert strip scrolls to it)
 var _lock_until := 0          ## msec: +3 MONTHS stays dark for about a second after a stop at a warning, so a double click cannot ride through it
 var pin_scroll: ScrollContainer   ## F33: the pinned strip never grows past PIN_MAX of the board (warnings + the incident card and its slip): beyond that it scrolls on its own
-const PIN_MAX := 0.85
+const PIN_MAX := 0.6    ## bug 76: the pinned strip never takes more than 60 % (it was 85 %): the board below keeps room for its calendar and a card, and the strip scrolls on its own
 var pin: VBoxContainer        ## the action row, the strike warning and a pending decision: outside the scroll, so they never move and never need a wheel
 var _open := {}               ## plant id -> bool: the player's choice to open or fold a plant card (absent: the default, see _plant_open)
 var _armed := {}              ## plant id -> true: BUY CATALYST was pressed once and waits (no timeout) for the confirming press or a CANCEL
@@ -25,6 +25,10 @@ var _more := {}               ## banner or note name -> true: the player opened 
 var _hold_h := {}             ## plant id -> the card height before a purchase or a booking: the card never gets shorter under the cursor until the next month or until the player folds or opens a card
 var _hold_month := -1
 var _offer_lock_until := 0    ## msec: after an ACCEPT or DECLINE the other offers stay dark for under a second, so the next click cannot sign what slid up into the spot
+var _insp_slot := {}          ## plant id -> {prefix, idx, size}: the Inspect key (or strike row) a second press just took away; its slot stays as an "Inspected" mark until the next month, so nothing slides under the cursor
+var _alert_hold := {}         ## plant id -> {idx, h}: the alert row of a plant that was just inspected keeps its slot (an "inspected" line) until the next month
+var _alert_rows := {}         ## plant id -> its row in the alert strip, as drawn now
+var _hold_lbl := {}           ## pinned label name -> {h, idx}: the warning lines keep their height (or a spacer of it stays) until the next month, so an Inspect does not pull the keys under them up
 var _last_run := "3"          ## the last multi-month key pressed ("3" or "next"): CONTINUE ANYWAY acknowledges and runs it again
 
 func _init() -> void:
@@ -40,8 +44,21 @@ func _shrinks() -> bool: return false   # the Career board keeps the full height
 
 func _cap_pin() -> void:
 	if pin_scroll == null or pin == null: return
-	var want := minf(pin.get_combined_minimum_size().y, fit_h * (PIN_MAX if fit_h >= 400.0 else 0.45))   # a phone board is under 300 px tall: the pinned strip may take less than half, the cards below keep a window they can scroll in
+	var cap := fit_h * (PIN_MAX if fit_h >= 400.0 else 0.45)   # a phone board is under 300 px tall: the pinned strip may take less than half, the cards below keep a window they can scroll in
+	if _short() and _decision_pending(): cap = maxf(cap, fit_h - 140.0)   # bug 125 (the board page below keeps its 120 px): a decision waiting on a short sheet is what the sheet is for: its two cards are inside the strip, not below its fold
+	var want := minf(pin.get_combined_minimum_size().y, cap)
+	if pin.get_combined_minimum_size().y > cap:   # bug 72: the strip ends between two of its blocks, never through a line: it shows the whole blocks that fit and scrolls to the rest
+		var y := 0.0; var best := 0.0; var sep := float(pin.get_theme_constant("separation"))
+		for c in pin.get_children():
+			if not (c is Control) or not (c as Control).visible: continue
+			y += (c as Control).get_combined_minimum_size().y
+			if y <= cap: best = y
+			y += sep
+		if best >= 100.0: want = best   # (when not even one whole block of any size fits, the strip takes its cap and the block scrolls)
 	if absf(pin_scroll.custom_minimum_size.y - want) > 0.5: pin_scroll.custom_minimum_size.y = want
+
+## A short sheet (the phone's open Career sheet is under 400 px tall): a pending decision shows A and B as two equal cards with the cost large, first in the pinned strip, so both keys are above the fold.
+func _short() -> bool: return fit_h < 400.0
 
 ## A handheld board (1280x800 leaves it about 570 px): plant cards fold and the pending card's long text hides behind DETAILS until asked for.
 func _compact() -> bool: return fit_h < 700.0 or fit_w < 600.0
@@ -70,7 +87,7 @@ func _snap_anchor() -> void:
 		var c = _anchors[k]
 		if c == null or not is_instance_valid(c) or not (c as Control).is_inside_tree(): continue
 		var y := (c as Control).global_position.y
-		if y + (c as Control).size.y <= top + 2.0 or y >= best: continue
+		if y + (c as Control).size.y <= top + 2.0 or y >= best or y >= top + scroll.size.y: continue   # bug 3: only a card that is on screen anchors; a card far below the view used to drag the whole board down by the height of a card that arrived in the pinned strip
 		best = y; _anc_key = str(k); _anc_y = y
 
 func _restore_scroll() -> void:
@@ -80,7 +97,7 @@ func _restore_scroll() -> void:
 	var c = _anchors[key]
 	if c == null or not is_instance_valid(c) or not (c as Control).is_inside_tree(): return
 	var dy := (c as Control).global_position.y - y0
-	if absf(dy) > 0.5: scroll.scroll_vertical = maxi(0, scroll.scroll_vertical + int(round(dy)))
+	if absf(dy) > 0.5 and absf(dy) <= maxf(fit_h, 600.0): scroll.scroll_vertical = maxi(0, scroll.scroll_vertical + int(round(dy)))   # a card that was on screen can only have moved by what the strip above grew or shrank by; a bigger jump is a layout still settling, not a move to follow
 
 ## RESERVED WIDTHS: a key keeps one width through its states (idle, armed, done), and the CANCEL that appears beside it has its slot held open, so a press never widens a card or moves its neighbours.
 func _tw(text: String, size: int) -> float:
@@ -96,7 +113,8 @@ func _reserve(k: Button, texts: Array, size: int) -> void:
 func _cancel_slot(armed_: bool, nm: String, cb: Callable, size: int) -> Control:
 	if armed_:
 		var kx := key("Cancel", cb, false, size); kx.name = nm; _reserve(kx, ["Cancel"], size); return kx
-	var sp := Control.new(); sp.name = nm + "Slot"; sp.custom_minimum_size = Vector2(_tw("Cancel", size), 1); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; return sp
+	var sp := Control.new(); sp.name = nm + "Slot"; sp.custom_minimum_size = Vector2(_tw("Cancel", size), maxf(32.0, Ch9Board.tmin()))   # as tall as the key that replaces it: a slot that wraps alone onto a second row must not make the card grow when it fills
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; return sp
 
 ## The board is a column of cards: below 900 px the grids reflow to one or two columns so the contents never ask for more width than the panel has.
 func fit(w: float, h: float, p_narrow: bool) -> void:
@@ -116,17 +134,20 @@ func _build() -> void:
 	var d: Dictionary = view.get("dashboard", {})
 	if d.is_empty(): body.add_child(lbl("The office is closed.", 14, PENCIL)); return
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
-	if month != _hold_month: _hold_h.clear(); _armed.clear(); _hold_month = month
+	if month != _hold_month: _hold_h.clear(); _armed.clear(); _insp_slot.clear(); _hold_lbl.clear(); _alert_hold.clear(); _hold_month = month
 	body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
-	_cards.clear(); _anchors.clear(); _shown_warn.clear()
+	_cards.clear(); _anchors.clear(); _shown_warn.clear(); _alert_rows.clear()
 	for k in ["emWarn", "endAhead"]:   # the named warning banners are the ones that stay; the stopped / open-warning lines that repeat them are dropped
 		var wt := str(d.get(k, ""))
 		if wt != "" and not bool(d.over): _shown_warn.append(wt.left(wt.find(" Levers:") if wt.find(" Levers:") >= 0 else wt.length()))
 	for c0 in pin.get_children(): pin.remove_child(c0); c0.queue_free()
 	# pinned: the action row, the strike warning and a pending decision (they are what the manager acts on, so they stay where the thumb is)
 	pin.add_child(_advance_row(d))
+	var dc0: Variant = d.get("decision", null)
+	var dec_first := _short() and dc0 is Dictionary and bool((dc0 as Dictionary).get("pending", false)) and not bool(d.over)
+	if dec_first: pin.add_child(_decision_card(dc0 as Dictionary, false))   # bug 125: on a short sheet the decision comes right under the action row, so Choose A / B are above the fold
 	var sw: Array = d.get("strikeWarn", [])
-	if not sw.is_empty() and not bool(d.over): pin.add_child(_strike_banner(d, sw))
+	if (not sw.is_empty() or _has_slot("StrikeInspect_")) and not bool(d.over): pin.add_child(_strike_banner(d, sw))
 	if not bool(d.over):
 		for bn in [["emWarn", "EmWarn"], ["endAhead", "EndAhead"]]:
 			var bt := str(d.get(bn[0], ""))
@@ -135,14 +156,14 @@ func _build() -> void:
 			pin.add_child(_banner(str(bn[1]), bt.substr(0, cut) if cut >= 0 else bt, STAMP_RED, "mono_bold", 12))
 	var dc: Variant = d.get("decision", null)
 	var dpend := dc is Dictionary and bool((dc as Dictionary).get("pending", false))
-	if dpend: pin.add_child(_decision_card(dc as Dictionary, bool(d.over)))
+	if dpend and not dec_first: pin.add_child(_decision_card(dc as Dictionary, bool(d.over)))
 	var icv: Variant = d.get("incident", null)
 	if icv is Dictionary and not bool(d.over): (pin if bool((icv as Dictionary).get("pending", false)) else body).add_child(_incident_card(icv as Dictionary))
 	var ewt := str(d.get("emWarn", ""))
 	if ewt != "" and ewt.find(" Levers:") >= 0 and not bool(d.over):
 		var el := lbl("EMISSIONS LEVERS:" + ewt.substr(ewt.find(" Levers:") + 8), 12, AMBER_INK, "sans"); el.name = "EmLevers"; el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; el.custom_minimum_size = Vector2(200, 0); body.add_child(_paper(el, Color("#F8EBD0")))
+	body.add_child(_calendar(d))   # bug 76: the calendar leads the board, so a tall strip of alerts below it never squeezes it
 	body.add_child(_alerts(d))
-	body.add_child(_calendar(d))
 	if dc is Dictionary and not dpend: body.add_child(_decision_card(dc as Dictionary, bool(d.over)))
 	body.add_child(_advance_notes(d))
 	if str(d.ending) != "": body.add_child(_ending(d))
@@ -165,6 +186,7 @@ func _build() -> void:
 		var r: Dictionary = lg[i]; var sev := str(r.kind) in ["critical", "fine", "strike", "penalty", "notice"]
 		var lr := lbl("%s  %s" % [str(r.get("stamp", "m%02d" % int(r.m))), str(r.label)], 12, STAMP_RED if sev else PENCIL); lr.name = "LogRow"
 		lr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lr.custom_minimum_size = Vector2(160, 0); body.add_child(lr, true)   # F31: a long row (the plant fix, the contractor) used to stretch the whole board past the window after a resume
+	_apply_hold()
 	_wrap_long(body); _wrap_long(pin)
 	call_deferred("_cap_pin")
 
@@ -178,6 +200,23 @@ func _wrap_long(n: Node) -> void:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = maxf(l.custom_minimum_size.x, 160.0)
 				if l.get_parent() is HBoxContainer or l.get_parent() is HFlowContainer: l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_wrap_long(c)
+
+func _has_slot(prefix: String) -> bool:
+	for k in _insp_slot.keys(): if str(_insp_slot[k].prefix) == prefix: return true
+	return false
+
+## The pinned warning lines keep their height after an act that shortens them (an Inspect clears a plant from them): the label keeps its height, or when the whole line went, a spacer of its height stays in its place.
+const HOLD_NAMES := ["WhyStopped", "Stopped", "StrikeWarn", "EmWarn", "EndAhead"]
+func _top_in_pin(n: Node) -> Node:
+	while n != null and n.get_parent() != pin: n = n.get_parent()
+	return n
+func _apply_hold() -> void:
+	for nm in _hold_lbl.keys():
+		var rec: Dictionary = _hold_lbl[nm]
+		var l := pin.find_child(str(nm), true, false) as Label
+		if l != null: l.custom_minimum_size.y = maxf(l.custom_minimum_size.y, float(rec.h)); continue
+		var sp := Control.new(); sp.name = "Held_" + str(nm); sp.custom_minimum_size = Vector2(0, float(rec.h)); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.add_child(sp); pin.move_child(sp, mini(int(rec.idx), pin.get_child_count() - 1))
 
 # ---- alert strip: what needs the manager now, each with a key that jumps to the plant ------------------------------------------------------------
 func _alerts(d: Dictionary) -> Control:
@@ -203,7 +242,12 @@ func _alerts(d: Dictionary) -> Control:
 		var nm: String = str(PLANT_TAG.get(pid, pid))
 		var t := lbl("%s: %s" % [nm, "; ".join(PackedStringArray(by[pid]))], 12, AMBER_INK, "sans"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(160, 0); h.add_child(t)
 		var kj := key("Jump to plant", func(): jump_to(pid), false, 11); kj.name = "Jump_%s" % pid; kj.custom_minimum_size = Vector2(0, 28); h.add_child(kj)
-		v.add_child(h)
+		v.add_child(h); _alert_rows[pid] = h
+	for pid in _alert_hold.keys():
+		if order.has(pid): continue
+		var hr := HBoxContainer.new(); hr.name = "AlertSettled_%s" % pid; hr.custom_minimum_size = Vector2(0, float(_alert_hold[pid].h))
+		var hl := lbl("%s: inspected." % str(PLANT_TAG.get(pid, pid)), 12, OKGREEN, "sans"); hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; hr.add_child(hl)
+		v.add_child(hr); v.move_child(hr, mini(int(_alert_hold[pid].idx), v.get_child_count() - 1))
 	var rl := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); rl.name = "StrikeRule"; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(200, 0); v.add_child(rl)
 	return _paper(v, Color("#F8EBD0"))
 
@@ -215,16 +259,22 @@ func jump_to(pid: String) -> void:
 
 # ---- calendar -------------------------------------------------------------------------------------------------------------------------------
 func _calendar(d: Dictionary) -> Control:
-	var c := Cal.new(); c.view = view; c.custom_minimum_size = Vector2(300, 84); return c   # pass 2: room for a two-line legend
+	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 84); return c   # pass 2: room for a two-line legend
 
 var _busy := false            ## a month advance is running: input is ignored (never queued and replayed later)
 func emit_act(name: String, args: Array = []) -> void:
 	if _busy and name != "advance" and name != "advanceToDecision": return
 	if name in ["buyCatalyst", "turnaround", "cancelTurnaround", "inspect", "setRate", "invest", "hireCrew", "accept", "decline"]: _hold_layout()
+	if name == "inspect" and args.size() > 0 and _alert_rows.has(str(args[0])):
+		var ar = _alert_rows[str(args[0])]
+		if ar != null and is_instance_valid(ar): _alert_hold[str(args[0])] = {"idx": (ar as Control).get_index(), "h": (ar as Control).size.y}
 	super(name, args)
 
 ## Remember how tall every plant card is now: a purchase or a booking changes the text inside a card, and a card that got shorter would slide the next one under the cursor, so a card keeps its height until the next month.
 func _hold_layout() -> void:
+	for nm in HOLD_NAMES:
+		var l := pin.find_child(nm, true, false) as Label
+		if l != null and l.is_visible_in_tree() and not _hold_lbl.has(nm): _hold_lbl[nm] = {"h": l.size.y, "idx": _top_in_pin(l).get_index()}
 	for id in _cards.keys():
 		var c = _cards[id]
 		if c != null and is_instance_valid(c): _hold_h[id] = maxf(float(_hold_h.get(id, 0.0)), (c as Control).size.y)
@@ -251,6 +301,13 @@ func advance_months(n: int) -> void:
 	if _lock_until > Time.get_ticks_msec():
 		await get_tree().create_timer(1.05).timeout
 		if is_inside_tree(): _render()
+
+## RATE DIALS (bug 85): open the plant cards that burn gas and scroll to the first, where its rate dial is.
+func open_rate_dials(pids: Array) -> void:
+	for p in pids: _open[str(p)] = true
+	_hold_h.clear(); _refresh_keep()
+	await get_tree().process_frame; await get_tree().process_frame
+	if not pids.is_empty(): jump_to(str(pids[0]))
 
 ## CONTINUE ANYWAY: acknowledge the warnings that are open (each by its own key in the engine) and run what was stopped, in one press.
 func continue_anyway() -> void:
@@ -304,27 +361,31 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 	# 0.12 (fix18's cause): the long reading (situation, each option in words, the advice) sits in one box under the keys, capped and scrolled when pinned, so a long
 	# decision (the 18-month contract) cannot push the pinned area past the page. Keys and expected values stay first and always in view.
 	var dv := VBoxContainer.new(); dv.name = "DecisionReading"; dv.add_theme_constant_override("separation", 4); dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var t := lbl("YEAR %d  ·  %s" % [int(dc.year), str(dc.title)], 14, STAMP_RED if pending else PENCIL, "mono_bold"); t.name = "DecisionTitle"; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(220, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(t)
+	var t := lbl("YEAR %d  ·  %s" % [int(dc.year), str(dc.get("heading", dc.title))], 14, STAMP_RED if pending else PENCIL, "mono_bold"); t.name = "DecisionTitle"; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(220, 0); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(t)
 	if pending:
 		var kd := key("DETAILS ▴" if det else "DETAILS ▾", func(): _dec_open = 0 if det else 1; _refresh_keep(), false, 11); kd.name = "DecisionDetails"; kd.tooltip_text = "The situation, each option in words and the advice."; th.add_child(kd)
 		var b := lbl(str(dc.body), 12, PENCIL, "sans"); b.name = "DecisionBody"; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(220, 0); b.visible = det; dv.add_child(b)
+	var cards: HBoxContainer = null
+	if pending and _short(): cards = HBoxContainer.new(); cards.name = "DecisionCards"; cards.add_theme_constant_override("separation", 8)   # bug 125
 	for o in dc.get("options", []):   # (an option whose key says what it buys is long: its effect line takes the next row, never squeezed beside the key)
 		var chosen := bool(o.chosen)
 		if not pending and not chosen: continue
+		if cards != null:
+			cards.add_child(_option_card(o, dc, over, det, dv)); continue
 		var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 8); v.add_child(h)
 		var ix := int(o.index)
 		if pending:
-			var cs := str(o.get("commitShort", "")); var ckey := "choose:%d" % ix; var carm := cs != "" and _armed.has(ckey)   # F31: an option that buys or books says so on the key and asks twice
+			var cs := str(o.get("commitShort", "")); var ckey := "choose:%d" % ix; var carm := _armed.has(ckey)   # F31: an option that buys or books says so on the key; bug 81: every Choose asks twice, so year 1 and later years answer the same way
 			var base := "Choose %s  ·  %+.2f MUSD" % [str(o.label), float(o.effMusd)] + (("  ·  " + cs) if cs != "" else "")
-			var k := key(("Press again: " + base) if carm else base, func(): _choose_press(ix, cs != "", ckey), ix == int(dc.best) and bool(dc.get("learner", false)), 13); k.name = "Choose_%s" % str(o.label); k.disabled = over or _busy
+			var k := key(("Press again: " + base) if carm else base, func(): _choose_press(ix, true, ckey), ix == int(dc.best) and bool(dc.get("learner", false)), 13); k.name = "Choose_%s" % str(o.label); k.disabled = over or _busy
 			k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else ""); h.add_child(k)
-			if cs != "":
-				_reserve(k, [base, "Press again: " + base], 13)
-				h.add_child(_cancel_slot(carm, "ChooseCancel_%s" % str(o.label), func(): _armed.erase(ckey); _refresh_keep(), 13))
+			_reserve(k, [base, "Press again: " + base], 13)
+			h.add_child(_cancel_slot(carm, "ChooseCancel_%s" % str(o.label), func(): _armed.erase(ckey); _refresh_keep(), 13))
 		else:
 			var tag := lbl("YOU CHOSE %s%s" % [str(o.label), "  (the decision lapsed)" if bool(dc.get("lapsed", false)) else ""], 12, OKGREEN if not bool(dc.get("lapsed", false)) else AMBER_INK, "mono_bold"); tag.name = "DecisionChosen"; h.add_child(tag)
 		var ef := lbl(str(o.effectText), 13, STAMP_RED if float(o.effectUSD) < 0.0 else PENCIL, "semi"); ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(420 if str(o.get("commitShort", "")) != "" else 200, 0); ef.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ef)
 		var ot := lbl(("%s: " % str(o.label) if pending else "") + str(o.text), 12, PENCIL, "sans"); ot.name = "OptionText_%s" % str(o.label); ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; (dv if pending else v).add_child(ot)
+	if cards != null: v.add_child(cards); v.move_child(cards, 0)   # the two cards lead the slip; the title and DETAILS follow them
 	if pending and (_choice_armed() or _lapse_warn):
 		var aw := lbl("Not answered yet: press the key again to confirm, or Cancel." if not _lapse_warn else ("Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." if not _lapse_armed else "Advance did not run: your choice is not confirmed. Press Choose again to confirm it, or Advance again and the decision lapses to B."), 12, AMBER_INK, "mono_bold")
 		aw.name = "DecisionLapseWarn" if _lapse_warn else "DecisionArmed"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); aw.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(aw)
@@ -341,6 +402,24 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 			sc.custom_minimum_size.y = minf(dv.get_combined_minimum_size().y, room)
 		dv.minimum_size_changed.connect(fit); dv.resized.connect(fit); fit.call_deferred()
 	return _paper(v, Color("#F6E7B8") if pending else Color("#F4EEDC"))
+
+## One option as a card of the pair on a short sheet: the cost large, the Choose key as wide as the card, what it buys under it. The option's words go to the reading box behind DETAILS.
+func _option_card(o: Dictionary, dc: Dictionary, over: bool, det: bool, dv: VBoxContainer) -> Control:
+	var ix := int(o.index); var ckey := "choose:%d" % ix; var carm := _armed.has(ckey); var cs := str(o.get("commitShort", ""))
+	var v := VBoxContainer.new(); v.name = "OptionCard_%s" % str(o.label); v.add_theme_constant_override("separation", 3); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cost := lbl("%+.2f MUSD" % float(o.effMusd), 26, STAMP_RED if float(o.effMusd) < 0.0 else PENCIL, "mono_bold"); cost.name = "Cost_%s" % str(o.label); cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(cost)
+	var base := "Choose %s" % str(o.label)
+	var k := key(("Press again: " + base) if carm else base, func(): _choose_press(ix, true, ckey), ix == int(dc.best) and bool(dc.get("learner", false)), 15)
+	k.name = "Choose_%s" % str(o.label); k.disabled = over or _busy; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else "")
+	_reserve(k, [base, "Press again: " + base], 15); v.add_child(k)
+	var pn := str(dc.get("plantName", "")); var sub := lbl((pn + ": " if pn != "" else "") + (cs if cs != "" else "no spend"), 11, PENCIL, "sans"); sub.name = "CardNote_%s" % str(o.label); sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(100, 0); sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sub)
+	if carm:
+		var kx := key("Cancel", func(): _armed.erase(ckey); _refresh_keep(), false, 11); kx.name = "ChooseCancel_%s" % str(o.label); v.add_child(kx)
+	var ef := lbl(str(o.effectText), 13, STAMP_RED if float(o.effectUSD) < 0.0 else PENCIL, "semi"); ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(220, 0); ef.visible = det; dv.add_child(ef)
+	var ot := lbl("%s: %s" % [str(o.label), str(o.text)], 12, PENCIL, "sans"); ot.name = "OptionText_%s" % str(o.label); ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; dv.add_child(ot)
+	var pc := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#FBF3D2"); sb.border_color = Color("#8A7352"); sb.set_border_width_all(1); sb.set_corner_radius_all(3)
+	sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 4; sb.content_margin_bottom = 4; pc.add_theme_stylebox_override("panel", sb); pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pc.size_flags_stretch_ratio = 1.0
+	pc.add_child(v); return pc
 
 func _decision_pending() -> bool:
 	var dcv: Variant = view.get("dashboard", {}).get("decision", null)
@@ -422,7 +501,7 @@ func _banner(nm: String, text: String, col: Color, kind := "mono_bold", size := 
 func _strike_banner(d: Dictionary, full: Array) -> Control:
 	var v := VBoxContainer.new(); v.name = "StrikeWarnBox"; v.add_theme_constant_override("separation", 1)
 	var open := _more.has("StrikeWarn")
-	var head_l := lbl(str(d.get("strikeHead", "")), 12, STAMP_RED, "semi"); head_l.name = "StrikeWarn"; head_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; head_l.custom_minimum_size = Vector2(200, 0); head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head_l := lbl(str(d.get("strikeHead", "")) if str(d.get("strikeHead", "")) != "" else "No strike ahead now.", 12, STAMP_RED if str(d.get("strikeHead", "")) != "" else OKGREEN, "semi"); head_l.name = "StrikeWarn"; head_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; head_l.custom_minimum_size = Vector2(200, 0); head_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head_l.tooltip_text = "\n".join(PackedStringArray(full)); head_l.mouse_filter = Control.MOUSE_FILTER_PASS
 	var hrow := HBoxContainer.new(); hrow.add_theme_constant_override("separation", 8); v.add_child(hrow); hrow.add_child(head_l)   # pass 3: "more" sits beside the headline, so the plant lines (with their Inspect keys) get the full width
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); v.add_child(row)
@@ -433,11 +512,16 @@ func _strike_banner(d: Dictionary, full: Array) -> Control:
 		var ln := str(sl[i])
 		if i < sp.size():   # bug 49: the fix sits on the warning itself, not on a card far down the scroll: the plant's line starts with its Inspect key (the key names the plant)
 			var lr := HBoxContainer.new(); lr.add_theme_constant_override("separation", 6); lines.add_child(lr)
-			var ik := _insp_key(str(sp[i]), d, "StrikeInspect_", true, true); ik.custom_minimum_size = Vector2(0, 22); lr.add_child(ik)
+			var ik := _insp_key(str(sp[i]), d, "StrikeInspect_", true, true); ik.custom_minimum_size.y = 22.0; lr.add_child(ik)
 			var rest := ln.substr(ln.find(":") + 1).strip_edges() if ln.find(":") >= 0 else ln
 			var l := lbl(rest, 12, STAMP_RED, "semi"); l.name = "StrikeLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(160, 0); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = ln; l.mouse_filter = Control.MOUSE_FILTER_PASS; lr.add_child(l, true)
 		else:
 			var l := lbl("•  " + ln, 12, STAMP_RED, "semi"); l.name = "StrikeLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(200, 0); lines.add_child(l, true)
+	for pid in _insp_slot.keys():
+		var sl2: Dictionary = _insp_slot[pid]
+		if str(sl2.prefix) != "StrikeInspect_" or sp.has(pid): continue
+		var mr := HBoxContainer.new(); mr.name = "StrikeSettledRow_" + str(pid); mr.custom_minimum_size = Vector2(0, (sl2.size as Vector2).y); mr.add_child(_inspected_mark(str(pid), Vector2(160, (sl2.size as Vector2).y)))
+		lines.add_child(mr); lines.move_child(mr, mini(int(sl2.idx), lines.get_child_count() - 1))
 	var k := key("less ▴" if open else "more ▾", func(): _toggle_more("StrikeWarn"), false, 11); k.name = "StrikeWarnMore"; k.custom_minimum_size = Vector2(maxf(78.0, _tw("less ▴", 11)), 24); k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	k.tooltip_text = "The full explanation of each strike warning."; hrow.add_child(k)
 	if open:
@@ -486,6 +570,9 @@ func _advance_row(d: Dictionary) -> Control:
 		if wdup: wn = "Stopped: " + wcore.get_slice(":", 0).to_lower() + " (see above)."   # the stop is always named, short when a banner above already says it (the em stop hid it: fix14)
 		if not wdup: _shown_warn.append(wcore)   # the open-warning line below names this one short
 		v.add_child(_banner("WhyStopped", wn, STAMP_RED, "mono_bold", 12, false))
+		if str(d.get("whyKind", "")) == "gas":   # bug 85: the warning about the gas price carries the key that does what it says: the rate dials of the gas-burning plants, one press away
+			var kr := key("Rate dials", func(): open_rate_dials(d.get("gasPlants", [])), false, 12); kr.name = "RateDials"; kr.tooltip_text = "Open the rate dial of each gas-burning plant and scroll to the first."
+			v.add_child(kr)
 	var sn: Array = d.get("stoppedNotes", [])
 	var sn_noinc: Array = d.get("stoppedNotesNoInc", sn)
 	if ack and not over and not sn.is_empty():
@@ -503,22 +590,48 @@ func _advance_row(d: Dictionary) -> Control:
 		for sk in d.get("stoppedKeys", []):   # bug 49: an inspection coming due stops the run, and its INSPECT key stands right under the stop line
 			var parts := str(sk).split(":")
 			if parts.size() >= 2 and parts[0] == "insp" and not shown.has(parts[1]) and not (d.get("strikePlants", []) as Array).has(parts[1]): shown[parts[1]] = true; ik.add_child(_insp_key(parts[1], d, "StopInspect_"))
+		_stop_marks(ik, shown)
 		if ik.get_child_count() > 0: v.add_child(ik)
 		else: ik.free()
+	elif _has_slot("StopInspect_"):   # the last warning was inspected away: its key's slot stays
+		var ik2 := HFlowContainer.new(); ik2.name = "StoppedInspect"; ik2.add_theme_constant_override("h_separation", 6); ik2.add_theme_constant_override("v_separation", 4)
+		_stop_marks(ik2, {}); v.add_child(ik2)
 	return v
+
+func _stop_marks(ik: HFlowContainer, shown: Dictionary) -> void:
+	for pid in _insp_slot.keys():
+		var sl2: Dictionary = _insp_slot[pid]
+		if str(sl2.prefix) != "StopInspect_" or shown.has(pid): continue
+		ik.add_child(_inspected_mark(str(pid), sl2.size)); ik.move_child(ik.get_child(ik.get_child_count() - 1), mini(int(sl2.idx), ik.get_child_count() - 1))
 
 ## INSPECT for one plant, away from its card (the strike banner, the stop line): the same two-press key as the card's, sharing its armed state.
 func _insp_key(pid: String, d: Dictionary, prefix: String, named := true, bare := false) -> Button:
 	var pl := {}
 	for p in view.get("plants", []): if str(p.id) == pid: pl = p
-	var nm := str(pl.get("label", pid)); var arm := _armed.has("inspect:" + pid)
+	var nm := str(PLANT_TAG.get(pid, pl.get("label", pid))); var arm := _armed.has("inspect:" + pid)   # bug 82: the plant's name, never its formula in lower case ("h2so4")
 	var who := (" " + nm.to_lower()) if named else ""
-	var txt := (("Press again: inspect%s $150k" % who) if arm else ("Inspect%s $150k" % who)) if not bare else ("Press again: $150k" if arm else ("Inspect %s" % nm.to_lower()))
-	var k := key(txt, func(): _confirm("inspect:" + pid, "inspect", [pid]), arm, 11)
+	var idle := ("Inspect%s $150k" % who) if not bare else ("Inspect %s" % nm.to_lower())
+	var armed_t := ("Press again: inspect%s $150k" % who) if not bare else "Press again: $150k"
+	var holder := [null]
+	var k := key(armed_t if arm else idle, func(): _insp_press(pid, holder[0], prefix), arm, 11)
+	holder[0] = k
+	_reserve(k, [idle, armed_t], 11)   # bug 76: the key keeps one width when it asks "Press again", so the keys beside it stay where they are
 	k.name = prefix + pid; k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	k.disabled = bool(d.get("over", false)) or _busy or str(pl.get("inspectionState", "ok")) == "locked"
 	k.tooltip_text = "Inspect this plant now: $150k, one day down; it resets the inspection clock. It pays, so the key asks twice."
 	return k
+
+## The second press takes the plant off the warning: remember where its key (or its strike row) stood, so the slot stays until the next month.
+func _insp_press(pid: String, k, prefix: String) -> void:
+	if _armed.has("inspect:" + pid) and k != null and is_instance_valid(k):
+		var row: Control = (k as Control).get_parent() if prefix == "StrikeInspect_" else (k as Control)
+		_insp_slot[pid] = {"prefix": prefix, "idx": row.get_index(), "size": row.size}
+	_confirm("inspect:" + pid, "inspect", [pid])
+
+## What stands where an inspected plant's key stood.
+func _inspected_mark(pid: String, size: Vector2) -> Control:
+	var l := lbl("Inspected", 11, OKGREEN, "mono_bold"); l.name = "InspSettled_" + pid; l.custom_minimum_size = size; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
 
 ## The notes that go with the keys but need not stay in view: what NEXT DECISION will stop at, last month, the flags +3 MONTHS stops at.
 func _advance_notes(d: Dictionary) -> Control:
@@ -665,13 +778,18 @@ func _plant_open(id: String, d: Dictionary) -> bool:
 
 func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	var id := str(p.id); var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 6); h.add_theme_constant_override("v_separation", 4)
+	# bug 79: the advice lines sit in a column of their own under the keys, at the card's full width (inside the flow each took its minimum width and wrapped into 13 lines, so booking made the card 400 px shorter)
+	var nt := VBoxContainer.new(); nt.name = "TaNotes_" + id; nt.add_theme_constant_override("separation", 2)
+	var wrap := VBoxContainer.new(); wrap.add_theme_constant_override("separation", 3); wrap.add_child(h); wrap.add_child(nt)
 	var tam := int(p.turnaroundMonth)
 	if tam >= 0:
 		h.add_child(lbl("TURNAROUND booked: month %d · crane %d%s" % [tam + 1, int(p.turnaroundCrane), (" · +%d crew" % int(p.turnaroundCrew)) if int(p.turnaroundCrew) > 0 else ""], 12, OKGREEN, "mono_bold"))
 		var kx := key("Cancel", func(): emit_act("cancelTurnaround", [id]), false, 11); kx.disabled = over; h.add_child(kx)
 		var bo := str(p.get("bookedOverlapNote", ""))
-		if bo != "": var bol := lbl(bo, 11, AMBER_INK, "sans"); bol.name = "BookedOverlap_" + id; bol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bol.custom_minimum_size = Vector2(220, 0); h.add_child(bol)
-		return h
+		if bo != "": var bol := lbl(bo, 11, AMBER_INK, "sans"); bol.name = "BookedOverlap_" + id; bol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bol.custom_minimum_size = Vector2(220, 0); nt.add_child(bol)
+		var dn0 := str(p.get("taDaysNote", ""))   # what was booked, kept on the card: the outage with and without the catalyst charge
+		if dn0 != "": var dl0 := lbl(dn0, 11, PENCIL, "sans"); dl0.name = "TaDays_" + id; dl0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl0.custom_minimum_size = Vector2(220, 0); nt.add_child(dl0)
+		return wrap
 	var dr: Dictionary = _ta.get(id, {"m": m + 2, "crane": 1, "crew": 0, "touched": false})
 	if not bool(dr.get("touched", false)): dr.m = int(p.get("suggestedTaMonth", m + 2))   # until the player picks a month, the draft sits on the first month with no other turnaround: booking one plant never makes the next card grow an overlap warning
 	dr.m = maxi(int(dr.m), m); _ta[id] = dr
@@ -683,25 +801,25 @@ func _ta_row(p: Dictionary, m: int, over: bool) -> Control:
 	var kw := key("+4 crew" if int(dr.crew) == 0 else "No extra crew", func(): dr.crew = 4 if int(dr.crew) == 0 else 0; _refresh_keep(), false, 11); h.add_child(kw)
 	var stock := int(p.catalystStock) > 0
 	var bkey := "book:%s:%d:%d:%d" % [id, int(dr.m), int(dr.crane), int(dr.crew)]; var barm := stock and _armed.has(bkey)   # F31: a booking commits the plant to an outage and its hire costs: it asks twice, like INSPECT and BUY
-	var kb := key(("Press again: book month %d" % (int(dr.m) + 1)) if barm else "Book", func(): _book_press(p, dr, bkey), stock and not over, 11); kb.name = "Book_" + id; kb.disabled = over; h.add_child(kb)
-	_reserve(kb, ["Book", "Press again: book month 60"], 11)
+	var kb := key(("Press again: book month %d" % (int(dr.m) + 1)) if barm else ("Book month %d" % (int(dr.m) + 1)), func(): _book_press(p, dr, bkey), stock and not over, 11); kb.name = "Book_" + id; kb.disabled = over; h.add_child(kb)
+	_reserve(kb, ["Book month %d" % (int(dr.m) + 1), "Press again: book month %d" % (int(dr.m) + 1)], 11)   # one width for both states, as wide as its words and no wider
 	h.add_child(_cancel_slot(barm, "BookCancel_" + id, func(): _armed.erase(bkey); _refresh_keep(), 11))   # teal only when it can be booked; pressed without a catalyst charge it says why (it is never silent)
 	var days := float(p.taDaysWithCatalyst) if stock else float(p.taDaysWithout)
 	if stock: _book_msg.erase(id)
 	for w in _book_warnings(p, int(dr.m)):
-		var wl2 := lbl(w, 11, STAMP_RED, "sans"); wl2.name = "BookWarn_" + id; wl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl2.custom_minimum_size = Vector2(220, 0); h.add_child(wl2)
+		var wl2 := lbl(w, 11, STAMP_RED, "sans"); wl2.name = "BookWarn_" + id; wl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl2.custom_minimum_size = Vector2(220, 0); nt.add_child(wl2)
 	var wn: Array = p.get("taWeighNote", [])   # booking in this month against the expected cost of not booking (outage, contract penalty and hire, against incident risk)
 	if int(dr.m) >= 0 and int(dr.m) < wn.size() and str(wn[int(dr.m)]) != "":
-		var wg := lbl(str(wn[int(dr.m)]), 11, OKGREEN if str(wn[int(dr.m)]).begins_with("Worth") else AMBER_INK, "sans"); wg.name = "BookWeigh_" + id; wg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wg.custom_minimum_size = Vector2(260, 0); h.add_child(wg)
+		var wg := lbl(str(wn[int(dr.m)]), 11, OKGREEN if str(wn[int(dr.m)]).begins_with("Worth") else AMBER_INK, "sans"); wg.name = "BookWeigh_" + id; wg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wg.custom_minimum_size = Vector2(260, 0); nt.add_child(wg)
 	var dn2 := str(p.get("taDaysNote", ""))   # the outage with and without the catalyst charge, and why they differ
-	if dn2 != "": var dl2 := lbl(dn2, 11, PENCIL, "sans"); dl2.name = "TaDays_" + id; dl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl2.custom_minimum_size = Vector2(220, 0); h.add_child(dl2)
+	if dn2 != "": var dl2 := lbl(dn2, 11, PENCIL, "sans"); dl2.name = "TaDays_" + id; dl2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; dl2.custom_minimum_size = Vector2(220, 0); nt.add_child(dl2)
 	if not stock:   # a turnaround without a catalyst charge changes nothing the plant needs: BOOK waits for the charge and says why, on the key and when it is pressed
 		kb.tooltip_text = str(p.get("bookLockedNote", "Book needs a catalyst charge in the warehouse: press Buy catalyst first."))
-		var wl := lbl("Book waits for a catalyst charge: press Buy catalyst first (the outage would take %s d)." % fnum(days), 11, AMBER_INK, "sans"); wl.name = "BookWhy_" + id; wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(180, 0); h.add_child(wl)
-		if _book_msg.has(id): var wm := lbl(str(_book_msg[id]), 12, STAMP_RED, "mono_bold"); wm.name = "BookMsg_" + id; wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wm.custom_minimum_size = Vector2(220, 0); h.add_child(wm)
+		var wl := lbl("Book waits for a catalyst charge: press Buy catalyst first (the outage would take %s d)." % fnum(days), 11, AMBER_INK, "sans"); wl.name = "BookWhy_" + id; wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wl.custom_minimum_size = Vector2(180, 46); nt.add_child(wl)   # one slot of two lines: buying the catalyst swaps this line for BookReady and the card keeps its height
+		if _book_msg.has(id): var wm := lbl(str(_book_msg[id]), 12, STAMP_RED, "mono_bold"); wm.name = "BookMsg_" + id; wm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; wm.custom_minimum_size = Vector2(220, 0); nt.add_child(wm)
 	else:   # the same slot, filled: the charge is in stock, so BOOK is ready (the card keeps its shape when the catalyst is bought)
-		var rl := lbl("Book is ready: a catalyst charge is in stock (the outage would take %s d). Press Book to book month %d." % [fnum(days), int(dr.m) + 1], 11, OKGREEN, "sans"); rl.name = "BookReady_" + id; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(180, 0); h.add_child(rl)
-	return h
+		var rl := lbl("Book is ready: a catalyst charge is in stock (the outage would take %s d). Press Book to book month %d." % [fnum(days), int(dr.m) + 1], 11, OKGREEN, "sans"); rl.name = "BookReady_" + id; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rl.custom_minimum_size = Vector2(180, 46); nt.add_child(rl)
+	return wrap
 
 func _book_press(p: Dictionary, dr: Dictionary, bkey: String) -> void:
 	if int(p.catalystStock) > 0 and not _armed.has(bkey): _armed.clear(); _armed[bkey] = true; _refresh_keep(); return
@@ -739,7 +857,7 @@ func _settle(o: Dictionary, idx: int, holder: Array, verdict: String) -> void:
 	var h := 0.0
 	if holder.size() > 0 and holder[0] != null and is_instance_valid(holder[0]): h = (holder[0] as Control).size.y   # the settled row keeps the card's height until the next month: the offers below stay where they are
 	var tag := "%s  %s t/mo  @ $%s/t" % [str(PLANT_TAG.get(str(o.plant), str(o.plant))), fnum(float(o.tpm)), fnum(float(o.priceUSD))]
-	_settled[int(o.id)] = {"id": int(o.id), "idx": idx, "h": h, "text": ("SIGNED: " if verdict == "accept" else "DECLINED: ") + tag + ("  (now under ACTIVE CONTRACTS)" if verdict == "accept" else ""), "col": OKGREEN if verdict == "accept" else PENCIL}
+	_settled[int(o.id)] = {"id": int(o.id), "idx": idx, "h": h, "text": ("SIGNED: " if verdict == "accept" else "DECLINED: ") + tag, "col": OKGREEN if verdict == "accept" else PENCIL}
 	_offer_lock_until = Time.get_ticks_msec() + 700   # the offers below slide up now: they stay dark until the cursor has had time to leave
 	emit_act(verdict, [o.id])
 	get_tree().create_timer(0.75).timeout.connect(func(): if is_inside_tree() and not _busy: _refresh_keep())
@@ -763,7 +881,7 @@ func _offers() -> void:
 	for idx in rows.size():
 		var row: Dictionary = rows[idx]
 		if row.has("ph"):
-			var pl := lbl(str(row.ph.text), 13, row.ph.col, "mono_bold"); pl.name = "OfferSettled"; pl.clip_text = true
+			var pl := lbl(str(row.ph.text), 13, row.ph.col, "mono_bold"); pl.name = "OfferSettled"; pl.tooltip_text = "Now under active contracts." if str(row.ph.text).begins_with("SIGNED") else ""; pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.custom_minimum_size = Vector2(160, 0)   # bug 71: wraps whole, never cut
 			var ppl := _paper(pl)
 			if float(row.ph.h) > 0.0: ppl.custom_minimum_size = Vector2(0, float(row.ph.h))
 			body.add_child(ppl); _anchors["offer:%d" % int(row.ph.id)] = ppl; continue
@@ -772,7 +890,7 @@ func _offers() -> void:
 		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2)
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h)
 		var prem := float(o.premium); var pc: Color = PLANT_COL.get(str(o.plant), PENCIL)
-		var t := lbl("%s  %s t/mo  @ $%s/t" % [str(PLANT_TAG.get(str(o.plant), str(o.plant))), fnum(float(o.tpm)), fnum(float(o.priceUSD))], 13, pc, "mono_bold"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.clip_text = true; h.add_child(t)
+		var t := lbl("%s  %s t/mo  @ $%s/t" % [str(PLANT_TAG.get(str(o.plant), str(o.plant))), fnum(float(o.tpm)), fnum(float(o.priceUSD))], 13, pc, "mono_bold"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(120, 0); h.add_child(t)
 		var olock := Time.get_ticks_msec() < _offer_lock_until
 		var cant := bool(o.get("overCapacity", false)) or str(o.get("taNote", "")) != ""   # accept-time capacity check: the plant cannot fill it (nominal output, or a booked turnaround inside the term): the key asks twice
 		var akey := "accept:%d" % int(o.id); var aarm := _armed.has(akey)
@@ -817,7 +935,7 @@ func _invest() -> void:
 		g.add_child(_paper(iv))
 	var cr: Dictionary = opt.get("crews", {})
 	var h2 := HBoxContainer.new(); h2.add_theme_constant_override("separation", 6)
-	var nm2 := lbl("TURNAROUND CREWS  %d of %d hired (limit %d people)" % [int(cr.get("hired", 0)), int(cr.get("max", 3)), int(cr.get("limit", 0))], 12, EqTheme.INK, "mono_bold"); nm2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm2.clip_text = true; h2.add_child(nm2)
+	var nm2 := lbl("TURNAROUND CREWS  %d of %d hired (limit %d people)" % [int(cr.get("hired", 0)), int(cr.get("max", 3)), int(cr.get("limit", 0))], 12, EqTheme.INK, "mono_bold"); nm2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nm2.custom_minimum_size = Vector2(120, 0); h2.add_child(nm2)
 	var harm := _armed.has("crew") and int(cr.get("hired", 0)) < int(cr.get("max", 3)); var hpr := "$%s" % fnum(float(cr.get("nextMonthlyUSD", 3.2e5)) / 1e6, 2) + "M a month"
 	var kh := key(("Press again to hire: %s" % hpr) if harm else "Hire crew", func(): _confirm("crew", "hireCrew", []), harm, 12); kh.name = "HireCrew"; kh.disabled = over or int(cr.get("hired", 0)) >= int(cr.get("max", 3)); kh.tooltip_text = "Four more hands cost %s for the rest of the game, so the key asks twice: press it again to hire, or Cancel." % hpr; h2.add_child(kh)
 	_reserve(kh, ["Hire crew", "Press again to hire: %s" % hpr], 12)
