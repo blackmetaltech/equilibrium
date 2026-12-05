@@ -801,6 +801,15 @@ func _intercom() -> void:
 	check(tkr.size.y <= DP + 2.0, "the ticker is one row (%.0f px high)" % tkr.size.y)
 	check(ph._tick_lbl.text.begins_with("!!"), "a warning leads with !! on the ticker (%s)" % ph._tick_lbl.text.left(30))
 	check(ph._tick_lbl.label_settings.font_size >= 21, "ticker text is 16 sp (%d px)" % ph._tick_lbl.label_settings.font_size)
+	check(ph._tick_lbl.text.length() <= 30 and ph._tick_lbl.text.length() > 0, "bug 128: the ticker line is at most 30 characters (%d: %s)" % [ph._tick_lbl.text.length(), ph._tick_lbl.text])
+	var long_ok := true; var long_bad := ""
+	for st in ["commission", "why", "pipe_up", "place_fermenter", "place_gasifier", "read_hotspot", "set_coolant", "call_kp", "start_shift", "sweep", "swap_catalyst"]:
+		var tl := TickerLines.line(st, "coach", "x".repeat(120))
+		if tl.length() > 30 or not tl.ends_with("."): long_ok = false; long_bad = tl
+	for kd in ["warn", "bad", "why", "info"]:
+		var tl2 := TickerLines.line("", kd, "A long radio line that goes on past thirty characters. And a second one.")
+		if tl2.length() > 30 or not (tl2.ends_with(".") or tl2.ends_with("?")): long_ok = false; long_bad = tl2
+	check(long_ok, "bug 128: every ticker line is a whole sentence of at most 30 characters (%s)" % long_bad)
 	await tap(tkr.get_center()); await frames(6)
 	check(ph.coach_sheet.visible, "a tap on the ticker opens the coach sheet")
 	var sl := ph.coach_sheet.find_child("SheetLine", true, false) as Label

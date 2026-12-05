@@ -238,19 +238,19 @@ func _sync_goal() -> void:
 	if goal_chip.text != t: goal_chip.text = t
 	goal_chip.add_theme_color_override("font_color", EqTheme.TEAL if g == "met" else (EqTheme.AMBER if g == "missed" else EqTheme.TEXT))
 
-## The ticker: what is lit first (red, "!!"), else the newest radio line; one line, cut at a word, the sheet has the rest.
+## The ticker: what is lit first (red, "!!"), else the newest radio line; one whole short sentence (TickerLines), the sheet has the rest.
 func ticker_text() -> Array:
 	var lit: Array = ch.annunciator.lit_windows() if ch.annunciator != null else []
 	if _result_open():
 		var won := _status() == "won"
-		return ["Run complete. " + goal_text() if won else "Goals not met. Retry keeps your build.", "good" if won else "bad"]
+		return ["Run complete. All goals met." if won else "Goals not met. Tap Retry.", "good" if won else "bad"]
 	if not lit.is_empty():
 		var t := "!! " + Annunciator.sentence_case(str(lit[0].legend)) + (" (+%d)" % (lit.size() - 1) if lit.size() > 1 else "")
 		return [t, "bad"]
 	var l: Dictionary = ch.intercom.last() if ch.intercom != null else {}
 	if l.is_empty(): return ["", "info"]
 	var k := str(l.get("kind", "info"))
-	return [("!! " if k == "bad" or k == "warn" else "") + str(l.get("text", "")), "bad" if k == "bad" or k == "warn" else ("coach" if k == "coach" else "info")]
+	return [TickerLines.line(str(l.get("step", "")), k, str(l.get("text", ""))), "bad" if k == "bad" or k == "warn" else ("coach" if k == "coach" else "info")]
 
 func goal_text() -> String:
 	var li := ch.level_info(); var n := 0; var m := 0
