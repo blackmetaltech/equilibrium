@@ -78,3 +78,9 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   session for distinct angles now asserts the shared angle; build_guide_flow (254) and pad_build_flow (275) are green at their floors.
 - 2026-12-05 · Shared-tree rule: no helper runs git checkout, restore or stash on a file; own hunks are reverted by editing. A checkout
   at 15:00 wiped another helper's uncommitted hunks in plant_world.gd (reapplied and committed in 9619427; nothing else known lost).
+- 2026-12-05 · Hall mid camera (sweep 4, lift 1): the 25-30 degree rule stays; a 1.5-1.7 m eye is not taken. At 25 degrees down the eye is
+  the hero's mid-height plus 0.42 x the distance, so a 1.7 m eye frames only a unit under about 3 m from about 1 m away; at 40-45 % of
+  the frame height every hero in the build jobs needs 4-14 m (measured in look_cam_flow: L01 4.1 m, L19 5.5 m, L08 13.5 m). A
+  near-level lens would bring back the 11-29 problem (the plant against the glass, half the frame empty floor above it). Instead: own
+  sides where two jobs shared a frame (L06 from the converter side, L16/L17 fixed apart), L27 closer and lower on the relief valve,
+  and a won run's result frame 2 m back and 8 degrees round from the mid (a missed goal keeps its failed-unit frame).

@@ -7,7 +7,8 @@ uniform float metallic = 0.7;
 uniform float rough = 0.42;
 uniform float pitch = 1.0;   // seam spacing in metres (model scale is 1 unit = 1 m)
 uniform vec3 band_col : source_color = vec3(0.6, 0.34, 0.12);   // line identification band (paint over the jacket), e.g. the recycle loop
-uniform float band_on = 0.0;   // 1 = a 0.35 m band every 2.5 m
+uniform float band_on = 0.0;   // 1 = a painted band every 2.5 m
+uniform float band_w = 0.07;   // half width of the band, in units of the 2.5 m pitch
 varying vec3 lp;
 varying vec3 wp;
 void vertex() {
@@ -29,7 +30,7 @@ void fragment() {
 	a = mix(a, a * 0.55, max(seam, lap) * 0.8);
 	a = mix(a, vec3(0.5, 0.51, 0.53), strap);
 	float by = fract(lp.y / 2.5 + 0.5);
-	float band = band_on * (1.0 - smoothstep(0.065, 0.075, abs(by - 0.5)));   // a painted band, a little worn
+	float band = band_on * (1.0 - smoothstep(band_w - 0.005, band_w + 0.005, abs(by - 0.5)));   // a painted band, a little worn
 	a = mix(a, band_col * (0.85 + 0.25 * f) * (0.9 + 0.1 * emb), band * (0.8 + 0.2 * step(0.35, f)));
 	// dirt toward the floor
 	float g = (1.0 - smoothstep(0.0, 0.7, wp.y)) * (0.5 + 0.5 * f);

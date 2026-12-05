@@ -26,6 +26,7 @@ func _initialize() -> void:
 	await _hero_size("L02", "burner", 0.3)
 	await _l08()
 	for lid in ["LIB_PROPYLENE", "L30"]: await _goal_fail(lid)
+	await _hero_sweep()
 	print("LOOK-CAM-FLOW checks=%d" % checks)
 	print("LOOK-CAM-FLOW OK" if fails == 0 else "LOOK-CAM-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -87,11 +88,13 @@ func _l08() -> void:
 	check(not hs.is_empty() and not ss.is_empty(), "L08: the heater and the stack stand in the hall")
 	if hs.is_empty() or ss.is_empty(): return
 	gw.set_camera("plant"); gw._snap_cam(); await frames(2)
-	var hb := _box(gw, str(hs[0])); var sb := _box(gw, str(ss[0]))
+	var hero: Array = gw._pick_hero().get("ids", [])   # sweep 4: L08's subject is its exchanger (the heater is the backdrop); the stack must not stand in front of the subject
+	var hid: String = str(hero[0]) if not hero.is_empty() else str(hs[0])
+	var hb := _box(gw, hid); var sb := _box(gw, str(ss[0]))
 	var eye := gw.cam.global_position
-	var nearer: bool = eye.distance_to(gw._at[ss[0]]) < eye.distance_to(gw._at[hs[0]])
+	var nearer: bool = eye.distance_to(gw._at[ss[0]]) < eye.distance_to(gw._at[hid])
 	var ov := hb.intersection(sb).get_area() / maxf(hb.get_area(), 1.0) if hb.intersects(sb) else 0.0
-	check(not nearer or ov < 0.2, "bug 13, L08: the stack does not stand in front of the heater (nearer %s, covers %.0f %% of it)" % [str(nearer), ov * 100.0])
+	check(not nearer or ov < 0.2, "bug 13, L08: the stack does not stand in front of the subject %s (nearer %s, covers %.0f %% of it)" % [hid, str(nearer), ov * 100.0])
 
 ## A run that misses a goal marks the level's subject in the hall (beacon, ring, effect) and the hero camera frames it left of the card.
 func _goal_fail(lid: String) -> void:
@@ -113,3 +116,29 @@ func _goal_fail(lid: String) -> void:
 	var b := _box(gw, gw._fail_id)
 	var free_r: float = vr.x - float(app.plant_world.end_cover)
 	check(b.get_center().x > 0.0 and b.get_center().x < free_r and b.get_center().y > 0.0 and b.get_center().y < vr.y, "%s: the failed unit stands in the frame left of the card (centre %s, free width %.0f)" % [lid, str(b.get_center()), free_r])
+
+## Sweep 4: own sides where two jobs shared a frame (L05/L06, L16/L17), and a won run's result frame is not the mid frame.
+func _yaw_of(lid: String) -> float:
+	var gw := await _play(lid)
+	if gw == null: return 0.0
+	if app.end_ui != null and is_instance_valid(app.end_ui): app.end_ui.queue_free(); app.end_ui = null
+	await frames(3)
+	gw.set_camera("plant"); gw._snap_cam(); await frames(2)
+	var ids: Array = gw._pick_hero().get("ids", [])
+	var vr := gw.get_viewport().get_visible_rect().size
+	if not ids.is_empty(): print("HERO %s %s %.2f pitch %.1f eye %.1f" % [lid, ids[0], _box(gw, str(ids[0])).size.y / vr.y, _deg(gw.t_pitch), gw.cam.global_position.y])
+	return gw.t_yaw
+
+func _hero_sweep() -> void:
+	for pr in [["L05", "L06"], ["L16", "L17"]]:
+		var y0: float = await _yaw_of(pr[0]); var y1: float = await _yaw_of(pr[1])
+		check(absf(rad_to_deg(angle_difference(y0, y1))) >= 20.0, "%s and %s are seen from their own sides (%.0f and %.0f degrees)" % [pr[0], pr[1], rad_to_deg(y0), rad_to_deg(y1)])
+	for lid in ["L02", "L13", "LIB_STYRENE"]:
+		var gw := await _play(lid)
+		if gw == null: continue
+		if app.end_ui != null and is_instance_valid(app.end_ui): app.end_ui.queue_free(); app.end_ui = null
+		await frames(3); gw.set_camera("plant"); var mid := [gw.t_yaw, gw.t_dist]
+		Printout.open(app); await frames(6)
+		check(app.end_ui != null and bool(app.end_ui.get_meta("won", false)), "%s: the expert run is won and its card is up" % lid)
+		gw.set_camera("plant"); await frames(2)
+		check(gw.t_dist > float(mid[1]) + 1.0 and absf(gw.t_yaw - float(mid[0])) > 0.05, "%s: the result has its own frame, back and round from the mid (dist %.1f -> %.1f, yaw %.2f -> %.2f)" % [lid, mid[1], gw.t_dist, mid[0], gw.t_yaw])

@@ -627,14 +627,14 @@ func _blackbody(T: float) -> Array:   # [colour, emission energy]
 func _converter(id: String, c: Vector3) -> void:   # phase C: a real pressure vessel (dished heads, clad with seams, nozzles, manway, caged ladder, platform)
 	var sh := _shader("steel", {"rough_base": 0.3, "metallic": 0.8, "blotch": 0.15, "streak": Vector3(140.0, 6.0, 140.0)})
 	_vessel(c, 1.0, 5.6, sh, plant, LADDER.merged({"clad": true, "base": 0.9}))
-	var gm := _glowmat(); var w := _cyl(1.03, 0.5, c + Vector3(0, 2.4, 0), gm, plant, -1.0, 40); w.name = "window"
+	var gm := _glowmat(); var w := _cyl(1.03, 0.3, c + Vector3(0, 2.4, 0), gm, plant, -1.0, 40); w.name = "window"   # sweep 4: 0.3 m (was 0.5)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 3.2; l.position = c + Vector3(0, 2.4, 1.2); plant.add_child(l)   # close to the shell: the pool it throws is under its own glow
 	_glow[id] = {"mat": gm, "light": l, "kind": "converter", "lampk": 0.6}
 
 func _bed(id: String, c: Vector3) -> void:
 	var sh := _shader("steel", {"rough_base": 0.32, "metallic": 0.8, "blotch": 0.2})
 	_vessel(c, 0.9, 2.4, sh, plant, {"legs": true, "base": 0.7})
-	var gm := _glowmat(); _cyl(0.92, 0.9, c + Vector3(0, 1.9, 0), gm, plant, -1.0, 36)   # the catalyst band you can read: dark when cold, orange when working, red-white when sintering
+	var gm := _glowmat(); _cyl(0.92, 0.3, c + Vector3(0, 1.9, 0), gm, plant, -1.0, 36)   # sweep 4: a 0.3 m sight band (was 0.9 m, a toy stripe); the catalyst band you can read: dark when cold, orange when working, red-white when sintering
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 0.0; l.light_specular = 0.0; l.omni_range = 4.0; l.position = c + Vector3(0, 1.9, 1.3); plant.add_child(l)
 	_glow[id] = {"mat": gm, "light": l, "kind": "bed"}
 
@@ -1687,7 +1687,7 @@ func _ch56_live(info: Dictionary, running: bool, g: Dictionary) -> void:
 var _loop := false   ## chapter 5: the plant is a recycle loop (compressor + mixer3 + separator)
 var _lp: ShaderMaterial
 func _loop_paint() -> ShaderMaterial:
-	if _lp == null: _lp = _shader("clad", {"band_on": 1.0, "band_col": Color(0.62, 0.36, 0.13), "rough": 0.5, "metallic": 0.55})   # process gas in the loop: lagged and jacketed like the rest, one painted identification band every 2.5 m (Sigrid sweep 2: the all-orange loop read as a toy)
+	if _lp == null: _lp = _shader("clad", {"band_on": 1.0, "band_w": 0.035, "band_col": Color(0.42, 0.33, 0.2), "rough": 0.5, "metallic": 0.55})   # sweep 4: the bands were still toy orange; a thin, dull ochre stripe now   # process gas in the loop: lagged and jacketed like the rest, one painted identification band every 2.5 m (Sigrid sweep 2: the all-orange loop read as a toy)
 	return _lp
 
 ## 0.14 (chapter 5): the recycle compressor: a barrel-casing centrifugal machine on a concrete block, big suction and discharge nozzles up, a coupling guard,
@@ -1913,14 +1913,14 @@ func _pick_hero() -> Dictionary:
 		var lh := _lib.hero(by)
 		if not lh.is_empty(): return lh
 	var pitch := -0.46   # 11-29 (Sigrid round 2): every hall hero is seen from 25-30 degrees down (_frame_hero clamps the rest)
-	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := true; var tside := -1.0; var lift := 0.0   # the hero stands on the right third (the notebook card and the chart take the left)
+	var ids: Array = []; var yaw := 0.2 * PI; var frac := 0.0; var extra_ids: Array = []; var third := true; var tside := -1.0; var lift := 0.0; var fixed := false   # the hero stands on the right third (the notebook card and the chart take the left)
 	if _lid in ["L29", "L30", "L31", "L32", "L33"]: frac = 0.68   # the controlled unit large, left of the loop panel
 	if by.has("reformer"): ids = [by.reformer[0]]; extra_ids = by.get("boiler", []); yaw = 0.18 * PI; frac = 0.6   # L28: the Works: the reformer's firebox glowing, its waste-heat boiler beside it
 	elif by.has("cstr"): ids = [by.cstr[0]]; extra_ids = by.get("relief", []); yaw = 0.15 * PI; frac = 0.62   # L24: the reactor in its bund, the relief and catch tank in frame
 	elif by.has("gauze_burner"): ids = [by.gauze_burner[0]]; yaw = -0.25 * PI; frac = 0.6; pitch = -0.42                 # L26: the ammonia burner and its glowing gauze
 	elif by.has("tubular"): ids = [by.tubular[0]]; yaw = 0.18 * PI; frac = 0.64; pitch = -0.2; third = true; tside = 0.0; lift = 0.0   # L22 (Sigrid 11-29, round 2: the heater on the left third, the reactor centre-right): low, the drum against the glass wall, the reactor on the right third with the heater and the pipe run to it on the left
 	elif by.has("fermenter"): ids = [by.fermenter[0]]; yaw = 0.12 * PI; frac = 0.62   # L23: the fermenter close (its beer in the sight glass); the still shows in the wide view
-	elif _lid == "L27" and by.has("relief"): ids = [by.relief[0]]; extra_ids = [by.flash[0]] if by.has("flash") else []; yaw = 0.22 * PI; frac = 0.5; pitch = -0.38   # L27 (Sigrid 0.14): the relief and its tailpipe in front, the drum behind
+	elif _lid == "L27" and by.has("relief"): ids = [by.relief[0]]; extra_ids = [by.flash[0]] if by.has("flash") else []; yaw = 0.22 * PI; frac = 0.62; pitch = -0.44   # L27 (Sigrid 0.14): the relief and its tailpipe in front, the drum behind   # sweep 4: closer and lower on the valve
 	elif _lid == "L20" and by.has("splitter"): ids = [by.splitter[0]]; extra_ids = by.get("vent", []) + by.get("flare", []); yaw = 0.2 * PI; frac = 0.5   # L20 (Sigrid 0.14): the purge: the splitter and its vent
 	elif _lid == "L21" and (by.has("flash") or by.has("nh3_sep")): ids = [(by.flash if by.has("flash") else by.nh3_sep)[0]]; extra_ids = by.get("cooler", []); yaw = 0.2 * PI; frac = 0.6   # L21 (Sigrid 0.14): the cold separator and its chiller
 	elif _lid == "L25" and by.has("absorber"): ids = [by.absorber[0]]; yaw = 0.18 * PI; frac = 0.66   # L25 (Sigrid 0.14): the level is about the absorber, not the beds   # L27: the drum and its relief
@@ -1928,11 +1928,12 @@ func _pick_hero() -> Dictionary:
 	elif _lid == "L09" and by.has("stoich_reactor"): ids = [by.stoich_reactor[0]]; yaw = 0.1 * PI; frac = 0.75   # L09: the calorimeter bench, the furnace kept in frame
 	elif by.has("packed_bed"):                                                      # chapter 4: the bed through its window; 0.13 (Sigrid): a different view per level
 		ids = [by.packed_bed[0]]; yaw = 0.1 * PI; frac = 0.72                          # L15: near face on
-		if _lid == "L16": yaw = 0.24 * PI; frac = 0.7          # L16: from the right (pulling the exchanger into frame made the bed small and the tags unreadable)
-		elif _lid == "L17": yaw = -0.1 * PI; frac = 0.7        # L17: from the left
+		if _lid == "L16": yaw = 0.24 * PI; frac = 0.7; fixed = true          # L16: from the right (pulling the exchanger into frame made the bed small and the tags unreadable)
+		elif _lid == "L17": yaw = -0.16 * PI; frac = 0.7; fixed = true; tside = 1.0        # L17: from the left   # sweep 4: its own side, not L16 frame
 	elif by.has("batch"): ids = by.batch; yaw = 0.1 * PI; frac = 0.66                 # L18: the glass kettles side by side
 	elif by.has("gasifier"): ids = [by.gasifier[0]]                                   # L07
-	elif by.has("heater") and not by.has("packed_bed"): ids = [by.heater[0]]; frac = 0.78   # L08: the heater fills most of the frame height (0.13, Sigrid: still small)
+	elif by.has("heater") and not by.has("packed_bed"): 
+		ids = [by.heater[0]]; frac = 0.78   # L08: the heater fills most of the frame height (0.13, Sigrid: still small)
 	elif by.has("eq_bed"): var b: Array = by.eq_bed; ids = [b[b.size() / 2]]; yaw = 0.24 * PI   # L13: the middle bed, its neighbours either side
 	elif by.has("eq_reactor"):                                                      # L10-L12: the converter, from a different side each
 		ids = [by.eq_reactor[0]]; yaw = (0.2 if _lid != "L11" else -0.2) * PI
@@ -1942,12 +1943,12 @@ func _pick_hero() -> Dictionary:
 		var bo: String = by.burner[0]
 		if _lid == "L03" and by.has("boiler"): ids = [by.boiler[0]]; yaw = 0.2 * PI; frac = 0.6   # L03: the waste-heat boiler (its plume), the burner behind it
 		elif _lid == "L05" and by.has("boiler"): ids = [bo, by.boiler[0]]            # L05: the burner and the boiler it feeds
-		elif _lid == "L06" and by.has("splitter"): ids = [bo]; extra_ids = [by.splitter[0]]   # L06: the burner in the middle, the splitter that sets the bypass kept in frame
+		elif _lid == "L06" and by.has("splitter"): ids = [bo]; extra_ids = [by.splitter[0]]; yaw = 0.3 * PI; fixed = true   # L06: the burner in the middle, the splitter that sets the bypass kept in frame   # sweep 4: from the converter side, not L05 frame
 		else: ids = [bo]                                                            # L02
 	elif by.has("stoich_reactor"):                                                  # L01 the bench reactor; L04 (exam) from the other side with its props
 		ids = [by.stoich_reactor[0]]; yaw = (0.2 if _lid != "L04" else -0.32) * PI; frac = 0.7; third = true   # lower and closer, the vessel on a third
 	else: ids = [str(_types.keys()[_types.size() / 2])]
-	return {"ids": ids, "yaw": yaw, "front": by.has("burner") and ids.has(by.burner[0]), "frac": frac, "extra_ids": extra_ids, "third": third, "pitch": pitch, "tside": tside, "lift": lift}
+	return {"ids": ids, "yaw": yaw, "front": by.has("burner") and ids.has(by.burner[0]), "frac": frac, "extra_ids": extra_ids, "third": third, "pitch": pitch, "tside": tside, "lift": lift, "fixed": fixed}
 
 ## The distance at which the footprint-and-height box fills `frac` of the frame height (and at most `hfrac` of its width at a 16:10 window, the narrowest we ship): a pinhole fit.
 ## Round units are fitted as footprint circles (a box overstates their silhouette), so 0.5 is the 45-55 % of the frame height the unit itself fills.
@@ -2080,6 +2081,12 @@ func _cover_px() -> float:
 
 var _fr_seen: Array = []     ## the hero frame of a build level, to tell an untouched camera
 var _cov_seen := 0.0
+## A won run's card is up (a missed goal frames its failed unit instead, _goal_fail).
+func _result_frame() -> bool:
+	if app == null or _fail_id != "": return false
+	var eu = app.get("end_ui")
+	return eu != null and is_instance_valid(eu) and bool((eu as Node).get_meta("won", false))
+
 ## The result card docked (or left): frame the hero again in the free part, unless the player has moved the camera.
 func _cover_watch() -> void:
 	var c := _cover_px() if _board == null else float(app.plant_world.end_cover)
@@ -2099,7 +2106,9 @@ func set_camera(spec: String) -> void:
 	for part in spec.replace(" ", ",").split(",", false):   # CB_CAM hands "nbclose plant": spaces separate too (every 0.11 hall shot had silently been "wide")
 		var p := part.strip_edges()
 		if p == "plant" and not _at.is_empty():   # the hero view: the unit that tells the level's story, whole, 45-55 % of the frame high, three-quarter, ~30 degrees down
-			_preset = p; _frame_hero(); continue
+			_preset = p; _frame_hero()
+			if _result_frame(): t_dist += 2.0; t_yaw += 0.14   # sweep 4 (Sigrid: the result was the mid frame plus a card): a won run is seen 2 m back and a little round
+			continue
 		if p == "port" and _port_at != Vector3.ZERO:   # QA only: the L22 inspection port close up
 			_preset = p; t_focus = _port_at; t_yaw = 1.25; t_pitch = -0.1; t_dist = 3.2; continue
 		if p == "stack" and not _analyser.is_empty():   # the flue analyser close up

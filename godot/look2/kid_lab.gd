@@ -11,6 +11,7 @@ const Z0 := -13.2
 const Z1 := -1.6
 const DECK_Y := 4.2
 const CYAN := Color(0.25, 0.9, 1.0)
+const GLOW_K := 0.5   ## sweep 4 (Sigrid: the cabin icons and hologram glow beat the converter for the eye): every glow and light in the cabin at half
 const WARM := Color(1.0, 0.78, 0.5)
 
 const SCREEN := """
@@ -18,7 +19,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 ink = vec3(0.25, 0.9, 1.0);
 uniform float seed = 0.0;
-uniform float energy = 4.0;
+uniform float energy = 2.0;
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME * 0.4 + seed * 7.0;
@@ -111,7 +112,7 @@ static func build(w) -> void:
 	_light(root, Vector3(desk_x - 1.0, DECK_Y + 2.6, -7.4), WARM, 3.0, 7.0)
 	_light(root, Vector3(desk_x - 1.2, DECK_Y + 2.2, -11.0), CYAN, 1.5, 5.0)
 	_light(root, Vector3(hx, DECK_Y + 2.4, hz), CYAN, 2.2, 5.0)
-	var sp := SpotLight3D.new(); sp.light_color = CYAN; sp.light_energy = 3.0; sp.spot_range = 12.0; sp.spot_angle = 55.0; sp.position = Vector3(X0 - 0.2, DECK_Y - 0.3, -7.4); sp.rotation_degrees = Vector3(-80, 0, 0); sp.light_volumetric_fog_energy = 0.3; root.add_child(sp)
+	var sp := SpotLight3D.new(); sp.light_color = CYAN; sp.light_energy = 3.0 * GLOW_K; sp.spot_range = 12.0; sp.spot_angle = 55.0; sp.position = Vector3(X0 - 0.2, DECK_Y - 0.3, -7.4); sp.rotation_degrees = Vector3(-80, 0, 0); sp.light_volumetric_fog_energy = 0.3; root.add_child(sp)
 	# the robot arm on the floor under the deck edge: base, turret, two links, a wrist and a gripper, in muted industrial yellow
 	var ax := 24.9; var az := 3.2   # world (21.2, -10.0): east of the plant plot
 	var arm = w._flat(Color(0.78, 0.6, 0.16), 0.3, 0.45)
@@ -130,10 +131,10 @@ static func build(w) -> void:
 	w._seg(Vector3(tx, ty, tz0), Vector3(tx, DECK_Y + 3.6, tz0 + 0.6), 0.05, dark, root)   # into the cabin roof
 
 static func _glow(w, c: Color, e: float) -> StandardMaterial3D:
-	return w._flat(c, 0.0, 0.4, c, e)
+	return w._flat(c, 0.0, 0.4, c, e * GLOW_K)
 
 static func _light(root: Node3D, p: Vector3, c: Color, e: float, r: float) -> void:
-	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = e; l.omni_range = r; l.position = p; l.light_specular = 0.3; l.shadow_enabled = false; root.add_child(l)
+	var l := OmniLight3D.new(); l.light_color = c; l.light_energy = e * GLOW_K; l.omni_range = r; l.position = p; l.light_specular = 0.3; l.shadow_enabled = false; root.add_child(l)
 
 static var _spin: GDScript
 static func _spin_script() -> GDScript:
