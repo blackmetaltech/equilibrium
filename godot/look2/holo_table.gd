@@ -81,9 +81,17 @@ static func unit_mat() -> ShaderMaterial:
 class Holo extends Node:
 	var pw: Node3D
 	var t := 0.0
+	var clock := 0.0
 	func _process(dt: float) -> void:
-		t += dt
-		if t < 0.5 or pw == null or not pw.visible: return
+		t += dt; clock += dt
+		if pw == null or not pw.visible: return
+		var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+		if host != null:
+			for g in host.get_children():
+				var nm := g.get_node_or_null("InkName") as Label3D
+				if nm != null: HoloTable.sync_plate(nm)
+				if bool(g.get_meta("ink_next", false)): HoloTable.pulse(g as UnitModel, clock)
+		if t < 0.5: return
 		t = 0.0
 		HoloTable.aim_lamp(pw)
 		var units = pw.get("_units")
@@ -104,17 +112,23 @@ static func aim_lamp(pw: Node3D) -> void:
 	var rig = pw.get("cam_rig")
 	if lamp == null or rig == null: return
 	var tgt: Vector3 = rig.pan_target()
-	var span := plant_span(pw)
+	var span := pool_focus(pw)
+	if span.is_empty(): span = plant_span(pw)
 	var rad := 18.0
 	if span.size() == 2: tgt = span[0]; rad = float(span[1])
-	if pw.has_meta("ink_next_at"): var nx: Vector3 = pw.get_meta("ink_next_at"); tgt = tgt.lerp(Vector3(nx.x, 0.0, nx.z), 0.15)
 	tgt.y = 0.0
-	lamp.spot_angle = clampf(rad_to_deg(atan(rad * 0.9 / 52.0)), 14.0, 34.0)
+	var sheet := pw.get_node_or_null("HoloSheet") as MeshInstance3D
+	if sheet != null:
+		var pc := Vector2(tgt.x, tgt.z); var pr := rad
+		if pw.has_meta("pool_c"): pc = (pw.get_meta("pool_c") as Vector2).lerp(pc, 0.5); pr = lerpf(float(pw.get_meta("pool_r")), rad, 0.5)
+		pw.set_meta("pool_c", pc); pw.set_meta("pool_r", pr)
+		(sheet.material_override as ShaderMaterial).set_shader_parameter("pool_c", pc); (sheet.material_override as ShaderMaterial).set_shader_parameter("pool_r", pr)
+	lamp.spot_angle = clampf(rad_to_deg(atan(rad * 1.05 / 52.0)), 14.0, 34.0)
 	var yw := deg_to_rad(float(rig._yaw_to))
 	var fwd := Vector3(-sin(yw), 0.0, -cos(yw)); var left := Vector3(-cos(yw), 0.0, sin(yw))
-	var want := tgt - fwd * 3.0 + left * 6.0 + Vector3(0, 52.0, 0)
+	var want := tgt + fwd * 1.0 + left * 3.0 + Vector3(0, 52.0, 0)   # 12-06 (table 6.9): nearly overhead, so the pool sits on the focus (the old aim past it, from the lens's side, slid the pool toward the lens)
 	lamp.position = want if lamp.position.distance_to(want) > 30.0 else lamp.position.lerp(want, 0.5)
-	lamp.look_at(tgt + fwd * 5.0 - left * 2.0, Vector3.UP)   # an oblique pool stretches away from its lamp: aim past the focus to centre it
+	lamp.look_at(tgt, Vector3.UP)
 	var pend := pw.get_node_or_null("HoloPendant") as Node3D
 	if pend != null: pend.position = lamp.position   # the shade hangs where its light comes from
 	var az_c := deg_to_rad(PlantCamera.YAW0 + float(rig.yaw_off))   # the hall beyond the glass, centred on the job's opening view (quarter turns show its mirrored copies)
@@ -124,6 +138,31 @@ static func aim_lamp(pw: Node3D) -> void:
 		for wl in room.get_children(): if wl.name.begins_with("WallGlass"): ((wl as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("az_c", az_c)
 	if pw.has_meta("notes_due") and (rig._pan as Vector3).distance_to(rig._pan_to) < 0.3 and absf(float(rig._size) - float(rig._size_to)) < 0.3:
 		pw.remove_meta("notes_due"); _notes(pw)
+
+## 12-06 (art director, table 6.9: "the pool lands on blank paper while the first job sits dim in a corner"): [centre, radius] of what the lamp holds: the
+## next part's slot, the pencilled run to its neighbour, and the plant's hero (its biggest part), or [] when no part is next.
+static func pool_focus(pw: Node3D) -> Array:
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host == null or not pw.has_meta("ink_next_at"): return []
+	var nxt := ""
+	for g in host.get_children(): if bool(g.get_meta("ink_next", false)) and not g.is_queued_for_deletion(): nxt = str(g.name); break
+	if nxt == "": return []
+	var pts: Array = []   # [xz, half extent]
+	var hero: Array = []; var big := -1.0
+	for nd in _plant_nodes(pw):
+		var c: Vector3 = nd[1]; var fp: Vector2i = nd[2]; var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5
+		if float(fp.x * fp.y) > big: big = float(fp.x * fp.y); hero = [Vector2(c.x, c.z), h]
+		if str(nd[0]) == nxt.get_slice("_", 0) and Vector2(c.x, c.z).is_equal_approx(Vector2((pw.get_meta("ink_next_at") as Vector3).x, (pw.get_meta("ink_next_at") as Vector3).z)): pts.append([Vector2(c.x, c.z), h])
+	if not hero.is_empty(): pts.append(hero)
+	for rt in pw.get_meta("pencil_routes", []):
+		if str(rt.a) != nxt and str(rt.b) != nxt: continue
+		for p in rt.pts: pts.append([p as Vector2, Vector2(1.5, 1.5)])
+		break   # one neighbour: the first stream the solver draws from or to it
+	if pts.is_empty(): return []
+	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+	for p in pts: lo = lo.min((p[0] as Vector2) - (p[1] as Vector2)); hi = hi.max((p[0] as Vector2) + (p[1] as Vector2))
+	var m := (lo + hi) * 0.5
+	return [Vector3(m.x, 0.0, m.y), maxf((hi - lo).length() * 0.5, 8.0)]
 
 ## [centre on the sheet, radius] of the plant on the table (blueprint ghosts and placed units, their footprints), or [] when there is none.
 static func plant_span(pw: Node3D) -> Array:
@@ -173,11 +212,14 @@ const SHEET := """
 shader_type spatial;
 uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 half_size = vec2(25.0, 17.0);
+uniform vec2 pool_c = vec2(0.0, 0.0);
+uniform float pool_r = 1000.0;
 void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec2 q = wp.xz;
 	float g = texture(grain, q / 9.0).r;
 	vec3 paper = vec3(0.68, 0.64, 0.55) * (0.93 + 0.12 * g);              // cartridge paper, a little warm
+	paper *= mix(1.0, 0.7, smoothstep(pool_r * 0.95, pool_r * 1.45, length(q - pool_c)));   // 12-06: the paper outside the lamp's pool is darker (art director, table 6.9)
 	vec2 e = half_size - abs(q);
 	float border = step(min(e.x, e.y), 1.1) * step(0.75, min(e.x, e.y));   // the drawing's border rule
 	paper = mix(paper, vec3(0.08, 0.13, 0.25), border * 0.8);
@@ -267,14 +309,14 @@ uniform float v0 = 0.15;                 // the backdrop row there (the tops of 
 uniform float vk = 3.0;                  // backdrop rows per radian (with span, about square pixels)
 uniform float az_c = -0.1745;            // the azimuth (rad) the backdrop is centred on: the job's opening yaw (aim_lamp), so no mirror seam is in its first frame
 uniform float span = 0.70;               // the azimuth one copy of the backdrop covers (40 degrees; the lens sees 37)
-uniform float gain = 0.46;
+uniform float gain = 0.28;                // 12-06 (art director, table 6.9: "the hall is as busy and bright as the table"): 0.46 before, about 40 % darker
 vec3 hall_at(vec3 d) {
 	float az = atan(-d.x, -d.z);                                          // the yaw a camera looking this way has
 	float q = (az - az_c) / span + 0.5;
 	float f = fract(q); f = mod(floor(q), 2.0) > 0.5 ? 1.0 - f : f;       // mirrored copies either side of the opening view
 	float el = asin(clamp(d.y, -1.0, 1.0));
 	float v = clamp(v0 - (el - el0) * vk, 0.0, 1.0);
-	return texture(hall, vec2(f, v), 1.3).rgb;                            // soft: the hall is beyond the glass, the table is in focus
+	return texture(hall, vec2(f, v), 2.4).rgb;                            // softer (12-06: 1.3 before): the hall is beyond the glass, the table is in focus
 }
 // 12-06 (art director, table 6.4: "blurred blobs and dark pillars, no sense of place"): the hall beyond the glass is our own render of the build hall from
 // above (hall_glass.jpg: the columns, the tanks, the robot arm, the lit control room), as the table looks over the plant it will become. The bokeh discs and
@@ -284,8 +326,8 @@ void fragment() {
 	vec3 wd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);      // the view ray in the world
 	vec3 h = hall_at(wd) * gain;
 	h *= vec3(1.12, 0.95, 0.78);                                         // the hall's sodium-warm light
-	h = mix(h, vec3(0.16, 0.11, 0.07), 0.22);                            // the hall's amber air between the glass and the plant
-	h += vec3(0.05, 0.034, 0.022) * smoothstep(-0.56, -0.38, asin(clamp(wd.y, -1.0, 1.0)));   // thicker toward the far side
+	h = mix(h, vec3(0.1, 0.07, 0.045), 0.3);                            // the hall's amber air between the glass and the plant
+	h += vec3(0.03, 0.02, 0.013) * smoothstep(-0.56, -0.38, asin(clamp(wd.y, -1.0, 1.0)));   // thicker toward the far side
 	float sheen = smoothstep(0.95, 1.0, sin((p.x + p.y * 0.7) * 0.035)) * 0.025;
 	vec3 c = h + vec3(sheen);
 	float mx = mod(p.x, bay);
@@ -554,9 +596,33 @@ static func _ink(m: UnitModel, ty: String, fp0: Vector2i) -> void:
 	m.add_child(pad)
 	m.set_meta("ink_fill", body); m.set_meta("ink_mats", [[body, body.albedo_color, 0.1, 0.42], [trim, BRASS, 0.75, 0.36]])
 	var lb := Label3D.new(); lb.name = "InkName"; lb.text = PaperStrings.short(ty, ty.replace("_", " ")); lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.fixed_size = true
-	lb.pixel_size = 0.0009; lb.font_size = 26; lb.outline_size = 8; lb.modulate = Color(0.78, 0.88, 1.0); lb.font = EqTheme.font("semi"); lb.no_depth_test = true; lb.render_priority = 4; lb.outline_render_priority = 3
+	lb.pixel_size = TAG_PS; lb.font_size = 26; lb.outline_size = 8; lb.modulate = Color(0.86, 0.92, 1.0); lb.font = EqTheme.font("semi"); lb.no_depth_test = true; lb.render_priority = 4; lb.outline_render_priority = 3
 	var ms := m.scale; lb.scale = Vector3(1.0 / maxf(ms.x, 0.01), 1.0 / maxf(ms.y, 0.01), 1.0 / maxf(ms.z, 0.01))   # the same size on every part (the fit scales models)
 	lb.position = Vector3(0, m.height + 0.6 / maxf(ms.y, 0.01), 0); Tag3D.setup(lb); m.add_child(lb)   # bug 180: a small name on each part still to build
+	lb.add_child(_tag_plate(lb))
+
+## 12-06 (art director, table 6.9: "labels at the 16 px floor"): a name tag on the table is 20.8 px at 800 px tall (26 x 0.002 x 400), on a dark plate.
+const TAG_PS := 0.002
+## The plate: a rounded dark card the size of the text (font pixels), a Sprite3D drawn just under the tag's outline. Holo keeps its pixel size, offset and
+## fade in step with the tag (Tag3D.refit and declutter move the tag, not the plate).
+static func _tag_plate(lb: Label3D) -> Sprite3D:
+	var f: Font = lb.font if lb.font != null else ThemeDB.fallback_font
+	var sz := f.get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lb.font_size) + Vector2(30.0, 12.0)
+	var w := int(ceil(sz.x)); var h := int(ceil(sz.y)); var r := 9.0
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var q := Vector2(maxf(absf(x + 0.5 - w * 0.5) - (w * 0.5 - r), 0.0), maxf(absf(y + 0.5 - h * 0.5) - (h * 0.5 - r), 0.0))
+			img.set_pixel(x, y, Color(0.03, 0.045, 0.06, 0.8 * clampf(r - q.length(), 0.0, 1.0)))
+	var sp := Sprite3D.new(); sp.name = "InkPlate"; sp.texture = ImageTexture.create_from_image(img)
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED; sp.fixed_size = true; sp.no_depth_test = true; sp.shaded = false; sp.double_sided = false
+	sp.render_priority = 2; sp.pixel_size = lb.pixel_size; sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sp
+
+static func sync_plate(lb: Label3D) -> void:
+	var sp := lb.get_node_or_null("InkPlate") as Sprite3D
+	if sp == null: return
+	sp.pixel_size = lb.pixel_size; sp.offset = lb.offset; sp.modulate.a = lb.modulate.a
 
 static func _model_mat(c: Color, metal: float, rough: float, ol: ShaderMaterial) -> StandardMaterial3D:
 	var f := StandardMaterial3D.new(); f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; f.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS; f.render_priority = 0
@@ -579,7 +645,17 @@ static func _ink_next(g: UnitModel, on: bool) -> void:
 		var sm := pad.material_override as ShaderMaterial
 		sm.set_shader_parameter("ink", INK_NEXT if on else Color(INK_LINE.r, INK_LINE.g, INK_LINE.b, 0.75))
 		sm.set_shader_parameter("wash", Color(FILL_NEXT.r, FILL_NEXT.g, FILL_NEXT.b, 0.42) if on else Color(0, 0, 0, 0))
-const GHOST_FADED := 0.04   ## a ghost that shares screen space with a placed unit: the unit is what the player is looking at (bug 65)
+## 12-06 (art director, table 6.9: "the first job sits dim in a corner"): the next part breathes, slowly: its teal glow and its slot's wash rise and fall over
+## PULSE_S seconds. Its fill's alpha (bug 180's see-through check) is not touched.
+const PULSE_S := 2.6
+static func pulse(g: UnitModel, clock: float) -> void:
+	if g == null or not g.has_meta("ink_fill"): return
+	var k := 0.5 + 0.5 * sin(clock * TAU / PULSE_S)
+	for e in g.get_meta("ink_mats", []): (e[0] as StandardMaterial3D).emission_energy_multiplier = lerpf(0.22, 0.6, k)
+	var pad := g.get_node_or_null("InkSlot") as MeshInstance3D
+	if pad != null: (pad.material_override as ShaderMaterial).set_shader_parameter("wash", Color(FILL_NEXT.r, FILL_NEXT.g, FILL_NEXT.b, lerpf(0.34, 0.6, k)))
+
+const GHOST_FADED := 0.04  ## a ghost that shares screen space with a placed unit: the unit is what the player is looking at (bug 65)
 ## Ghosts take no clicks and a placed unit draws over them: every ghost whose screen box meets a placed unit's box fades, the rest keep their glow.
 ## Runs when the blueprint is set and a few times a second while the table shows (an orbit changes what overlaps).
 static func settle_ghosts(pw: Node3D) -> void:
