@@ -35,7 +35,7 @@ func ids_of(type: String) -> Array:
 func pip(id: String, port: String, inlet: bool) -> Vector2: return w.port_screen(id, port, inlet)
 func click_tile(type: String, x: int, y: int) -> void:
 	var fp: Vector2i = w.footprint_of(type, 0)
-	await click_at(w.world_to_screen(w.tile_to_world(Vector2i(x + fp.x / 2, y + fp.y / 2), Vector2i(1, 1))))   # the tile the cursor's footprint is centred on
+	await click_at(w.world_to_screen(w.tile_to_world(Vector2i(x, y), fp)))   # the middle of the footprint (12-06: the part follows the pointer by its middle, not the tile down-right of it)
 func level(id: String) -> void:
 	app.start_level(id, true); await frames(10)
 	app.b.act("callIt", [1.97]); app.game_on_changed(); await frames(3)

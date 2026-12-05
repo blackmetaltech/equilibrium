@@ -435,6 +435,12 @@ func focus_unit(id: String) -> void:
 func tile_to_world(tile: Vector2i, size_tiles: Vector2i) -> Vector3:
 	return Vector3(-PLOT.x * 0.5 + GRID * (tile.x + size_tiles.x * 0.5), 0.0, -PLOT.y * 0.5 + GRID * (tile.y + size_tiles.y * 0.5))
 
+## The anchor whose footprint is centred under a ground point (the part in hand follows the pointer by its middle). Rounded, not floored: an even footprint's
+## middle is a tile corner, and flooring it put the part a tile up-left whenever the pointer sat a hair up-left of that corner (L25 hand play u8: a click
+## on the green hint said "Occupied").
+func anchor_under(g: Vector3, fp: Vector2i) -> Vector2i:
+	return Vector2i(roundi((g.x + PLOT.x * 0.5) / GRID - fp.x * 0.5), roundi((g.z + PLOT.y * 0.5) / GRID - fp.y * 0.5))
+
 func world_to_tile(p: Vector3) -> Vector2i:
 	return Vector2i(floori((p.x + PLOT.x * 0.5) / GRID), floori((p.z + PLOT.y * 0.5) / GRID))
 
@@ -979,8 +985,7 @@ func _click_at(p: Vector2) -> void:
 	if placing != "":
 		var g = _ground_at(p)
 		if g != null:
-			var fp := footprint_of(placing, place_rot); var t := world_to_tile(g)
-			_cursor = Vector2i(t.x - fp.x / 2, t.y - fp.y / 2); _update_ghost()
+			_cursor = anchor_under(g, footprint_of(placing, place_rot)); _update_ghost()
 			place_at(_cursor.x, _cursor.y)
 		return
 	var finger := CbLayout.touch or CbLayout.phone
@@ -1072,7 +1077,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and placing != "" and e.device != InputEvent.DEVICE_ID_EMULATION and (e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) == 0:
 		var g = _ground_at(e.position)
 		if g != null:
-			var fp := footprint_of(placing, place_rot); var t := world_to_tile(g); _cursor = Vector2i(t.x - fp.x / 2, t.y - fp.y / 2); _update_ghost()
+			_cursor = anchor_under(g, footprint_of(placing, place_rot)); _update_ghost()
 	elif e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			var fo := get_viewport().gui_get_focus_owner()

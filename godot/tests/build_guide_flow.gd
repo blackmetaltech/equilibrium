@@ -169,14 +169,14 @@ func do_place(id: String, l: Dictionary) -> void:
 	check(w.placing == ty, "%s: clicking %s arms the %s (placing '%s')" % [id, sid, ty, w.placing])
 	var at: Vector2i = w.suggested()
 	var n0: int = (q("plant") as Dictionary).units.size()
-	await click_at(tile_px(w, w.suggest_click_tile()), 3)
+	await click_at(w.cam.unproject_position(w.tile_to_world(at, w.footprint_of(ty))), 3)   # the middle of the glowing footprint (12-06: the part follows the pointer by its middle)
 	var n1: int = (q("plant") as Dictionary).units.size()
 	check(n1 == n0 + 1 and done(sid), "%s: a click on the glowing spot places %s (%d -> %d units, done %s)" % [id, sid, n0, n1, str(done(sid))])
 	if not done(sid):   # the player would try another spot: the nearest free anchor
 		var va: Array = w.valid_anchors(ty, 0)
 		if w.placing == "" : await click_row(sid)
 		if not va.is_empty() and w.placing == ty:
-			await click_at(tile_px(w, va[0] + w.footprint_of(ty) / 2), 3)
+			await click_at(w.cam.unproject_position(w.tile_to_world(va[0], w.footprint_of(ty))), 3)
 	await frames(2)
 
 func do_pipe(id: String, l: Dictionary) -> void:
