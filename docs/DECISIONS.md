@@ -99,3 +99,8 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   no unit named) opens the result card at once, as "goals not met, the job is still open", with the reason. L22 names its own fix
   (lower the coolant). Unit-named failures keep the fail camera and the intercom line only. The generic loop sentence no longer
   quotes a ratio or "steady states".
+- 2026-12-05 · Look target of 7 not met in this pass: sweep 5 (independent art director) mean 5.53, 0 of 50 jobs at 7 (sweep 3 5.2,
+  sweep 4 5.42). Cut from this pass and written down: eye-height mid cameras, end-state result frames on every job, remaining overlays
+  as objects, board text at rest 16 px. Why: each further round moved the mean by about 0.1; the remaining budget goes to bugs a player
+  meets. The next look pass starts from the "What the next look pass should do" list in AUDIT.md sweep 5. The one regression (won-run
+  camera pulling back into steel on L38 and LIB_PROPYLENE) is fixed in this pass.
