@@ -135,6 +135,10 @@ func _gen_sync(lid: String) -> void:
 	if show != _rack_off and app.chrome != null:   # 0.12 (Sigrid): the parts rack is a drafting-table tool; it covered the plant in the hall
 		_rack_off = show; app.chrome.hall_hold = show; app.chrome.layout()
 	if show and not _hall_shown and app.plant_world != null and str(app.plant_world.selected_id) != "": app.plant_world.selected_id = ""   # bug 27: a part picked on the drafting table kept its big name tag floating over the hall
+	if show and not _hall_shown:   # bug 55: the unit plates opened on the drafting table do not carry into the hall; a pinned plate stays (the player asked for it)
+		for k in Faceplate.plates.keys().duplicate():
+			var fpl = Faceplate.plates.get(k)
+			if fpl != null and is_instance_valid(fpl) and not (fpl as Faceplate).pinned: (fpl as Faceplate).close()
 	_hall_shown = show
 	if show:
 		gen.visible = true; app.plant_world.visible = false; app.plant_world.hold_back()
