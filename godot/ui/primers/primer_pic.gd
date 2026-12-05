@@ -102,7 +102,7 @@ const GUESS := {
 	"equil": {"series": "all", "point": "all"},
 	"inerts": {"series": "all", "point": "all"},
 	"excess": {"series": "all", "point": "all"},
-	"bed": {"series": [1], "point": "all", "stub": true},
+	"bed": {"series": [1], "point": "all", "band": "all", "stub": true},   # the asleep and sinter bands answer "does anything react below light-off"
 }
 
 ## True when element `i` of kind `k` answers this card's question (whether or not it is hidden now).

@@ -20,7 +20,7 @@ export const primers: Record<string, string> = {
   'pr.night.s1': 'A converter is a tall steel vessel packed with catalyst: small pellets that help gases react without being used up. Hot gas goes in, and part of it comes out as product.',
   'pr.night.s2': 'Not all of it reacts, because the product also breaks back down. The gas stops changing at a ceiling, the most it can make. That balance is called equilibrium.',
   'pr.night.s3': 'Hotter gas reacts faster, but for this converter the ceiling is lower when hotter, so the cooler before it matters. Below its light-off temperature the catalyst falls asleep.',
-  'pr.night.cap': 'This picture is a small methanol converter at {P} bar. The night-shift converter makes ammonia; its curve has the same shape.',
+  'pr.night.cap': 'This picture is a small methanol converter at {P} bar. The night-shift converter makes ammonia; its ceiling has the same shape.',
 
   // ---- chapter 1 ----
   'pr.moles.title': 'Count molecules, not kilograms',
@@ -149,7 +149,7 @@ export const primers: Record<string, string> = {
   'pr.shift.s1': 'A reaction that gives off heat goes less far when hotter: its K falls as the temperature rises. One that takes heat in goes further when hotter.',
   'pr.shift.s2': 'If the products have fewer gas molecules, a higher pressure pushes the mixture forward. K does not change; the partial pressures rearrange around it. Equal numbers: pressure does nothing.',
   'pr.shift.s3': 'Push on an equilibrium and it shifts to ease the push: Le Chatelier’s principle. A catalyst only gets you to the ceiling faster; it never moves it.',
-  'pr.shift.cap': 'Three molecules become one, and heat is given off. Solid line: the pressure you picked.',
+  'pr.shift.cap': 'Three molecules become one, and heat is given off.',
 
   'pr.inerts.title': 'Gas that only takes up room',
   'pr.inerts.sum': 'Inerts take up room and lower the partial pressures.',
@@ -173,7 +173,7 @@ export const primers: Record<string, string> = {
   'pr.bed.s1': 'In an insulated catalyst bed the heat of reaction warms the gas. On a chart of conversion against temperature, the gas climbs a straight line as it reacts.',
   'pr.bed.s2': 'It stops where that line meets the ceiling. To go further, cool the gas and send it through another bed: each bed climbs again, like a staircase.',
   'pr.bed.s3': 'Below its light-off temperature the catalyst is asleep; too hot and it sinters, and is ruined. A reaction that takes heat in cools its own bed, so its gas is heated between beds.',
-  'pr.bed.cap': 'One insulated bed of the demo converter at {P} bar. Shaded: where the catalyst is asleep or sinters.',
+  'pr.bed.cap': 'One insulated bed of the demo converter at {P} bar.',
 
   'pr.kp.title': 'K written with pressures',
   'pr.kp.sum': 'Kp is K written with partial pressures in bar.',

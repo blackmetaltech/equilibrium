@@ -364,6 +364,21 @@ func _demos() -> void:
 		if kind in ["duty", "hx", "kp"]: check(ans_all.is_empty(), "demo %s: the question is answered by a readout, the picture draws nothing that answers it (%s)" % [id, str(ans_all)])
 		else: check(not ans_all.is_empty(), "demo %s: the picture has answer-bearing elements to hide" % id)
 		check(pic0.answer_drawn().is_empty(), "demo %s: no answer-bearing element is drawn before the first press (%s)" % [id, str(pic0.answer_drawn())])
+		# the caption names a kind of drawing (a line, a shaded band) only when the picture draws one at entry: no "Solid line" or "its curve" over a picture
+		# that leaves the curves off until the first press (nits 1 and 2: night, shift, bed)
+		var capn: Node = host.find_child("PrimerCaption", true, false)
+		if capn != null:
+			var cap_words := {"series": "\\b(line|lines|curve|curves|solid|dashed)\\b", "band": "\\b(shaded|shade|band|bands)\\b"}
+			var cap_scene := {"series": "series", "band": "bands"}
+			for k in cap_words.keys():
+				var total := (pic0.scene.get(cap_scene[k], []) as Array).size()
+				var hidden := 0
+				for a in ans_all: if str(a).begins_with(str(k) + ":"): hidden += 1
+				var rx := RegEx.create_from_string("(?i)" + str(cap_words[k]))
+				if rx.search((capn as Label).text) != null:
+					check(total - hidden > 0, "demo %s: the caption names a %s but the picture draws none before the first press (%s)" % [id, k, (capn as Label).text])
+		if id == "bed":
+			check(ans_all.has("band:0") and ans_all.has("band:1"), "demo bed: the asleep and sinter bands answer the question, so they wait for the first press (%s)" % str(ans_all))
 		var foot0 := {}
 		for nm in ["PrimerSkip", "PrimerBack", "PrimerNext"]: foot0[nm] = btn(host, nm).get_global_rect()
 		await press(btn(host, "PrimerShow"))
