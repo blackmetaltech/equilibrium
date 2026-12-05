@@ -1141,7 +1141,15 @@ func _kettles_live(info: Dictionary, running: bool) -> void:
 func _lab_corner(c: Vector3, w := 9.0) -> void:
 	var zb := c.z - 2.1
 	var panel := _flat(Color(0.3, 0.34, 0.37), 0.1, 0.7)
-	_box(Vector3(w, 3.3, 0.12), Vector3(c.x + 0.6, 1.65, zb), panel, plant)   # partition
+	var xl := c.x + 0.6 - w * 0.5; var xm := c.x + 0.2; var xr := c.x + 0.6 + w * 0.5
+	_box(Vector3(xm - xl, 3.3, 0.12), Vector3((xl + xm) * 0.5, 1.65, zb), panel, plant)   # partition behind the whiteboard
+	_box(Vector3(xr - xm, 0.9, 0.12), Vector3((xm + xr) * 0.5, 0.45, zb), panel, plant)   # sweep 4 (Sigrid: the bench stood before a flat grey wall): the rest is glazed onto the hall, a kick panel under the glass
+	_box(Vector3(xr - xm, 2.4, 0.02), Vector3((xm + xr) * 0.5, 2.1, zb), M.glass, plant)
+	var nm := int((xr - xm) / 1.2)
+	for k in nm + 1: _box(Vector3(0.06, 2.4, 0.1), Vector3(xm + (xr - xm) * float(k) / float(nm), 2.1, zb), M.black, plant)   # mullions
+	_box(Vector3(xr - xm, 0.06, 0.1), Vector3((xm + xr) * 0.5, 0.92, zb), M.black, plant)   # sill
+	var win := SpotLight3D.new(); win.light_color = Color(0.78, 0.86, 1.0); win.light_energy = 3.0; win.spot_range = 7.0; win.spot_angle = 55.0; win.shadow_enabled = false   # light through the glass from the hall side: the bench's key light
+	var wp := Vector3((xm + xr) * 0.5, 2.6, zb - 1.6); win.transform = Transform3D(Basis.looking_at(Vector3(c.x, 0.9, c.z) - wp, Vector3.UP), wp); plant.add_child(win)
 	_box(Vector3(w, 0.1, 0.16), Vector3(c.x + 0.6, 3.3, zb), M.black, plant)   # its head rail
 	for k in 2: _box(Vector3(0.08, 3.3, 0.16), Vector3(c.x + 0.6 - w * 0.5 + k * w, 1.65, zb + 0.02), M.black, plant)   # end posts
 	for bx in [1.6, 3.6]: _box(Vector3(0.04, 0.25, 0.28), Vector3(c.x + bx, 1.56, zb + 0.16), M.black, plant)   # shelf brackets
