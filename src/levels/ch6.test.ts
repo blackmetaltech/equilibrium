@@ -455,6 +455,16 @@ describe('L27 Blocked Outlet: relief sizing', () => {
     const ann = Object.fromEntries(info(e).annunciators.map((a: any) => [a.key, a.state]));
     expect(ann.under).toBe('critical'); expect(ann.hi).toBe('critical'); expect(ann.pset).toBe('high');
   });
+  it('bug 160: a goal line that names the peak pressure is only met when the peak is inside it (the card must not PASS 33 bar(g) over a 40.46 bar(g) chart)', () => {
+    const small = start('L27');
+    actAll(small, [{ name: 'placeUnit', args: ['relief', 12, 4, 0] }, { name: 'connect', args: ['X-103', 'purge', 'R-110', 'in'] }, { name: 'setParam', args: ['R-110', 'Pset', L27_PSET_REF] }, { name: 'setParam', args: ['R-110', 'orifice', 'J'] }, { name: 'commission' }]);
+    const peakGoals = (info(small).goals as any[]).filter((g) => /peak pressure/i.test(String(g.text)));
+    expect(peakGoals.length).toBeGreaterThan(0);
+    for (const g of peakGoals) expect(g.met, String(g.text)).toBe(false);
+    const e = start('L27');
+    actAll(e, [{ name: 'placeUnit', args: ['relief', 12, 4, 0] }, { name: 'connect', args: ['X-103', 'purge', 'R-110', 'in'] }, { name: 'setParam', args: ['R-110', 'Pset', L27_PSET_REF] }, { name: 'setParam', args: ['R-110', 'orifice', 'T'] }, { name: 'commission' }]);
+    for (const g of (info(e).goals as any[]).filter((x) => /peak pressure/i.test(String(x.text)))) expect(g.met, String(g.text)).toBe(true);
+  });
   it('Call it: the required area of this level case (not the 1882 mm2 unit-test case), graded at 3 %', () => {
     const need = l27Required(L27_PSET_REF);
     expect(Math.abs(need - 1882)).toBeGreaterThan(100);
