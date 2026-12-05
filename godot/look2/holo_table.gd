@@ -497,9 +497,10 @@ static func _ray_box(o: Vector3, n: Vector3, lo: Vector3, hi: Vector3) -> float:
 			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
 	return t0 if t0 <= t1 and t1 > 0.0 else INF
 
-const GHOST_A := 1.0     ## a ghost's fill weight on the empty table (attempt 4: inked line art with a solid light fill; an opaque fill writes the depth the ink outline is tested against; it turns see-through only to fade)
+const GHOST_A := 0.5     ## a ghost's fill weight on the empty table. Bug 180 (propylene: "the guide holograms look like unlabelled real parts"): the fill is a see-through
+                         ## blueprint tint, not a solid card; it still writes depth and draws before its ink outline (render_priority), so the outline stays an edge
 const GHOST_INK := Color(0.34, 0.28, 0.21)   ## make_ghost's colour, replaced by _ink
-const FILL := Color(0.9, 0.85, 0.74)          ## attempt 4 (art director: "faint ghost silhouettes with no contrast"): every part is drawn as inked line art, a light card fill
+const FILL := Color(0.62, 0.78, 0.92)         ## attempt 4 (art director: "faint ghost silhouettes with no contrast"): every part is drawn as inked line art; bug 180: in a pale blueprint blue, not the real parts' cream
 const FILL_NEXT := Color(0.3, 0.78, 0.74)     ## the part to place next, in teal
 const INK_LINE := Color(0.05, 0.06, 0.09)     ## the outline
 const INK_NEXT := Color(0.02, 0.24, 0.24)
@@ -521,7 +522,7 @@ void vertex() {   // in model space only (VERTEX), so every pass the renderer ma
 	vec3 cm = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	VERTEX -= normalize(cm - VERTEX) * push / max(k, 0.001);
 }
-void fragment() { ALBEDO = ink.rgb; }
+void fragment() { ALBEDO = ink.rgb; ALPHA = 1.0; }   // bug 180: drawn in the transparent pass after the see-through fill, whose depth hides the hull inside the part
 """
 ## The slot a ghost stands on, ruled on the sheet: an ink border with corner ticks and a light hatch; the next slot washed in teal.
 const SLOT := """
@@ -549,8 +550,8 @@ static var _slot_shader: Shader
 ## Turn a fresh ghost into line art: one light fill (lit by the lamp, half its own light) with the ink outline as its next pass, and its slot on the sheet.
 static func _ink(m: UnitModel, ty: String, fp0: Vector2i) -> void:
 	if _ol_shader == null: _ol_shader = Shader.new(); _ol_shader.code = OUTLINE; _slot_shader = Shader.new(); _slot_shader.code = SLOT
-	var ol := ShaderMaterial.new(); ol.shader = _ol_shader
-	var f := StandardMaterial3D.new(); f.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED; f.albedo_color = Color(FILL.r, FILL.g, FILL.b, GHOST_A)
+	var ol := ShaderMaterial.new(); ol.shader = _ol_shader; ol.render_priority = 1
+	var f := StandardMaterial3D.new(); f.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; f.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS; f.render_priority = 0; f.albedo_color = Color(FILL.r, FILL.g, FILL.b, GHOST_A)
 	f.cull_mode = BaseMaterial3D.CULL_DISABLED; f.roughness = 0.9; f.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; f.emission_enabled = true; f.emission = FILL; f.emission_energy_multiplier = 0.07
 	f.next_pass = ol; m.set_meta("ink_line", ol)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
@@ -561,6 +562,10 @@ static func _ink(m: UnitModel, ty: String, fp0: Vector2i) -> void:
 	var s := m.scale; pad.scale = Vector3(1.0 / maxf(s.x, 0.01), 1.0, 1.0 / maxf(s.z, 0.01)); pad.position = Vector3(0, 0.08 / maxf(s.y, 0.01), 0)
 	m.add_child(pad)
 	m.set_meta("ink_fill", f)
+	var lb := Label3D.new(); lb.name = "InkName"; lb.text = PaperStrings.short(ty, ty.replace("_", " ")); lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.fixed_size = true
+	lb.pixel_size = 0.0009; lb.font_size = 26; lb.outline_size = 8; lb.modulate = Color(0.78, 0.88, 1.0); lb.font = EqTheme.font("semi"); lb.no_depth_test = true; lb.render_priority = 4; lb.outline_render_priority = 3
+	var ms := m.scale; lb.scale = Vector3(1.0 / maxf(ms.x, 0.01), 1.0 / maxf(ms.y, 0.01), 1.0 / maxf(ms.z, 0.01))   # the same size on every part (the fit scales models)
+	lb.position = Vector3(0, m.height + 0.6 / maxf(ms.y, 0.01), 0); Tag3D.setup(lb); m.add_child(lb)   # bug 180: a small name on each part still to build
 
 ## Colour a ghost as the next part (teal) or one of the rest (light card), once per change.
 static func _ink_next(g: UnitModel, on: bool) -> void:
@@ -597,8 +602,9 @@ static func settle_ghosts(pw: Node3D) -> void:
 			var gm = (mi as MeshInstance3D).material_override
 			if gm is StandardMaterial3D and not is_equal_approx((gm as StandardMaterial3D).albedo_color.a, a):
 				(gm as StandardMaterial3D).albedo_color.a = a
-				(gm as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if a >= 0.999 else BaseMaterial3D.TRANSPARENCY_ALPHA   # solid line art, see-through when it fades
-				(gm as StandardMaterial3D).next_pass = g.get_meta("ink_line") if a >= 0.999 and g.has_meta("ink_line") else null   # the outline goes with a fade
+				(gm as StandardMaterial3D).next_pass = g.get_meta("ink_line") if a >= GHOST_A - 0.001 and g.has_meta("ink_line") else null   # the outline goes with a fade (the fill is see-through either way)
+		var nm := g.get_node_or_null("InkName") as Label3D
+		if nm != null: nm.modulate.a = 0.55 if hit else 1.0   # a faded part keeps its name, quieter, so every part still to build is named
 		var pad := g.get_node_or_null("InkSlot") as MeshInstance3D
 		if pad != null: (pad.material_override as ShaderMaterial).set_shader_parameter("fade", 1.0 if bool(g.get_meta("ink_next", false)) else a / GHOST_A)   # the next slot stays on the sheet when its model fades
 
@@ -613,43 +619,42 @@ static func _screen_box(pw: Node3D, c: Vector3, fp: Vector2i, m: UnitModel) -> R
 	return Rect2(lo, hi - lo)
 
 ## Attempt 5 (art director: "ink detail on the board: pencilled pipe runs between pads, the flowsheet's connections, faint until built"): the runs between the
-## parts, pencilled on the sheet. The joins are the briefing sketch's (PlantSketch): the parts in process order (PlantSketch.STAGE) and each stage joined to the
-## next by its nearest part, routed square (along x, then z) as pipe is laid. A dash under any part's slot is left out, so a run stops at the slots it joins.
-## A run to a part not placed yet is fainter. Redrawn whenever the blueprint is (a placed part, a removed one).
+## parts, pencilled on the sheet. Bug 180 (propylene: "pipes loop round the table edge and through equipment"): the joins are the plant's own streams, the
+## solver's pipes (engine query blueprintLinks), not stage columns joined by nearest part; each run is routed square as pipe is laid, by the bend (x then z,
+## z then x, or a dogleg through the middle) that crosses the fewest other parts' slots. A dash under any slot is left out, so a run stops at the slots it
+## joins. A run to a part not placed yet is fainter; a stream already piped is not pencilled. Redrawn whenever the blueprint is.
 const RUN_INK := Color(0.1, 0.11, 0.15)
 static var _run_shader: Shader
 static func pencil_runs(pw: Node3D) -> void:
-	var nodes := _plant_nodes(pw)
 	var mi := pw.get_node_or_null("HoloRuns") as MeshInstance3D
 	if mi == null:
 		mi = MeshInstance3D.new(); mi.name = "HoloRuns"; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(mi)
 		if _run_shader == null: _run_shader = Shader.new(); _run_shader.code = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;\nvoid fragment() { ALBEDO = COLOR.rgb; ALPHA = COLOR.a; ROUGHNESS = 0.95; SPECULAR = 0.1; }\n"
 		var sm := ShaderMaterial.new(); sm.shader = _run_shader; mi.material_override = sm
-	var cols := {}
-	for i in nodes.size():
-		var st := int(PlantSketch.STAGE.get(str(nodes[i][0]), 5))
-		if not cols.has(st): cols[st] = []
-		(cols[st] as Array).append(i)
-	var keys: Array = cols.keys(); keys.sort()
-	var pairs := {}
-	for ci in range(keys.size() - 1):
-		var A: Array = cols[keys[ci]]; var B: Array = cols[keys[ci + 1]]
-		for b in B: pairs["%d_%d" % [_nearest(nodes, b, A), b]] = true
-		for a in A: pairs["%d_%d" % [a, _nearest(nodes, a, B)]] = true
 	var rects: Array = []
-	for nd in nodes:
+	for nd in _plant_nodes(pw):
 		var c: Vector3 = nd[1]; var fp: Vector2i = nd[2]; var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5 + Vector2(0.4, 0.4)
 		rects.append(Rect2(Vector2(c.x, c.z) - h, h * 2.0))
+	var routes: Array = []   # [{a, b, pts}] (a, b: the ends' names), read by bug180_flow
+	for ln in run_links(pw):
+		var ea: Array = ln[0]; var eb: Array = ln[1]   # [name, position, footprint, placed]
+		var ra := _slot_rect(ea); var rb := _slot_rect(eb)
+		var p0 := Vector2(ea[1].x, ea[1].z); var p2 := Vector2(eb[1].x, eb[1].z)
+		var best: Array = []; var bc := INF
+		for pts in [[p0, Vector2(p2.x, p0.y), p2], [p0, Vector2(p0.x, p2.y), p2], [p0, Vector2((p0.x + p2.x) * 0.5, p0.y), Vector2((p0.x + p2.x) * 0.5, p2.y), p2], [p0, Vector2(p0.x, (p0.y + p2.y) * 0.5), Vector2(p2.x, (p0.y + p2.y) * 0.5), p2]]:
+			var cost := 0.0
+			for k in range(pts.size() - 1): cost += _crossing(pts[k], pts[k + 1], rects, ra, rb)
+			cost += 0.001 * (pts.size() - 3)   # a dogleg only where it misses more
+			if cost < bc: bc = cost; best = pts
+		routes.append({"a": str(ea[0]), "b": str(eb[0]), "pts": best, "placed": bool(ea[3]) and bool(eb[3])})
+	pw.set_meta("pencil_routes", routes)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var quads := 0
-	for k in pairs:
-		var pr: PackedStringArray = (k as String).split("_")
-		var na: Array = nodes[int(pr[0])]; var nb: Array = nodes[int(pr[1])]
-		var p0 := Vector2(na[1].x, na[1].z); var p2 := Vector2(nb[1].x, nb[1].z)
-		var p1 := Vector2(p2.x, p0.y)
-		var col := Color(RUN_INK.r, RUN_INK.g, RUN_INK.b, 0.8 if (na[3] and nb[3]) else 0.55)
-		for seg in [[p0, p1], [p1, p2]]:
-			var s0: Vector2 = seg[0]; var s1: Vector2 = seg[1]; var L := s0.distance_to(s1)
+	for rt in routes:
+		var col := Color(RUN_INK.r, RUN_INK.g, RUN_INK.b, 0.8 if bool(rt.placed) else 0.55)
+		var pts: Array = rt.pts
+		for k in range(pts.size() - 1):
+			var s0: Vector2 = pts[k]; var s1: Vector2 = pts[k + 1]; var L := s0.distance_to(s1)
 			if L < 0.01: continue
 			var d := (s1 - s0) / L; var nrm := Vector2(-d.y, d.x) * 0.11
 			var t := 0.0
@@ -665,10 +670,66 @@ static func pencil_runs(pw: Node3D) -> void:
 				t += 1.05
 	mi.mesh = st.commit() if quads > 0 else null
 
-static func _nearest(nodes: Array, i: int, among: Array) -> int:
-	var best: int = among[0]
-	for j in among: if (nodes[j][1] as Vector3).distance_to(nodes[i][1]) < (nodes[best][1] as Vector3).distance_to(nodes[i][1]): best = j
-	return best
+## The plant's streams still to pipe, as pairs of ends [name, position, footprint, placed]: the solver's pipes (blueprintLinks) between its parts, each part
+## being its ghost on the table, or, once placed, a placed unit of its type (the blueprint query's own match: the first parts of a type are the placed ones).
+## A stream between two placed units that is already piped is left out.
+static func run_links(pw: Node3D) -> Array:
+	var app = pw.get("app")
+	if app == null or app.get("b") == null: return []
+	var bl = app.b.q("blueprintLinks")
+	if not (bl is Dictionary) or not (bl.get("parts") is Array) or not (bl.get("links") is Array): return []
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	var st = pw.get("_unit_state")
+	var placed_by_type := {}
+	if st is Dictionary:
+		var ids: Array = pw.unit_ids(); ids.sort()
+		for id in ids:
+			if not (st as Dictionary).has(id): continue
+			var ty := str(st[id][0])
+			if not placed_by_type.has(ty): placed_by_type[ty] = []
+			(placed_by_type[ty] as Array).append(str(id))
+	var used := {}
+	var ends: Array = []   # per solver part: an end, or [] when it stands nowhere on the table
+	for p in bl.parts:
+		var ty := str(p.type); var n: int = used.get(ty, 0); used[ty] = n + 1
+		var pl: Array = placed_by_type.get(ty, [])
+		if n < pl.size(): ends.append(_unit_end(pw, str(pl[n]))); continue
+		var g: Node3D = host.get_node_or_null(NodePath("%s_%d_%d_%d" % [ty, int(p.x), int(p.y), int(p.get("rot", 0))])) if host != null else null
+		ends.append([str(g.name), g.position, pw.footprint_of(ty, int(p.get("rot", 0))), false] if g != null else [])
+	var piped := {}
+	var plant = app.b.q("plant")
+	if plant is Dictionary:
+		for sm in plant.get("streams", []):
+			if sm is Dictionary and sm.get("from") is Dictionary and sm.get("to") is Dictionary: piped["%s>%s" % [str(sm.from.get("unit", "")), str(sm.to.get("unit", ""))]] = true
+	var out: Array = []
+	for ln in bl.links:
+		var a = ln.get("a"); var b = ln.get("b")
+		var ea: Array = _unit_end(pw, str(a)) if a is String else (ends[int(a)] if int(a) >= 0 and int(a) < ends.size() else [])
+		var eb: Array = _unit_end(pw, str(b)) if b is String else (ends[int(b)] if int(b) >= 0 and int(b) < ends.size() else [])
+		if ea.is_empty() or eb.is_empty(): continue
+		if bool(ea[3]) and bool(eb[3]) and piped.has("%s>%s" % [ea[0], eb[0]]): continue
+		out.append([ea, eb])
+	return out
+
+static func _unit_end(pw: Node3D, id: String) -> Array:
+	var m: UnitModel = pw.unit_node(id) if pw.has_method("unit_node") else null
+	if m == null: return []
+	return [id, m.position, pw.unit_footprint(id), true]
+
+static func _slot_rect(e: Array) -> Rect2:
+	var c: Vector3 = e[1]; var fp: Vector2i = e[2]; var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5 + Vector2(0.4, 0.4)
+	return Rect2(Vector2(c.x, c.z) - h, h * 2.0)
+
+## How much of a straight run lies over a slot other than its two ends' (sampled every half metre).
+static func _crossing(s0: Vector2, s1: Vector2, rects: Array, ra: Rect2, rb: Rect2) -> float:
+	var L := s0.distance_to(s1); var n := maxi(1, int(L / 0.5)); var hit := 0.0
+	for i in n:
+		var q := s0.lerp(s1, (i + 0.5) / n)
+		for r in rects:
+			var rr := r as Rect2
+			if rr.is_equal_approx(ra) or rr.is_equal_approx(rb): continue
+			if rr.has_point(q): hit += L / n; break
+	return hit
 
 ## Attempt 5 (art director: "pinned paper and notes at the edges"): a few pages pinned on the table round the sheet (a calc sheet, a pad of notes, a strip of
 ## graph paper), at the edge places farthest from the plant, so none lies under a part or its pipe runs. Pure set dressing: nothing picks them.

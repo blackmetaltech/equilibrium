@@ -95,6 +95,61 @@ func _l14(app) -> void:
 				check(not cr.intersects(pp[1]), "%s, %s view: the CLAMP sign %s is clear of the %s %s" % [state, v, str(cr), pp[0], str(pp[1])])
 	CbKit.pad_mode = false
 
+## Propylene (hand play 8, c1/q7): the guide holograms on the table looked like unlabelled real parts, and the pencilled runs paired parts by stage column and
+## ran through equipment. Each ghost is see-through and carries its name; the runs are the solver plant's own streams, and none crosses a third part's slot.
+func _propylene(app) -> void:
+	app.start_level("LIB_PROPYLENE", true); await frames(10)
+	Notebook.close(app); await frames(3)
+	app.look2.sync(); await frames(20)
+	var w = app.plant_world
+	var host: Node3D = w.get_node_or_null("HoloBlueprint")
+	check(host != null and host.get_child_count() >= 5, "propylene: the plant to build stands on the table as ghosts")
+	if host == null: return
+	var ghosts := 0
+	for g in host.get_children():
+		if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+		ghosts += 1
+		var see_through := true
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			if str(mi.name) == "InkSlot": continue
+			var m = (mi as MeshInstance3D).material_override
+			if m is StandardMaterial3D and ((m as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED or (m as StandardMaterial3D).albedo_color.a > 0.75): see_through = false
+		check(see_through, "propylene: ghost %s is see-through, not a solid part" % g.name)
+		var nm := g.get_node_or_null("InkName") as Label3D
+		check(nm != null and nm.text.strip_edges() != "" and nm.visible, "propylene: ghost %s carries its name (%s)" % [g.name, nm.text if nm != null else "none"])
+	# the runs: exactly the solver plant's streams, ends named as the table names them (a ghost by its node name, a placed unit by its id)
+	var bl: Dictionary = app.b.q("blueprintLinks")
+	var want := {}
+	for ln in bl.links:
+		var e := []
+		for v in [ln.a, ln.b]:
+			if v is String: e.append(str(v))
+			else: var p: Dictionary = bl.parts[int(v)]; e.append("%s_%d_%d_%d" % [str(p.type), int(p.x), int(p.y), int(p.get("rot", 0))])
+		want["%s>%s" % e] = true
+	var routes: Array = w.get_meta("pencil_routes", [])
+	var got := {}
+	for r in routes: got["%s>%s" % [r.a, r.b]] = true
+	check(want.size() >= 6 and got.keys().size() == want.size() and want.keys().all(func(k): return got.has(k)), "propylene: the pencilled runs are the plant's own streams (want %s, got %s)" % [str(want.keys()), str(got.keys())])
+	# no run crosses a part other than its two ends (the slot boxes, a little inside their edges)
+	var boxes := {}
+	for g in host.get_children():
+		if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+		var pr := str(g.name).rsplit("_", true, 3)
+		var fp: Vector2i = w.footprint_of(pr[0], int(pr[3])); var c: Vector3 = g.position; var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5 - Vector2(0.2, 0.2)
+		boxes[str(g.name)] = Rect2(Vector2(c.x, c.z) - h, h * 2.0)
+	for id in w.unit_ids():
+		var m: UnitModel = w.unit_node(str(id)); var fp2: Vector2i = w.unit_footprint(str(id)); var h2 := Vector2(fp2.x, fp2.y) * PlantWorld.GRID * 0.5 - Vector2(0.2, 0.2)
+		boxes[str(id)] = Rect2(Vector2(m.position.x, m.position.z) - h2, h2 * 2.0)
+	var through: Array = []
+	for r in routes:
+		var pts: Array = r.pts
+		for k in range(pts.size() - 1):
+			for i in 40:
+				var q: Vector2 = (pts[k] as Vector2).lerp(pts[k + 1], (i + 0.5) / 40.0)
+				for nm2 in boxes:
+					if nm2 != r.a and nm2 != r.b and (boxes[nm2] as Rect2).has_point(q) and not through.has("%s>%s through %s" % [r.a, r.b, nm2]): through.append("%s>%s through %s" % [r.a, r.b, nm2])
+	check(not routes.is_empty() and through.is_empty(), "propylene: no pencilled run goes through another part (%s)" % ", ".join(PackedStringArray(through)))
+
 func _initialize() -> void:
 	OS.set_environment("CB_NOAUTOSAVE", "1"); OS.set_environment("CB_LOOK2", ""); OS.set_environment("CB_NOCOACH", "1")
 	var app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
@@ -113,6 +168,7 @@ func _initialize() -> void:
 	hud._retry(); await frames(40)
 	check((lab.t_focus as Vector3).is_equal_approx(wide[0]) and is_equal_approx(lab.t_dist, float(wide[3])), "after Retry the camera is back on the plant (focus %s, dist %.1f)" % [str(lab.t_focus), lab.t_dist])
 	await _l14(app)
+	await _propylene(app)
 	print("BUG180-FLOW checks=%d" % checks)
 	print("BUG180-FLOW OK" if fails == 0 else "BUG180-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
