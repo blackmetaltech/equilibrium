@@ -6,7 +6,8 @@ import type { PersonaFactory } from '@core/kit';
 import { GAME } from '../game';
 import { LEVELS } from '../levels';
 import { NAIVE, SPEC_BY_ID } from './registry';
-import { L29, L29_IAE_REF, L29_REF } from './l29';
+import { L29, L29_IAE_REF, L29_IAE_STAR, L29_REF } from './l29';
+import { dialScript } from './ch8_common';
 import { L30, L30_IAE_REF, L30_REF, l30Fit } from './l30';
 import { L31, L31_H2_REF } from './l31';
 import { L32, L32_IAE_REF, l32OpenLoopRise } from './l32';
@@ -56,6 +57,18 @@ describe('registry', () => {
 });
 
 describe('rig oracles', () => {
+  it('L29: the IAE flask is earned only when the IAE is at or under its limit (bug 158: a shot read 150 as 158; no flask lights on a broken limit)', () => {
+    let lit = 0, dark = 0;
+    for (const kc of [1, 2, 3, 4, 5, 6, 8]) for (const tauI of [0, 20, 40, 60, 90, 150]) {
+      const env = play('L29', dialScript([kc, tauI], { v: l29Offset(L29_RIG.callKc) }), { ticks: 60 });
+      const iae = runL29(kc, tauI).m.iae, c = card(env);
+      const earned = c.stars.earned[2] as boolean;
+      if (earned) { lit++; expect(iae, `Kc ${kc} tauI ${tauI}: flask lit at IAE ${iae}`).toBeLessThanOrEqual(L29_IAE_STAR); expect(c.won).toBe(true); }
+      else if (c.won) { dark++; expect(iae, `Kc ${kc} tauI ${tauI}: flask dark at IAE ${iae}`).toBeGreaterThan(L29_IAE_STAR); }
+    }
+    expect(lit).toBeGreaterThan(0); expect(dark).toBeGreaterThan(0);   // the grid has wins on both sides of the limit
+    expect(L29_IAE_STAR).toBeCloseTo(L29_IAE_REF * 1.03, 6);
+  });
   it('L29: P-only offset is dq / Kc (to 0.01 %), the closed loop is stable, integral removes it', () => {
     for (const kc of [1, 2, 4, 8]) expect(runL29(kc, 0).offsetPct).toBeCloseTo(l29Offset(kc), 2);
     expect(l29Offset(2)).toBe((L29_RIG.qin1 - L29_RIG.qin0) / 2);
