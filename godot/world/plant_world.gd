@@ -259,8 +259,36 @@ func show_ports(list: Array) -> void:
 		if cap != "":   # tiny caps beside the pip: V / L / OUT / IN, staggered in height per port so neighbours never overprint
 			var lb := Label3D.new(); lb.text = cap; lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lb.no_depth_test = true; lb.fixed_size = true; lb.pixel_size = 0.0011; lb.font_size = 40
 			lb.outline_size = 12; lb.outline_modulate = Color(0, 0, 0, 0.85); lb.modulate = Color("#F4F1DE"); lb.render_priority = 6; lb.outline_render_priority = 5
-			lb.font = EqTheme.font("semi"); lb.position = Vector3(0, r * 2.2 + 0.2 + 0.75 * float(ix % 3), 0); Tag3D.setup(lb); mi.add_child(lb)
+			lb.font = EqTheme.font("semi"); lb.position = Vector3(0, r * 2.2 + 0.2 + 0.75 * float(ix % 3), 0); lb.name = "Cap"; Tag3D.setup(lb); mi.add_child(lb)
 			if int(total.get(str(it.unit), 0)) > 4: lb.visible = false; _caps.append([lb, mi])   # crowded unit: a caption shows when the cursor is near its pip
+			lb.set_meta("rest", lb.visible)
+	_caps_piping = false
+
+## A pip swells (hover, the pulse of a lit port, the snap target) but its cap keeps the size of a name tag: the cap is scaled back by the same factor
+## (L25 hand play u24: a snapped inlet's "IN" was 67 px tall and covered its neighbours' caps).
+func _scale_pip(n: Node3D, s: float) -> void:
+	n.scale = Vector3.ONE * s
+	var lb := n.get_node_or_null("Cap") as Label3D
+	if lb != null and s > 0.0: lb.scale = Vector3.ONE / s
+
+const CAP_NEAR_PX := 110.0      ## with a pipe in hand, a lit target's cap shows while the pointer is this near its pip
+var _caps_piping := false
+## With a pipe in hand only the caps of the unit piped from and of the lit targets near the pointer show; the rest wait until the pipe is put down
+## (L25 hand play u18, u24: every free port of twelve units captioned at once, OUT / IN / ACID stacked on one another).
+func _pipe_caps() -> void:
+	var on := pipe_ghost_active()
+	if not on and not _caps_piping: return
+	_caps_piping = on
+	var mp := get_viewport().get_mouse_position()
+	for i in range(mini(_mark_nodes.size(), _marks.size())):
+		var n: Node3D = _mark_nodes[i]
+		if not is_instance_valid(n): continue
+		var lb := n.get_node_or_null("Cap") as Label3D
+		if lb == null: continue
+		if not on: lb.visible = bool(lb.get_meta("rest", true)); continue
+		var m: Dictionary = _marks[i]
+		var near: bool = bool(m.get("hot", false)) and not cam.is_position_behind(n.global_position) and cam.unproject_position(n.global_position).distance_to(mp) < CAP_NEAR_PX
+		lb.visible = str(m.unit) == str(_ghost_from.get("unit", "")) or near
 
 var _caps: Array = []
 func _hover_caps() -> void:
@@ -287,10 +315,10 @@ func _hover_port(p: Vector2) -> void:
 		var d := cam.unproject_position(n.global_position).distance_to(p)
 		if d < bd: bd = d; best = i
 	if best == _hot_port: return
-	if _hot_port >= 0 and _hot_port < _mark_nodes.size() and is_instance_valid(_mark_nodes[_hot_port]): (_mark_nodes[_hot_port] as Node3D).scale = Vector3.ONE
+	if _hot_port >= 0 and _hot_port < _mark_nodes.size() and is_instance_valid(_mark_nodes[_hot_port]): _scale_pip(_mark_nodes[_hot_port], 1.0)
 	_hot_port = best
 	if best >= 0:
-		(_mark_nodes[best] as Node3D).scale = Vector3.ONE * 1.7
+		_scale_pip(_mark_nodes[best], 1.7)
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 		if not port_hint_shown and app != null and app.has_method("toast"):
 			port_hint_shown = true; app.toast(PaperStrings.t("PIPE_HINT"), "info")
@@ -1188,11 +1216,11 @@ func _pulse_hot(snap: int) -> void:
 	for i in range(mini(_mark_nodes.size(), _marks.size())):
 		var n: Node3D = _mark_nodes[i]
 		if not is_instance_valid(n) or not bool(_marks[i].get("hot", false)): continue
-		n.scale = Vector3.ONE * far * (beat if i != snap else 1.9)
+		_scale_pip(n, far * (beat if i != snap else 1.9))
 
 func _process(dt: float) -> void:
 	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport(), pipe_screen_segments())
-	_coach_tick(); _tick_ghost(); _hover_caps()
+	_coach_tick(); _tick_ghost(); _hover_caps(); _pipe_caps()
 	if has_meta("holo_table") and visible and Engine.get_process_frames() % 10 == 0: HoloTable.settle_ghosts(self)   # bug 65: an orbit changes which ghosts a placed unit covers
 	if _btn_layer != null:
 		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started and not CbLayout.phone   # phone pass 3: gestures only, plus the Fit key in the top row (the pad sat where the right thumb's keys are)
