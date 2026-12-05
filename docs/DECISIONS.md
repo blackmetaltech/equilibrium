@@ -151,3 +151,14 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   closer table view does not break pad_build_flow on L10, then the closer view. Target shot: the plant fills the frame, under the lamp, the
   hall readable behind it. (3) Commit trailers: each agent uses the Co-Authored-By line its own harness gives it (the model that really wrote
   the commit) plus the session line. No history rewrite; the attempt-3 amend to Fable stays as it is.
+- 2026-12-05 · Bug 176, L34 call-it 620 K (Ingrid): closed by design. 620 K is inside the plausible 432-700 K range, so no range hint applies;
+  the call is graded on its own after the run and the result card shows the engine value, the tolerance and a PASS/FAIL chip. A direction
+  hint at entry would give the answer away before the run. Rejected: a "too high / too low" hint at entry.
+- 2026-12-05 · phone_flow "a drag that starts on a button scrolls the list" (Ingrid): not a code fault. Two clean runs on head pass (688
+  checks); PHONE.md records the same check at 13 px instead of 20 under load and passing at normal load. The core settings-pad patch
+  (dc1a221) touches only settings_ui.gd focus and theme, not touch scrolling. Kept as a load-timing flake; the check is not loosened.
+- 2026-12-06 · Drafting table closer view vs look_place_flow (Ingrid): the near-square view (yaw -10) gives the frame the manager asked for
+  (plant fills the frame under the lamp, the hall behind; scratchpad table4/L01-open.png) but only the bottom fifth of the room's glass is in
+  frame, so "a wall of the room is in the frame" fails on L01-L06 and L22. The check stays (it keeps the table in a place, not on a void).
+  The scene changes: the room's glass walls are lowered so a fifth or more of a wall reads in the frame at the closer view. A job where the
+  closer yaw hides ports or makes clicks open the wrong part keeps 45 (job_side; L25, LIB_PROPYLENE). Rejected: sampling the wall lower.
