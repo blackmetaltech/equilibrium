@@ -14,6 +14,8 @@ const TILE := Vector2(124, 112)   ## F32: 16 px names and prices need the room (
 
 class Tile extends Control:
 	signal picked(type: String)
+	signal dragged(type: String, at: Vector2)   ## bug 208: the pointer is held down after a press on the tile and moves (global position)
+	signal dropped(type: String, at: Vector2)   ## released away from the tile: the part goes where it was let go
 	var type := ""
 	var label := ""
 	var price: Variant = null
@@ -29,6 +31,7 @@ class Tile extends Control:
 	var _hover := false
 	func _init() -> void: custom_minimum_size = PartsRack.TILE; mouse_filter = Control.MOUSE_FILTER_STOP; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; focus_mode = Control.FOCUS_ALL
 	var _press := Vector2(-1, -1)
+	var _down := false
 	func _gui_input(e: InputEvent) -> void:
 		if CbLayout.phone and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			# a finger: the tile is chosen on lift, and only if the finger did not travel (a drag scrolls the drawer)
@@ -36,8 +39,13 @@ class Tile extends Control:
 			else:
 				if _press.x >= 0.0 and e.position.distance_to(_press) < 18.0: picked.emit(type)
 				_press = Vector2(-1, -1); accept_event()
-		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: grab_focus(); picked.emit(type); accept_event()
-		elif e is InputEventMouseMotion: pass
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: grab_focus(); _down = true; picked.emit(type); accept_event()
+		elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _down:
+			_down = false
+			if not Rect2(Vector2.ZERO, size).grow(24.0).has_point(e.position): dropped.emit(type, get_global_transform() * e.position)   # let go off the tile: a drag, not a click
+			accept_event()
+		elif e is InputEventMouseMotion:
+			if _down and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 and not Rect2(Vector2.ZERO, size).has_point(e.position): dragged.emit(type, get_global_transform() * e.position)
 		elif e.is_action_pressed("ui_accept"): picked.emit(type); accept_event()
 	func _notification(w: int) -> void:
 		if w == NOTIFICATION_MOUSE_ENTER: _hover = true; queue_redraw()
@@ -183,7 +191,7 @@ func refresh() -> void:
 		var t := Tile.new(); t.type = str(it.type); t.label = PaperStrings.short(str(it.type), str(it.label)); t.price = prices.get(str(it.type)); t.count = int(it.count); t.limit = it.limit; t.available = bool(it.available)
 		t.hint = str(i + 1) if i < 9 else ""
 		t.name = "Tile_" + t.type
-		t.picked.connect(pick); _row.add_child(t); tiles.append(t)
+		t.picked.connect(pick); t.dragged.connect(_drag_to); t.dropped.connect(_drop_at); t.tooltip_text = PaperStrings.t("RACK_TIP"); _row.add_child(t); tiles.append(t)
 	_focus = clampi(_focus, 0, maxi(tiles.size() - 1, 0))
 
 ## Choose a tile: the world shows the ghost. Unavailable tiles say why through the intercom.
@@ -197,6 +205,15 @@ func pick(type: String) -> void:
 	app.world.begin_place(type)
 	app.sfx("click") if app.has_method("sfx") else null
 	if CbLayout.phone and app.get("chrome") != null: app.chrome.close_rack()
+
+## Bug 208: a part dragged out of the tray follows the pointer as the ghost and is placed where it is released (a click then a click still works).
+func _drag_to(type: String, at: Vector2) -> void:
+	if app.world == null or app.world.placing != type: return
+	var g = app.world._ground_at(at)
+	if g != null: app.world._cursor = app.world.anchor_under(g, app.world.footprint_of(type, app.world.place_rot)); app.world._update_ghost()
+func _drop_at(type: String, at: Vector2) -> void:
+	if app.world == null or app.world.placing != type: return
+	app.world._click_at(at)
 
 func pick_index(i: int) -> void:
 	if i >= 0 and i < tiles.size(): pick((tiles[i] as Tile).type)
