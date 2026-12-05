@@ -67,9 +67,8 @@ func _cap_pin() -> void:
 			y += sep
 		if best >= 100.0: want = best   # (when not even one whole block of any size fits, the strip takes its cap and the block scrolls)
 	var reach: Array = []   # bug 153/154: the strip always reaches the answers of the waiting incident or contract offer (the card above them may scroll, the keys may not hide); fix49: and the strike banner's Inspect key
-	for kn in ["IncidentIgnore", "StopDecline_", "StrikeInspect_"]:
-		var kb := pin.find_child(kn + ("*" if kn.ends_with("_") else ""), true, false) as Control
-		if kb != null: reach.append(kb)
+	for kn in ["IncidentIgnore", "StopDecline_", "StrikeInspect_", "Choose_"]:   # bug 185: and both Choose keys of a waiting yearly decision (the strip ended after the action row and hid them)
+		for kb in pin.find_children(kn + ("*" if kn.ends_with("_") else ""), "Control", true, false): reach.append(kb)
 	for kb0 in reach:
 		var kb := kb0 as Control
 		if not kb.is_visible_in_tree(): continue
