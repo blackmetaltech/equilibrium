@@ -3,7 +3,7 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). Repos are private; no public release without the owner's go-ahead.
 
-## [0.14.0] - unreleased (draft)
+## Unreleased: 0.14 (draft, not released)
 ### Concept cards
 - **48 concept cards** for chapters 0 to 10, the Chemical library and the Career. Each demo is computed by the engine. You guess first; the picture leaves its numbers off until the first press.
 - One **Basics this job uses** screen before a briefing, with at most two full cards.

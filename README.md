@@ -6,7 +6,7 @@
 
 A **Godot 4.7** game with the chemistry engine in TypeScript.
 
-> **Alpha. 0.14 is in progress on branch `v0.14` and is not released; the last release is 0.13.0.** Every chapter and the Career are in the new look on that branch. Played on Linux; Windows and macOS untested.
+> **Alpha (0.13.0).** 0.14 is in progress on branch `v0.14` and is not released. Every chapter and the Career are in the new look on that branch. Played on Linux; Windows and macOS untested.
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 
