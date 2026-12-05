@@ -26,7 +26,7 @@ func _initialize() -> void:
 		if y != null: yaws[lid] = y
 	var distinct := {}
 	for k in yaws: distinct[snappedf(float(yaws[k]), 1.0)] = true
-	check(distinct.size() >= 3, "each job opens from its own side: %d distinct yaws over %d jobs (%s)" % [distinct.size(), yaws.size(), str(yaws)])
+	check(distinct.size() == 1, "every job opens the table at the same, flow-checked angle (12-05: own sides are off until picking and pad focus are angle-proof): %d yaws (%s)" % [distinct.size(), str(yaws)])
 	await _anchors()
 	await _console()
 	await _sketch()

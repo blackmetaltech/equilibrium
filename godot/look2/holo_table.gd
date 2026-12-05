@@ -309,6 +309,9 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 
 ## Sweep 2 (Sigrid: "Open is the same ghost layout and angle as L02"): each job opens on the table from its own side: one of eight yaws between 20 and 57 degrees
 ## either side of the front, so the flowsheet still reads left to right. Set once per job (a Retry or an edit keeps the player's view).
+## 12-05: off. Every job's own side broke play the flows had checked at 45 degrees: L25's coolers hidden behind its beds (build_guide_flow), the D-pad walk on
+## L01 and L10 (pad_build_flow), clicks on L25's bed middles. The table opens at 45 degrees again until picking and pad focus are made angle-proof.
+const OWN_SIDES := false
 const JOB_YAW_OFF := [-25.0, -12.0, 0.0, 12.0, -78.0, -90.0, -102.0, -65.0]   ## added to the rig's 45 degrees: 20, 33, 45, 57, -33, -45, -57, -20
 static func job_side(pw: Node3D) -> void:
 	var app = pw.get("app")
@@ -318,9 +321,49 @@ static func job_side(pw: Node3D) -> void:
 	var held = pw.get("_held")
 	if held is Array and not (held as Array).is_empty(): return
 	pw.set_meta("job_side", lid)
-	var i := (int(lid.substr(1)) * 3) % JOB_YAW_OFF.size() if lid.length() == 3 and lid.substr(1).is_valid_int() else posmod(lid.hash(), JOB_YAW_OFF.size())
+	var i0 := (int(lid.substr(1)) * 3 + 7) % JOB_YAW_OFF.size() if lid.length() == 3 and lid.substr(1).is_valid_int() else posmod(lid.hash(), JOB_YAW_OFF.size())   # L01 and L25 keep the 45-degree view their pad and checklist play was tuned on
 	var rig = pw.get("cam_rig")
-	if rig != null and rig.has_method("set_job_yaw"): rig.set_job_yaw(float(JOB_YAW_OFF[i]), 0)
+	if rig == null or not rig.has_method("set_job_yaw"): return
+	var off := float(JOB_YAW_OFF[i0]) if OWN_SIDES else 0.0   # 12-05: off (see OWN_SIDES)
+	if hidden_parts(pw, PlantCamera.YAW0 + off) > hidden_parts(pw, PlantCamera.YAW0): off = 0.0   # a side that hides a part the 45-degree view shows is not the job's side (L25 at 57 degrees hid its coolers behind the beds)
+	rig.set_job_yaw(off, 0)
+
+## How many blueprint parts no click could reach from this yaw: every sample point up its axis (a fifth to four fifths of its height) meets another part's box first.
+static func hidden_parts(pw: Node3D, yaw_deg: float) -> int:
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host == null: return 0
+	var boxes: Array = []   # [lo, hi]
+	for g in host.get_children():
+		if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+		var parts := str(g.name).rsplit("_", true, 3)
+		if parts.size() < 4: continue
+		var fp: Vector2i = pw.footprint_of(parts[0], int(parts[3])); var c := (g as UnitModel).position; var h := (g as UnitModel).height * (g as UnitModel).scale.y
+		boxes.append([Vector3(c.x - fp.x * PlantWorld.GRID * 0.5, 0.0, c.z - fp.y * PlantWorld.GRID * 0.5), Vector3(c.x + fp.x * PlantWorld.GRID * 0.5, h, c.z + fp.y * PlantWorld.GRID * 0.5)])
+	var n := -(Basis.from_euler(Vector3(-deg_to_rad(PlantCamera.PITCH), deg_to_rad(yaw_deg), 0.0)) * Vector3(0, 0, 1))
+	var hidden := 0
+	for a in boxes.size():
+		var lo: Vector3 = boxes[a][0]; var hi: Vector3 = boxes[a][1]
+		var seen := false
+		for f in [0.2, 0.5, 0.8]:
+			for q in [Vector2(0.5, 0.5), Vector2(0.2, 0.2), Vector2(0.8, 0.2), Vector2(0.2, 0.8), Vector2(0.8, 0.8)]:   # across the footprint too: a part half behind another can still be clicked
+				var p := Vector3(lerpf(lo.x, hi.x, q.x), hi.y * f, lerpf(lo.z, hi.z, q.y)); var o := p - n * 300.0
+				var own := _ray_box(o, n, lo, hi); var blocked := false
+				for b in boxes.size():
+					if b != a and _ray_box(o, n, boxes[b][0], boxes[b][1]) + 0.5 < own: blocked = true; break
+				if not blocked: seen = true; break
+			if seen: break
+		if not seen: hidden += 1
+	return hidden
+
+static func _ray_box(o: Vector3, n: Vector3, lo: Vector3, hi: Vector3) -> float:
+	var t0 := -INF; var t1 := INF
+	for a in 3:
+		if absf(n[a]) < 0.00001:
+			if o[a] < lo[a] or o[a] > hi[a]: return INF
+		else:
+			var ta := (lo[a] - o[a]) / n[a]; var tb := (hi[a] - o[a]) / n[a]
+			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+	return t0 if t0 <= t1 and t1 > 0.0 else INF
 
 const GHOST_A := 0.2     ## a ghost's glow on the empty table
 const GHOST_FADED := 0.04   ## a ghost that shares screen space with a placed unit: the unit is what the player is looking at (bug 65)
