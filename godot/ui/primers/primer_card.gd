@@ -121,8 +121,14 @@ static func open(app, list: Array, on_done: Callable = Callable(), again := fals
 	_page(app)
 	app.sfx("open")
 	app.focus_dialog()
+	_settle.call_deferred(app)   # after the pad's own deferred "first button" (which is Skip): the card's first enabled key is Next
 	pn.modulate.a = 0.0
 	var tw := pn.create_tween(); tw.tween_property(pn, "modulate:a", 1.0, 0.16)
+
+static func _settle(app) -> void:
+	if not is_open() or not CbKit.pad_mode: return
+	var nx = _d.panel.find_child("PrimerNext", true, false)
+	if nx is Button and not (nx as Button).disabled: (nx as Button).grab_focus()
 
 ## The card's box: the visible area less the safe-area insets, the console band in a level (the card stays above the toolbar) and a margin;
 ## at most 1180 x 800. One size for every step and page, so Skip, Back and Next keep their places.
@@ -212,12 +218,15 @@ static func _key(text: String, primary: bool, size: int) -> Button:
 	if not primary:   # secondary keys in the glass language: dark glass, a teal edge, light text
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var s := StyleBoxFlat.new(); s.bg_color = Color(0.06, 0.16, 0.20, 0.92) if st != "hover" else Color(0.09, 0.24, 0.28, 0.95)
-			s.border_color = Color(HoloTheme.TEAL, 0.55 if st != "focus" else 1.0); s.set_border_width_all(1 if st != "focus" else 3); s.set_corner_radius_all(6)
+			s.border_color = Color(HoloTheme.TEAL, 0.55) if st != "focus" else HoloTheme.TEAL_HI; s.set_border_width_all(1 if st != "focus" else 4); s.set_corner_radius_all(6)
 			s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 6; s.content_margin_bottom = 6
 			if st == "disabled": s.bg_color = Color(0.06, 0.12, 0.14, 0.5); s.border_color = Color(HoloTheme.TEAL, 0.2)
 			b.add_theme_stylebox_override(st, s)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, INK)
 		b.add_theme_color_override("font_disabled_color", Color(INK, 0.35))
+	else:   # the teal key's focus ring is white and thick: the dark ring of the kit vanished on teal (bug 142)
+		var f := (b.get_theme_stylebox("focus") as StyleBoxFlat).duplicate() as StyleBoxFlat
+		f.border_color = Color.WHITE; f.set_border_width_all(4); b.add_theme_stylebox_override("focus", f)
 	return b
 
 static func _page(app) -> void:
@@ -378,8 +387,8 @@ static func _build_controls(app, id: String, kind: String, live: bool) -> void:
 			b.custom_minimum_size = Vector2(0, 40); b.toggle_mode = false
 			var cidx := ci; var kk := k
 			b.pressed.connect(func(): _pick(app, id, kind, cidx, kk))
-			if not live: b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(b)
+			if not live: b.disabled = true; b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_IGNORE   # after add_child: the pad's node_added hook makes every new button focusable
 		if not live: row.modulate.a = 0.38
 
 ## Guess first: one question for the demo step, and a Show key for a player who wants the numbers without pressing a chip.
@@ -529,6 +538,12 @@ class Swatch extends Control:
 ## Keyboard and pad on the card: Right / Page Down / pad RB = Next, Left / Page Up / pad LB = Back (when no focused control used the arrow).
 class Keys extends Node:
 	var app
+	## Pad mode: the focus is always an enabled key of the card (a dialog opened or a step rebuilt under the pad's own "first button" pick, bug 142).
+	func _process(_dt: float) -> void:
+		if app == null or not PrimerCard.is_open() or not CbKit.pad_mode: return
+		var fo := get_viewport().gui_get_focus_owner()
+		var pn := PrimerCard.panel()
+		if fo == null or not pn.is_ancestor_of(fo) or (fo is BaseButton and (fo as BaseButton).disabled): PrimerCard._settle(app)
 	func _unhandled_input(e: InputEvent) -> void:
 		if app == null or not PrimerCard.is_open(): return
 		var d := 0
