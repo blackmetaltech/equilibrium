@@ -1,6 +1,6 @@
 extends SceneTree
-## Hall cameras (audit 1129, sweep 2 lift 2; bugs 12, 13): the hero view of a build level looks 25-30 degrees down even when it is asked for before the plant
-## stands (bug 12: one L22 shot came out at 8-10 degrees); the hero fills a good share of the frame height (L06 was a high, far shot); on L08 the stack does not
+## Hall cameras (audit 1129, sweep 2 lift 2; bugs 12, 13): the hero view of a build level is at eye level (1.4-1.9 m, round 3 rule), also when it is asked for before the plant
+## stands (bug 12); the hero fills a good share of the frame height (L06 was a high, far shot); on L08 the stack does not
 ## stand in front of the heater (bug 13).
 ## Prints LOOK-CAM-FLOW checks=N and LOOK-CAM-FLOW OK / LOOK-CAM-FLOW FAILED n.
 var fails := 0
@@ -58,18 +58,32 @@ func _box(gw: GenWorld, id: String) -> Rect2:
 
 func _deg(r: float) -> float: return rad_to_deg(-r)
 
+## Hall camera rule, round 3 (DECISIONS 2026-12-05): the hero view is at eye level (eye 1.4-1.9 m above the floor at y 0) and the hero
+## fills at least 35 % of the frame height; bug 12 (a view asked for before the plant stands) is checked against the same band.
+func _eye_ok(y: float) -> bool: return y >= 1.4 and y <= 1.9
+
+func _hero_share(gw: GenWorld) -> float:
+	var ids: Array = gw._pick_hero().get("ids", [])
+	if ids.is_empty(): return -1.0
+	return _box(gw, str(ids[0])).size.y / gw.get_viewport().get_visible_rect().size.y
+
 func _pitch(lid: String) -> void:
 	var gw := await _play(lid)
 	if gw == null: return
 	gw.set_camera("plant"); gw._snap_cam(); await frames(2)
-	check(_deg(gw.t_pitch) >= 24.0 and _deg(gw.t_pitch) <= 31.0, "%s: the hero view looks 25-30 degrees down (%.1f)" % [lid, _deg(gw.t_pitch)])
+	var eye := gw.cam.global_position.y
+	check(_eye_ok(eye), "%s: the hero view is at eye level, eye 1.4-1.9 m (%.2f m, pitch %.1f degrees)" % [lid, eye, _deg(gw.t_pitch)])
+	var sh := _hero_share(gw)
+	check(sh >= 0.35, "%s: the hero fills at least 35 %% of the frame height (%.0f %%)" % [lid, sh * 100.0])
 	var keep: Dictionary = gw._at
 	gw._at = {}
 	gw.set_camera("plant")   # bug 12: the hero asked for before the plant stands (a shot or a key at load)
-	check(_deg(gw.t_pitch) >= 24.0, "bug 12, %s: the hero asked for before the plant stands is not a low preset (%.1f degrees)" % [lid, _deg(gw.t_pitch)])
+	var e0 := gw.lens_eye().y
+	check(_eye_ok(e0), "bug 12, %s: the hero asked for before the plant stands is still at eye level (eye %.2f m)" % [lid, e0])
 	gw._at = keep
 	gw.set_camera("plant"); gw._snap_cam(); await frames(2)
-	check(_deg(gw.t_pitch) >= 24.0 and _deg(gw.t_pitch) <= 31.0, "%s: once the plant stands the hero view is back (%.1f)" % [lid, _deg(gw.t_pitch)])
+	var e1 := gw.cam.global_position.y
+	check(_eye_ok(e1), "%s: once the plant stands the hero view is back at eye level (eye %.2f m)" % [lid, e1])
 
 func _hero_size(lid: String, ty: String, want: float) -> void:
 	var gw := await _play(lid)
