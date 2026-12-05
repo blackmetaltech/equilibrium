@@ -377,3 +377,66 @@ Smallest text, measured at native 1080p: result card flask line about 13 px and 
 5. **Checklists, bands and the Career desk (6 jobs)**: collapse the build checklist to the active step at 16 px (L23-L25), thin weathered vessel bands (L13), and ship the Career desk with the open folder that these shots do not show.
 
 Sigrid Halvorsen, Art Director
+
+# Sweep 6 (2026-12-06, round 4 of the finish pass)
+
+Method: same as sweep 5. 148 shots from fresh throwaway saves at 1920x1080 on the GPU at 541c76d (open, mid and result for 49 jobs, the library wall open only), six contact sheets (sweep6/, reduced copies committed), judged by a fresh art director who saw only the sheets, the full frames and the L14 reference, cut into three-row strips; no earlier scores shown.
+
+**Verdict: 9 of 50 jobs at 7 or better. Mean 6.28 (314.0 / 50), up 0.75 from 5.53 in sweep 5.** Mid frames in the hall now read (warm lit units, eye level). What holds the mean: the drafting-table opens look alike across jobs (one slab, one lamp), the control-room jobs L29-L37 print text on angled boards in the scene, the result card covers the subject on some jobs, Career and the library wall are dashboards.
+
+Holes in this sweep (named, not hidden): the result tiles of L00, L05, L06 and L24 are the mid frame again (the shot did not reach the result card; the scores of those tiles judge the mid frame). Not re-shot this round.
+
+| Job | Open | Mid | Result | Job score | Worst problem | Fix |
+|---|---|---|---|---|---|---|
+| L00 | 6.5 | 6.5 | 5 | 6 | Result tile is the mid frame (RMSE 0.003 vs mid): shift clock 0:40, Resume button, no result card | Shot must wait for the result card; the sweep should fail the job when the card is absent |
+| L01 | 6 | 7 | 7 | 6.5 | Open: beige drafting slab, dark corners, parts tray labels about 13 px | Light the whole plot, not a spot; tray tiles 1.5x with 16 px labels |
+| L02 | 6 | 7 | 7 | 6.5 | Mid: burner shell blown to white by the key light; no focal edge | Drop the key on the shell 30 %, rim-light the burner nozzle |
+| L03 | 6 | 6.5 | 6.5 | 6.5 | Mid focal is a face-on manway flange; the burner/boiler pair reads as pipes | Frame burner and boiler together, three-quarter view |
+| L04 | 6 | 6.5 | 6.5 | 6 | Open is the L01 table again (same layout, same camera) | Give each job its own opening camera and paper props |
+| L05 | 6 | 7 | 5 | 6 | Result tile is the mid frame (RMSE 0.004), Goal not met yet, no card | Same as L00: capture only after the result card shows |
+| L06 | 6 | 6.5 | 5 | 5.5 | No result card (result = mid); burner face is a flat pinwheel disc | Capture the real result; give the burner face depth (refractory, flame port) |
+| L07 | 6 | 7 | 7 | 7 | Open: right half of table in the dark | Widen the table light to the whole plot |
+| L08 | 6 | 7 | 7 | 7 | Heat ledger panel text about 11 px on the mid shot | Ledger at 16 px minimum or drop to two bars and a number |
+| L09 | 6 | 6.5 | 6.5 | 6.5 | Bench sits on an empty dark floor; blank white chart board | Put the bench against a wall with shelves; give the board a drawn curve with weight |
+| L10 | 6 | 7 | 7 | 7 | Equilibrium window small, top-right, competes with lamp glare | Dock the window lower, 1.3x |
+| L11 | 6 | 7 | 7 | 7 | Open: three P-feed labels in the dark left edge unreadable | Light the feed corner; 16 px labels |
+| L12 | 6 | 7 | 6.5 | 6.5 | Result card covers the column top; scene darkened | Re-aim the result camera left of the card |
+| L13 | 6 | 7 | 7 | 6.5 | Open: five floating labels (Boiler x3, Eq bed x3) stack and crowd | Label on hover only; one tag per type |
+| L14 | 8 | 7.5 | 7.5 | 8 | Mid/result: the report panel covers the right third and the rig's gauge | Dock the report over the empty left, keep the rig clear |
+| L15 | 5.5 | 6.5 | 6 | 6 | Open: near-empty table, two objects in a spot of light | Pre-place the context plant in grey so the table has a subject |
+| L16 | 6 | 7 | 6.5 | 6.5 | Result: column cut by the card, floor empty | Frame the result to the left of the card |
+| L17 | 5.5 | 6.5 | 6.5 | 6 | Open is L15 again; mid has empty dark right half | Distinct opening camera; fill or crop the dead half |
+| L18 | 5.5 | 7 | 6.5 | 6.5 | Open: top-down beige sheet, three tiny rigs, no focal | Lower the camera to the three rigs, one lit |
+| L19 | 6 | 7 | 7 | 7 | Open: compressor label sits on the mat edge in shadow | Light the whole plot |
+| L20 | 6 | 7 | 7 | 6.5 | Open: pre-drawn plant labels (VENT Y-10, SPLITTER) about 10 px, illegible | 16 px labels or none; hover tags |
+| L21 | 6 | 7 | 6.5 | 6.5 | Open: small yellow labels over pipes | Labels on hover; lift contrast |
+| L22 | 5.5 | 7 | 7 | 6.5 | Open: dotted grid mat and glowing green ghost read as an editor, not a desk | Kill the dot grid; ghost at 40 % opacity |
+| L23 | 5.5 | 6.5 | 6.5 | 6 | Mid: right half dead black hall; fermenter is a plain can | Light the column base; crop or fill the dead half |
+| L24 | 6 | 6.5 | 5 | 5.5 | No result card (result = mid, interlock tripped); Semenov legend boxes sit over the curves | Capture the real result; move the legend outside the plot area |
+| L25 | 5.5 | 7 | 7 | 6.5 | Open: twelve labels (Packed bed x4, Tank x2...) pile up over the model | Hover-only labels; one at a time |
+| L26 | 5.5 | 6.5 | 7 | 6.5 | Open: plot unlit, dark, objects grey on grey | Light the plot; raise value contrast |
+| L27 | 6 | 6 | 6 | 6 | Mid/result: focal is a small yellow drum; a rusty pole owns the frame | Re-aim at the drum and relief valve, pole out of frame |
+| L28 | 6.5 | 7 | 7 | 7 | Mid: hall is crowded, eye has no single stop | Key-light the reformer box only |
+| L29 | 5.5 | 5.5 | 6 | 5.5 | Subject is an empty pipe rack; loop panel is text on an angled board | Put the loop panel in screen space; give the tank a lit stage |
+| L30 | 6 | 6 | 6.5 | 6 | In-world panel angled and small; same blue night hall as L29-L37 | Screen-space panel; a distinct prop per job |
+| L31 | 5 | 5.5 | 5.5 | 5.5 | No subject: bare pipe rack, panel text unreadable at the angle | Frame the ratio station; panel in screen space |
+| L32 | 6 | 6 | 5.5 | 6 | Result: left half empty dark floor | Re-aim result camera at the bed and its quench |
+| L33 | 5.5 | 5 | 5.5 | 5 | Loop panel occluded by a hanging lamp and the green vessel; text about 10 px | Move panel to screen space or move lamp and vessel; 16 px |
+| L34 | 5.5 | 5 | 5.5 | 5 | A column clips through the HAZOP worksheet board; grid text tiny | Move the board clear of geometry; worksheet in screen space |
+| L35 | 6 | 5.5 | 6 | 5.5 | Procedure board angled, text unreadable; cards are the subject but are smallest | Cards in screen space, plant behind |
+| L36 | 6 | 6 | 6 | 6 | Permit board is the focal and it is a wall of small text | Board in screen space; let the coloured valves lead |
+| L37 | 5.5 | 5.5 | 6 | 5.5 | Reconciliation sheet angled, text unreadable; meters tiny | Sheet in screen space; key-light the drifting meter |
+| L38 | 6.5 | 6.5 | 6.5 | 6.5 | Open: orange beam fills the top third, crane view dark at the edges | Lower the beam out of frame; fill light on the scaffolds |
+| L39 | 6.5 | 7 | 6.5 | 6.5 | Pump-curve panel covers 40 % of the frame: reads as a dashboard | Shrink the plot to a third; let the pump take the centre |
+| C | 5 | 5 | 5 | 5 | Cream document over half the screen, three faces incl. monospace; a spreadsheet in a hall | Split into one decision card plus a 12-month strip; one face, 16 px min |
+| LIBRARY | 5.5 | n/a | n/a | 5.5 | Flat 2D menu and block diagram; no place at all | Put the library on a shelf or wall in the hall; diagram on a sheet |
+| LIB_CYCLOHEXANE | 6 | 7 | 6.5 | 6.5 | Open is the shared library table (same as all LIB_ opens) | Per-chemical props on the table: drum labels, colour |
+| LIB_DME | 6 | 6.5 | 6.5 | 6.5 | Mid: reactor small in a wide hall, no focal | Push the camera in 30 % |
+| LIB_ETHYL_ACETATE | 6 | 7 | 6.5 | 6.5 | Open identical to other LIB_ opens | Per-chemical opening camera/props |
+| LIB_ETHYLBENZENE | 6 | 7 | 6.5 | 6.5 | Open identical to other LIB_ opens | Same |
+| LIB_ETHYLENE | 6 | 7 | 7 | 7 | Open identical to other LIB_ opens | Same |
+| LIB_ISOBUTENE | 6 | 7 | 6 | 6.5 | Result: column top cut by the frame, dark | Pull the result camera back |
+| LIB_PROPYLENE | 6 | 7.5 | 6.5 | 7 | Result: dark, beds lost in shadow | Fill light on the bed train |
+| LIB_STYRENE | 6 | 7 | 6.5 | 6.5 | Open identical to other LIB_ opens | Per-chemical props |
+
+Mean job score: 6.28 (sum 314.0 / 50). Jobs at 7 or better: 9.
