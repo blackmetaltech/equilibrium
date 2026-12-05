@@ -20,7 +20,7 @@ You build a chemical plant, turn the key and read what it makes. A Godot 4.7 gam
 - Finish pass 2026-12-05: look sweep 5 mean 5.53, 0 of 50 jobs at 7 (target 7 not met). Phone not run (no device).
 - Tests run locally; GitHub Actions only builds releases.
 
-Where it stands: `docs/CRITIQUE-0.14.md`. What to play: `docs/PLAY-THIS.md`. Hand-over: `docs/HANDOVER-1205.md`.
+Where it stands: `docs/CRITIQUE-0.14.md`. What to play: `docs/PLAY-THIS.md`. Decisions: `docs/DECISIONS.md`. Bugs: `docs/look2/audit-1129/BUGS.md`.
 
 ## How to run
 - `make run`: build and play in a window.
