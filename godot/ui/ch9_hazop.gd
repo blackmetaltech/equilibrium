@@ -18,6 +18,8 @@ func _init() -> void:
 	_footer = HBoxContainer.new(); _footer.name = "Footer"; _footer.add_theme_constant_override("separation", 8); vb.add_child(_footer)
 	add_child(vb)
 
+## Bug 174: the sheet keeps its height: a board that grows with each row moved ADD ROW and the cells the player was about to press.
+func _shrinks() -> bool: return false
 func _extra_h() -> float: return _footer.get_combined_minimum_size().y + 8.0
 
 func _build() -> void:

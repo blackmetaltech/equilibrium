@@ -40,6 +40,7 @@ static func panel(app) -> BuildChecklist:
 	return n as BuildChecklist
 
 func _ready() -> void:
+	EqTheme.wheel_sink(self)
 	name = "BuildChecklist"; z_index = 5; mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := EqTheme.porcelain_sb(4, 8.0); add_theme_stylebox_override("panel", sb)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 4); add_child(vb)

@@ -49,7 +49,17 @@ func _run(tag: String) -> void:
 		var add: Button = null
 		if fo != null and fo.get_child_count() > 0 and fo.get_child(0) is Button: add = fo.get_child(0) as Button
 		if add == null: continue
+		var gr := hz.find_child("Grid", true, false) as Control
+		if gr == null: for ch in hz.find_children("*", "Control", true, false): if ch is Ch9Hazop.Grid: gr = ch; break
+		var g0 := gr.get_global_rect().position if gr != null else Vector2.ZERO
+		var a0 := add.get_global_rect().position
 		await click(add); await frames(6)
+		## Bug 174: the keys the player presses next stay where they were: the grid cells and ADD ROW do not move when a row is added.
+		if gr != null: check(gr.get_global_rect().position.distance_to(g0) < 1.0, "%s: the grid cells stay in place after ADD ROW (%s -> %s)" % [tag, str(g0), str(gr.get_global_rect().position)])
+		var add2: Button = null
+		var fo2 := hz.find_child("Footer", true, false)
+		if fo2 != null and fo2.get_child_count() > 0 and fo2.get_child(0) is Button: add2 = fo2.get_child(0) as Button
+		if add2 != null: check(add2.get_global_rect().position.distance_to(a0) < 1.0, "%s: ADD ROW stays in place (%s -> %s)" % [tag, str(a0), str(add2.get_global_rect().position)])
 		var rows: Array = hz.view.get("rows", [])
 		if rows.size() <= added: continue
 		added = rows.size()

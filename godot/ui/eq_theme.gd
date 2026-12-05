@@ -33,6 +33,11 @@ const SPECIES := {
 	"CO": Color("#8D99AE"), "CO2": Color("#495057"), "CH4": Color("#2A9D8F"), "C2H5OH": Color("#FFD166"), "NO": Color("#C9ADA7"),
 	"NO2": Color("#8B4513"), "Cl2": Color("#B5E48C"), "C3H8": Color("#52B788"), "S": Color("#F2E205"),
 }
+## Bug 174: the wheel over a 2D sheet or panel is the sheet's: what its scroll does not take (a scroll at its end, the bare paper) must not fall through to the 3D camera.
+static func wheel_sink(c: Control) -> void:
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]: c.accept_event())
+
 static func species(id: String) -> Color: return SPECIES.get(id, Color("#B0B8B4"))
 
 const DIR := "res://ui/fonts/"

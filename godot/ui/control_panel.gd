@@ -33,7 +33,7 @@ var _scen_sig := ""
 static func T(k: String) -> String: return EqVerb.adapt(S.get(k, k))
 
 func _init() -> void:
-	name = "ControlPanel"; mouse_filter = Control.MOUSE_FILTER_PASS
+	name = "ControlPanel"; mouse_filter = Control.MOUSE_FILTER_PASS; EqTheme.wheel_sink(self)
 	var sb := EqTheme.porcelain_sb(4, 6.0); add_theme_stylebox_override("panel", sb)
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 4); add_child(vb)
 	var head := HBoxContainer.new(); vb.add_child(head)

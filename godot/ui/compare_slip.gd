@@ -19,6 +19,7 @@ static func make(d: Dictionary, title := "", compact := false) -> CompareSlip:
 var compact := false      ## a small board: no title line, a one-line footnote
 
 func _init() -> void:
+	EqTheme.wheel_sink(self)
 	var sb := StyleBoxFlat.new(); sb.bg_color = PAPER; sb.border_color = Color("#B9C4B2"); sb.set_border_width_all(1)
 	sb.content_margin_left = 30; sb.content_margin_right = 30; sb.content_margin_top = 8; sb.content_margin_bottom = 8
 	sb.shadow_color = Color(0, 0, 0, 0.25); sb.shadow_size = 5; sb.shadow_offset = Vector2(0, 2)
