@@ -134,6 +134,11 @@ func _esc_and_repeat() -> void:
 	app.set_speed(1)
 	app.escape(); await frames(6)
 	check(app.menu_ui != null and is_instance_valid(app.menu_ui), "Esc mid-run opens the pause menu")
+	# bug 80: the pause menu has Quit, and Title / Quit ask before leaving (the first press arms, the second goes)
+	var st_title := app.menu_ui.find_child("Strip_title", true, false) as Button
+	check(app.menu_ui.find_child("Strip_quit", true, false) != null, "the pause menu has Quit")
+	if st_title != null: st_title.pressed.emit(); await frames(3)
+	check(st_title != null and app.menu_ui != null and is_instance_valid(app.menu_ui) and app.started, "the first press on Title does not leave")
 	var tp := int(app.b.g.get("tick", 0))
 	await frames(40)
 	check(int(app.b.g.get("tick", 0)) == tp, "the run waits while the menu is open (tick %d -> %d)" % [tp, int(app.b.g.get("tick", 0))])

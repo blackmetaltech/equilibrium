@@ -25,11 +25,19 @@ static func toggle(app: CbApp) -> bool:
 	entries.append(["concepts", "PAUSE_CONCEPTS", func(): app.menus.close_menu(); PrimerList.open(app)])
 	entries.append(["settings", "PAUSE_SETTINGS", func(): app.menus.close_menu(); app.open_settings()])
 	entries.append(["map", "PAUSE_MAP", func(): app.menus.close_menu(); WorksMap.open(app)])
-	entries.append(["title", "PAUSE_TITLE_BTN", func(): app.menus.close_menu(); app.to_title()])
+	entries.append(["title", "PAUSE_TITLE_BTN", func(): app.menus.close_menu(); app.to_title(), "Press again to leave"])   # bug 80: leaving asks first
+	if not CbLayout.is_mobile(): entries.append(["quit", "TITLE_QUIT", func(): app.quit_game(), "Press again to quit"])
 	var first: Button = null
 	var strips: Array = []
 	for en in entries:
-		var s := TitleScreen.Strip.new(T(str(en[1])), 20 if compact else 24); s.name = "Strip_" + str(en[0]); s.pressed.connect(en[2]); vb.add_child(s); strips.append(s)
+		var s := TitleScreen.Strip.new(T(str(en[1])), 20 if compact else 24); s.name = "Strip_" + str(en[0])
+		if en.size() > 3:   # a leaving entry: the first press arms it and says so, the second does it
+			var st := {"armed": false}; var act: Callable = en[2]; var armed_text := str(en[3]); var strip := s
+			s.pressed.connect(func():
+				if bool(st.armed): act.call()
+				else: st.armed = true; strip.set_label(armed_text))
+		else: s.pressed.connect(en[2])
+		vb.add_child(s); strips.append(s)
 		if first == null: first = s
 	for i in strips.size():
 		var s2: Button = strips[i]
