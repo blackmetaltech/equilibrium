@@ -179,6 +179,7 @@ static func open(app) -> bool:
 		nt.rotation_degrees = -0.8; vb.add_child(nt)
 	var code := str(rc.get("designCode", ""))   # the full code goes to the clipboard; the sheet prints a short fingerprint
 	if code != "": _line(vb, "CODE %s…%s  (%d chars)" % [code.substr(0, 10), code.substr(code.length() - 6), code.length()], INKC.lerp(Color.WHITE, 0.4), 16, "Code")
+	var gap := Control.new(); gap.name = "EndGap"; gap.custom_minimum_size = Vector2(0, 22); vb.add_child(gap)   # bug 88: the last line clears the scroll edge above the button rows
 	# buttons on the paper edge
 	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 10); row.add_theme_constant_override("v_separation", 6); vb0.add_child(row)
 	var retry := EqTheme.key_button(PaperStrings.t("PR_RETRY"), not won, 18); retry.name = "Retry"

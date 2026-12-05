@@ -64,6 +64,8 @@ func _empty_flasks() -> void:
 	check(r2 != null and r2.text.begins_with("FLASK 2:"), "an empty flask 2 states its rule (%s)" % (r2.text.left(50) if r2 != null else "none"))
 	check(n2 != null and n2.text.contains("Annual cost") and n2.text.contains("the target is"), "and the measured cost against the target (%s)" % (n2.text.strip_edges() if n2 != null else "none"))
 	check(n3 != null and n3.text.contains("best-efficiency flow"), "flask 3 says the measured flow against its window (%s)" % (n3.text.strip_edges() if n3 != null else "none"))
+	var eg := app.find_child("EndGap", true, false) as Control
+	check(eg != null and eg.custom_minimum_size.y >= 12.0 and eg.get_index() == eg.get_parent().get_child_count() - 1, "bug 88: the last line of the card is followed by a gap, not the scroll edge")
 	if app.end_ui != null: app.end_ui.queue_free(); app.end_ui = null
 	await frames(3)
 

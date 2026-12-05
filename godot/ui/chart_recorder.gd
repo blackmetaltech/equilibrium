@@ -325,7 +325,12 @@ func _draw() -> void:
 	# pen legends on dymo tape, in their own band above the plot: never over the trace, never over the readouts
 	for it in _legend_layout().items: _tape(Vector2(it.x, it.y), it.text, it.accent, it.w, 1.0e6, true)
 	if n == 0 and pl.size.y >= 26.0 and pl.size.x > 80.0:   # no runs yet: the line sits at the top of the plot
-		EqTheme.ds(self, EqStrings.font("body"), Vector2(pl.position.x + 8.0, pl.position.y + 17.0), EqStrings.T("REC_EMPTY"), HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, fsz, Color("#6B7C76"))
+		# bug 87: the line sits midway between the first two grid lines, on a paper patch, so no grid line strikes through it
+		var et := EqStrings.T("REC_EMPTY"); var ef: Font = EqStrings.font("body")
+		var ew := minf(ef.get_string_size(et, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x, pl.size.x - 10.0)
+		var ey := pl.position.y + pl.size.y * 0.125 + float(fsz) * 0.35
+		draw_rect(Rect2(pl.position.x + 5.0, ey - float(fsz) * 0.85, ew + 6.0, float(fsz) + 3.0), EqTheme.PORCELAIN)
+		EqTheme.ds(self, ef, Vector2(pl.position.x + 8.0, ey), et, HORIZONTAL_ALIGNMENT_LEFT, pl.size.x - 10.0, fsz, Color("#6B7C76"))
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, ph)), Color("#4B5B55"), false, 1.0)
 	var st := _strip_text()
 	if st != "":   # its own line under the paper (Priya's gate: never a silent wait before the printout)
