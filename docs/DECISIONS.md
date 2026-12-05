@@ -76,3 +76,5 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   others (L25 coolers behind the beds) and broke the pad walk (L01, L10); a picking fix for all angles broke the 45-degree case.
   Playable beats varied. Jobs get their own framing through hall angles and table zoom instead. The look_place_flow check written this
   session for distinct angles now asserts the shared angle; build_guide_flow (254) and pad_build_flow (275) are green at their floors.
+- 2026-12-05 · Shared-tree rule: no helper runs git checkout, restore or stash on a file; own hunks are reverted by editing. A checkout
+  at 15:00 wiped another helper's uncommitted hunks in plant_world.gd (reapplied and committed in 9619427; nothing else known lost).
