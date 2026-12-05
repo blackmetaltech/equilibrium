@@ -54,7 +54,9 @@ func _build_cmd() -> void:
 	for k in ["T", "V", "clamp", "argon"]:
 		var l := HoloTheme.label("", 16, HoloTheme.INK, 500); l.name = "St_" + k; left.add_child(l); _st[k] = l
 	left.add_child(HoloTheme.label("Point at a control to see its name. Drag a wheel sideways (or scroll over it). Click the clamp, the argon valve and the RUN lever.", 16, HoloTheme.MUTED, 400))
-	left.custom_minimum_size.x = 300; (left.get_child(left.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	(left.get_child(left.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var rule := HoloTheme.label("To release the clamp: first run once with no argon at the same T and V.", 16, HoloTheme.AMBER, 500); rule.name = "ClampRule"; rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; left.add_child(rule)   # bug 178: the rule is stated before the first try
+	left.custom_minimum_size.x = 300
 	row.add_child(left); row.add_child(h._vsep())
 	var right := VBoxContainer.new(); right.add_theme_constant_override("separation", 8); right.mouse_filter = Control.MOUSE_FILTER_IGNORE; right.custom_minimum_size.x = 220
 	right.add_child(HoloTheme.label("Call Kp, bar", 16, HoloTheme.MUTED, 500))

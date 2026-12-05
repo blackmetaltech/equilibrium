@@ -98,3 +98,4 @@ sheet_wheel_flow 20
 build_order_cap_flow 12
 bug177_flow 22
 bug181_flow 4
+bug178_flow 3
