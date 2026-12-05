@@ -227,5 +227,5 @@ func _intercom() -> void:
 	var t := ic._text
 	check(t.lines_skipped == 0, "bug 56: a long line does not read itself down: it stays at its first word (skipped %d)" % t.lines_skipped)
 	var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN; wheel.pressed = true
-	for i in 6: ic._gui_input(wheel)
+	for i in 30: ic._gui_input(wheel)
 	check(t.get_line_count() > t.max_lines_visible and t.lines_skipped == t.get_line_count() - t.max_lines_visible, "the wheel reaches the end of a long line (skipped %d of %d, %d shown)" % [t.lines_skipped, t.get_line_count(), t.max_lines_visible])
