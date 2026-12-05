@@ -177,7 +177,7 @@ func _mats() -> void:
 	M.enamel_green = _flat(Color(0.24, 0.42, 0.36), 0.05, 0.32)                # the cooler's glossy machinery green
 	M.enamel_blue = _flat(Color(0.18, 0.3, 0.5), 0.05, 0.35)
 	M.galv = _flat(Color(0.66, 0.68, 0.7), 0.8, 0.5)                          # hot-dip galvanised structural steel (the pipe rack's beams)
-	M.oxide = _flat(Color(0.42, 0.19, 0.14), 0.15, 0.75)                       # red-oxide primer (its columns)
+	M.oxide = _coat(Color(0.4, 0.42, 0.43), 0.45, 0.55, 0.62, 0.25)            # structural steel columns: grey epoxy paint, worn edges, grime at the foot (Sigrid sweep 2: the red-oxide I-beams pulled the eye off the plant)
 	M.seam = _flat(Color(0.2, 0.21, 0.22), 0.75, 0.45)                         # pass 2: weld seams on vessel shells
 	M.nameplate = _flat(Color(0.72, 0.66, 0.5), 0.9, 0.35)                     # pass 2: the stamped brass nameplate by the manway
 

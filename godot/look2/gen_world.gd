@@ -1687,7 +1687,7 @@ func _ch56_live(info: Dictionary, running: bool, g: Dictionary) -> void:
 var _loop := false   ## chapter 5: the plant is a recycle loop (compressor + mixer3 + separator)
 var _lp: ShaderMaterial
 func _loop_paint() -> ShaderMaterial:
-	if _lp == null: _lp = _paint(Color(0.78, 0.42, 0.12))   # process gas in the loop: one colour all round
+	if _lp == null: _lp = _shader("clad", {"band_on": 1.0, "band_col": Color(0.62, 0.36, 0.13), "rough": 0.5, "metallic": 0.55})   # process gas in the loop: lagged and jacketed like the rest, one painted identification band every 2.5 m (Sigrid sweep 2: the all-orange loop read as a toy)
 	return _lp
 
 ## 0.14 (chapter 5): the recycle compressor: a barrel-casing centrifugal machine on a concrete block, big suction and discharge nozzles up, a coupling guard,
