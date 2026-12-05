@@ -100,7 +100,8 @@ function goalText(s: S, spec: LevelSpec, g: GoalEval): string {
   if (g.value === undefined && pendingKey in en) return t(pendingKey, vars);
   const earlyKey = `lv.${spec.id}.goal.${g.key}.early`;
   if (g.target === undefined && g.value !== undefined && earlyKey in en) return t(earlyKey, vars);   // a prediction typed before the run: the target is not known yet, say so
-  const base = t(g.key === 'budget' ? 'lv.goal.budget' : `lv.${spec.id}.goal.${g.key}`, vars);
+  const own = `lv.${spec.id}.goal.${g.key}`;
+  const base = t(g.key === 'budget' && !(own in en) ? 'lv.goal.budget' : own, vars);   // bug 176: L35-L38 budgets are lost production or margin, not equipment bought: their own line wins
   return g.unheld === true ? `${base} ${t('lv.goal.shift_unheld')}` : base;   // bug 171: 30 of 30 min and still FAIL: the clock ran out, another goal is not met
 }
 
