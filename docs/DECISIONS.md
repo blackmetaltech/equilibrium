@@ -58,3 +58,6 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
 - 2026-12-05 · Bug 75 (board levels): the result-card pan in gen_world.gd is skipped while a board is up, instead of opening every board
   level on the plant view. Why: the wide view is the board levels' context; the defect is the pan that never comes back after Retry.
   The board builder edits gen_world.gd for this one change only.
+- 2026-12-05 · hall_resize_flow (ee3cd2d): the "camera pans for the docked card" check moves from L35 to L24. Accepted, not a weakening:
+  the bug 75 decision says board levels do not pan; the pan is still required and checked on a build level with the same 0.3 m
+  threshold, and board_cam_flow now checks that L34-L38 do not move (75 checks, failed first on all five jobs).
