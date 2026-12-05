@@ -110,4 +110,13 @@ func _run() -> void:
 	await hover(tag_at(s2))
 	var lv: WorksMap.NodeBtn = map.find_child("Site_2", true, false).find_child("Level_L05", true, false) as WorksMap.NodeBtn
 	check(_shown_chapters(map) == [2] and lv != null and lv.state != "locked", "chapter 2's first job is playable on its sheet once chapter 1 is starred")
+	# bug 68: a click on a locked job says why in the info bar and in the log, but the HUD speaker stays as it was (a lock is not an alarm)
+	var locked: WorksMap.NodeBtn = null
+	for nb in map.find_children("Level_*", "", true, false): if nb is WorksMap.NodeBtn and (nb as WorksMap.NodeBtn).state == "locked": locked = nb; break
+	check(locked != null, "a locked job is on the map")
+	if locked != null:
+		var ic = app.chrome.intercom; ic.say("MARA", "Map test line.", "info"); var before: String = str(ic.speaker)
+		locked.pressed.emit(); await frames(3)
+		check(str(ic.speaker) == before, "a click on locked %s keeps the HUD speaker (%s, was %s)" % [locked.lid, str(ic.speaker), before])
+		check(str(ic.last().get("text", "")) != "Map test line.", "...and the lock reason is logged")
 	C.stars.clear()

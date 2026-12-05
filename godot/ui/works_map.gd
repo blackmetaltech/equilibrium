@@ -441,7 +441,7 @@ class MapView extends RefCounted:
 	## A node was pressed. Desktop: starts an open job at once. Touch: the first tap selects, the second starts. A locked job only says why.
 	func pressed(id: String) -> void:
 		var why := WorksMap.Campaign.lock_reason(id)
-		if why != "": select(id); app.toast(why, "warn"); return
+		if why != "": select(id); app.toast(why, "info"); return   # bug 68: a lock is a fact, not an alarm: the speaker stays MARA, no alarm sound
 		if (CbLayout.touch or WorksMap._touch_override) and WorksMap.sel_id != id: select(id); return
 		WorksMap.start(app, host, id)
 
