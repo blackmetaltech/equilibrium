@@ -321,10 +321,15 @@ func _intercom() -> void:
 		var lh := t.get_line_height()
 		check(t.max_lines_visible * lh <= t.size.y + 1.5, "%s: the shown lines fit the box height (%d x %.0f <= %.0f)" % [str(sz), t.max_lines_visible, lh, t.size.y])
 		check(t.visible_characters == -1, "%s: the whole line is revealed" % str(sz))
-		for _i in 40:   # a new line starts at its first word, then reads itself down like a teleprinter (F23)
-			if t.get_line_count() <= t.max_lines_visible or t.lines_skipped > 0: break
-			await create_timer(0.25).timeout
-		check(t.get_line_count() <= t.max_lines_visible or t.lines_skipped > 0, "%s: a line longer than the box scrolls by whole lines" % str(sz))
+		# bug 56 (0.14): a long line no longer reads itself down (it showed from the middle); it stays at its first word, is cut at its end,
+		# and the player's wheel scrolls it by whole lines. Same strength: a long line must still be readable to its end, by whole lines.
+		await create_timer(2.0).timeout
+		if t.get_line_count() > t.max_lines_visible: check(t.lines_skipped == 0, "%s: a long line stays at its first word (skipped %d)" % [str(sz), t.lines_skipped])
+		var wh := InputEventMouseButton.new(); wh.button_index = MOUSE_BUTTON_WHEEL_DOWN; wh.pressed = true
+		for _i in 40:
+			if t.get_line_count() <= t.max_lines_visible or t.lines_skipped >= t.get_line_count() - t.max_lines_visible: break
+			ic._gui_input(wh); await process_frame
+		check(t.get_line_count() <= t.max_lines_visible or t.lines_skipped == t.get_line_count() - t.max_lines_visible, "%s: a line longer than the box scrolls by whole lines to its end (skipped %d of %d)" % [str(sz), t.lines_skipped, t.get_line_count()])
 	root.size = Vector2i(1920, 1080); await frames(4)
 
 # ---- addendum: interlock reset, engine knob steps, the L18 rig card ----------------------------------------------------------------
