@@ -87,6 +87,30 @@ describe('result flasks: a met condition is not shown as a miss (bug 150)', () =
   });
 });
 
+import { chillScript } from './l21';
+describe('result flasks: L21 flask 3 (bug 150, not reproduced)', () => {
+  const play = (T: number, callIt: boolean) => {
+    const e = new Env(GAME); e.reset({ seed: 1003, level: 'L21', mode: 'learner' });
+    const agent = scripted(chillScript(T, callIt))(), rng = new Rng(1003);
+    for (let t = 0; t < 40 && e.state.status === 'playing'; t++) {
+      for (const a of (agent as any)(e.state, e.ctx(rng))) { e.step(a); if (e.state.status !== 'playing') break; }
+      if (e.state.status === 'playing') e.step(TICK);
+    }
+    return e.engine.q('resultCard') as any;
+  };
+  it('a lit flask is that flask\u2019s own condition, so the card never draws it as a miss', () => {
+    for (const [T, callIt] of [[253.15, true], [253.15, false], [313.15, false]] as const) {
+      const c = play(T, callIt);
+      c.stars.earned.forEach((x: boolean, i: number) => { if (x) expect(c.starOwn[i], `T=${T} call=${callIt} flask ${i + 1}`).toBe(true); });
+    }
+  });
+  it('the reference run earns flask 3 and the card carries its rule', () => {
+    const c = play(253.15, true);
+    expect(c.stars.earned[2], 'flask 3 earned at -20 C').toBe(true);
+    expect(c.starRule3).toMatch(/\S/); expect(c.starRule3).not.toMatch(/^lv\./);
+  });
+});
+
 describe('the result card counts runs once (bug 145)', () => {
   it('no lesson prints its own run count: the card header (RUN 002 after a Retry) is the only count, the engine restarts at 1', () => {
     for (const [k, v] of Object.entries(en)) if (k.endsWith('.lesson')) expect(v, k).not.toMatch(/Runs tried/i);
