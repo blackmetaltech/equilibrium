@@ -66,9 +66,13 @@ func _cap_pin() -> void:
 			if y <= cap: best = y
 			y += sep
 		if best >= 100.0: want = best   # (when not even one whole block of any size fits, the strip takes its cap and the block scrolls)
-	for kn in ["IncidentIgnore", "StopDecline_"]:   # bug 153/154: the strip always reaches the answers of the waiting incident or contract offer (the card above them may scroll, the keys may not hide)
+	var reach: Array = []   # bug 153/154: the strip always reaches the answers of the waiting incident or contract offer (the card above them may scroll, the keys may not hide); fix49: and the strike banner's Inspect key
+	for kn in ["IncidentIgnore", "StopDecline_", "StrikeInspect_"]:
 		var kb := pin.find_child(kn + ("*" if kn.ends_with("_") else ""), true, false) as Control
-		if kb == null or not kb.is_visible_in_tree(): continue
+		if kb != null: reach.append(kb)
+	for kb0 in reach:
+		var kb := kb0 as Control
+		if not kb.is_visible_in_tree(): continue
 		var need := kb.get_global_rect().end.y - pin.get_global_position().y + 8.0
 		if need > want and need <= maxf(want, fit_h - 120.0): want = need
 	if absf(pin_scroll.custom_minimum_size.y - want) > 0.5: pin_scroll.custom_minimum_size.y = want
