@@ -1,5 +1,34 @@
 # CRITIQUE 0.14 (addendum, interactive pass, 2026-11-28): every job in the hall
 
+## Finish pass, 2026-12-05
+**Verdict: ready for the owner to play; not ready to release.** The look target (7 per job) is not met. The teaching target is met on the educator's scale. No high bug is open by the fix commits; the ledger rows for 153 and 154 still say open.
+
+### What landed
+- 48 concept cards. Educator 6 -> 6.5 (r2) -> 7.0 of 10 (r3). Domain fixes applied, among them the Career catalyst stop line and event sizes (bug 74).
+- Board worksheets stand in the hall as boards beside the plant (L29-L38). The board camera stays put through a run and Retry (bugs 4, 75).
+- Hand play from an empty save: L00-L05, L08, L09, L15-L18, L20-L23, L26, L27, L29-L33, L35, L36, L39, the Career through two year reviews, and 7 of 8 library stages (propylene not passed). Bugs 134-173 came from it; most are fixed with a test that failed first.
+- A pad-only pass found L00 unplayable by pad. Fixed (bug 141).
+- L10 window carries the product mole fraction (bug 168). L22 says "Goals met, but the copper is cooking." (bug 149). A loop that will not settle opens the result card (bug 148).
+- The won-run result camera no longer backs into steel on L38 and the propylene stage.
+
+### What did not land
+- Look: sweep 5 mean 5.53 (sweep 4 5.42, sweep 3 5.2); 0 of 50 jobs at 7. Best L14 6.5; worst L38 4, Career 4.5.
+- Phone: no device attached, not run this pass.
+- Not on the hand-play list: L06, L11-L14, L19, L24, L25, L28, L34, L37, L38, Cute mode off, Career years 3-5.
+- Pad Controls tab and dropdown theme (143, 144) wait on a core change.
+- Sound: not listened to.
+- GATE: to fill
+
+### Open bugs by severity (17 not closed in BUGS.md)
+- High, 2: 153, 154. Fixed by f92f98b; ledger not updated.
+- Medium, 8: 55, 143, 150, 155, 156, 157, 162, 166. Fix commits exist for 155 (part), 156, 157.
+- Low, 7: 67, 68, 144, 152, 158, 163, 173.
+
+### Cut list (look, from DECISIONS)
+Eye-height mid cameras; end-state result frames on every job; remaining overlays as objects; board text at rest at 16 px. Each further round moved the mean by about 0.1. The next look pass starts from "What the next look pass should do" in `docs/look2/audit-1129/AUDIT.md`, sweep 5.
+
+---
+
 Not released. The owner plays first (`make run SAVE=tour`, docs/PLAY-THIS.md). Decisions D-14-1 and D-14-2 are in `docs/LOOK2.md`.
 
 ## What the pass did

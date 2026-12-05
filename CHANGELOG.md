@@ -25,7 +25,12 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 - New flows: `primer_flow`, `hall56_flow`, `hall_boards_flow`, `lib_hall_flow`, `table_stable_flow`, `career_stable_flow`, `phone_flow`, `session_flow`.
 - `make test`, `make flows` and `make shots` in a Makefile. Flow floors are raised only after a green run.
 - Tests run locally; the CI workflow is manual only.
-- Gate numbers: filled at close-out.
+- Gate numbers: GATE: to fill
+### Finish pass (2026-12-05)
+- **Concept cards:** 48 cards reviewed three times by the educator (6, 6.5, 7.0 of 10); domain fixes applied; one card per idea, guess first.
+- **Look:** board worksheets stand in the hall as boards beside the plant; one table angle for every job; a bench corner with a glazed partition (L09, L18); won-run result frames that stay out of steel. Independent sweep 5: mean 5.53, none of 50 jobs at 7 (target not met; cut list in `docs/DECISIONS.md`).
+- **Bugs fixed:** 134-173 from hand play of L00-L05, L07-L10, L15-L23, L24-L27, L29-L39, the Career and the library (17 rows still open or partly fixed, in `docs/look2/audit-1129/BUGS.md`); 141 (L00 playable by pad); 148-149 (loop failure card, L22 copper line); 168 (L10 window shows product mole fraction); Career catalyst stop line and event sizes (74).
+- **Tests:** new flows `board_cam_flow`, `look_cam_flow`, `look_place_flow`, `pipe_overlap_flow`, `pad_menu_flow`, `hp2bugs_flow`, `hp4bugs_flow`, `result_plates_flow`, `chip_flow`, `home_map_wheel_flow`; new unit tests `bug168_window`, `bug173_texts`. Each fix has a check that failed before it.
 
 ## [0.13.0] - 2026-11-24 · "Inside the Bed" (LOOK2 phase D, layer 0.13)
 ### Changed
