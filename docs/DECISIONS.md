@@ -55,3 +55,6 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
 - 2026-12-05 · Lead change (Ingrid, second session). The three review lists (educator r1, domain r1, r2) move from the scratchpad into
   docs/reviews-1205/ so they survive. Flow slots: helpers wait until fewer than two run-flow.sh processes run before starting one (the
   machine limit of two flows holds across all helpers). Phone step: adb showed no device at 13:20; the phone pass is skipped and noted.
+- 2026-12-05 · Bug 75 (board levels): the result-card pan in gen_world.gd is skipped while a board is up, instead of opening every board
+  level on the plant view. Why: the wide view is the board levels' context; the defect is the pan that never comes back after Retry.
+  The board builder edits gen_world.gd for this one change only.
