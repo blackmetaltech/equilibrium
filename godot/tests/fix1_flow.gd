@@ -72,7 +72,7 @@ func _l00() -> void:
 	check(not str(app.b.q("levelInfo").phase) == "design", "still a shift")
 	fp.close()
 	# flow truth across the trip: the readout always equals the engine's value x 3.6 (the 1000x jump is the engine's 0.1 % residual flow after the feed is cut)
-	var fr := Faceplate.open(app, "R-106"); await frames(2)
+	var fr := Faceplate.open(app, "R-106"); fr.pinned = true; await frames(2)   # pinned: the trip ends the run and the result card closes unpinned plates (bug 166)
 	var seen: Array = []
 	for i in 30:
 		app.b.act("tick", [4]); await frames(1)

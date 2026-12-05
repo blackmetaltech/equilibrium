@@ -95,6 +95,8 @@ static func open(app) -> bool:
 	var d: Dictionary = app.dialog("printout", 760.0, 0.0, EqTheme.PEN_GREEN if won else EqTheme.RED, 0.16)   # round 3: docked right, the hall stays lit
 	var host: Control = d.host; var pn: PanelContainer = d.panel; var vb0: VBoxContainer = d.vb
 	app.end_ui = host; host.set_meta("won", won)
+	pn.add_theme_stylebox_override("panel", EqTheme.porcelain_sb(2, 0.0))
+	if GlassSkin.on(): GlassSkin.apply(pn, true)   # pass 2: the result card is lab glass (opaque: on a board level it docks over the worksheet); dropped by mistake in f7e8329, which let the default panel margins widen the card past the window
 	# bug 172: the dim stands over the whole screen, so a click on the pause gear under it was swallowed: a click on the dim that lands on the gear opens the pause plate
 	var dim := host.get_child(0) as Control
 	if dim != null: dim.gui_input.connect(func(ev: InputEvent):
@@ -325,5 +327,5 @@ static func _fit(app, pn: Control, sc: ScrollContainer, vb: VBoxContainer, max_h
 	if not is_instance_valid(pn) or not is_instance_valid(sc): return
 	var vh: float = app.vs_h()   # the safe area (the viewport is taller by the notch and corner insets)
 	var rest := pn.get_combined_minimum_size().y - sc.custom_minimum_size.y
-	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 + PhoneHud.TAP + PhoneHud.GAP * 2.0 if CbLayout.phone else 48.0 + _console_reserve(app)) - rest))   # phone: the card stops above the thumb row (its primary key stands there)
+	sc.custom_minimum_size.y = clampf(sc.custom_minimum_size.y, 120.0, maxf(120.0, vh - (PHONE_TOP + 8.0 + PhoneHud.TAP + PhoneHud.GAP * 2.0 if CbLayout.phone else GEAR_CLEAR + _console_reserve(app)) - rest))   # phone: the card stops above the thumb row (its primary key stands there)
 	pn.reset_size(); dock(app, pn, pn.get_parent())

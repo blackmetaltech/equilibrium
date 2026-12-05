@@ -113,9 +113,9 @@ func _camera() -> void:
 	check(rig.pan_target().distance_to(pan0) > 0.5, "a right-drag pans (%s -> %s)" % [pan0, rig.pan_target()])
 	var pan1: Vector3 = rig.pan_target()
 	rig.pan_ground(Vector3(3, 0, 0)); check(rig.pan_target() != pan1, "keyboard / pad pan moves the target")
-	rig.set_size(30.0); rig.look_at_ground(Vector3(10, 0, 8)); await frames(2)
+	rig.set_size(60.0); rig.look_at_ground(Vector3(10, 0, 8)); await frames(2)   # 60, far from any fit: a plant of three parts may be framed down to 27 on the holo-table (3179f37), so a fit is a size well under 60 and at or above the 27 floor
 	await key(KEY_F)
-	check(rig.pan_target().distance_to(Vector3(10, 0, 8)) > 6.0 and rig._size_to > 34.0, "F frames the placed equipment (F23) (pan %s size %.0f)" % [rig.pan_target(), rig._size_to])
+	check(rig.pan_target().distance_to(Vector3(10, 0, 8)) > 6.0 and rig._size_to < 50.0 and rig._size_to >= 27.0, "F frames the placed equipment (F23) (pan %s size %.0f)" % [rig.pan_target(), rig._size_to])
 	check(CamButtons.KINDS.has("frame"), "a frame button sits on the touch pad")
 
 func _undo_and_esc() -> void:

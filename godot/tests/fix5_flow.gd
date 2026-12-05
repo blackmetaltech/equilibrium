@@ -46,7 +46,7 @@ func _initialize() -> void:
 
 func _catalyst() -> void:
 	await level("L17")
-	Faceplate.attach(app); var fp := Faceplate.open(app, "R-102"); await frames(6)
+	Faceplate.attach(app); var fp := Faceplate.open(app, "R-102"); fp.pinned = true; await frames(6)   # pinned: a commission ends the run and the result card closes unpinned plates (bug 166)
 	check(fp.pickers.has("catalyst"), "the bed faceplate has a catalyst selector")
 	var m: Dictionary = fp.pickers.get("catalyst", {})
 	check(m.size() == 2 and m.has("v2o5") and m.has("v2o5_cs"), "both catalysts are offered: %s" % str(m.keys()))
