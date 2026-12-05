@@ -318,6 +318,8 @@ static func keypad(app, title: String, unit: String, initial: String, lo: float,
 		var v := s.to_float()
 		if v < lo - 1e-9 or v > hi + 1e-9:
 			hint.label_settings = EqTheme.settings(14, EqTheme.RED, "semi")
+			if v < 0.0 and lo >= 0.0:   # bug 170: the sign is the issue ("heat released" wants the positive value), not the size
+				reason.text = PaperStrings.t("KEYPAD_NEG_HEAT" if title.to_lower().contains("heat released") else "KEYPAD_NEG"); return
 			reason.text = (PaperStrings.t("KEYPAD_REJECT1") % (PaperStrings.num(v, integer) + (" " + unit if unit != "" else "")) if allow_range else PaperStrings.t("KEYPAD_REJECT") % [PaperStrings.num(v, integer), PaperStrings.num(lo, integer or lo == roundf(lo)), PaperStrings.num(hi, integer or hi == roundf(hi))]); return
 		host.queue_free(); on_ok.call(v)
 	var grid := GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); rv.add_child(grid)
