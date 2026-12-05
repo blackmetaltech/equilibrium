@@ -173,10 +173,18 @@ func _run(sz: Vector2i) -> void:
 		var nm0: String = ks_names[0]
 		await press_stays(nm0, tag + " inspect")
 		var a := rects(); a.erase(nm0)
+		var pin_h0 := board().pin.get_combined_minimum_size().y
 		btn(nm0).pressed.emit(); await frames(4); await refresh()
 		var b := rects()
 		var mv := moved(a, b)
 		check(mv.is_empty(), "%s: after Inspect no other key moved (%s)" % [tag, str(mv).left(400)])
+		# bug 155: the second press (it asks twice, $150k) leaves one "Inspected" mark in the key's slot, not a stack of them, and the pinned strip does not grow a blank band
+		var marks := board().find_children("InspSettled_*", "Label", true, false)
+		var pid0 := nm0.get_slice("_", 1)
+		check(marks.size() == 1 and str(marks[0].name) == "InspSettled_" + pid0, "%s: one Inspected mark stands where %s stood (%s)" % [tag, nm0, str(marks.map(func(m): return str(m.name)))])
+		var held := 0.0
+		for c in board().pin.get_children(): if str(c.name).begins_with("Held_"): held += (c as Control).size.y
+		check(board().pin.get_combined_minimum_size().y <= pin_h0 + 1.0, "%s: the pinned strip does not grow after Inspect (%.0f -> %.0f, held spacers %.0f)" % [tag, pin_h0, board().pin.get_combined_minimum_size().y, held])
 	await _plant_cards(tag)
 	await _intercom(tag)
 
