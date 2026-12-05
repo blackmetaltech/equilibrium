@@ -654,6 +654,7 @@ func _commit_dial(k: float) -> void:
 	else: _pending_k = k; if lab != null: lab.set_control_value("T", k)
 	refresh()
 
+var brief_opens := 0   ## how many times the opening card was asked for (a test reads it: one per job, however the HUD refreshes)
 var _opening := false   ## _open_brief is running (choose_speed inside it refreshes the HUD, which must not open the brief a second time)
 
 func _open_brief() -> void:
@@ -663,6 +664,7 @@ func _open_brief() -> void:
 	_opening = false
 
 func _open_brief_now() -> void:
+	brief_opens += 1
 	if PrimerCard.gate(app, str(_li.get("id", "")), func(): if is_instance_valid(self) and not _brief_done and not _brief.shown: _open_brief()):   # concept cards first, with the clock held; the brief follows
 		if _fl == null and int(app.speed) != 0: choose_speed(0)
 		return

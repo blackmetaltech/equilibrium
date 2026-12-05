@@ -395,11 +395,15 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 		var bl := lbl(str(dc.blocks), 11, AMBER_INK, "sans"); bl.name = "DecisionBlocks"; bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(220, 0); bl.visible = det; dv.add_child(bl)
 		var sc := ScrollContainer.new(); sc.name = "DecisionReadingScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.visible = det
 		sc.add_child(dv); v.add_child(sc)
+		# weak references: fit also runs deferred, and a board rebuilt in the same frame has freed these nodes by then (bug 38: "Lambda capture ... was freed")
+		var w_sc: WeakRef = weakref(sc); var w_dv: WeakRef = weakref(dv); var w_pin: WeakRef = weakref(pin) if pin != null else null
 		var fit := func():   # the whole reading when the pinned area has the room (it stays under 57 % of the board), else what room there is, scrolled
-			if not is_instance_valid(sc) or not is_instance_valid(dv): return
-			var other := maxf(0.0, pin.get_combined_minimum_size().y - sc.custom_minimum_size.y) if pin != null else 0.0
+			var sc_n: Variant = w_sc.get_ref(); var dv_n: Variant = w_dv.get_ref()
+			if sc_n == null or dv_n == null: return
+			var pin_n: Variant = w_pin.get_ref() if w_pin != null else null
+			var other := maxf(0.0, pin_n.get_combined_minimum_size().y - sc_n.custom_minimum_size.y) if pin_n != null else 0.0
 			var room := maxf(90.0, fit_h * 0.57 - other) if fit_h > 0.0 else 160.0
-			sc.custom_minimum_size.y = minf(dv.get_combined_minimum_size().y, room)
+			sc_n.custom_minimum_size.y = minf(dv_n.get_combined_minimum_size().y, room)
 		dv.minimum_size_changed.connect(fit); dv.resized.connect(fit); fit.call_deferred()
 	return _paper(v, Color("#F6E7B8") if pending else Color("#F4EEDC"))
 
@@ -541,7 +545,12 @@ func _show_more_key(l, k, open: bool) -> void:
 	if not is_instance_valid(l) or not is_instance_valid(k): return
 	k.visible = open or l.get_line_count() > 2
 	# the wrap depends on the width the label gets, which can still change after this frame (the board settles): follow it, so a cut banner always has its key
-	if not open: l.resized.connect(func(): if is_instance_valid(l) and is_instance_valid(k): k.visible = l.get_line_count() > 2)
+	if not open:
+		# weak references: a lambda that captures a node which is freed before the signal fires logs "Lambda capture ... was freed" and does not run (bug 38)
+		var wl: WeakRef = weakref(l); var wk: WeakRef = weakref(k)
+		l.resized.connect(func():
+			var ll: Variant = wl.get_ref(); var kk: Variant = wk.get_ref()
+			if ll != null and kk != null: kk.visible = ll.get_line_count() > 2)
 
 ## The action row, pinned: ADVANCE 1 MONTH, NEXT DECISION, +3 MONTHS and CONTINUE ANYWAY with what stopped the last run (the banners are about the keys, so they sit under them).
 func _advance_row(d: Dictionary) -> Control:

@@ -261,7 +261,10 @@ func _surface(sc: ScrollContainer, what: String, tap_too := true, want_option :=
 func _scroll() -> void:
 	_skipped.clear()
 	# the Chemical library: the list rows and the Make it button inside the detail scroller (the rows toggle and rebuild the page)
-	await level("L00")
+	await level("L00", false)
+	var hud0: HoloHud = app.look2.hud if app.look2 != null else null
+	check(hud0 != null and hud0.brief_opens >= 1 and hud0.brief_opens <= 2, "bug 127: opening L00 in the phone layout asks for the brief once, not in a loop (%s)" % str(hud0.brief_opens if hud0 != null else "no hud"))
+	Notebook.close(app); await frames(3)
 	ChemLibrary.open(app); await frames(6)
 	var lib := app.root.get_node_or_null("library")
 	check(lib != null, "the library opens")
