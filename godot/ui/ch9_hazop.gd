@@ -19,7 +19,15 @@ func _init() -> void:
 	add_child(vb)
 
 ## Bug 174: the sheet keeps its height: a board that grows with each row moved ADD ROW and the cells the player was about to press.
-func _shrinks() -> bool: return false
+## It is as tall as its content once (the hall board must fit the window), then keeps that height: the rows added later scroll inside it.
+var _locked_h := false
+func _shrinks() -> bool: return not _locked_h
+func fit(w: float, h: float, p_narrow: bool) -> void:
+	_locked_h = false
+	super(w, h, p_narrow)
+func _shrink() -> void:
+	super()
+	if is_inside_tree() and fit_h > 0.0 and body.get_combined_minimum_size().y > 120.0: _locked_h = true
 func _extra_h() -> float: return _footer.get_combined_minimum_size().y + 8.0
 
 func _build() -> void:

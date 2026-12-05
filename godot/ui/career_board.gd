@@ -618,7 +618,9 @@ func _advance_row(d: Dictionary) -> Control:
 			items.append((nt.get_slice(":", 0) + " (see above)") if dup else (nt.get_slice(". Press ", 0) if nt.contains(". Press ") else nt))   # bug 155: the how-to ("Press Inspect beside it...") is on the keys below, not in the line
 		var only_inc := true
 		for it in items: if not str(it).ends_with("incident (see its card)"): only_inc = false
-		if not (only_inc and inc_up):   # bug 155: an open warning that is only the incident repeats the stop line and the card above
+		if only_inc and inc_up:   # bug 155: an open warning that is only the incident does not repeat the card above; the stop is still named, in one short line (fix13)
+			v.add_child(_banner("Stopped", "Stopped: see the card above.", STAMP_RED, "mono_bold", 12, false))
+		else:
 			v.add_child(_banner("Stopped", "Open warning: " + "; ".join(PackedStringArray(items)) + ". Deal with it (or book its turnaround), or press Continue anyway.", STAMP_RED, "mono_bold", 12, false))
 		var ik := HFlowContainer.new(); ik.name = "StoppedInspect"; ik.add_theme_constant_override("h_separation", 6); ik.add_theme_constant_override("v_separation", 4)
 		var shown := {}
