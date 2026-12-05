@@ -69,7 +69,7 @@ Amber and red stay reserved for alarms.
 | 7 | `heat` | Reactions give off or take in heat | L05 | recipe | four reactions, three flows: ΔH and MW | ΔH per mole, sign, heat rate = moles per second × ΔH |
 | 8 | `duty` | Heat duty and steam | L05 | heat | hot air cooled in a 10 bar boiler | duty in MW; steam from duty; the gas cannot go below the boiling water |
 | 9 | `flame` | Where the heat goes | L06 | duty, air | methane flame, 0 to 200 % excess air | adiabatic; more gas shares the heat, so a cooler flame |
-| 10 | `hess` | Heat depends only on start and end | L07 | heat | sulfur to SO₃ in one step or two | Hess's law (never L07's own carbon road) |
+| 10 | `hess` | Heat depends only on start and end | L07 | heat | carbon to CO₂ in one step or two (bug 210: the job's own road, heats from the engine) | Hess's law |
 | 11 | `hx` | Buy the heat once | L08 | duty | counter-current exchanger, five areas | approach; heat never flows uphill; diminishing returns of area |
 | 12 | `bomb` | Sealed or open: ΔU and ΔH | L09 | heat | four burnings (never methane, L09's) | ΔU = ΔH − Δn R T |
 | 13 | `gibbs` | Which way a reaction wants to go | L09 | heat | steam reforming, ΔG against T | entropy; ΔG = ΔH − TΔS; where it turns |
