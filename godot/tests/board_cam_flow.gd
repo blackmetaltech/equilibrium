@@ -2,7 +2,7 @@ extends SceneTree
 ## Board levels' hall camera (audit 1129, bugs 4 and 75): the hero view of a board level looks at the glass wall from a low eye, not into an end-wall
 ## corner from high, and its subject stands left of the worksheet; a run to its result and a Retry leave the camera where it was (the result card docks
 ## where the worksheet stands, so it is no reason to move). L29-L33 open on the hero; L34-L38 open on the wide hall and are put on the hero here, as the
-## camera keys and the look sweep do (the wide view's own pan for the result card is godot/look2/gen_world.gd set_camera, not checked here).
+## camera keys and the look sweep do. Bug 75 on the wide view: L34-L38 open on the wide hall; a result card and a Retry leave that camera put too.
 ## Prints BOARD-CAM-FLOW checks=N and BOARD-CAM-FLOW OK / BOARD-CAM-FLOW FAILED n.
 var fails := 0
 var checks := 0
@@ -21,7 +21,9 @@ func _initialize() -> void:
 	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
 	await frames(6)
 	root.size = Vector2i(1600, 900); await frames(6); app._on_resized(CbLayout.kind); await frames(4)   # headless: a size set before the first frames is not kept
-	for lid in ["L29", "L32", "L35", "L34", "L37"]: await _level(lid)
+	if OS.get_environment("CB_WIDE_ONLY") != "1":
+		for lid in ["L29", "L32", "L35", "L34", "L37"]: await _level(lid)
+	for lid in ["L34", "L35", "L36", "L37", "L38"]: await _wide(lid)
 	print("BOARD-CAM-FLOW checks=%d" % checks)
 	print("BOARD-CAM-FLOW OK" if fails == 0 else "BOARD-CAM-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -70,9 +72,35 @@ func _level(lid: String) -> void:
 	check(float(app.plant_world.end_cover) > 100.0, "%s: the result card is docked at the right (end_cover %.0f)" % [lid, float(app.plant_world.end_cover)])
 	var c1 := _cam()
 	check(_same(c0, c1), "%s: the run and its result card leave the camera where it was (%s -> %s)" % [lid, _s(c0), _s(c1)])
-	var host := Control.new(); root.add_child(host)
+	var host: Control = app.end_ui if app.end_ui != null and is_instance_valid(app.end_ui) else Control.new()   # Retry from the result card itself, so the card goes
+	if not host.is_inside_tree(): root.add_child(host)
 	await Printout._retry(app, host); await frames(12); await _settle()
 	check(app.chrome.engine_phase() == "design", "%s: Retry is back in design" % lid)
 	var c2 := _cam()
 	check(_same(c0, c2), "%s: Retry leaves the camera where it was (%s -> %s)" % [lid, _s(c0), _s(c2)])
+	if is_instance_valid(host): host.queue_free()
+
+## Bug 75: the wide view a board level opens on stays put through a run, its result card and a Retry.
+func _wide(lid: String) -> void:
+	app.start_level(lid, true); await frames(6)
+	Notebook.close(app); await frames(3)
+	app.look2.sync(); await _settle()
+	var gw := _gw()
+	if gw == null or gw._board == null: check(false, "%s: the board level stands in the hall" % lid); return
+	check(gw._preset == "wide", "%s: the job opens on the wide hall (%s)" % [lid, gw._preset])
+	var c0 := _cam()
+	app.b.env("autoplay", ["expert", 40]); app._on_changed(); await _settle()
+	if app.chrome.engine_phase() == "design": app.chrome.turn_key(true)
+	await frames(30); await create_timer(0.5).timeout; await _settle()
+	if app.end_ui == null or not is_instance_valid(app.end_ui): Printout.open(app)
+	await _settle(); await create_timer(0.5).timeout; await _settle()
+	check(float(app.plant_world.end_cover) > 100.0, "%s wide: the result card is docked at the right (end_cover %.0f)" % [lid, float(app.plant_world.end_cover)])
+	var c1 := _cam()
+	check(_same(c0, c1), "%s wide: the run and its result card leave the camera where it was (%s -> %s)" % [lid, _s(c0), _s(c1)])
+	var host: Control = app.end_ui if app.end_ui != null and is_instance_valid(app.end_ui) else Control.new()   # Retry from the result card itself, so the card goes
+	if not host.is_inside_tree(): root.add_child(host)
+	await Printout._retry(app, host); await frames(12); await _settle()
+	check(float(app.plant_world.end_cover) < 1.0, "%s wide: Retry closes the result card (end_cover %.0f)" % [lid, float(app.plant_world.end_cover)])
+	var c2 := _cam()
+	check(_same(c0, c2), "%s wide: Retry leaves the camera where it was (%s -> %s)" % [lid, _s(c0), _s(c2)])
 	if is_instance_valid(host): host.queue_free()

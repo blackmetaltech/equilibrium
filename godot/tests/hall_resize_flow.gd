@@ -55,7 +55,7 @@ func _run() -> void:
 ## hall camera stands the hero in the free left part (the focus pans right by half the card).
 func _dock() -> void:
 	root.size = Vector2i(1920, 1080); await frames(4); app._on_resized(CbLayout.kind); await frames(2)
-	app.start_level("L35", true); await frames(4)
+	app.start_level("L24", true); await frames(4)   # a build level: a board level's camera no longer pans for the card (bug 75; board_cam_flow checks that it stays)
 	app.b.env("autoplay", ["expert", 4000]); app._on_changed(); await frames(4)
 	app.look2.sync(); await frames(6)
 	var gw: GenWorld = app.look2.gen

@@ -2119,7 +2119,7 @@ func set_camera(spec: String) -> void:
 		var tf := tan(deg_to_rad((cam.fov if cam != null else 50.0) * 0.5))
 		t_focus = rp + Vector3(0, hr * 0.5 + 0.03 * t_dist, 0) + Vector3(cos(t_yaw), 0, -sin(t_yaw)) * 0.34 * t_dist * tf * 1.6
 	if _board == null or _preset != "plant":   # round 3: the view stands left of the result card (a board level's hero already stands left of its worksheet, in _frame_hero)
-		pan_for_cover(_cover_px() if _board == null else float(app.plant_world.end_cover)); _fr_seen = [t_focus, t_yaw, t_dist]
+		pan_for_cover(_cover_px() if _board == null else 0.0); _fr_seen = [t_focus, t_yaw, t_dist]   # bug 75: a board level's result card docks where its worksheet stands: the wide view does not pan for it (it moved on every result and back on Retry)
 	if OS.has_environment("CB_SHOT"):
 		_snap_cam()
 		if OS.get_environment("CB_LIGHTOFF") != "":   # debug: hide the plant's lights ("plant"), the hall's ("hall") or the particles ("fx")
