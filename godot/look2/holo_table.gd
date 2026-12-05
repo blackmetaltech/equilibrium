@@ -9,6 +9,9 @@ extends RefCounted
 ## The cyan hologram pass, the cyan model overlay and the photo walls are gone.
 ## Attempt 4 (art director: open 5.5, "faint ghosts, blank grid, nowhere to land"): the plant to build is inked line art (light fill, dark outline), the
 ## next part in teal on a teal-ruled slot under the lamp's pool, a dimmer ceiling fill for the rest of the sheet, and the hall's vessels and lamps out of focus.
+## Attempt 5 (art director: open 6.0, "half the frame is empty board, flat light, a hall that shares nothing with the mid frame"): one warm pool on the
+## plant fading to dark, a fine rule and pencilled pipe runs on the sheet, pinned pages at its edges, warm card models, and the hall's amber haze and sodium
+## lamps beyond the glass. The square-on view that would fill the frame is not kept (see TABLE_YAW_OFF).
 
 const LENS_FOV := 24.0     ## the table's lens (vertical degrees); its distance follows the view height (PlantCamera.set_lens). A long lens: the rays stay within
                            ## 12 degrees of parallel, so picking, port pips and the fit behave as on the orthographic rig the build flows were tuned on (at 38-42 degrees
@@ -23,7 +26,7 @@ static func dress(pw: Node3D) -> void:
 		if c is WorldEnvironment: (c as WorldEnvironment).environment = _env()
 		elif c is OmniLight3D: (c as OmniLight3D).visible = false
 		elif c is DirectionalLight3D:
-			var dl := c as DirectionalLight3D; dl.light_color = Color(0.62, 0.72, 0.9); dl.light_energy = 0.22; dl.shadow_enabled = false   # the cool counter-light from the hall's glazing, as in the hall; the warm lamp is the key
+			var dl := c as DirectionalLight3D; dl.light_color = Color(0.62, 0.72, 0.9); dl.light_energy = 0.1; dl.shadow_enabled = false   # the cool counter-light from the hall's glazing, as in the hall; the warm lamp is the key
 		elif c is MultiMeshInstance3D: (c as Node3D).visible = false   # the fence posts
 		elif c is MeshInstance3D:
 			var mi := c as MeshInstance3D
@@ -93,35 +96,65 @@ class Holo extends Node:
 			for gp in (u as Node).find_children("*", "GPUParticles3D", true, false): (gp as Node3D).visible = false
 			for lt in (u as Node).find_children("*", "Light3D", true, false): (lt as Light3D).visible = false
 
-## The pendant hangs over what the lens frames (the rig's focus on the sheet), a little to the lens's front left, so the pool lands on the plant being drawn
-## and the models are lit on the faces the player sees. Called twice a second while the table shows; it eases, so a pan does not jerk the light.
+## The pendant hangs over the plant (the parts still to draw and the placed ones), a little to the lens's front left, so the models are lit on the faces the
+## player sees. Attempt 5 (art director: "even flat light"): one warm pool, as wide as the plant and drawn a little toward the next part's slot, that
+## fades to dark toward the table's edges; no ceiling fill. Called twice a second while the table shows; it eases, so a pan does not jerk the light.
 static func aim_lamp(pw: Node3D) -> void:
 	var lamp := pw.get_node_or_null("HoloLamp") as SpotLight3D
 	var rig = pw.get("cam_rig")
 	if lamp == null or rig == null: return
 	var tgt: Vector3 = rig.pan_target()
-	var pool := pw.has_meta("ink_next_at")   # attempt 4: the pool lands on the next part's slot, so the eye goes there before the tray
-	if pool: tgt = pw.get_meta("ink_next_at"); tgt.y = 0.0
-	lamp.spot_angle = 17.0 if pool else 36.0
+	var span := plant_span(pw)
+	var rad := 18.0
+	if span.size() == 2: tgt = span[0]; rad = float(span[1])
+	if pw.has_meta("ink_next_at"): var nx: Vector3 = pw.get_meta("ink_next_at"); tgt = tgt.lerp(Vector3(nx.x, 0.0, nx.z), 0.15)
+	tgt.y = 0.0
+	lamp.spot_angle = clampf(rad_to_deg(atan(rad * 0.9 / 52.0)), 14.0, 34.0)
 	var yw := deg_to_rad(float(rig._yaw_to))
 	var fwd := Vector3(-sin(yw), 0.0, -cos(yw)); var left := Vector3(-cos(yw), 0.0, sin(yw))
-	var want := tgt - fwd * 7.0 + left * 6.0 + Vector3(0, 52.0, 0)
+	var want := tgt - fwd * 3.0 + left * 6.0 + Vector3(0, 52.0, 0)
 	lamp.position = want if lamp.position.distance_to(want) > 30.0 else lamp.position.lerp(want, 0.5)
-	lamp.look_at(tgt + fwd * (1.5 if pool else 5.0), Vector3.UP)   # an oblique pool stretches away from its lamp: aim past the focus to centre it
+	lamp.look_at(tgt + fwd * 5.0 - left * 2.0, Vector3.UP)   # an oblique pool stretches away from its lamp: aim past the focus to centre it
 	var pend := pw.get_node_or_null("HoloPendant") as Node3D
 	if pend != null: pend.position = lamp.position   # the shade hangs where its light comes from
-	var fill := pw.get_node_or_null("HoloFill") as SpotLight3D   # attempt 4: the office's ceiling light keeps the rest of the sheet paper, a step under the pool
-	if fill != null:
-		var c: Vector3 = rig.pan_target()
-		fill.visible = pool
-		fill.position = c - fwd * 30.0 + Vector3(0, 80.0, 0); fill.look_at(c + fwd * 4.0, Vector3.UP)
+	if pw.has_meta("notes_due") and (rig._pan as Vector3).distance_to(rig._pan_to) < 0.3 and absf(float(rig._size) - float(rig._size_to)) < 0.3:
+		pw.remove_meta("notes_due"); _notes(pw)
+
+## [centre on the sheet, radius] of the plant on the table (blueprint ghosts and placed units, their footprints), or [] when there is none.
+static func plant_span(pw: Node3D) -> Array:
+	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9); var n := 0
+	for nd in _plant_nodes(pw):
+		var c: Vector3 = nd[1]; var fp: Vector2i = nd[2]
+		var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5
+		lo = Vector2(minf(lo.x, c.x - h.x), minf(lo.y, c.z - h.y)); hi = Vector2(maxf(hi.x, c.x + h.x), maxf(hi.y, c.z + h.y)); n += 1
+	if n == 0: return []
+	var m := (lo + hi) * 0.5
+	return [Vector3(m.x, 0.0, m.y), maxf((hi - lo).length() * 0.5, 8.0)]
+
+## Every part on the table: [type, centre, footprint, placed] for the blueprint ghosts still to place and the placed units.
+static func _plant_nodes(pw: Node3D) -> Array:
+	var out: Array = []
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host != null:
+		for g in host.get_children():
+			if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+			var parts := str(g.name).rsplit("_", true, 3)
+			if parts.size() < 4: continue
+			out.append([parts[0], (g as Node3D).position, pw.footprint_of(parts[0], int(parts[3])), false])
+	var st = pw.get("_unit_state")
+	if st is Dictionary and pw.has_method("unit_ids"):
+		for id in pw.unit_ids():
+			var m: UnitModel = pw.unit_node(str(id))
+			if m == null or not (st as Dictionary).has(id): continue
+			out.append([str(st[id][0]), m.position, pw.unit_footprint(str(id)), true])
+	return out
 
 static func _env() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.012, 0.011, 0.012)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.55, 0.5, 0.46); env.ambient_light_energy = 0.3   # the hall after hours: the lamp leads
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.55, 0.5, 0.46); env.ambient_light_energy = 0.13   # the hall after hours: the lamp leads (attempt 5: the table's edges go dark)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.fog_enabled = true; env.fog_light_color = Color(0.2, 0.15, 0.11); env.fog_density = 0.0022; env.fog_sky_affect = 0.0   # a faint warm haze, as in the hall
+	env.fog_enabled = true; env.fog_light_color = Color(0.27, 0.19, 0.13); env.fog_density = 0.0022; env.fog_sky_affect = 0.0   # a faint warm haze, as in the hall
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.05
 	env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_bloom = 0.02; env.glow_hdr_threshold = 0.95
 	return env
@@ -147,6 +180,9 @@ void fragment() {
 	float blk = step(abs(tb.x), 8.0) * step(abs(tb.y), 2.6);
 	float blk_l = blk * (1.0 - step(abs(tb.x), 7.75) * step(abs(tb.y), 2.35) * (1.0 - step(abs(tb.y), 0.12)));
 	paper = mix(paper, vec3(0.08, 0.13, 0.25), blk_l * 0.75);
+	vec2 gq = abs(fract(q + 0.5) - 0.5) / max(fwidth(q), vec2(0.0001));   // attempt 5: the sheet's fine rule, a metre apart (the plot's grid inks every second line)
+	float fine = (1.0 - smoothstep(0.0, 1.2, min(gq.x, gq.y))) * step(0.75, min(e.x, e.y));
+	paper = mix(paper, vec3(0.16, 0.24, 0.38), fine * 0.16);
 	ALBEDO = paper;
 	ROUGHNESS = 0.92; SPECULAR = 0.25;
 }
@@ -190,13 +226,10 @@ static func _lamp(pw: Node3D, rich: bool) -> void:
 	var ln := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.bottom_radius = 6.4; lm.top_radius = 6.4; lm.height = 0.2; ln.mesh = lm; ln.material_override = lens; ln.position = Vector3(0, 0.4, 0); root.add_child(ln)
 	var rod := MeshInstance3D.new(); var rm := CylinderMesh.new(); rm.top_radius = 0.22; rm.bottom_radius = 0.22; rm.height = 120.0; rod.mesh = rm; rod.material_override = shade; rod.position = Vector3(0, 5.0 + 60.0, 0); root.add_child(rod)
 	for n in [sh, ln, rod]: (n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sp := SpotLight3D.new(); sp.name = "HoloLamp"; sp.light_color = Color(1.0, 0.8, 0.56); sp.light_energy = 10.0; sp.spot_range = 160.0; sp.spot_angle = 36.0; sp.spot_attenuation = 0.35
-	sp.spot_angle_attenuation = 2.6; sp.shadow_enabled = rich; sp.shadow_blur = 1.5; sp.light_specular = 0.35
+	var sp := SpotLight3D.new(); sp.name = "HoloLamp"; sp.light_color = Color(1.0, 0.78, 0.52); sp.light_energy = 2.8; sp.spot_range = 160.0; sp.spot_angle = 36.0; sp.spot_attenuation = 0.35
+	sp.spot_angle_attenuation = 0.7   # attempt 5: a soft falloff from the middle of the pool to dark at its rim (was 2.6, a hard-edged disc)
+	sp.shadow_enabled = rich; sp.shadow_blur = 1.5; sp.light_specular = 0.35
 	sp.position = lp; pw.add_child(sp); sp.look_at(Vector3(4.0, 0.0, 4.0), Vector3.UP)
-	if Look2.auto_tier() == "compat": return   # the GL renderer draws every light in its own pass over the lit objects: the low tier keeps the one lamp
-	var fl := SpotLight3D.new(); fl.name = "HoloFill"; fl.light_color = Color(1.0, 0.86, 0.68); fl.light_energy = 0.6; fl.spot_range = 220.0; fl.spot_angle = 30.0
-	fl.spot_attenuation = 0.0; fl.spot_angle_attenuation = 1.6; fl.shadow_enabled = false; fl.light_specular = 0.1; fl.visible = false
-	fl.position = Vector3(0, 80.0, 30.0); pw.add_child(fl); fl.look_at(Vector3.ZERO, Vector3.UP)
 
 ## The drafting office on the hall floor round the table: a concrete floor and four glass walls (mullions, a transom, a steel dado) onto the hall, which is
 ## out of focus beyond the glass: a blurred render of the build hall (look2/assets/hall_backdrop.jpg, our own frame of the L01 hall) looked up by view
@@ -227,7 +260,7 @@ uniform float bay = 50.0;                // mullion spacing
 uniform float el0 = -0.43;               // the elevation (rad) where the backdrop's row v0 sits: the long lens sees the far glass 23-29 degrees down
 uniform float v0 = 0.42;                 // the plant row and its lamps (the render's middle) in that band
 uniform float vk = 2.2;                  // backdrop rows per radian
-uniform float gain = 0.42;
+uniform float gain = 0.5;
 vec3 hall_at(vec3 d) {
 	float az = atan(-d.x, -d.z);                                          // the yaw a camera looking this way has
 	float q = (az - radians(45.0)) / radians(90.0) + 0.5;
@@ -261,11 +294,11 @@ vec3 hall_shapes(vec3 h, vec3 d) {
 		float lx = (c + 0.2 + 0.6 * hash1(c * 1.7 + fr * 9.0) - fr * 0.37) * sp;
 		float ly = y0 + 0.012 * (hash1(c * 2.3 + fr) - 0.5);
 		float dd = length(vec2((az - lx) * 0.055, el - ly));
-		float on = step(0.55, hash1(c * 5.1 + fr * 3.0));
+		float on = step(0.4, hash1(c * 5.1 + fr * 3.0));
 		float disc = 1.0 - smoothstep(rr - 0.0025, rr + 0.002, dd);
 		float edge = smoothstep(rr - 0.004, rr - 0.0005, dd) * disc;
-		vec3 col = hash1(c * 8.7 + fr) > 0.8 ? vec3(0.55, 0.75, 1.0) : vec3(1.0, 0.64, 0.3);
-		bok += col * (disc * 0.16 + edge * 0.12) * on * (1.0 - 0.25 * fr);
+		vec3 col = hash1(c * 8.7 + fr) > 0.94 ? vec3(0.7, 0.8, 1.0) : vec3(1.0, 0.62, 0.28);   // attempt 5: the hall's sodium lamps, nearly all warm
+		bok += col * (disc * 0.2 + edge * 0.14) * on * (1.0 - 0.25 * fr);
 	}
 	return h + bok;
 }
@@ -273,7 +306,8 @@ void fragment() {
 	vec2 p = UV * size; float yb = size.y - p.y;                          // x along the wall, height above the floor
 	vec3 wd = normalize((INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).xyz);      // the view ray in the world
 	vec3 h = hall_at(wd) * gain;
-	h *= vec3(1.1, 0.96, 0.8);                                           // the hall's sodium-warm haze (the render's upper haze reads lavender through the glass)
+	h *= vec3(1.15, 0.94, 0.74);                                         // the hall's sodium-warm haze (the render's upper haze reads lavender through the glass)
+	h += vec3(0.075, 0.05, 0.034) * smoothstep(-0.62, -0.38, asin(clamp(wd.y, -1.0, 1.0)));   // attempt 5: the hall's amber air, lit above the plant row as in the hall itself
 	h = hall_shapes(h * 0.75, wd);
 	float sheen = smoothstep(0.95, 1.0, sin((p.x + p.y * 0.7) * 0.035)) * 0.025;
 	vec3 c = h + vec3(sheen);
@@ -341,6 +375,8 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 	if ng != null: pw.set_meta("ink_next_at", ng.position)
 	elif pw.has_meta("ink_next_at"): pw.remove_meta("ink_next_at")
 	settle_ghosts(pw)
+	pencil_runs(pw)
+	if made > 0 or pw.get_node_or_null("HoloNotes") == null: pw.set_meta("notes_due", true)   # pinned once the lens has settled on the new plant (aim_lamp)
 	if made > 0 and not pw.has_meta("cam_pinned"): job_side(pw)
 	if made > 0 and pw.has_method("fit_view") and not pw.has_meta("cam_pinned"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
 
@@ -349,6 +385,11 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 ## 12-05: off. Every job's own side broke play the flows had checked at 45 degrees: L25's coolers hidden behind its beds (build_guide_flow), the D-pad walk on
 ## L01 and L10 (pad_build_flow), clicks on L25's bed middles. The table opens at 45 degrees again until picking and pad focus are made angle-proof.
 const OWN_SIDES := false
+## Attempt 5 (art director: "about half the frame is empty board"): tried and not kept. Opening every job nearly square on (yaw -10, an offset of -55 here) lays
+## L01's plant across the frame and fills most of it (no job of L01-L06, L10, L22 or LIB_STYRENE hides a part there; L25 hides the same two as at 45), and L01's
+## pad walk passes; but L10's D-pad walk from the compressor plate's P knob ended on the tank's pad target, not the stages knob, at -10, -20 and -25, and on
+## the key switch once a plate column was kept free (pad_build_flow). It passes at 45. Until pad focus is angle-proof the table opens at 45 degrees.
+const TABLE_YAW_OFF := 0.0
 const JOB_YAW_OFF := [-25.0, -12.0, 0.0, 12.0, -78.0, -90.0, -102.0, -65.0]   ## added to the rig's 45 degrees: 20, 33, 45, 57, -33, -45, -57, -20
 static func job_side(pw: Node3D) -> void:
 	var app = pw.get("app")
@@ -361,8 +402,8 @@ static func job_side(pw: Node3D) -> void:
 	var i0 := (int(lid.substr(1)) * 3 + 7) % JOB_YAW_OFF.size() if lid.length() == 3 and lid.substr(1).is_valid_int() else posmod(lid.hash(), JOB_YAW_OFF.size())   # L01 and L25 keep the 45-degree view their pad and checklist play was tuned on
 	var rig = pw.get("cam_rig")
 	if rig == null or not rig.has_method("set_job_yaw"): return
-	var off := float(JOB_YAW_OFF[i0]) if OWN_SIDES else 0.0   # 12-05: off (see OWN_SIDES)
-	if hidden_parts(pw, PlantCamera.YAW0 + off) > hidden_parts(pw, PlantCamera.YAW0): off = 0.0   # a side that hides a part the 45-degree view shows is not the job's side (L25 at 57 degrees hid its coolers behind the beds)
+	var off := float(JOB_YAW_OFF[i0]) if OWN_SIDES else TABLE_YAW_OFF   # 12-05: own sides off (see OWN_SIDES); attempt 5: see TABLE_YAW_OFF
+	if hidden_parts(pw, PlantCamera.YAW0 + off) > hidden_parts(pw, PlantCamera.YAW0): off = 0.0
 	rig.set_job_yaw(off, 0)
 
 ## How many blueprint parts no click could reach from this yaw: every sample point up its axis (a fifth to four fifths of its height) meets another part's box first.
@@ -406,7 +447,7 @@ static func _ray_box(o: Vector3, n: Vector3, lo: Vector3, hi: Vector3) -> float:
 
 const GHOST_A := 1.0     ## a ghost's fill weight on the empty table (attempt 4: inked line art with a solid light fill; an opaque fill writes the depth the ink outline is tested against; it turns see-through only to fade)
 const GHOST_INK := Color(0.34, 0.28, 0.21)   ## make_ghost's colour, replaced by _ink
-const FILL := Color(0.97, 0.95, 0.9)          ## attempt 4 (art director: "faint ghost silhouettes with no contrast"): every part is drawn as inked line art, a light card fill
+const FILL := Color(0.9, 0.85, 0.74)          ## attempt 4 (art director: "faint ghost silhouettes with no contrast"): every part is drawn as inked line art, a light card fill
 const FILL_NEXT := Color(0.3, 0.78, 0.74)     ## the part to place next, in teal
 const INK_LINE := Color(0.05, 0.06, 0.09)     ## the outline
 const INK_NEXT := Color(0.02, 0.24, 0.24)
@@ -458,7 +499,7 @@ static func _ink(m: UnitModel, ty: String, fp0: Vector2i) -> void:
 	if _ol_shader == null: _ol_shader = Shader.new(); _ol_shader.code = OUTLINE; _slot_shader = Shader.new(); _slot_shader.code = SLOT
 	var ol := ShaderMaterial.new(); ol.shader = _ol_shader
 	var f := StandardMaterial3D.new(); f.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED; f.albedo_color = Color(FILL.r, FILL.g, FILL.b, GHOST_A)
-	f.cull_mode = BaseMaterial3D.CULL_DISABLED; f.roughness = 0.9; f.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; f.emission_enabled = true; f.emission = FILL; f.emission_energy_multiplier = 0.22
+	f.cull_mode = BaseMaterial3D.CULL_DISABLED; f.roughness = 0.9; f.specular_mode = BaseMaterial3D.SPECULAR_DISABLED; f.emission_enabled = true; f.emission = FILL; f.emission_energy_multiplier = 0.07
 	f.next_pass = ol; m.set_meta("ink_line", ol)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = f; (mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -475,7 +516,7 @@ static func _ink_next(g: UnitModel, on: bool) -> void:
 	g.set_meta("ink_next", on)
 	var f: StandardMaterial3D = g.get_meta("ink_fill")
 	var c := FILL_NEXT if on else FILL
-	f.albedo_color = Color(c.r, c.g, c.b, f.albedo_color.a); f.emission = c; f.emission_energy_multiplier = 0.32 if on else 0.22
+	f.albedo_color = Color(c.r, c.g, c.b, f.albedo_color.a); f.emission = c; f.emission_energy_multiplier = 0.3 if on else 0.07
 	(g.get_meta("ink_line") as ShaderMaterial).set_shader_parameter("ink", INK_NEXT if on else INK_LINE)
 	var pad := g.get_node_or_null("InkSlot") as MeshInstance3D
 	if pad != null:
@@ -518,3 +559,133 @@ static func _screen_box(pw: Node3D, c: Vector3, fp: Vector2i, m: UnitModel) -> R
 				var q: Vector2 = pw.world_to_screen(c + Vector3(x * fp.x * PlantWorld.GRID, y, z * fp.y * PlantWorld.GRID))
 				lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
 	return Rect2(lo, hi - lo)
+
+## Attempt 5 (art director: "ink detail on the board: pencilled pipe runs between pads, the flowsheet's connections, faint until built"): the runs between the
+## parts, pencilled on the sheet. The joins are the briefing sketch's (PlantSketch): the parts in process order (PlantSketch.STAGE) and each stage joined to the
+## next by its nearest part, routed square (along x, then z) as pipe is laid. A dash under any part's slot is left out, so a run stops at the slots it joins.
+## A run to a part not placed yet is fainter. Redrawn whenever the blueprint is (a placed part, a removed one).
+const RUN_INK := Color(0.1, 0.11, 0.15)
+static var _run_shader: Shader
+static func pencil_runs(pw: Node3D) -> void:
+	var nodes := _plant_nodes(pw)
+	var mi := pw.get_node_or_null("HoloRuns") as MeshInstance3D
+	if mi == null:
+		mi = MeshInstance3D.new(); mi.name = "HoloRuns"; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pw.add_child(mi)
+		if _run_shader == null: _run_shader = Shader.new(); _run_shader.code = "shader_type spatial;\nrender_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;\nvoid fragment() { ALBEDO = COLOR.rgb; ALPHA = COLOR.a; ROUGHNESS = 0.95; SPECULAR = 0.1; }\n"
+		var sm := ShaderMaterial.new(); sm.shader = _run_shader; mi.material_override = sm
+	var cols := {}
+	for i in nodes.size():
+		var st := int(PlantSketch.STAGE.get(str(nodes[i][0]), 5))
+		if not cols.has(st): cols[st] = []
+		(cols[st] as Array).append(i)
+	var keys: Array = cols.keys(); keys.sort()
+	var pairs := {}
+	for ci in range(keys.size() - 1):
+		var A: Array = cols[keys[ci]]; var B: Array = cols[keys[ci + 1]]
+		for b in B: pairs["%d_%d" % [_nearest(nodes, b, A), b]] = true
+		for a in A: pairs["%d_%d" % [a, _nearest(nodes, a, B)]] = true
+	var rects: Array = []
+	for nd in nodes:
+		var c: Vector3 = nd[1]; var fp: Vector2i = nd[2]; var h := Vector2(fp.x, fp.y) * PlantWorld.GRID * 0.5 + Vector2(0.4, 0.4)
+		rects.append(Rect2(Vector2(c.x, c.z) - h, h * 2.0))
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quads := 0
+	for k in pairs:
+		var pr: PackedStringArray = (k as String).split("_")
+		var na: Array = nodes[int(pr[0])]; var nb: Array = nodes[int(pr[1])]
+		var p0 := Vector2(na[1].x, na[1].z); var p2 := Vector2(nb[1].x, nb[1].z)
+		var p1 := Vector2(p2.x, p0.y)
+		var col := Color(RUN_INK.r, RUN_INK.g, RUN_INK.b, 0.8 if (na[3] and nb[3]) else 0.55)
+		for seg in [[p0, p1], [p1, p2]]:
+			var s0: Vector2 = seg[0]; var s1: Vector2 = seg[1]; var L := s0.distance_to(s1)
+			if L < 0.01: continue
+			var d := (s1 - s0) / L; var nrm := Vector2(-d.y, d.x) * 0.11
+			var t := 0.0
+			while t < L:   # pencil dashes, 0.7 long with a 0.35 gap
+				var t1 := minf(t + 0.7, L)
+				var a0 := s0 + d * t; var a1 := s0 + d * t1; var mid := (a0 + a1) * 0.5
+				var under := false
+				for r in rects: if (r as Rect2).has_point(mid): under = true; break
+				if not under:
+					for v in [a0 - nrm, a1 - nrm, a1 + nrm, a0 - nrm, a1 + nrm, a0 + nrm]:
+						st.set_color(col); st.add_vertex(Vector3(v.x, 0.065, v.y))
+					quads += 1
+				t += 1.05
+	mi.mesh = st.commit() if quads > 0 else null
+
+static func _nearest(nodes: Array, i: int, among: Array) -> int:
+	var best: int = among[0]
+	for j in among: if (nodes[j][1] as Vector3).distance_to(nodes[i][1]) < (nodes[best][1] as Vector3).distance_to(nodes[i][1]): best = j
+	return best
+
+## Attempt 5 (art director: "pinned paper and notes at the edges"): a few pages pinned on the table round the sheet (a calc sheet, a pad of notes, a strip of
+## graph paper), at the edge places farthest from the plant, so none lies under a part or its pipe runs. Pure set dressing: nothing picks them.
+const NOTE := """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec2 half_size = vec2(3.0, 4.0);
+uniform float kind = 0.0;
+uniform float seed = 1.0;
+float h1(float n) { return fract(sin(n * 91.7 + seed * 13.1) * 43758.5453); }
+void fragment() {
+	vec2 q = (UV - 0.5) * 2.0 * half_size;   // units from the page's middle
+	vec3 paper = kind > 1.5 ? vec3(0.78, 0.8, 0.74) : (kind > 0.5 ? vec3(0.86, 0.78, 0.5) : vec3(0.82, 0.79, 0.71));
+	float y = half_size.y - q.y;             // down the page
+	float rule = 0.0;
+	if (kind > 1.5) { vec2 g = abs(fract(q * 1.6) - 0.5); rule = (1.0 - smoothstep(0.0, 0.06, min(g.x, g.y))) * 0.35; }
+	else { rule = step(0.46, abs(fract(y * 1.25) - 0.5)) * 0.3; }   // ruled lines
+	float line = floor(y * 1.25);
+	float len = (0.45 + 0.5 * h1(line)) * half_size.x * 2.0 - 0.8;
+	float x = q.x + half_size.x - 0.5;
+	float wave = abs(fract(y * 1.25) - 0.62 - 0.07 * sin(x * 7.0 + line * 3.0) * sin(x * 2.3 + line));
+	float hand = (1.0 - smoothstep(0.05, 0.1, wave)) * step(0.0, x) * step(x, len) * step(0.9, y) * step(0.6, h1(line + 5.0) + 0.5) * step(y, half_size.y * 2.0 - 0.5);
+	vec3 c = mix(paper, vec3(0.16, 0.24, 0.45), rule);
+	c = mix(c, vec3(0.12, 0.12, 0.16), hand * (kind > 1.5 ? 0.0 : 0.75));
+	if (kind > 1.5) { float tr = abs(q.y - (0.9 * sin(q.x * 0.9 + seed) - 0.3 * q.x)); c = mix(c, vec3(0.6, 0.12, 0.1), (1.0 - smoothstep(0.06, 0.12, tr)) * 0.85); }
+	ALBEDO = c; ROUGHNESS = 0.9; SPECULAR = 0.2;
+}
+"""
+static var _note_shader: Shader
+static func _notes(pw: Node3D) -> void:
+	var old := pw.get_node_or_null("HoloNotes")
+	if old != null: pw.remove_child(old); old.queue_free()
+	var root := Node3D.new(); root.name = "HoloNotes"; pw.add_child(root)
+	if _note_shader == null: _note_shader = Shader.new(); _note_shader.code = NOTE
+	var nodes := _plant_nodes(pw)
+	var hx := PlantWorld.PLOT.x * 0.5; var hz := PlantWorld.PLOT.y * 0.5
+	var spots: Array = []   # round the sheet's edge, half on the wood
+	for e in [0.8, -3.2]:   # on the edge, or pinned to the sheet's margin
+		for i in 11: var x := lerpf(-hx + 3.0, hx - 3.0, i / 10.0); spots.append(Vector2(x, -hz - e)); spots.append(Vector2(x, hz + e))
+		for i in 7: var z := lerpf(-hz + 3.0, hz - 3.0, i / 6.0); spots.append(Vector2(-hx - e, z)); spots.append(Vector2(hx + e, z))
+	var vr: Vector2 = pw.get_viewport().get_visible_rect().size
+	var ybot: float = vr.y - float(pw.get("cover_bottom")) - 150.0   # the parts tray's top
+	var score := []
+	for i in spots.size():
+		var at: Vector2 = spots[i]
+		var q: Vector2 = pw.world_to_screen(Vector3(at.x, 0.0, at.y))
+		if q.x < 80.0 or q.x > vr.x - 80.0 or q.y < 80.0 or q.y > vr.y - float(pw.get("cover_bottom")) - 50.0: continue   # only pages the player sees
+		if q.x < vr.x * 0.52 and q.y > ybot: continue   # not under the parts tray (bottom left)
+		var d := 1e9
+		for nd in nodes:   # the clearance to the part's slot
+			var h := Vector2(nd[2].x, nd[2].y) * PlantWorld.GRID * 0.5
+			var o := (at - Vector2(nd[1].x, nd[1].z)).abs() - h
+			d = minf(d, Vector2(maxf(o.x, 0.0), maxf(o.y, 0.0)).length())
+		score.append([d - (4.0 if i >= 36 else 0.0), i])   # a page on the sheet itself (the second ring of spots) keeps further from the parts
+	score.sort_custom(func(p, q): return p[0] > q[0])
+	var chosen: Array = []
+	for sc in score:
+		if chosen.size() >= 3 or float(sc[0]) < 4.5: break   # never under a part: a page is at most 7.4 long
+		var far := true
+		for c in chosen: if (spots[int(c[1])] as Vector2).distance_to(spots[int(sc[1])]) < 11.0: far = false
+		if far: chosen.append(sc)
+	var pin := StandardMaterial3D.new(); pin.albedo_color = Color(0.62, 0.1, 0.08); pin.roughness = 0.35; pin.metallic = 0.2
+	for k in chosen.size():
+		var at: Vector2 = spots[int(chosen[k][1])]
+		var sz: Vector2 = [Vector2(5.6, 7.4), Vector2(4.2, 4.2), Vector2(7.0, 4.6)][k]
+		var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = sz; mi.mesh = pm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := ShaderMaterial.new(); m.shader = _note_shader; m.set_shader_parameter("half_size", sz * 0.5); m.set_shader_parameter("kind", float(k)); m.set_shader_parameter("seed", float(chosen[k][1]) + 1.0)
+		mi.material_override = m
+		mi.position = Vector3(at.x, 0.1 + 0.02 * k, at.y); mi.rotation_degrees.y = [-8.0, 11.0, -4.0][k] + 6.0 * sin(float(chosen[k][1]))
+		root.add_child(mi)
+		var pn := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.32; sp.height = 0.5; sp.radial_segments = 8; sp.rings = 4; pn.mesh = sp; pn.material_override = pin
+		pn.position = Vector3(0.0, 0.2, -sz.y * 0.5 + 0.7); pn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_child(pn)
