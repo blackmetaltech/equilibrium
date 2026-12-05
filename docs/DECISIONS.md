@@ -169,3 +169,30 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   corrected. Bug 182 (new, L24): commissioning resets the coolant to 25 C by design of the start-up; the player is now told ("The coolant
   went back to 25 °C (you had set 65 °C)"). Rejected: locking the knob before commissioning (hides a control the brief teaches). The
   result card's dim is back to 25 % (hall_resize_flow), the "30 %" in the UI type pass entry above is superseded.
+- 2026-12-06 · Career balance: the engineer who follows the reviews was sold at month 36 (game designer, for Ingrid). Hand playtest run 2 did what the
+  year reviews named (turnarounds after buying catalyst, contracts, inspections) and was sold: margins +16.2, -5.1, -14.0 MUSD. Measured on 40 seeds with
+  a scripted "levers only" engineer (`reviewLeverDecisions`: acts at months 12, 24, ... on every lever the review lists, answers the cards, inspects when the
+  alert lights): 17 of 40 (42 %) lost (sold or shut) by month 36, median five-year total -28 MUSD; the reference engineer (solver): 0 lost, median 219.8.
+  Cause: the reviews named one turnaround and one contract a year and no programme at all. Ablating the reference's habits one at a time on the levers-only
+  engineer: contracts alone lift the median to +107 MUSD, the heat/abatement/safety programmes to +53, the two with rates and a crew to +230. Without the
+  programmes the Works runs at emissions 98-100 % of the cap (strikes), with no safety programme it takes critical incidents (45 days down), with one contract
+  a year it sells most of its volume at spot. Catalyst decay (0.94 to 0.83 mean activity in year two) is real but is not what sells the Works.
+  Decision: the reviews name the missing levers. The Levers line now lists EVERY turnaround that pays for itself (best first, each in its own month),
+  EVERY contract above spot the plant can fill (each counting the tonnes of the ones named before it), and the programme that pays back inside 30 months
+  with a cash reserve (heat recovery, safety) or abatement when last year ran at 90 % of the cap or more. Result on the same 40 seeds: the levers-only engineer
+  loses 3 of 40 (7.5 %) by month 36 and its median total is 111.9 MUSD, 51 % of the reference (219.8); careful and follower stay at 40 of 40 Flagship; idle,
+  reckless and naive are still sold or shut on 40 of 40. The easy road stays closed: the levers still say nothing about rates, crews, a turnaround calendar
+  made before the first review, or year one. Pinned: src/sim/career/balance.test.ts (at most 4 of 40 lost by month 36, median under 80 % of the reference,
+  reckless still loses).
+  "Worth booking" now counts the catalyst charge: `taWeigh.catUSD` is the price while the catalyst is not bought (0 once bought, because it is spent
+  either way) and `netUSD` takes it off, so the BOOK line, the lever and the yearly card agree before buying (the review said +11.10, the card +10.22 because the
+  review left the charge out). Two identities in fix13/fix22 that said net = save + gain - book now carry the catalyst term (changed rule, not a weaker check).
+  Projection: `pace` = score so far + months left x run rate; run rate = mean over the last 18 months (every month while fewer have run) of each month's
+  margin less what that month owed to the market (`Hist.mkt`: spot revenue against the long-run price and gas against the 6 USD/GJ level, on that month's
+  volumes; a hedged month's gas price is a decision and stays in). Prices and gas fall back to their level within months, so a gas spike is not repeated for
+  40 months; outage, penalty and fine months stay in. On quiet months (no event, penalty, incident, fine, turnaround or decision at either end of the
+  window) the old 12-month mean moved the projection by up to 18.6 MUSD (90 %) and 33 at most; the new one by 8.9 and 13.4. Pinned in balance.test.ts at
+  15 / 10 MUSD, with the old formula kept in the test to show it breaks the same bound. A gas spike or spot dip no longer moves the run rate at all.
+  Known limit, stated: the projection is more optimistic than the old one for a Works that keeps wearing (market-neutral and 18 months of memory, median
+  +20 MUSD over the final score at month 36 on the maintained runs). The text says "last 18 months"; fix22's check of the old words was changed to match.
+  Rejected: slew-limiting the shown number (hides real change), a forward simulation of the Works (heavy, and jumps when a plant turns around).

@@ -55,7 +55,7 @@ export interface Review { year: number; rev: number; cost: number; pen: number; 
 export interface CardTermReview { key: string; /** what the card forecast for this term over the same months as the year (USD, signed) */ fc: number; /** what the year realised for it, A less B (USD, signed) */ real: number; /** for the term made of the forecast terms not measured on their own: their keys */ parts?: string[] }
 export interface CardReview { kind: string; plant: string; choice: number; lapsed: boolean; /** what the card said option A earns against B over `months` (its own full horizon) */ cardUSD: number; months: number; /** the same forecast cut to the months the review can show (the year after the card): comparable with `realisedUSD` */ fcUSD: number; fcMonths: number; /** the card's own stated uncertainty on that forecast (USD): realised inside +-spread is "as forecast" */ spreadUSD: number; within: boolean; /** the year's cash with A less the year's cash with B (the same later decisions, the same seed) */ realisedUSD: number; /** forecast and realised, term by term (they sum to fcUSD and realisedUSD) */ terms: CardTermReview[]; /** the term that moved most against its forecast, and by how much (realised less forecast, USD) */ moved: { key: string; delta: number }; /** what the market did: gas (USD/GJ) or the plant's spot price (USD/t) averaged over the year, expected and realised; 0 when the card is not about a market */ market: { kind: 'gas' | 'spot' | ''; exp: number; real: number; fixed: number }; /** A less B, by line */ diff: { rev: number; cost: number; pen: number; inv: number; down: number }; /** the month of the booking (turnaround and crew cards) */ taMonth: number }
 export interface LogRow { m: number; kind: 'event' | 'notice' | 'incident' | 'critical' | 'fine' | 'strike' | 'turnaround' | 'contract' | 'penalty' | 'decision' | 'fix'; code: string; plant: string; n: number; /** set on the rows that cost a regulator strike: the strike count after this one */ s?: number; /** sentence numbers of a plant incident row (F29): purge %, argon %, output %, gas %, USD */ x?: Record<string, number> }
-export interface Hist { m: number; margin: number; cash: number; gas: number }
+export interface Hist { m: number; margin: number; cash: number; gas: number; /** what the month's margin owed to the market: spot revenue above or below the long-run price and gas below or above the long-run price, on that month's volumes (USD, signed; absent in older saves) */ mkt?: number }
 export type Ending = '' | 'chief' | 'steady' | 'sold' | 'shut';
 export interface Career {
   v: 1; seed: number; mode: string; m: number; cash: number; gas: number; prices: Record<PlantId, number>; plants: Record<PlantId, Plant>;
@@ -299,7 +299,7 @@ export function stepMonth(c: Career): void {
   const seed = c.seed, m = c.m, mods = applyEvents(c), ie = incidentNow(c, m);
   const gasP = c.hedge !== undefined && c.hedge !== null && m < c.hedge.until ? c.hedge.price : c.gas * mods.gasPrice;
   let revenue = 0, cost = OVERHEAD_USD + c.crews * CREW_USD_PER_MONTH * CREW_STEP, penalty = 0, margin = 0;
-  let em = 0, gasGJ = 0, tonnes = 0, effNum = 0, effDen = 0;
+  let em = 0, gasGJ = 0, tonnes = 0, effNum = 0, effDen = 0, mkt = 0;
   const out: Record<string, number> = {};
   // turnarounds planned for this month: cost, down days, the plant comes back as new
   const taNow = PLANTS.filter((q) => c.plants[q].ta === m), groupDays = taNow.length > 0 ? taGroupDays(taNow.map((q) => bookOf(c, q))) : {};
@@ -327,9 +327,11 @@ export function stepMonth(c: Career): void {
     const spotQty = Math.max(0, o - deliver);
     spot[p] = c.prices[p] * mods.spot[p] * (1 - 0.15 * (spotQty / d.cap));
     rev += spotQty * spot[p]!;
+    mkt += spotQty * (spot[p]! - d.price0 * (1 - 0.15 * (spotQty / d.cap)));
     const gj = o * d.gasGJ * gasMul(c, p) * mods.gas * (io !== null ? io.gasF : 1);
     const cst = d.varUSD * o + d.fixUSD + gj * gasP;
     const e = (gj * GJ_CO2 + o * d.proc) * (1 - 0.12 * c.invest.abate);
+    if (!(c.hedge !== undefined && c.hedge !== null && m < c.hedge.until)) mkt -= gj * (gasP - GAS0);   // a hedged month's price is a decision, not the market
     revenue += rev; cost += cst; penalty += pen; em += e; gasGJ += gj;
     x.margin = rev - cst - pen; margin += x.margin;
     if (d.gasGJ > 0 && o > 0) { effNum += gj / o; effDen += d.gasGJ; }
@@ -355,7 +357,7 @@ export function stepMonth(c: Career): void {
   c.last.margin = margin; c.last.revenue = revenue; c.last.cost = cost; c.last.penalty = penalty;
   c.ytd.rev = (c.ytd.rev ?? 0) + revenue; c.ytd.cost = (c.ytd.cost ?? 0) + cost; c.ytd.pen = (c.ytd.pen ?? 0) + penalty;
   c.ytd.margin += margin; c.ytd.em += em; c.ytd.gasGJ += gasGJ; c.ytd.tonnes += tonnes; if (effDen > 0) { c.ytd.eff += effNum / effDen * 1; c.ytd.effN++; }
-  c.hist.push({ m, margin, cash: c.cash, gas: gasP });
+  c.hist.push({ m, margin, cash: c.cash, gas: gasP, mkt });
   if (c.hist.length > MONTHS) c.hist.shift();
   // contracts run down
   for (const k of c.contracts) k.left--;
@@ -473,11 +475,17 @@ function cardReview(c: Career): CardReview | undefined {
 }
 /** THE five-year score everywhere (ledger, ENDINGS, course line, Flagship test, end card, histogram): operating margin = revenue less operating cost, penalties and fines. Investments (catalyst, inspections, programmes) are not charged to it; they are judged by their payback. */
 export const score = (c: Career): number => c.total.margin + (c.total.inv ?? 0);
-/** The score the five years end at if the last 12 months (all of them before a year is done) repeat for the months still to run. */
+/** Months of the run rate window (see `pace`). */
+export const PACE_WINDOW = 18;
+/** What the Works earns a month before the market: the mean over the last PACE_WINDOW months (all of them while fewer have run) of each month's margin less what that month owed to the market (spot price and gas against their long-run levels, `Hist.mkt`). */
+export function runRate(c: Career): number {
+  const h = c.hist.slice(-PACE_WINDOW);
+  return h.reduce((a, r) => a + r.margin - (r.mkt ?? 0), 0) / Math.max(1, h.length);
+}
+/** The score the five years end at if the Works keeps earning its run rate for the months still to run. The market is taken at its long-run level because prices and gas fall back to it within months (a gas spike or a spot dip is not repeated for 40 months); outage, penalty and fine months stay in the mean. */
 export function pace(c: Career): number {
   if (c.m <= 0) return 0;
-  const h = c.hist.slice(-12);
-  return score(c) + (MONTHS - c.m) * (h.reduce((a, r) => a + r.margin, 0) / Math.max(1, h.length));
+  return score(c) + (MONTHS - c.m) * runRate(c);
 }
 export function endingOf(c: Career): Ending {
   const last = c.years[c.years.length - 1];
@@ -508,7 +516,8 @@ export function taShort(c: Career, p: PlantId, month: number, crane = 1, extraCr
   for (const k of ks) pen += Math.max(0, k.tpm - (need_ > 0 ? (k.tpm / need_) * deliver : 0)) * k.pen;
   return { days, shortT: Math.max(0, need_ - can), penaltyUSD: pen };
 }
-export interface Lever { key: 'gap' | 'turnaround' | 'contract' | 'inspect'; vars: Record<string, number | string> }
+export const INVEST_PAYBACK_MONTHS = 30, INVEST_RESERVE = 25e6;
+export interface Lever { key: 'gap' | 'turnaround' | 'contract' | 'inspect' | 'invest'; vars: Record<string, number | string> }
 const unitMargin = (c: Career, p: PlantId): number => c.prices[p] - DEFS[p].varUSD - DEFS[p].gasGJ * gasMul(c, p) * c.gas;
 /** USD a turnaround would add to this plant over `months` months (a year unless the game ends sooner), as its two terms: `gross` (catalyst and exchanger back to new: more output and less gas) and `outage` (the contribution lost while the plant is out). The catalyst is taken at `catAt` if it is still above it. */
 export function renewalParts(c: Career, p: PlantId, catAt = 1, months = 12): { gross: number; outage: number } {
@@ -527,19 +536,37 @@ export function levers(c: Career, proj: number): Lever[] {
   const out: Lever[] = [];
   const left = Math.max(1, MONTHS - c.m);
   if (c.m > 0 && proj < CHIEF_MARGIN) out.push({ key: 'gap', vars: { gap: Math.round((CHIEF_MARGIN - proj) / 1e5) / 10, perYear: Math.round(((CHIEF_MARGIN - proj) / left) * 12 / 1e5) / 10, left } });
-  // ONE number for the turnaround: the lever is the BOOK line (`taWeigh`) at the month the board suggests: output and gas back to new + incidents avoided - outage, penalty, hire and overlap
-  let best: { p: PlantId; g: number; m: number } | null = null;
-  for (const p of PLANTS) if (c.plants[p].ta < 0 && renewalGain(c, p) > 2e5) { const m = suggestTaMonth(c, p), g = taWeigh(c, p, m).netUSD; if (g > 2e5 && (best === null || g > best.g)) best = { p, g, m }; }
-  if (best !== null && c.m < MONTHS - 8) {
-    const w = taWeigh(c, best.p, best.m), f = (v: number): string => (v / 1e6).toFixed(2);
-    out.push({ key: 'turnaround', vars: { plant: best.p, month: best.m + 1, cat: Math.round(c.plants[best.p].cat * 100), u: Math.round(c.plants[best.p].U * 100), gross: f(w.gainUSD), incident: f(w.saveUSD), cost: f(w.bookUSD), outage: f(w.outageUSD), gain: f(w.netUSD), net: w.netUSD, months: w.months } });
+  // ONE number for the turnaround: the lever is the BOOK line (`taWeigh`) at the month the board suggests: output and gas back to new + incidents avoided - outage, penalty, hire, overlap and the catalyst charge.
+  // Every plant that pays for itself is named, best first, each in its own month (the stagger the board suggests), so one review names the whole year's list, not only the best plant.
+  const taken: number[] = [], tas: { p: PlantId; g: number; m: number }[] = [];
+  for (const p of [...PLANTS].sort((a, b) => taWeigh(c, b, suggestTaMonth(c, b)).netUSD - taWeigh(c, a, suggestTaMonth(c, a)).netUSD)) {
+    if (c.plants[p].ta >= 0 || renewalGain(c, p) <= 2e5) continue;
+    const m = suggestTaMonth(c, p, c.m + 2, taken), g = taWeigh(c, p, m).netUSD;
+    if (g > 2e5) { tas.push({ p, g, m }); taken.push(m); }
   }
-  let bo: { id: number; p: PlantId; g: number; prem: number; tpm: number } | null = null;
-  for (const o of c.offers) {
+  if (c.m < MONTHS - 8) for (const b of tas) {
+    const w = taWeigh(c, b.p, b.m), f = (v: number): string => (v / 1e6).toFixed(2);
+    out.push({ key: 'turnaround', vars: { plant: b.p, month: b.m + 1, cat: Math.round(c.plants[b.p].cat * 100), u: Math.round(c.plants[b.p].U * 100), gross: f(w.gainUSD), incident: f(w.saveUSD), cost: f(w.bookUSD), outage: f(w.outageUSD), catalyst: f(w.catUSD), gain: f(w.netUSD), net: w.netUSD, months: w.months } });
+  }
+  // every contract above spot that the plant can fill, one after the other (each counts the tonnes of the ones named before it)
+  const cons: { id: number; p: PlantId; g: number; prem: number; tpm: number }[] = [], added: Record<string, number> = {};
+  for (const o of [...c.offers].sort((a, b) => (b.price - c.prices[b.p]) * b.tpm - (a.price - c.prices[a.p]) * a.tpm)) {
     const prem = o.price / c.prices[o.p] - 1, g = (o.price - c.prices[o.p]) * o.tpm * 12;
-    if (prem > 0.03 && contracted(c, o.p) + o.tpm <= capacityT(c, o.p) && offerTaShort(c, o) === null && (bo === null || g > bo.g)) bo = { id: o.id, p: o.p, g, prem, tpm: o.tpm };
+    if (prem > 0.03 && contracted(c, o.p) + (added[o.p] ?? 0) + o.tpm <= capacityT(c, o.p) && offerTaShort(c, o) === null && c.contracts.length + cons.length < 12 && o.term <= MONTHS - c.m) { cons.push({ id: o.id, p: o.p, g, prem, tpm: o.tpm }); added[o.p] = (added[o.p] ?? 0) + o.tpm; }
   }
-  if (bo !== null) out.push({ key: 'contract', vars: { id: bo.id, plant: bo.p, tpm: Math.round(bo.tpm / 100) / 10, prem: Math.round(bo.prem * 100), gain: Math.round(bo.g / 1e5) / 10 } });
+  for (const bo of cons) out.push({ key: 'contract', vars: { id: bo.id, plant: bo.p, tpm: Math.round(bo.tpm / 100) / 10, prem: Math.round(bo.prem * 100), gain: Math.round(bo.g / 1e5) / 10 } });
+  // the programmes: the one that pays back fastest inside INVEST_PAYBACK_MONTHS (heat recovery saves gas, the safety programme saves fines and outages) while the cash keeps a reserve; abatement when last year ran near the emissions cap
+  if (c.m > 0 && c.cash > INVEST_RESERVE) {
+    let bi: { kind: 'heat' | 'safety'; price: number; payback: number; save: number } | null = null;
+    for (const k of ['heat', 'safety'] as const) {
+      if (c.invest[k] >= 3) continue;
+      const pv = previewInvest(c, k);
+      if (pv.paybackMonths > 0 && pv.paybackMonths <= INVEST_PAYBACK_MONTHS && (bi === null || pv.paybackMonths < bi.payback)) bi = { kind: k, price: investCost(c, k), payback: pv.paybackMonths, save: pv.saveUSDPerMonth };
+    }
+    if (bi !== null) out.push({ key: 'invest', vars: { kind: bi.kind, price: Math.round(bi.price / 1e5) / 10, payback: Math.round(bi.payback), save: Math.round(bi.save / 1e4) / 100 } });
+    const last = c.years[c.years.length - 1];
+    if (c.invest.abate < 1 && last !== undefined && last.emRatio >= 0.9 && c.m >= 12) out.push({ key: 'invest', vars: { kind: 'abate', price: Math.round(investCost(c, 'abate') / 1e5) / 10, payback: 0, save: 0, pct: Math.round(last.emRatio * 100) } });
+  }
   const due = PLANTS.filter((p) => c.plants[p].insp >= INSPECT_EVERY - INSPECT_WARN && c.plants[p].ta !== c.m && !warnHandled(c, 'insp', p));
   if (due.length > 0) out.push({ key: 'inspect', vars: { plant: due[0]!, left: Math.max(0, INSPECT_EVERY - c.plants[due[0]!].insp) } });
   return out;
@@ -764,7 +791,7 @@ export function inspState(c: Career, p: PlantId): InspState {
 /** Expected cost of the incidents of one month at risk `r`: the chance of an incident times (a fine plus the outage days at `perDayUSD`), critical 40 % and minor 60 % of them. */
 const incidentUSD = (r: number, perDayUSD: number): number => clamp((r - 0.35) * 0.6, 0, 0.9) * (0.4 * (CRIT_FINE_USD + CRIT_DOWN_D * perDayUSD) + 0.6 * (MINOR_FINE_USD + MINOR_DOWN_D * perDayUSD));
 export const TA_HORIZON = 12;
-export interface TaWeigh { /** cost of booking: outage lost contribution + contract penalty + crane and crew hire + the overlap with other booked turnarounds */ bookUSD: number; outageUSD: number; penaltyUSD: number; hireUSD: number; /** extra plant-days and USD an overlap with turnarounds booked the same month adds (the stretch of this outage and of theirs); 0 without overlap */ overlapDays: number; overlapUSD: number; /** expected incident cost over the horizon if the plant is not renewed / if it is */ skipUSD: number; afterUSD: number; saveUSD: number; /** a year of output and gas back to new (`renewalParts` gross): the same term the yearly card and the Endings lever count */ gainUSD: number; /** months of the game left to earn the benefits in: the horizon of the incident and gain terms, at most TA_HORIZON (a year), fewer at the end of the game */ months: number; /** months of output and gas back to new after the outage month, at most a year */ gainMonths: number; /** incidents avoided + output and gas back to new - bookUSD */ netUSD: number }
+export interface TaWeigh { /** cost of booking: outage lost contribution + contract penalty + crane and crew hire + the overlap with other booked turnarounds */ bookUSD: number; outageUSD: number; penaltyUSD: number; hireUSD: number; /** the catalyst charge when the catalyst is not bought yet (USD; 0 once it is bought: it is spent either way), counted in `netUSD` */ catUSD: number; /** extra plant-days and USD an overlap with turnarounds booked the same month adds (the stretch of this outage and of theirs); 0 without overlap */ overlapDays: number; overlapUSD: number; /** expected incident cost over the horizon if the plant is not renewed / if it is */ skipUSD: number; afterUSD: number; saveUSD: number; /** a year of output and gas back to new (`renewalParts` gross): the same term the yearly card and the Endings lever count */ gainUSD: number; /** months of the game left to earn the benefits in: the horizon of the incident and gain terms, at most TA_HORIZON (a year), fewer at the end of the game */ months: number; /** months of output and gas back to new after the outage month, at most a year */ gainMonths: number; /** incidents avoided + output and gas back to new - bookUSD - catUSD */ netUSD: number }
 /** Booking a turnaround in `month` against not booking: what it costs now (outage, penalty, hire) and the expected incident cost it removes over the next TA_HORIZON months (risk grows with wear and fouling). */
 export function taWeigh(c: Career, p: PlantId, month: number, crane = 1, extraCrew = 0): TaWeigh {
   const x = c.plants[p], d = DEFS[p], ov = taOverlap(c, p, month, crane, extraCrew), sh = taShort(c, p, month, crane, extraCrew, ov.days);
@@ -782,8 +809,8 @@ export function taWeigh(c: Career, p: PlantId, month: number, crane = 1, extraCr
     skipUSD += incidentUSD(riskAt(c, age(j, x)), perDay);
     afterUSD += incidentUSD(riskAt(c, j < t ? age(j, x) : age(j - t, { wear: 0, U: 1, insp: 0 })), perDay);
   }
-  const bookUSD = outageUSD + penaltyUSD + hireUSD + overlapUSD, saveUSD = skipUSD - afterUSD, gainUSD = renewalParts(c, p, 1, gainMonths).gross;
-  return { bookUSD, outageUSD, penaltyUSD, hireUSD, overlapDays: ov.extraDays, overlapUSD, skipUSD, afterUSD, saveUSD, gainUSD, months: H, gainMonths, netUSD: saveUSD + gainUSD - bookUSD };
+  const bookUSD = outageUSD + penaltyUSD + hireUSD + overlapUSD, saveUSD = skipUSD - afterUSD, gainUSD = renewalParts(c, p, 1, gainMonths).gross, catUSD = x.stock === 0 ? catPrice(c, p) : 0;
+  return { bookUSD, outageUSD, penaltyUSD, hireUSD, catUSD, overlapDays: ov.extraDays, overlapUSD, skipUSD, afterUSD, saveUSD, gainUSD, months: H, gainMonths, netUSD: saveUSD + gainUSD - bookUSD - catUSD };
 }
 /** Alerts the office shows at the top: an inspection due or overdue, a worn catalyst, a fouled exchanger. Each names its plant (the board jumps to its card). */
 export interface Alert { kind: 'insp' | 'cat' | 'foul' | 'inc'; plant: PlantId }

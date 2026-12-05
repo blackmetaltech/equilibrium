@@ -88,8 +88,8 @@ describe('F18: the yearly cards tell the truth', () => {
     const e = start(4); const s = careerOf(e.state)!; idleTo(s, 8);
     const lv = (view(e).endings.levers as string[]).find((x) => x.includes('turnaround'));
     expect(lv, 'turnaround lever').toBeDefined();
-    const m = /\+([\d.]+) MUSD of output and gas back to new and ([+-]?[\d.]+) MUSD of incidents avoided over twelve months, less ([\d.]+) MUSD of outage, penalty and hire = \+([\d.]+) MUSD/.exec(lv!)!;
-    expect(Math.abs(Number(m[1]) + Number(m[2]) - Number(m[3]) - Number(m[4]))).toBeLessThan(0.021);
+    const m = /\+([\d.]+) MUSD of output and gas back to new and ([+-]?[\d.]+) MUSD of incidents avoided over twelve months, less ([\d.]+) MUSD of outage, penalty and hire(?:, less the ([\d.]+) MUSD catalyst charge)? = \+([\d.]+) MUSD/.exec(lv!)!;
+    expect(Math.abs(Number(m[1]) + Number(m[2]) - Number(m[3]) - Number(m[4] ?? 0) - Number(m[5]))).toBeLessThan(0.021);
   });
   it('termsShown: rounding is absorbed so the displayed terms always sum to the displayed total', () => {
     for (let k = 0; k < 200; k++) {

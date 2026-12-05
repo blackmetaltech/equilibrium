@@ -1,6 +1,6 @@
 // Career reference policies (tests and the level personas): the engineer who maintains the Works, and the novice who accepts everything and never maintains.
 // A policy maps the Career state to a list of decisions [name, ...args]; the persona then adds `advance`. Pure.
-import { CareerError, MONTHS, pendingDecision, pendingIncident, PLANTS, advance, contracted, decide, DEFS, initCareer, previewInvest, type Career, type PlantId } from './model';
+import { CareerError, MONTHS, pendingDecision, pendingIncident, PLANTS, advance, levers, pace, attention, warnHandled, contracted, decide, DEFS, initCareer, previewInvest, type Career, type PlantId } from './model';
 
 export type Decision = [string, ...unknown[]];
 
@@ -70,6 +70,23 @@ export function carefulDecisions(c: Career): Decision[] {
   for (const o of c.offers) {
     const cap = DEFS[o.p].cap * c.plants[o.p].rate * 0.6;
     if (c.contracts.length < 12 && o.price >= c.prices[o.p] * 1.04 && contracted(c, o.p) + o.tpm <= cap && o.term <= MONTHS - c.m) d.push(['accept', o.id]);
+  }
+  return d;
+}
+
+/** The engineer who does what the year review says and nothing else: at each year review (month 12, 24, ...) he does every lever it names (books each turnaround after buying its catalyst, signs each contract, buys the programme, inspects),
+ * answers the yearly card with the better option and the incident card with the contractor, and inspects a plant when its inspection alert lights. No rate settings, no plan before the first review, no turnaround calendar. */
+export function reviewLeverDecisions(c: Career): Decision[] {
+  const d: Decision[] = [];
+  const pd = pendingDecision(c); if (pd !== null) d.push(['answer', pd.best]);
+  if (pendingIncident(c) !== null) d.push(['incident', 'contractor']);
+  for (const k of attention(c)) { const [kind, p] = k.split(':') as [string, PlantId]; if (kind === 'insp' && c.plants[p].ta < 0 && !warnHandled(c, 'insp', p)) d.push(['inspect', p]); }
+  if (c.m === 0 || c.m % 12 !== 0) return d;
+  for (const l of levers(c, pace(c))) {
+    if (l.key === 'turnaround') { const p = l.vars.plant as PlantId; if (c.plants[p].stock === 0) d.push(['buyCatalyst', p]); d.push(['turnaround', p, Number(l.vars.month) - 1, 1, 0]); }
+    else if (l.key === 'contract') d.push(['accept', l.vars.id]);
+    else if (l.key === 'inspect') d.push(['inspect', l.vars.plant]);
+    else if (l.key === 'invest') d.push(['invest', l.vars.kind]);
   }
   return d;
 }

@@ -36,7 +36,7 @@ describe('F22: one number for the turnaround', () => {
           // the BOOK line carries the output term and the net, in the same two-decimal MUSD as the lever
           expect(note, `seed ${seed} m${c.m} ${p}`).toContain(`add ${(w.gainUSD / 1e6).toFixed(2)} MUSD`);
           expect(note).toContain(`${w.netUSD >= 0 ? 'net +' : ''}${(Math.abs(w.netUSD) / 1e6).toFixed(2)} MUSD`);
-          expect(w.netUSD).toBeCloseTo(w.gainUSD + w.saveUSD - w.bookUSD, 4);
+          expect(w.netUSD).toBeCloseTo(w.gainUSD + w.saveUSD - w.bookUSD - w.catUSD, 4);
           plantsChecked++;
         }
         const lv = levers(c, pace(c)).find((l) => l.key === 'turnaround');
@@ -165,7 +165,7 @@ describe('F22: the numbers are labelled', () => {
     const e = start(3), c = careerOf(e.state)!; idle(c, 16);
     const d = view(e).dashboard;
     expect(d.ledgerNote).toContain('catalyst charges'); expect(d.ledgerNote).toContain('AFTER INVESTMENTS');
-    expect(d.paceNote).toBe(paceText(c)); expect(d.paceNote).toContain('plain extrapolation'); expect(d.paceNote).toContain('last 12 months');
+    expect(d.paceNote).toBe(paceText(c)); expect(d.paceNote).toContain('plain extrapolation'); expect(d.paceNote).toContain('last 18 months');   // 12-month window became an 18-month market-neutral run rate (DECISIONS 12-06, Career balance)
     const left = MONTHS - c.m, avg = (pace(c) - score(c)) / left;
     expect(d.paceNote).toContain(`${(avg / 1e6).toFixed(1)} MUSD a month`); expect(d.paceNote).toContain(`${(pace(c) / 1e6).toFixed(1)} MUSD`);
     expect(d.paceNote).toContain(`Averaging all ${c.m} months instead would give ${((score(c) / c.m) * MONTHS / 1e6).toFixed(1)} MUSD`);

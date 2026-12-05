@@ -71,12 +71,12 @@ describe('F27: STRIKE AHEAD is one banner', () => {
 });
 
 describe('F27: the turnaround card says what it does with the catalyst', () => {
-  it('before the purchase it says the price is not in the net; after it, "catalyst already bought: not counted"', () => {
+  it('before the purchase the net counts the price (and says so); after it, "catalyst already bought: spent either way", not counted', () => {
     const e = start(2), c = careerOf(e.state)!; if (pendingDecision(c) !== null) decide(c, 'answer', 1);
     const note = (): string => view(e).plants.find((q: any) => q.id === 'acid').taWeighNote[c.m + 3] as string;
-    expect(note()).toContain('Catalyst not bought yet');
+    expect(note()).toContain('Catalyst not bought yet'); expect(note()).toContain('catalyst charge');   // 12-06: the charge is in the net
     decide(c, 'buyCatalyst', 'acid');
-    expect(note()).toContain('Catalyst already bought: its price is not counted');
+    expect(note()).toContain('Catalyst already bought: its price is spent either way'); expect(note()).not.toContain('catalyst charge');
     expect(note()).toMatch(/^(Worth booking|Not yet worth it)/);
   });
 });

@@ -71,8 +71,8 @@ function needText(n: EndNeed): string {
 }
 /** One lever as a sentence with its number. */
 export function leverText(l: Lever): string {
-  const v = { ...l.vars, span: spanText(Number(l.vars.months ?? 12)), plant: typeof l.vars.plant === 'string' ? plantLabel(l.vars.plant).toLowerCase() : '', when: withinMonths(Number(l.vars.left ?? 0)) };
-  return t(`lv.CAREER.lever.${l.key}`, v);
+  const v = { ...l.vars, span: spanText(Number(l.vars.months ?? 12)), plant: typeof l.vars.plant === 'string' ? plantLabel(l.vars.plant).toLowerCase() : '', when: withinMonths(Number(l.vars.left ?? 0)), catx: Number(l.vars.catalyst ?? 0) > 0 ? t('lv.CAREER.warn.weigh_cat', { cat: l.vars.catalyst }) : '' };
+  return t(l.key === 'invest' ? `lv.CAREER.lever.invest_${l.vars.kind}` : `lv.CAREER.lever.${l.key}`, v);
 }
 /** The year-review announcement: where the Works is heading, and what would move it toward the other ending. */
 export function outlookNote(o: Outlook, withLevers = true): string {
@@ -139,7 +139,7 @@ export const spanText = (n: number, year = false): string => (n >= 12 ? (year ? 
 const weighNote = (c: Career, p: (typeof PLANTS)[number], m: number): string => {
   const x = c.plants[p], w = taWeigh(c, p, m, x.taCrane, x.taCrew), u = (v: number): string => (v / 1e6).toFixed(2);
   const cat = ' ' + t(x.stock === 1 ? 'lv.CAREER.warn.cat_bought' : 'lv.CAREER.warn.cat_notbought', { with: taDays(true, x.taCrane, x.taCrew), without: taDays(false, x.taCrane, x.taCrew), price: u(catPrice(c, p)) });
-  return t(w.netUSD >= 0 ? 'lv.CAREER.warn.weigh_book' : 'lv.CAREER.warn.weigh_wait', { span: spanText(w.months), gspan: spanText(w.gainMonths, true), ovl: w.overlapUSD > 5e3 ? t('lv.CAREER.warn.ovl', { x: u(w.overlapUSD) }) : '', book: u(w.bookUSD), outage: u(w.outageUSD), pen: u(w.penaltyUSD), hire: u(w.hireUSD), gain: u(w.gainUSD), skip: u(w.skipUSD), after: u(w.afterUSD), save: u(w.saveUSD), net: u(Math.abs(w.netUSD)) }) + cat;
+  return t(w.netUSD >= 0 ? 'lv.CAREER.warn.weigh_book' : 'lv.CAREER.warn.weigh_wait', { span: spanText(w.months), gspan: spanText(w.gainMonths, true), ovl: w.overlapUSD > 5e3 ? t('lv.CAREER.warn.ovl', { x: u(w.overlapUSD) }) : '', book: u(w.bookUSD), outage: u(w.outageUSD), pen: u(w.penaltyUSD), hire: u(w.hireUSD), catx: w.catUSD > 0 ? t('lv.CAREER.warn.weigh_cat', { cat: u(w.catUSD) }) : '', gain: u(w.gainUSD), skip: u(w.skipUSD), after: u(w.afterUSD), save: u(w.saveUSD), net: u(Math.abs(w.netUSD)) }) + cat;
 };
 /** The names of plants as a sentence: "ammonia", "ammonia and methanol". */
 const andList = (xs: string[]): string => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
