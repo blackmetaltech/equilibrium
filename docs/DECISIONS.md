@@ -110,3 +110,7 @@ Deviations from `docs/BUILD-PLAN.md` / `docs/DESIGN.md` are recorded here with a
   it is not kinetics-limited. `eqBeam` now also returns the product's mole fraction (`window.Y`, `point.Y`, `prod`), and the window draws it as
   a dashed second curve and names it in the point's tape ("NOW 380 C 31.9 %  .  NH3 19.0 %"). Rejected: replacing the conversion axis (every
   other level teaches on it). Pinned by src/levels/bug168_window.test.ts.
+- 2026-12-05 · Flow changes in b0547ef, accepted: fix1_flow and fix5_flow pin the unit plate they hold across a result (bug 166 closes
+  unpinned plates when the result card opens, by decision; pinning is the player's way to keep one). fix20_flow: "F frames the placed
+  equipment" now asserts 27 <= size < 50 instead of size > 34, because 3179f37 deliberately frames a small plant closer; the check gains an
+  upper bound, so a frame that misses the plant still fails. Not a weakening of what the check protects.
