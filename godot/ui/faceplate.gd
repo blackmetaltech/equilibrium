@@ -1108,7 +1108,7 @@ class Hub extends Node:
 		var a: Array = [from_unit, from_port, unit, port] if not from_inlet else [unit, port, from_unit, from_port]
 		var r: Dictionary = app.b.act("connect", a)
 		if not bool(r.get("ok", false)): app.toast(str(r.get("message", "")), "warn"); return   # the engine's teaching refusal
-		app.toast(PaperStrings.t("PIPE_DONE") % [a[0], a[2]], "good")
+		app.toast(PaperStrings.t("PIPE_DONE") % [a[0], cap(str(a[1]), false), a[2], cap(str(a[3]), true)], "good")   # bug 135: the toast names the ports it used (D-104 V to T-105 IN)
 		var was_outlet := not from_inlet
 		clear_pipe(); show_free_ports(unit)
 		if was_outlet: _chain_on(unit)

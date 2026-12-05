@@ -965,6 +965,8 @@ func pipes_over(_pid: String, _uid: String, _p: Vector2) -> bool: return true
 
 ## Where a drag from `from` ended: a pip right under the pointer wins; a pip a little way off counts only when it belongs to the unit under the pointer (or no
 ## unit is); letting go over a unit's body takes its one lit inlet. Never a port of another unit than the one under the release point, never the start port.
+const AMBIG_PX := 14.0           ## a body drop whose two nearest lit ports differ by less than this in distance is ambiguous
+var drop_ambiguous := ""        ## the unit a drop landed on without a clear port (set by release_target)
 func release_target(p: Vector2, from: Dictionary) -> Dictionary:
 	var ru := _pick_unit(p)
 	var near := 18.0 if CbLayout.touch else 14.0; var far := 40.0 if CbLayout.touch else 30.0
@@ -981,8 +983,15 @@ func release_target(p: Vector2, from: Dictionary) -> Dictionary:
 		if d > near and ru != "" and str(m.unit) != ru: continue
 		var sc := d - (8.0 if bool(m.get("hot", false)) else 0.0)
 		if sc < bs: bs = sc; best = m
+	if not best.is_empty() and ru != "" and ru != str(from.unit) and str(best.unit) != ru:   # bug 134: another unit's pip stands on the drop (a vent on a separator's inlet): the unit under the drop keeps it when one of its own lit pips is in reach
+		var mine := {}; var md := far
+		for bd in body: if bd[0] < md: md = bd[0]; mine = bd[1]
+		if not mine.is_empty(): best = mine
+	drop_ambiguous = ""
 	if best.is_empty() and ru != "" and ru != str(from.unit) and not body.is_empty():
-		body.sort_custom(func(a, b): return a[0] < b[0]); best = body[0][1]
+		body.sort_custom(func(a, b): return a[0] < b[0])
+		if body.size() > 1 and body[1][0] - body[0][0] < AMBIG_PX: drop_ambiguous = ru   # bug 135: two lit ports about as near: ask, never take the first
+		else: best = body[0][1]
 	if best.is_empty() and (ru == "" or ru == str(from.unit)):
 		var sn := snap_legal(p)   # a drop a little way off any port: the nearest legal one within the snap radius
 		if not sn.is_empty(): best = sn.mark
@@ -1000,6 +1009,7 @@ func _input(e: InputEvent) -> void:
 	var rel := release_target(e.position, from)
 	drop_hover()
 	if not rel.is_empty(): port_clicked.emit(str(rel.unit), str(rel.port), bool(rel.inlet))
+	elif drop_ambiguous != "" and pipe_ghost_active(): unit_clicked.emit(drop_ambiguous)   # the hub names the ports that fit and keeps the pipe in hand
 	elif pipe_ghost_active(): pipe_missed(e.position)
 
 func _unhandled_input(e: InputEvent) -> void:
