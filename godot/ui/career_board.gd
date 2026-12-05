@@ -42,6 +42,13 @@ func _init() -> void:
 
 func _shrinks() -> bool: return false   # the Career board keeps the full height: its cards fold and unfold
 
+## The answer keys are placed by the layout one or two frames after the rebuild: the strip is sized again once they have a place.
+func _cap_pin_late() -> void:
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(self) and is_inside_tree(): _cap_pin()
+
 func _cap_pin() -> void:
 	if pin_scroll == null or pin == null: return
 	var cap := fit_h * (PIN_MAX if fit_h >= 400.0 else 0.45)   # a phone board is under 300 px tall: the pinned strip may take less than half, the cards below keep a window they can scroll in
@@ -55,6 +62,11 @@ func _cap_pin() -> void:
 			if y <= cap: best = y
 			y += sep
 		if best >= 100.0: want = best   # (when not even one whole block of any size fits, the strip takes its cap and the block scrolls)
+	for kn in ["IncidentIgnore", "StopDecline_"]:   # bug 153/154: the strip always reaches the answers of the waiting incident or contract offer (the card above them may scroll, the keys may not hide)
+		var kb := pin.find_child(kn + ("*" if kn.ends_with("_") else ""), true, false) as Control
+		if kb == null or not kb.is_visible_in_tree(): continue
+		var need := kb.get_global_rect().end.y - pin.get_global_position().y + 8.0
+		if need > want and need <= maxf(want, fit_h - 120.0): want = need
 	if absf(pin_scroll.custom_minimum_size.y - want) > 0.5: pin_scroll.custom_minimum_size.y = want
 
 ## A short sheet (the phone's open Career sheet is under 400 px tall): a pending decision shows A and B as two equal cards with the cost large, first in the pinned strip, so both keys are above the fold.
@@ -160,7 +172,12 @@ func _build() -> void:
 	var dpend := dc is Dictionary and bool((dc as Dictionary).get("pending", false))
 	if dpend and not dec_first: pin.add_child(_decision_card(dc as Dictionary, bool(d.over)))
 	var icv: Variant = d.get("incident", null)
-	if icv is Dictionary and not bool(d.over): (pin if bool((icv as Dictionary).get("pending", false)) else body).add_child(_incident_card(icv as Dictionary))
+	if icv is Dictionary and not bool(d.over):
+		if bool((icv as Dictionary).get("pending", false)):   # bug 154: the card with its three answers sits right under the action row, above the long warning lines: the strip's cap can no longer hide it
+			pin.add_child(_incident_card(icv as Dictionary)); pin.move_child(pin.get_child(pin.get_child_count() - 1), 1)
+		else: body.add_child(_incident_card(icv as Dictionary))
+	var wo := int(d.get("whyOffer", -1))
+	if wo >= 0 and not bool(d.over): _stop_offer(wo)
 	var ewt := str(d.get("emWarn", ""))
 	if ewt != "" and ewt.find(" Levers:") >= 0 and not bool(d.over):
 		var el := lbl("EMISSIONS LEVERS:" + ewt.substr(ewt.find(" Levers:") + 8), 12, AMBER_INK, "sans"); el.name = "EmLevers"; el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; el.custom_minimum_size = Vector2(200, 0); body.add_child(_paper(el, Color("#F8EBD0")))
@@ -190,7 +207,7 @@ func _build() -> void:
 		lr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lr.custom_minimum_size = Vector2(160, 0); body.add_child(lr, true)   # F31: a long row (the plant fix, the contractor) used to stretch the whole board past the window after a resume
 	_apply_hold()
 	_wrap_long(body); _wrap_long(pin)
-	call_deferred("_cap_pin")
+	call_deferred("_cap_pin"); _cap_pin_late()
 
 ## F31: no label may ask for more width than the board has. A long label that does not wrap (a log row of a plant fix after a resume, an offer line) sets the minimum width of the whole
 ## scroll column and pushed the board past the window edge: the keys at the right were cut ("AC") and the rate dial left the screen. Every such label now wraps and takes the width it is given.
@@ -916,6 +933,24 @@ func _offers() -> void:
 			var tl := lbl(tn, 11, STAMP_RED, "mono_bold"); tl.name = "TaNote"; tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tl.custom_minimum_size = Vector2(220, 0); v.add_child(tl)
 		ka.tooltip_text = (str(o.get("exposureNote", "")) + ("\n" + tn if tn != "" else ""))
 		var pp := _paper(v); holder[0] = pp; body.add_child(pp); _anchors["offer:%d" % int(o.id)] = pp
+
+## Bug 153: the run stopped for a contract offer: its Accept and Decline keys stand in the pinned strip, under the action row, so the stop never names a decision whose keys are 5000 px down the inbox.
+func _stop_offer(oid: int) -> void:
+	var offers: Array = view.get("offers", []); var idx := -1
+	for i in offers.size(): if int(offers[i].id) == oid: idx = i
+	if idx < 0: return
+	var o: Dictionary = offers[idx]; var over := bool(view.get("dashboard", {}).get("over", false)); var holder := [null]
+	var v := VBoxContainer.new(); v.name = "StopOfferCard"; v.add_theme_constant_override("separation", 4)
+	var t := lbl("%s  %s t/mo  @ $%s/t  ·  %d months" % [str(PLANT_TAG.get(str(o.plant), str(o.plant))), fnum(float(o.tpm)), fnum(float(o.priceUSD)), int(o.term)], 13, PLANT_COL.get(str(o.plant), PENCIL), "mono_bold"); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(200, 0); v.add_child(t)
+	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 8); v.add_child(h)
+	var olock := Time.get_ticks_msec() < _offer_lock_until
+	var cant := bool(o.get("overCapacity", false)) or str(o.get("taNote", "")) != ""
+	var akey := "accept:%d" % int(o.id); var aarm := _armed.has(akey)
+	var ka := key(("Press again: sign" if aarm else "Sign the contract"), func(): _accept_press(o, idx, holder, cant), true, 13); ka.disabled = over or olock or _busy; ka.name = "StopAccept_%d" % int(o.id)
+	ka.tooltip_text = str(o.get("exposureNote", "")); h.add_child(ka); _reserve(ka, ["Sign the contract", "Press again: sign"], 13)
+	h.add_child(_cancel_slot(aarm, "StopAcceptCancel_%d" % int(o.id), func(): _armed.erase(akey); _refresh_keep(), 13))
+	var kd := key("Decline", func(): _settle(o, idx, holder, "decline"), false, 13); kd.disabled = over or olock or _busy; kd.name = "StopDecline_%d" % int(o.id); h.add_child(kd)
+	pin.add_child(_paper(v, Color("#F8EBD0"))); pin.move_child(pin.get_child(pin.get_child_count() - 1), 1)
 
 func _contracts() -> void:
 	var cs: Array = view.get("contracts", [])

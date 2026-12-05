@@ -1,0 +1,104 @@
+extends SceneTree
+## Career: the keys a stop asks for are on the screen and answer a real mouse press (bugs 153, 154). A stop for a contract offer shows Sign and Decline in the strip that stays in view;
+## an argon (plant) incident shows its card with GO TO THE PLANT, CALL THE CONTRACTOR and IGNORE IT in that strip, and Jump to plant opens the plant that is named. Every key is pressed
+## the way a player does: a mouse click at its centre on the window, and only when that centre lies in the visible part of its scroll. At 1920x1080 and 1280x800.
+## Prints CAREER-KEYS-FLOW checks=N and CAREER-KEYS-FLOW OK / FAILED n.
+var fails := 0
+var checks := 0
+var app: CbApp
+func check(c: bool, msg: String) -> void:
+	checks += 1
+	if not c: fails += 1; print("FAIL: ", msg)
+func frames(n := 3) -> void:
+	for i in n: await process_frame
+func act(name: String, args: Array) -> Dictionary:
+	var r: Dictionary = app.b.act("levelAct", [name] + args); app.game_on_changed(); return r
+func view() -> Dictionary: return app.b.q("levelView")
+func dash() -> Dictionary: return view().dashboard
+func refresh() -> void:
+	app.lvbay.refresh(true); await frames(6)
+func board() -> CareerBoard: return app.lvbay.panel as CareerBoard
+## The first button called `nm` (or starting with `nm` when it ends in *) that is shown, or null.
+func shown(nm: String) -> Button:
+	for b in board().find_children(nm, "Button", true, false):
+		if (b as Button).is_visible_in_tree(): return b as Button
+	return null
+## True when the centre of `c` is in the visible part of the scroll that holds it and inside the window.
+func on_screen(c: Control) -> bool:
+	var host: Control = board().pin_scroll if board().pin_scroll.is_ancestor_of(c) else board().scroll
+	var p := c.get_global_rect().get_center()
+	return host.get_global_rect().has_point(p) and Rect2(Vector2.ZERO, Vector2(root.size)).has_point(p)
+## A player's click: press and release at the centre of the key, through the window.
+func click(c: Control) -> void:
+	var p := c.get_global_rect().get_center()
+	for pr in [true, false]:
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = pr; e.position = p; e.global_position = p
+		root.push_input(e); await frames(2)
+	await frames(4)
+
+func _initialize() -> void:
+	OS.set_environment("CB_NOAUTOSAVE", "1"); OS.set_environment("CB_NOCOACH", "1"); OS.set_environment("CB_LOOK2", "")
+	CbLayout.forced = "desktop"
+	var backup := ""
+	if FileAccess.file_exists(CareerSave.engine_file()): backup = FileAccess.get_file_as_string(CareerSave.engine_file())
+	CareerSave.force = true; CareerSave.path = "user://eq_career_resume_keys_test.json"; CareerSave.clear()
+	CareerIncident.path = "user://eq_career_incident_keys_test.json"; CareerIncident.clear()
+	app = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(app)
+	await frames(8); CbSettings.persist = false
+	for sz in [Vector2i(1920, 1080), Vector2i(1280, 800)]:
+		root.size = sz; await frames(4)
+		await _offer(sz)
+		await _incident(sz)
+	if backup != "":
+		var f := FileAccess.open(CareerSave.engine_file(), FileAccess.WRITE); f.store_string(backup); f.close()
+	CareerSave.clear(); CareerIncident.clear(); CareerSave.force = false
+	print("CAREER-KEYS-FLOW checks=%d" % checks)
+	print("CAREER-KEYS-FLOW OK" if fails == 0 else "CAREER-KEYS-FLOW FAILED %d" % fails)
+	if app.b != null: app.b.stop()
+	quit(0 if fails == 0 else 1)
+
+func fresh(seed := 11) -> void:
+	OS.set_environment("CB_NEW", "1"); app.pinned_seed = seed
+	app.start_level("CAREER", true); await frames(4)
+	OS.unset_environment("CB_NEW")
+	Notebook.close(app); await frames(3)
+	await refresh()
+
+## Month by month until `until` says stop (the yearly decision is answered B as it comes).
+func run_until(until: Callable) -> bool:
+	for i in 60:
+		if bool(dash().decision.pending): act("answer", [1]); await refresh()
+		if bool(dash().needsAck): await board().continue_anyway()
+		else: await board().advance_to_decision()
+		await frames(6); await refresh()
+		if until.call(): return true
+	return false
+
+func _offer(sz: Vector2i) -> void:
+	var tag := "%dx%d" % [sz.x, sz.y]
+	await fresh()
+	var ok := await run_until(func(): return str(dash().whyKind) == "offer")
+	check(ok, "%s: a stop for a contract offer comes (%s)" % [tag, str(dash().whyKind)])
+	if not ok: return
+	var ka := shown("StopAccept_*"); var kd := shown("StopDecline_*")
+	check(ka != null and on_screen(ka), "%s: the stop for an offer shows Accept where it can be pressed (%s)" % [tag, str(ka.get_global_rect()) if ka != null else "none"])
+	check(kd != null and on_screen(kd), "%s: the stop for an offer shows Decline where it can be pressed" % tag)
+	if ka == null or kd == null or not on_screen(ka) or not on_screen(kd): return
+	var n0: int = (view().offers as Array).size()
+	await click(kd); await frames(60)
+	check((view().offers as Array).size() == n0 - 1, "%s: a click on Decline answers the offer (%d -> %d)" % [tag, n0, (view().offers as Array).size()])
+
+func _incident(sz: Vector2i) -> void:
+	var tag := "%dx%d" % [sz.x, sz.y]
+	await fresh()
+	var ok := await run_until(func(): var ic = dash().incident; return ic is Dictionary and bool((ic as Dictionary).pending))
+	check(ok, "%s: an incident comes" % tag)
+	if not ok: return
+	var ic: Dictionary = dash().incident
+	var kp := shown("IncidentPlant"); var kc := shown("IncidentContractor"); var ki := shown("IncidentIgnore")
+	for p in [["IncidentPlant", kp], ["IncidentContractor", kc], ["IncidentIgnore", ki]]:
+		var k: Button = p[1]
+		check(k != null and on_screen(k), "%s: %s is where it can be pressed (%s)" % [tag, p[0], str(k.get_global_rect()) if k != null else "none"])
+	if kp == null or not on_screen(kp): return
+	await click(kp)
+	check(str(app.b.g.get("level", "")) == str(ic.get("level", "x")), "%s: GO TO THE PLANT opens the incident level %s (now %s)" % [tag, str(ic.get("level")), str(app.b.g.get("level", ""))])

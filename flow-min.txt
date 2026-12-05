@@ -82,3 +82,4 @@ lowbugs_flow 10
 lowbugs_hall_flow 9
 pipe_default_flow 8
 hp2bugs_flow 20
+career_keys_flow 18
