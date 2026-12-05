@@ -75,7 +75,8 @@ func _process(_dt: float) -> void:
 		if rr.position.x < 12.0 + w and rr.size.y > 0.0: floor_y = minf(floor_y, rr.position.y - 8.0)
 	var maxh := maxf(96.0, floor_y - top - (EqTheme.PHONE_TAP + 8.0 if CbLayout.phone else 0.0))   # phone: keep the Parts key (bottom left, above the console) free
 	var need: float = _list.get_combined_minimum_size().y
-	_scroll.custom_minimum_size = Vector2(w - 20.0, 0.0 if collapsed else minf(need, maxh - 56.0))
+	var cap := maxh if CbLayout.phone else minf(maxh, vp.y * 0.30)   # bug 175: a long build order (26 steps) is a window of about six rows that follows the current step, not a third of the plant
+	_scroll.custom_minimum_size = Vector2(w - 20.0, 0.0 if collapsed else minf(need, cap - 56.0))
 	_scroll.visible = not collapsed
 	custom_minimum_size.x = w
 	size = Vector2(w, 0)
