@@ -11,7 +11,7 @@ export type AnnState = 'off' | 'normal' | 'high' | 'critical';
 export interface Measures { ok: boolean; v: Record<string, number> }
 
 /** `range`/`unit`: a goal that is a window (lo, hi) reads "16.67 % (target 9.5-11)" in the goal row instead of value / midpoint. */
-export interface GoalEval { key: string; met: boolean; /** The value is the player's own entry (a prediction): kept in the row before the first commission. */ keep?: boolean; value?: number; target?: number; range?: [number, number]; unit?: string }
+export interface GoalEval { key: string; met: boolean; /** The value is the player's own entry (a prediction): kept in the row before the first commission. */ keep?: boolean; value?: number; target?: number; range?: [number, number]; unit?: string; /** The shift ran its full length but another goal failed, so the shift goal is not held (engine-set). */ unheld?: boolean }
 export interface Annunciator { key: string; legend: string; state: AnnState }
 
 /** One coach step: advances from engine state, never from clicks (DESIGN 7.2). `speaker` is a cast role. */

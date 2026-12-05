@@ -100,7 +100,8 @@ function goalText(s: S, spec: LevelSpec, g: GoalEval): string {
   if (g.value === undefined && pendingKey in en) return t(pendingKey, vars);
   const earlyKey = `lv.${spec.id}.goal.${g.key}.early`;
   if (g.target === undefined && g.value !== undefined && earlyKey in en) return t(earlyKey, vars);   // a prediction typed before the run: the target is not known yet, say so
-  return t(g.key === 'budget' ? 'lv.goal.budget' : `lv.${spec.id}.goal.${g.key}`, vars);
+  const base = t(g.key === 'budget' ? 'lv.goal.budget' : `lv.${spec.id}.goal.${g.key}`, vars);
+  return g.unheld === true ? `${base} ${t('lv.goal.shift_unheld')}` : base;   // bug 171: 30 of 30 min and still FAIL: the clock ran out, another goal is not met
 }
 
 function phaseOf(s: S): 'design' | 'commissioned' | 'firstrun' | 'shift' | 'won' | 'lost' {
@@ -212,7 +213,7 @@ export function edgeLabels(edges: number[], region: string, you?: number): strin
 /** "Hold the plant through the shift" is only held if the other goals hold at the end: an off-spec run must not print PASS beside it. */
 function heldGoals(goals: GoalEval[]): GoalEval[] {
   const others = goals.filter((g) => g.key !== 'shift').every((g) => g.met);
-  return goals.map((g) => (g.key === 'shift' && g.met && !others ? { ...g, met: false } : g));
+  return goals.map((g) => (g.key === 'shift' && g.met && !others ? { ...g, met: false, unheld: true } : g));
 }
 
 /** The shift clock: plant seconds run and total, the wall seconds left at the current speed (null when paused or no shift). */

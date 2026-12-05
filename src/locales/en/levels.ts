@@ -13,6 +13,7 @@ export const levels: Record<string, string> = {
   'lv.coach.checklist.why': 'Why: the checklist is the build order; each row ticks when the plant has it, and the plant is only ready to commission when every row is ticked.',
   'lv.build.pipe': 'Pipe {from} {fport} to {to} {tport}',
   'lv.needs_unit': 'No {unit} in the plant yet: place one and pipe it in, then commission again.',
+  'lv.goal.shift_unheld': '- the clock ran out, but another goal is not met',
   'lv.goal.needs_unit': 'needs a {unit}',
   'lv.shift_unmet': 'The shift is over and the goals were not all met. Read the printout, change the design and run again.',
   'ledger.ribbon': 'every release, side by side', 'ledger.release': 'released', 'ledger.recovered': 'recovered', 'ledger.lost': 'lost', 'ledger.duty': 'duty', 'ledger.exchanger': 'heat swapped in exchangers', 'ledger.efficiency': 'heater efficiency (duty / fuel)', 'ledger.total': 'total released',

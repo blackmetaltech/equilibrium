@@ -34,6 +34,16 @@ class Circled extends Control:   # a printed line with the player's number circl
 		if size.x < 40.0: return fs
 		var w0 := EqTheme.font("print").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		return fs if w0 <= size.x else maxi(9, int(floor(fs * size.x / w0)))
+	## The pen ring around one number (bug 171): clear of the digits' corners by RING_GAP px, never through the "1" of "3.1" or the unit after it.
+	const RING_GAP := 9.0
+	static func ring_points(f: Font, fs: int, line: String, start: int, num: String) -> PackedVector2Array:
+		var x0 := f.get_string_size(line.substr(0, start), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w := f.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var c := Vector2(x0 + w * 0.5, fs * 0.62); var pts := PackedVector2Array()
+		for i in range(0, 41):   # an imperfect, overshooting ellipse, like a pen
+			var a := TAU * 1.08 * i / 40.0 + 0.4
+			pts.append(c + Vector2(cos(a) * (w * 0.62 + RING_GAP + i * 0.04), sin(a) * (fs * 0.62 + 2.0 - i * 0.03)))
+		return pts
 	func _draw() -> void:
 		var f := EqTheme.font("print"); var fs := fit_fs()
 		EqTheme.ds(self, f, Vector2(0, fs), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, fs, INKC)
@@ -42,13 +52,7 @@ class Circled extends Control:   # a printed line with the player's number circl
 		var last: RegExMatch = null
 		for m in re.search_all(text): last = m
 		if last == null: return
-		var x0 := f.get_string_size(text.substr(0, last.get_start()), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var w := f.get_string_size(last.get_string(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var c := Vector2(x0 + w * 0.5, fs * 0.62); var pts := PackedVector2Array()
-		for i in range(0, 41):   # an imperfect, overshooting ellipse, like a pen
-			var a := TAU * 1.08 * i / 40.0 + 0.4
-			pts.append(c + Vector2(cos(a) * (w * 0.5 + 5.0 + i * 0.04), sin(a) * (fs * 0.62 + 2.0 - i * 0.03)))
-		draw_polyline(pts, EqTheme.PEN_RED, 2.5, true)
+		draw_polyline(ring_points(f, fs, text, last.get_start(), last.get_string()), EqTheme.PEN_RED, 2.5, true)
 
 static func card(app) -> Dictionary:
 	var c = PaperStrings.q(app, "resultCard")
