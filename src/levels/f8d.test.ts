@@ -99,6 +99,14 @@ describe('histogram and heat ledger strings', () => {
     expect(new Set(labels).size).toBe(labels.length);
     expect(edgeLabels([0, 1, 2], 'global')).toEqual(['0', '1', '2']);
   });
+  it('bug 32: the labels of the bin that holds your value never straddle it (338.8 is not drawn in 339 to 346)', () => {
+    const edges = [332.1, 338.6, 345.5, 352.4];
+    const labels = edgeLabels(edges, 'global', 338.8);
+    const n = labels.map((x) => Number(x.replace(/[^0-9.\-]/g, '')));
+    expect(n[1]!).toBeLessThanOrEqual(338.8);
+    expect(n[2]!).toBeGreaterThan(338.8);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
   it('a won run carries a translated histogram title, unit and distinct labels', () => {
     const e = play('L03', SPEC_BY_ID.L03!.solver, 60);
     expect(e.state.status).toBe('won');

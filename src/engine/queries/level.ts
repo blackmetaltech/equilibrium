@@ -196,11 +196,15 @@ function honestGoals(goals: GoalEval[], m: Measures): GoalEval[] {
 }
 
 /** Histogram edge labels with just enough decimals that no two neighbours read alike (never 9, 9, 10, 10). */
-export function edgeLabels(edges: number[], region: string): string[] {
+export function edgeLabels(edges: number[], region: string, you?: number): string[] {
   const pack = REGIONS.get(region);
+  // the bin that holds `you` must read as holding it: its rounded lower edge is not above you and its upper edge is (bug 32)
+  const k = you === undefined ? -1 : edges.findIndex((x, i) => i < edges.length - 1 && you >= x && you < edges[i + 1]!);
   for (let d = 0; d <= 6; d++) {
     const out = edges.map((x) => formatNumber(x, pack, d));
-    if (d === 6 || new Set(out).size === out.length) return out;
+    const r = (x: number): number => Number(x.toFixed(d));
+    const straddles = k >= 0 && (r(edges[k]!) > you! || r(edges[k + 1]!) <= you!);
+    if (d === 6 || (new Set(out).size === out.length && !straddles)) return out;
   }
   return edges.map(String);
 }
@@ -311,7 +315,7 @@ const resultCard: QueryFn<EqState> = (s) => {
   const h = spec.histogram;
   const histogram = won && h && m.ok ? simulatedHistogram(spec.id, h.metric, fin(h.best(s, m)), h.spread, h.lowerIsBetter, fin(metrics.find((x) => x.key === h.metric)?.value ?? 0)) : null;
   const histMetric = metrics.find((x) => x.key === h?.metric);
-  const histOut = histogram && histMetric ? { ...histogram, title: histMetric.label, unit: histMetric.unit, labels: edgeLabels(histogram.edges, s.region) } : histogram;
+  const histOut = histogram && histMetric ? { ...histogram, title: histMetric.label, unit: histMetric.unit, labels: edgeLabels(histogram.edges, s.region, histogram.you) } : histogram;
   const grade = gradeCallIt(s, spec, m);
   const shiftOver = !won && s.status === 'lost' && s.shift?.ended === 'time';   // the shift ran its full length, nothing lost: not an abort
   const notMet = !won && verdictKey !== 'solve_fail' && (s.status === 'playing' || shiftOver);
