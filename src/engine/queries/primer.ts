@@ -3,19 +3,20 @@
 import type { QueryFn } from '@core/kit';
 import { t } from '../../i18n';
 import { CARDS, CARD_BY_ID, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from '../primers/cards';
-import { STOPS, STOPS47, demo } from '../primers/demos';
+import { STOPS, STOPS47, STOPS810, demo } from '../primers/demos';
 import { SPECS } from '../../levels/registry';
 import type { EqState } from '../../state';
 
 const has = (k: string): boolean => t(k) !== k;
 /** The card chrome (pr.<key>): kickers, page counters, the keys, the Concepts list. */
-const UI_KEYS = ['kicker', 'kicker.basics', 'kicker.again', 'page', 'step', 'skip', 'back', 'next', 'go', 'close', 'try', 'list.title', 'list.sub', 'list.ch', 'list.ch0', 'list.lib', 'list.later', 'again', 'err.solve', 'basics.title', 'basics.sub', 'continue', 'list.unread', 'guess', 'show'];
+const UI_KEYS = ['kicker', 'kicker.basics', 'kicker.again', 'page', 'step', 'skip', 'back', 'next', 'go', 'close', 'try', 'list.title', 'list.sub', 'list.ch', 'list.ch0', 'list.lib', 'list.career', 'again', 'err.solve', 'basics.title', 'basics.sub', 'continue', 'list.unread', 'guess', 'show', 'saw'];
 /** Values a card's caption may name (the demo's own setup, so no number on a card is typed in the text). */
 const CAP_VARS: Record<string, Record<string, number>> = {
   night: { P: STOPS.night.P }, duty: { bar: 10 }, ceiling: { P: STOPS.both.P, T: STOPS.both.T }, partial: { T: STOPS.kp.T },
   inerts: { P: STOPS.inerts.P, T: STOPS.inerts.T }, excess: { P: STOPS.excess.P, T: STOPS.excess.T }, bed: { P: STOPS.bed.P }, kp: { T: STOPS.kp.T },
   rate: { P: STOPS47.rate.P }, arrhenius: { dT: STOPS47.arrh.step }, catalyst: { T: STOPS47.cat.T, P: STOPS47.cat.P }, recycle: { P: STOPS47.recycle.P }, purge: { P: STOPS47.purge.P, T: STOPS47.purge.T },
   tube: { P: STOPS47.tube.P, T: STOPS47.tube.Tin }, column: { P: STOPS47.column.P, xB: 100 * STOPS47.column.xB }, reformer: { P: STOPS47.reformer.P, Tin: STOPS47.reformer.Tin },
+  vote: { T: STOPS810.vote.tripK }, pump: { dz: STOPS810.pump.dz },
 };
 
 function cardOut(id: string) {
@@ -24,7 +25,7 @@ function cardOut(id: string) {
   const steps = Array.from({ length: c.steps }, (_, i) => t(`pr.${id}.s${i + 1}`));
   const first = SPECS.find((s) => c.stages.includes(s.id));
   return {
-    id, chapter: c.chapter, title: t(`pr.${id}.title`), summary: t(`pr.${id}.sum`), question: t(`pr.${id}.q`), steps, demo: c.demo, demoAt: c.demoAt ?? c.steps - 1, found: c.found === true, needs: [...c.needs],
+    id, chapter: c.chapter, title: t(`pr.${id}.title`), summary: t(`pr.${id}.sum`), question: t(`pr.${id}.q`), steps, saw: has(`pr.${id}.saw`) ? t(`pr.${id}.saw`) : '', demo: c.demo, demoAt: c.demoAt ?? c.steps - 1, found: c.found === true, needs: [...c.needs],
     stages: [...c.stages], firstStage: first?.id ?? c.stages[0] ?? '',
     caption: has(`pr.${id}.cap`) ? t(`pr.${id}.cap`, CAP_VARS[id] ?? {}) : '', formula: has(`pr.${id}.f`) ? t(`pr.${id}.f`) : '',
   };

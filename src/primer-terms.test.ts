@@ -53,6 +53,21 @@ export const TERMS: [RegExp, string][] = [
   [/flammab/i, 'flammable'],
   [/relief capacity|relieving|set pressure|accumulation/i, 'relief'],
   [/steam[- ]to[- ]carbon(?! (mon|di)oxide)/i, 'reformer'],
+  // chapters 8 to 10 and the Career
+  [/\boffset\b/i, 'feedback'],
+  [/\bintegral\b/i, 'feedback'],
+  [/dead time|bump test|\blambda\b/i, 'tuning'],
+  [/ratio station|\bfollower\b|\bleader\b/i, 'ratio'],
+  [/\bcascade\b|\bslave\b|\bmaster\b/i, 'cascade'],
+  [/\bvot(e|es|ing)\b|\b[0-9]oo[0-9]\b/i, 'vote'],
+  [/HAZOP|guide words?/i, 'hazop'],
+  [/inerting|oxygen limit|limiting oxygen/i, 'inerting'],
+  [/gas test|\bLEL\b|lower explosive limit/i, 'gastest'],
+  [/reconcil|gross error|normalised adjustment/i, 'balance'],
+  [/critical path/i, 'critical'],
+  [/system curve|pump curve|static head/i, 'pump'],
+  [/operating margin|margin per tonne|rate dial/i, 'margin'],
+  [/\binspections?\b|catalyst wear/i, 'upkeep'],
 ];
 
 const ORDER = SPECS.filter((s) => !s.id.startsWith('LIB_')).map((s) => s.id);

@@ -23,7 +23,9 @@ import { t } from '../../i18n';
 import { C0, MEOH, MEOH_SP, R, bad, ctl, dots, fmt, idx, M, meohAt, meohFeed, nm, pick, rd, type BarSeg, type Control, type DemoOut, type Quantity, type Readout, type Series, type XyScene } from './demo_kit';
 export * from './demo_kit';
 import { DEMOS47 } from './demos_ch47';
+import { DEMOS810 } from './demos_ch810';
 export { STOPS47 } from './demos_ch47';
+export { STOPS810 } from './demos_ch810';
 
 
 // ---- stops (the controls of every demo; none of them is a stage's own setup) ----
@@ -340,6 +342,7 @@ export const DEMOS: Record<string, (i: number, j: number) => DemoOut> = {
   heat, duty: (i) => duty(i), flame: (i) => flame(i), hess: (i) => hess(i), hx: (i) => hxDemo(i), bomb: (i) => bomb(i), gibbs: (i) => gibbs(i),
   equil, both: (i) => both(i), partial: (i) => partial(i), inerts: (i) => inerts(i), excess: (i) => excess(i), bed: (i) => bed(i), kp: (i) => kp(i),
   ...DEMOS47,
+  ...DEMOS810,
 };
 
 /** One demo at a stop (i, j are control stop indices; -1 = the default). Unknown kinds answer ok: false. */

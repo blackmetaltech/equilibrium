@@ -6,7 +6,9 @@ import { en } from '../../locales/en';
 import { SPECS, SPEC_BY_ID } from '../../levels/registry';
 import type { EqState } from '../../state';
 import { CARDS, CARD_BY_ID, MAX_FULL_CARDS, PRIMER_CHAPTERS, cardsOfStage, dueCards, offerPlan, ownPlan } from './cards';
-import { DEMOS, STOPS47, demo } from './demos';
+import { DEMOS, STOPS47, STOPS810, demo } from './demos';
+import { DEFS, gasMul, initCareer } from '../../sim/career/model';
+import { DEVS } from '../../sim/ops/hazop';
 import { ORIFICE_MM2 } from '../../data/vle';
 import { Engine } from '@core/kit';
 
@@ -14,7 +16,7 @@ const ORDER = SPECS.map((s) => s.id);
 const firstStage = (id: string): number => Math.min(...CARD_BY_ID[id]!.stages.map((s) => ORDER.indexOf(s)).filter((i) => i >= 0));
 const campaignFirst = (id: string): number => { const c = CARD_BY_ID[id]!.stages.filter((s) => !s.startsWith('LIB_')).map((s) => ORDER.indexOf(s)); return c.length ? Math.min(...c) : Infinity; };
 /** A unit's family (kmol and kmol/h are the same kind of number; so are kg and kg/h). */
-const family = (u: string): string => u.replace(/\/h$/, '').replace(/^t$/, 'kg').replace(/^(°C|K)$/, 'T').trim();
+const family = (u: string, key = ''): string => (/rise|delta/.test(key) ? 'dT' : u.replace(/\/h$/, '').replace(/^t$/, 'kg').replace(/^(°C|K)$/, 'T').trim());   // a temperature rise (K) is not a temperature level (°C or K)
 /** Every stop of a demo: the first control's stops crossed with the second's. */
 function allStops(kind: string): [number, number][] {
   const d = demo(kind), a = d.controls[0]?.stops.length ?? 1, b = d.controls[1]?.stops.length ?? 1, out: [number, number][] = [];
@@ -76,7 +78,8 @@ describe('primer cards: the gate', () => {
   });
   it('a card already seen is not shown again; a stage with nothing new shows nothing', () => {
     expect(dueCards('L01', ['moles', 'recipe'])).toEqual([]);
-    expect(dueCards('L29', [])).toEqual([]);   // chapter 8 has no cards yet (L19 used to be the example; chapter 5 has them now)
+    expect(dueCards('L29', ['feedback'])).toEqual([]);   // L29's own card, once seen, is not shown again
+    expect(dueCards('L29', [])).toEqual(['feedback']);   // chapter 8 has cards now (it had none before the 0.14 cards)
   });
 });
 
@@ -190,6 +193,45 @@ describe('primer cards: the guess-first question', () => {
     expect(v('relief', 3, 3)).toBeCloseTo(v('relief', 3, 2), 6);                      // a big valve: held at the set pressure
     expect(v('reformer', 1, 2, 1)).toBeGreaterThan(v('reformer', 0, 2, 1));           // more steam: more methane converted
   });
+  it('chapters eight to ten and the Career: the engine’s demo gives each question the answer the card teaches', () => {
+    const v = (kind: string, i: number, r: number, j = -1): number => demo(kind, i, j).read[r]!.v;
+    const fb = STOPS810.feedback, step = fb.q1 - fb.q0;
+    fb.kc.forEach((kc, i) => { expect(v('feedback', i, 1, 0)).toBeCloseTo(step / kc, 1); expect(v('feedback', i, 1, 1)).toBeLessThan(0.15 * v('feedback', i, 1, 0)); expect(v('feedback', i, 3, 0)).toBeCloseTo(fb.q1, 0); });   // P-only: step / Kc; with the integral: nearly none; the valve ends at the new inflow either way
+    expect(v('tuning', 0, 0, 1)).toBeCloseTo(v('tuning', 2, 0, 1), 6);                // a bigger bump: the same gain
+    expect(Math.abs(v('tuning', 1, 0, 1) / STOPS810.tuning.proc.K - 1)).toBeLessThan(0.05);   // and it is the plant's gain
+    expect(Math.abs(v('tuning', 1, 2, 1) - STOPS810.tuning.proc.theta)).toBeLessThan(1.5);    // the dead time is read from the trace
+    expect(v('tuning', 1, 3, 3)).toBeLessThan(v('tuning', 1, 3, 0));                  // a larger lambda: a lower controller gain
+    STOPS810.ratio.leader.forEach((l, j) => STOPS810.ratio.ratio.forEach((r, i) => { expect(v('ratio', i, 4, j)).toBeCloseTo(r, 6); expect(v('ratio', i, 3, j)).toBeCloseTo((r * STOPS810.ratio.nominal) / l, 6); }));   // the ratio station holds the mix; the fixed flow drifts with the leader
+    expect(v('cascade', 1, 0)).toBeLessThan(0.2 * v('cascade', 0, 0));               // the cascade: a far smaller error in the sag
+    expect(v('cascade', 1, 1)).toBeLessThan(10); expect(v('cascade', 0, 1)).toBeGreaterThan(20);   // the valve moves within seconds, against a wait of tens of seconds
+    expect(v('vote', 1, 2)).toBeGreaterThan(v('vote', 3, 2));                         // one of two trips for nothing more often than two of three
+    expect(v('vote', 3, 3)).toBe(0); expect(v('vote', 0, 3)).toBeGreaterThan(0);      // two of three misses nothing here; one of one can miss with a stuck sensor
+    expect(v('hazop', 0, 0)).toBe(30);                                                // five guide words over six parameters
+    expect(v('hazop', 0, 2)).toBe(DEVS.length); expect(v('hazop', 0, 3)).toBe(30 - DEVS.length);
+    expect(DEVS.length).toBeLessThan(30);                                             // only part of the table means something
+    expect([0, 1, 2, 3, 4].reduce((a, i) => a + v('hazop', i, 1), 0)).toBe(DEVS.length);   // every meaningful pair sits under one guide word
+    expect(v('inerting', 0, 0)).toBeGreaterThan(3 * v('inerting', 0, 1));             // hydrogen into air: oxygen several times the limit
+    expect(v('inerting', 1, 0)).toBeLessThan(v('inerting', 1, 1) / 5);                // after the purge: far below it
+    expect(v('inerting', 0, 3)).toBe(1); expect(v('inerting', 1, 3)).toBe(0);
+    expect(v('gastest', 0, 0)).toBeGreaterThan(v('gastest', 0, 1));                   // drained only: gas left over the limit
+    expect(v('gastest', 1, 0)).toBeLessThan(v('gastest', 1, 1));                      // purged: under it
+    expect(v('gastest', 0, 2)).toBe(0); expect(v('gastest', 1, 2)).toBe(1); expect(v('gastest', 2, 2)).toBe(0);   // the test fails, passes, and was skipped
+    [1, 2, 3, 4].forEach((m) => expect(v('balance', m, 4)).toBe(m));                  // the flagged meter is the biased one, at every stop
+    expect([v('balance', 1, 3), v('balance', 2, 3), v('balance', 3, 3), v('balance', 4, 3)]).toEqual([1, 2, 2, 1]);   // an end meter opens one balance, a middle meter two
+    expect(v('balance', 0, 3)).toBe(0);
+    expect(v('critical', 0, 1, 0)).toBeGreaterThan(v('critical', 0, 0, 0) + 2);       // one crane, base crew: well over the critical path
+    expect(v('critical', 1, 1, 1)).toBe(v('critical', 1, 0, 1));                      // two cranes and more crew reach the path
+    expect(v('critical', 1, 1, 0)).toBeGreaterThan(v('critical', 1, 0, 0));           // a second crane alone does not
+    expect(v('pump', 0, 3)).toBeLessThan(v('pump', 2, 3));                            // a smaller pipe: less flow
+    expect(v('pump', 0, 2)).toBeGreaterThan(v('pump', 2, 2));                         // ...at a higher head
+    const c0 = initCareer(7, 'standard');
+    expect(v('margin', 2, 2, 2) - v('margin', 2, 2, 1)).toBeCloseTo(-3 * DEFS.meoh.gasGJ * gasMul(c0, 'meoh'), 6);   // three dollars on gas: tens of dollars off the tonne
+    expect(v('margin', 3, 4, 1)).toBeLessThan(v('margin', 0, 4, 1));                  // a higher rate: less fixed cost per tonne
+    expect(v('margin', 3, 5, 1)).toBeGreaterThan(v('margin', 0, 5, 1));               // ...and a better month
+    expect(v('upkeep', 1, 4, 0)).toBeLessThan(v('upkeep', 1, 4, 1) / 2);              // inspections kept: the risk stays far lower
+    expect(v('upkeep', 0, 1, 0)).toBeGreaterThan(v('upkeep', 2, 1, 0));               // a shorter cycle: more output on average
+    expect(v('upkeep', 0, 3, 0)).toBeGreaterThan(v('upkeep', 2, 3, 0));               // ...at more catalyst a year
+  });
   it('the engine hands the question and the two keys to the card', () => {
     const e = new Engine(GAME);
     const all = e.q('primers') as { cards: { id: string; question: string }[]; ui: Record<string, string> };
@@ -223,6 +265,22 @@ describe('primer cards: text rules', () => {
   });
 });
 
+describe('primer cards: the verdict comes after the guess', () => {
+  it('the new cards (chapters 8 to 11): one step names the misconception, the question asks for a size or a reason, and “what you saw” gives the verdict after the first press', () => {
+    for (const c of CARDS.filter((x) => x.chapter >= 8)) {
+      const steps = Array.from({ length: c.steps }, (_, i) => en[`pr.${c.id}.s${i + 1}`]!);
+      expect(steps.filter((x) => /You may think/.test(x)).length, `${c.id}: exactly one step starts the misconception with "You may think"`).toBe(1);
+      expect(/\b(up or down|higher or lower|rise or fall|go up|go down)\b/i.test(en[`pr.${c.id}.q`]!), `${c.id}: the question is not an up/down guess`).toBe(false);
+      const saw = en[`pr.${c.id}.saw`];
+      expect(saw, `${c.id} has a "saw" sentence`).toBeTypeOf('string');
+      expect(/[0-9!]/.test(saw!), `${c.id}: no digits in "saw"`).toBe(false);
+      expect(/\breal\s+\w+/i.test(saw!), `${c.id}: no "real X" in "saw"`).toBe(false);
+      expect(saw!.length, `${c.id}: "saw" is short`).toBeLessThanOrEqual(260);
+      for (const [i, st] of steps.entries()) expect(st.includes(saw!.slice(0, 40)), `${c.id} s${i + 1} does not repeat the verdict`).toBe(false);
+    }
+  });
+});
+
 describe('primer demos', () => {
   it('every demo answers at every stop with finite readouts, labelled, with a unit and a quantity', () => {
     for (const kind of Object.keys(DEMOS)) {
@@ -233,7 +291,7 @@ describe('primer demos', () => {
         for (const r of d.read) {
           expect(Number.isFinite(r.v), `${kind} ${r.label}`).toBe(true);
           expect(r.label.startsWith('pr.'), `${kind}: label key ${r.label} has text`).toBe(false);
-          expect(['amount', 'mass', 'temp', 'heat', 'pressure', 'eq', 'rate']).toContain(r.q);
+          expect(['amount', 'mass', 'temp', 'heat', 'pressure', 'eq', 'rate', 'money']).toContain(r.q);
         }
         for (const c of d.controls) expect(c.label.startsWith('pr.'), `${kind} control ${c.id}`).toBe(false);
       }
@@ -293,7 +351,7 @@ describe('primer demos', () => {
   });
   it('no demo number equals a stage’s answer (every Call it of every stage, at the stage’s own expert design)', () => {
     const answers: { id: string; key: string; v: number; unit: string }[] = [];
-    for (const s of SPECS.filter((x) => x.chapter >= 0 && x.chapter <= 7 || x.id.startsWith('LIB_'))) {
+    for (const s of SPECS.filter((x) => x.chapter >= 0 && x.chapter <= 11 || x.id.startsWith('LIB_'))) {
       const env = new Env(GAME); env.reset({ seed: 7, level: s.id });
       const agent = s.solver?.(7);
       if (agent) for (let k = 0; k < 60 && env.state.status === 'playing'; k++) { for (const a of agent(env.state, env.ctx({} as never))) env.step(a); if (env.state.status === 'playing') env.step({ name: 'tick' }); }
@@ -309,7 +367,7 @@ describe('primer demos', () => {
     const clash: string[] = [];
     for (const kind of Object.keys(DEMOS)) for (const [i, j] of allStops(kind)) for (const r of demo(kind, i, j).read) {
       if (r.dp === 0 && Math.abs(r.v) < 10) continue;   // a small whole number (a count, a stop) is not an answer
-      for (const a of answers) if (family(r.unit) === family(a.unit) && Math.abs(r.v - a.v) <= 0.005 * Math.abs(a.v)) clash.push(`${kind} ${i},${j} ${r.label} ${r.v} = ${a.id} ${a.key} ${a.v}`);
+      for (const a of answers) if (!(a.unit === '' && Number.isInteger(a.v) && Math.abs(a.v) < 10) && family(r.unit) === family(a.unit, a.key) && Math.abs(r.v - a.v) <= 0.005 * Math.abs(a.v)) clash.push(`${kind} ${i},${j} ${r.label} ${r.v} = ${a.id} ${a.key} ${a.v}`);
     }
     expect(clash).toEqual([]);
   });

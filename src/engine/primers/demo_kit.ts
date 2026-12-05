@@ -4,8 +4,8 @@ import { solveEquilibrium } from '../../sim/chem/equilibrium';
 import { t } from '../../i18n';
 import { speciesName } from '../solved';
 
-/** amount (mol, kmol, mole fraction), mass (kg), temp (deg C, K), heat (kJ/mol, MW), pressure (bar), eq (conversion and the ceiling), rate (rate constants, half-life: how fast). */
-export type Quantity = 'amount' | 'mass' | 'temp' | 'heat' | 'pressure' | 'eq' | 'rate';
+/** amount (mol, kmol, mole fraction), mass (kg), temp (deg C, K), heat (kJ/mol, MW), pressure (bar), eq (conversion and the ceiling), rate (rate constants, half-life: how fast), money (USD). */
+export type Quantity = 'amount' | 'mass' | 'temp' | 'heat' | 'pressure' | 'eq' | 'rate' | 'money';
 export interface Readout { q: Quantity; label: string; v: number; unit: string; dp: number }
 export interface Control { id: string; label: string; stops: string[]; at: number }
 export interface Dot { sp: string; name: string; n: number }
