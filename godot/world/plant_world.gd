@@ -361,6 +361,25 @@ func drop_hover() -> void:
 func world_to_screen(p: Vector3) -> Vector2: return cam.unproject_position(p) if not cam.is_position_behind(p) else Vector2(-9999.0, -9999.0)
 func pick(screen_pos: Vector2) -> String: return _pick_unit(screen_pos)
 func unit_screen_pos(id: String) -> Vector2: return world_to_screen(anchor_world(id)) if _units.has(id) else Vector2(-9999.0, -9999.0)
+## Bug 64: the screen points a floating card must not cover while the player edits: a unit's middle and each of its ports.
+func unit_keepout(id: String) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if not _units.has(id): return out
+	out.append(unit_screen_pos(id))
+	var m: UnitModel = _units[id]
+	for pn in m.ports: out.append(world_to_screen(m.port_pos(str(pn))))
+	return out
+## How many keep-out points of `ids` (units and their ports) fall inside `r`, and how many unit middles of the rest of the plant.
+func keepout_hits(r: Rect2, ids: Array) -> Vector2i:
+	var own := 0; var rest := 0
+	for id in _units:
+		if ids.has(id):
+			for q in unit_keepout(str(id)): if r.has_point(q): own += 1
+		elif r.has_point(unit_screen_pos(str(id))): rest += 1
+	return Vector2i(own, rest)
+func unit_footprint(id: String) -> Vector2i:
+	if not _unit_state.has(id): return Vector2i.ONE
+	var st: Array = _unit_state[id]; return footprint_of(st[0], st[3])
 func unit_count() -> int: return _units.size()
 func lamp_count() -> int: return _lamps.size()
 func yaw_degrees() -> float: return cam_rig.yaw_degrees()
@@ -1065,6 +1084,7 @@ func _pulse_hot(snap: int) -> void:
 func _process(dt: float) -> void:
 	Tag3D.refit(get_tree(), get_viewport()); Tag3D.declutter(get_tree(), get_viewport())
 	_coach_tick(); _tick_ghost(); _hover_caps()
+	if has_meta("holo_table") and visible and Engine.get_process_frames() % 10 == 0: HoloTable.settle_ghosts(self)   # bug 65: an orbit changes which ghosts a placed unit covers
 	if _btn_layer != null:
 		var show_btn: bool = (CbLayout.touch or OS.get_environment("CB_CAM_BUTTONS") != "") and input_ok() and not title_mode and app.started and not CbLayout.phone   # phone pass 3: gestures only, plus the Fit key in the top row (the pad sat where the right thumb's keys are)
 		_btn_layer.visible = show_btn

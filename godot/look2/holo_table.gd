@@ -176,4 +176,38 @@ static func blueprint(pw: Node3D, parts: Array) -> void:
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			var gm = (mi as MeshInstance3D).material_override
 			if gm is StandardMaterial3D: (gm as StandardMaterial3D).albedo_color.a = 0.2
+	settle_ghosts(pw)
 	if made > 0 and pw.has_method("fit_view") and not pw.has_meta("cam_pinned"): pw.call_deferred("fit_view")   # a new job's blueprint: frame the plant to build, not the empty table
+
+const GHOST_A := 0.2     ## a ghost's glow on the empty table
+const GHOST_FADED := 0.04   ## a ghost that shares screen space with a placed unit: the unit is what the player is looking at (bug 65)
+## Ghosts take no clicks and a placed unit draws over them: every ghost whose screen box meets a placed unit's box fades, the rest keep their glow.
+## Runs when the blueprint is set and a few times a second while the table shows (an orbit changes what overlaps).
+static func settle_ghosts(pw: Node3D) -> void:
+	var host: Node3D = pw.get_node_or_null("HoloBlueprint")
+	if host == null or host.get_child_count() == 0 or not pw.has_method("unit_footprint") or pw.get("cam") == null: return
+	var boxes: Array = []
+	for id in pw.unit_ids():
+		var m: UnitModel = pw.unit_node(str(id))
+		if m != null: boxes.append(_screen_box(pw, m.position, pw.unit_footprint(str(id)), m))
+	for g in host.get_children():
+		if not (g is UnitModel) or g.is_queued_for_deletion(): continue
+		var parts := str(g.name).rsplit("_", true, 3)
+		if parts.size() < 4: continue
+		var gb := _screen_box(pw, (g as UnitModel).position, pw.footprint_of(parts[0], int(parts[3])), g as UnitModel)
+		var hit := false
+		for b in boxes: if gb.intersects(b): hit = true; break
+		var a := GHOST_FADED if hit else GHOST_A
+		for mi in g.find_children("*", "MeshInstance3D", true, false):
+			var gm = (mi as MeshInstance3D).material_override
+			if gm is StandardMaterial3D and not is_equal_approx((gm as StandardMaterial3D).albedo_color.a, a): (gm as StandardMaterial3D).albedo_color.a = a
+
+static func _screen_box(pw: Node3D, c: Vector3, fp: Vector2i, m: UnitModel) -> Rect2:
+	var lo := Vector2(1e9, 1e9); var hi := Vector2(-1e9, -1e9)
+	var top := m.height * m.scale.y
+	for x in [-0.5, 0.5]:
+		for z in [-0.5, 0.5]:
+			for y in [0.0, top]:
+				var q: Vector2 = pw.world_to_screen(c + Vector3(x * fp.x * PlantWorld.GRID, y, z * fp.y * PlantWorld.GRID))
+				lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	return Rect2(lo, hi - lo)

@@ -67,7 +67,12 @@ func _process(_dt: float) -> void:
 	var w := clampf(vp.x * 0.3, 300.0, 390.0) if not CbLayout.phone else clampf(vp.x * 0.46, 360.0, 520.0)
 	var chh := float(ch.console_height()) if ch != null and ch.has_method("console_height") else 190.0
 	var top := 58.0 if not CbLayout.phone else 80.0
-	var maxh := maxf(96.0, vp.y - chh - top - 16.0 - (EqTheme.PHONE_TAP + 8.0 if CbLayout.phone else 0.0))   # phone: keep the Parts key (bottom left, above the console) free
+	var floor_y := vp.y - chh - 16.0
+	var rk = ch.get("rack_wrap") if ch != null else null   # bug 23: the build order ends above the parts rack when the two share the left of the screen
+	if rk != null and (rk as Control).is_visible_in_tree() and (rk as Control).get_parent() == ch and not CbLayout.phone:
+		var rr: Rect2 = (rk as Control).get_global_rect()
+		if rr.position.x < 12.0 + w and rr.size.y > 0.0: floor_y = minf(floor_y, rr.position.y - 8.0)
+	var maxh := maxf(96.0, floor_y - top - (EqTheme.PHONE_TAP + 8.0 if CbLayout.phone else 0.0))   # phone: keep the Parts key (bottom left, above the console) free
 	var need: float = _list.get_combined_minimum_size().y
 	_scroll.custom_minimum_size = Vector2(w - 20.0, 0.0 if collapsed else minf(need, maxh - 56.0))
 	_scroll.visible = not collapsed

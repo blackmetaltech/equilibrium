@@ -725,6 +725,7 @@ func _place(force := false) -> void:
 			if rc0.intersects(Rect2((o0 as Faceplate).position, (o0 as Faceplate).size)): hit = true
 		var ec0: float = float(app.plant_world.end_cover) if app.plant_world != null else 0.0
 		if ec0 > 0.0 and rc0.end.x > vr.x - ec0: hit = true   # bug 55: the docked result card came over the plate
+		if not CbLayout.phone and _unit_hits(rc0).x > 0: hit = true   # bug 64: the camera moved under the plate
 		if not hit:
 			if not position.is_equal_approx(_dock_pos): position = _dock_pos; queue_redraw()
 			return
@@ -752,6 +753,7 @@ func _place(force := false) -> void:
 		if Rect2(pos, sz).intersects(orc.grow(4.0)): pos.x = maxf(8.0, orc.position.x - 14.0 - sz.x)
 	var sp := Vector2.ZERO
 	if app.world != null and app.world.has_method("unit_screen_pos"): sp = app.world.unit_screen_pos(unit_id)
+	if not CbLayout.phone and sz.x > 40.0: pos = _beside_unit(pos, sz, vr, bottom)
 	if CbLayout.phone and sz.x > 40.0: pos = _phone_pos(vr, sz, bottom, sp)
 	if sz.x > 40.0 and get_child_count() > 0 and size.x > 40.0 and size.x >= get_combined_minimum_size().x - 1.0 and size.y >= get_combined_minimum_size().y - 1.0: _dock_pos = pos; _dock_vr = vr
 	if not force and pos.is_equal_approx(position) and sp.is_equal_approx(_last_pos): return
@@ -761,6 +763,42 @@ func _place(force := false) -> void:
 		var pr := Rect2(pos, sz).grow(28.0)
 		if pr.has_point(sp): _uncovered = true   # the camera stays where the player put it: the plate docks in the side column instead
 	queue_redraw()
+
+## Bug 64: the plate opens beside the unit it is about, never over the unit or its ports (and over as few other units as the plot allows): the docked spot
+## first, then the same column at the top, then columns toward the middle of the right half, then the left column (right of the parts rack).
+func _unit_hits(r: Rect2) -> Vector2i:
+	if app == null or app.world == null or not app.world.has_method("keepout_hits"): return Vector2i.ZERO
+	return app.world.keepout_hits(r.grow(10.0), [unit_id])
+func _beside_unit(pos: Vector2, sz: Vector2, vr: Vector2, bottom: float) -> Vector2:
+	if vr.x < sz.x * 3.0: return pos   # no room for a column beside the plant: the docked column stays
+	var best := pos; var h0 := _unit_hits(Rect2(pos, sz))
+	if h0.x == 0: return pos
+	var lx := (float(app.plant_world.cover_left) if app.plant_world != null else 0.0) + 8.0
+	var tops := [56.0, maxf(56.0, bottom - sz.y)]
+	var cands: Array = [Vector2(pos.x, tops[0])]
+	var cx := pos.x - 40.0   # the right half first (plates dock there), a column at a time toward the middle
+	while cx > vr.x * 0.4 + 2.0:
+		cands.append(Vector2(cx, tops[1])); cands.append(Vector2(cx, tops[0])); cx -= 40.0
+	cands.append_array([Vector2(lx, tops[1]), Vector2(lx, tops[0])])
+	var best_s := h0.x * 100 + h0.y
+	for c in cands:
+		var r := Rect2(c, sz)
+		if r.end.x > vr.x - 4.0 or c.x < 4.0: continue
+		var blocked := false
+		for bayn in ["bay", "lvbay"]:
+			var bw = app.get(bayn)
+			if bw == null or not is_instance_valid(bw) or not (bw as Control).visible or (bayn == "lvbay" and not bw.active()): continue
+			if r.intersects((bw as Control).get_global_rect().grow(6.0)): blocked = true
+		for k in plates:
+			var o = plates[k]
+			if o == self or not is_instance_valid(o) or (o as Faceplate)._order > _order: continue
+			if r.intersects(Rect2((o as Faceplate).position, (o as Faceplate).size).grow(4.0)): blocked = true
+		if blocked: continue
+		var h := _unit_hits(r); var sc := h.x * 100 + h.y
+		if h.x == 0 and sc < best_s:   # only a spot that frees the unit and its ports: a window too small for that keeps the docked column
+			best_s = sc; best = c
+			if sc == 0: break
+	return best
 
 ## Phone: the plate docks in the side column farther from the tapped unit, never over the bottom bar, the Equilibrium window or the unit itself.
 func _fit_scroll(avail_h: float) -> void:

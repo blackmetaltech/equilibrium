@@ -104,4 +104,28 @@ func _place() -> void:
 	var sz := get_combined_minimum_size()
 	var top := 8.0; var bot := 8.0
 	if CbLayout.phone: top = Faceplate.PHONE_TOP; bot = PhoneHud.TAP + PhoneHud.GAP * 2.0   # phone pass 3: between the top row of keys and the thumb row
-	position = Vector2(clampf(_anchor.x + 18.0, 8.0, vr.x - sz.x - 8.0), clampf(_anchor.y - sz.y - 14.0, top, maxf(top, vr.y - sz.y - bot)))
+	var home := Vector2(clampf(_anchor.x + 18.0, 8.0, vr.x - sz.x - 8.0), clampf(_anchor.y - sz.y - 14.0, top, maxf(top, vr.y - sz.y - bot)))
+	position = home
+	# bug 64: beside the pipe, not over the two units it joins or their ports: try the four corners round the click, then farther out
+	var w = app.world if app != null else null
+	if w == null or not w.has_method("keepout_hits") or stream_id == "" or CbLayout.phone: return
+	var ids := _ends()
+	if ids.is_empty(): return
+	var best := home; var best_s := 1 << 30
+	for gap in [18.0, 60.0, 110.0, 170.0]:
+		for dir in [Vector2(1, -1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var c := Vector2(_anchor.x + (gap if dir.x > 0 else -gap - sz.x), _anchor.y + (-gap * 0.8 - sz.y if dir.y < 0 else gap * 0.8))
+			c = Vector2(clampf(c.x, 8.0, vr.x - sz.x - 8.0), clampf(c.y, top, maxf(top, vr.y - sz.y - bot)))
+			var h: Vector2i = w.keepout_hits(Rect2(c, sz).grow(10.0), ids)
+			var sc := h.x * 100 + h.y
+			if sc < best_s: best_s = sc; best = c
+		if best_s == 0: break
+	position = best
+
+## The two units the stream joins (the plant's own stream list).
+func _ends() -> Array:
+	var p = app.b.q("plant") if app != null and app.b != null else null
+	if not (p is Dictionary): return []
+	for st in p.get("streams", []):
+		if str(st.id) == stream_id: return [str(st.from.unit), str(st.to.unit)]
+	return []
