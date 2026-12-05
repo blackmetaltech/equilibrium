@@ -63,6 +63,26 @@ func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while absf(ew._beam - ew._beam_to) > 0.003 and Time.get_ticks_msec() - t0 < 8000: await process_frame
 	check(absf(ew._beam - ew._beam_to) <= 0.003, "the beam eases to its engine value")
+	# bug 67: the tapes on the Equilibrium Window (ceiling, "now", "asleep") never touch each other, wherever the operating point sits
+	var worst := 1.0e9; var worst_at := ""
+	for wd in [190.0, 260.0, 340.0, 520.0]:
+		for tx in [510.0, 560.0, 640.0, 700.0, 800.0, 940.0]:
+			for xv in [0.03, 0.2, 0.5, 0.8, 0.97]:
+				ew.size = Vector2(wd, 210.0 if wd < 400.0 else 300.0)
+				ew.set_data({"window": {"T": T, "X": X, "ref": "N2"}, "point": {"T": tx, "X": xv}, "beam": {"out": 0.0, "in": 0.0}, "lightOffT": 653.0, "sinterT": 900.0, "reason": null})
+				EqTheme.drawn.clear(); EqTheme.audit = true; ew.queue_redraw(); await frames(2); EqTheme.audit = false
+				var rs: Array = []
+				for k in EqTheme.drawn:
+					var d: Array = EqTheme.drawn[k]
+					var txt := str(d[1])
+					if txt.contains("CEIL") or txt.contains("NOW") or txt.contains("ESTIM") or txt.to_upper().contains("ASLEEP") or txt.contains("°C"): rs.append(d[5])
+				for i in rs.size():
+					for j in range(i + 1, rs.size()):
+						var a: Rect2 = rs[i]; var b: Rect2 = rs[j]
+						var gx := maxf(a.position.x - b.end.x, b.position.x - a.end.x); var gy := maxf(a.position.y - b.end.y, b.position.y - a.end.y)
+						var g := maxf(gx, gy)
+						if g < worst: worst = g; worst_at = "w%d T%d X%.2f" % [int(wd), int(tx), xv]
+	check(worst >= 4.0, "Equilibrium Window tapes keep 4 px apart (the closest pair is %.1f px at %s)" % [worst, worst_at])
 	ew.queue_free()
 	# --- L00: the converter's window and beam
 	await level("L00")

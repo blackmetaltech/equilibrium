@@ -89,6 +89,10 @@ func _draw_body() -> void:
 		var lx := clampf(ox - 10.0, pl.position.x + 2.0, maxf(pl.end.x - 150.0, pl.position.x + 2.0))
 		var ly := oy + 12.0 if oy < pl.position.y + 40.0 else oy - 28.0
 		if ly < cap_bottom and lx < pl.position.x + 4.0 + 230.0: ly = maxf(ly, minf(cap_bottom + 1.0, pl.end.y - 22.0))   # never on top of the ceiling tape
+		var lw := _tape_w(label.to_upper(), 12); var lh := float(EqTheme.fs(12)) + 5.0
+		if lo != null and px.call(num(lo)) > pl.position.x + 60.0:   # bug 67: the "asleep" tape stands bottom left; the point's tape never touches it (it moves up over it)
+			var ar := Rect2(pl.position.x + 4.0, pl.end.y - 20.0, px.call(num(lo)) - pl.position.x - 6.0, float(EqTheme.fs(11)) + 5.0)
+			if Rect2(lx, ly, lw, lh).grow(4.0).intersects(ar): ly = ar.position.y - lh - 5.0
 		tape(Vector2(lx, ly), label, EqTheme.PEN_RED, pl.size.x)
 	if lo != null and px.call(num(lo)) > pl.position.x + 60.0:   # 0.12: one line only (a wrapped tape ran over the axis numbers); "asleep" when the band is narrow
 		var aw: float = px.call(num(lo)) - pl.position.x - 6.0

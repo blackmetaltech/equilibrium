@@ -24,6 +24,7 @@ func _initialize() -> void:
 	root.size = Vector2i(1600, 900); await frames(6); app._on_resized(CbLayout.kind); await frames(4)   # headless: a size set before the first frames is not kept
 	check(root.size == Vector2i(1600, 900), "the window is 1600x900 once the app is up (%s)" % str(root.size))
 	await _run()
+	await _tip()
 	print("LOOK2-UI-FLOW checks=%d" % checks)
 	print("LOOK2-UI-FLOW OK" if fails == 0 else "LOOK2-UI-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -244,3 +245,21 @@ func _small_text() -> void:
 	var lg := app.root.find_child("Legend", true, false) as Label
 	check(lg != null and _px(lg) >= 16.0, "Works map legend: %.1f px at 1600x900" % (_px(lg) if lg != null else 0.0))
 	app.back(); await frames(3)
+
+## Bug 67: the long piping tip fits the intercom bar whole at 1600x900 and 1280x800 (it was cut after "Esc or" by the line limit).
+func _tip() -> void:
+	for sz in [Vector2i(1600, 900), Vector2i(1280, 800)]:
+		root.size = sz; await frames(4); app._on_resized(CbLayout.kind); await frames(4)
+		app.start_level("L02", true); await frames(10)
+		var ic = app.chrome.intercom
+		check(ic != null, "tip %dx%d: the intercom is up" % [sz.x, sz.y])
+		if ic == null: continue
+		var tip := PaperStrings.t("PIPE_CHAIN_HINT")
+		app.chrome.toast(tip, "info"); await frames(30)
+		# measured on the font, not on the label (a headless Label reports one line): the tip wraps to at most the bar's lines at the smallest step the bar uses (12 px)
+		var f: Font = ic._text.label_settings.font; var w: float = ic._text.size.x
+		var lines := 0
+		for fsz in [15, 14, 13, 12]:
+			lines = int(round(f.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, w, fsz).y / f.get_height(fsz)))
+			if lines <= ic._text.max_lines_visible: break
+		check(lines <= ic._text.max_lines_visible, "tip %dx%d: the tip wraps to %d lines in a %.0f px bar of %d lines" % [sz.x, sz.y, lines, w, ic._text.max_lines_visible])
