@@ -2,6 +2,7 @@ extends SceneTree
 ## Cameras inside geometry (sweep 5: L38 and LIB_PROPYLENE result cameras stood inside black steel). For every job (L00..L39, the eight library stages
 ## LIB_*, and the Career) and each of the cameras open, mid, result and fail, once the camera has settled on its target pose:
 ##   (a) the eye is not inside the box of any solid model (every visible MeshInstance3D, and every instance of a MultiMeshInstance3D, in its own local space);
+##   (c) the eye stands inside the hall's interior box, 0.3 m off the walls and the floor and below the roof truss (exempt: an explicit outside preset, L14's room);
 ##   (b) a 32x18 grid of rays through the frame: at most 15 % of them meet a solid model closer than 1.0 m from the eye.
 ## Not solids (skipped): Label3D, sprites, decals, particles, fog, lights (they are not meshes), shadow-only meshes, meshes with no mesh, hidden ones,
 ## flat meshes with no thickness (quads, planes), meshes whose every surface is see-through (glass: transparency > 0.5 or an alpha-blended material with
@@ -15,11 +16,19 @@ const RAYS_X := 32
 const RAYS_Y := 18
 const NEAR := 1.0
 const MAX_SHARE := 0.15
+## The hall's interior (lab_world.gd _build_hall): end walls' inner faces x = +-30, concrete front z = +15 (inner face), glass wall z = -15 (frame -15.2),
+## floor y = 0, roof truss lower chord y = 15.0; the eye keeps 0.3 m off all of them.
+const HALL_IN_MIN := Vector3(-29.7, 0.3, -14.7)
+const HALL_IN_MAX := Vector3(29.7, 14.7, 14.7)
+## Exemptions from the hall-box check, by name: a camera whose preset is explicitly an outside view (none of the four cameras here is), and the L14 room
+## (FlaskLab is its own small room with its own bounds, not this hall).
+const OUTSIDE_PRESETS := ["outside", "flare"]
 const LIBS := ["LIB_CYCLOHEXANE", "LIB_DME", "LIB_ETHYL_ACETATE", "LIB_ETHYLBENZENE", "LIB_ETHYLENE", "LIB_ISOBUTENE", "LIB_PROPYLENE", "LIB_STYRENE"]
 var fails := 0
 var checks := 0
 var jobs_run := 0
 var phases_run := 0
+var phases_exempt := 0
 var app
 
 func check(c: bool, msg: String) -> void:
@@ -55,6 +64,7 @@ func _initialize() -> void:
 		jobs_run += 1
 		print("CAM-CLEAR job %s done (%d s)" % [lid, (Time.get_ticks_msec() - t0) / 1000])
 	check(jobs_run >= 1 and phases_run >= 1, "the flow measured %d camera phases over %d jobs" % [phases_run, jobs_run])
+	print("CAM-CLEAR hall-box exemptions: %d phases (L14 room)" % phases_exempt)
 	print("CAM-CLEAR-FLOW checks=%d" % checks)
 	print("CAM-CLEAR-FLOW OK" if fails == 0 else "CAM-CLEAR-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -211,6 +221,9 @@ func _measure(lid: String, phase: String, w: LabWorld) -> void:
 	var eu = app.get("end_ui"); var card: String = "none" if eu == null or not is_instance_valid(eu) else ("won" if bool((eu as Node).get_meta("won", false)) else "lost")
 	print("CAM-CLEAR %s %s: eye %s focus %s dist %.1f share %.0f %% card %s preset %s" % [lid, phase, str(eye.snapped(Vector3.ONE * 0.01)), str(w.t_focus.snapped(Vector3.ONE * 0.01)), w.t_dist, float(r.share) * 100.0, card, str(w.get("_preset"))])
 	check((r.eye_in as Array).is_empty(), "%s %s: the eye %s stands inside a solid: %s" % [lid, phase, str(eye.snapped(Vector3.ONE * 0.01)), str((r.eye_in as Array).slice(0, 3))])
+	var pre := str(w.get("_preset")) if w.get("_preset") != null else ""
+	if w is FlaskLab or pre in OUTSIDE_PRESETS: phases_exempt += 1
+	else: check(eye.clamp(HALL_IN_MIN, HALL_IN_MAX).is_equal_approx(eye), "%s %s: the eye %s is outside the hall's interior box %s to %s (0.3 m off the walls, below the truss at y 15)" % [lid, phase, str(eye.snapped(Vector3.ONE * 0.01)), str(HALL_IN_MIN), str(HALL_IN_MAX)])
 	check(float(r.share) <= MAX_SHARE, "%s %s: %.0f %% of the frame's rays meet a solid within %.1f m of the eye %s (limit %.0f %%); most: %s" % [lid, phase, float(r.share) * 100.0, NEAR, str(eye.snapped(Vector3.ONE * 0.01)), MAX_SHARE * 100.0, str(r.top)])
 
 # --- the detector proves itself ---------------------------------------------------------------------------------------------------------------------
