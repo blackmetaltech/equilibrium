@@ -28,8 +28,14 @@ class Circled extends Control:   # a printed line with the player's number circl
 	var size_px := 22
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _ready() -> void: custom_minimum_size = Vector2(0, EqTheme.fs(size_px) + 14)
+	## The font size that keeps the whole line inside the card: a long formula shrinks instead of running off the right edge (bug 163).
+	func fit_fs() -> int:
+		var fs := EqTheme.fs(size_px)
+		if size.x < 40.0: return fs
+		var w0 := EqTheme.font("print").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		return fs if w0 <= size.x else maxi(9, int(floor(fs * size.x / w0)))
 	func _draw() -> void:
-		var f := EqTheme.font("print"); var fs := EqTheme.fs(size_px)
+		var f := EqTheme.font("print"); var fs := fit_fs()
 		EqTheme.ds(self, f, Vector2(0, fs), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, fs, INKC)
 		if not circle_last: return
 		var re := RegEx.new(); re.compile("[-+]?[0-9][0-9,]*\\.?[0-9]*")

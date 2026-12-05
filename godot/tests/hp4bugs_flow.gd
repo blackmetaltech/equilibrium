@@ -1,5 +1,6 @@
 extends SceneTree
 ## Hand play 4 bugs 159-163 (audit 1129). Run: godot --headless --path godot --script res://tests/hp4bugs_flow.gd
+##  163 (card formula): a printed equation line never runs past the card's right edge.
 ##  162: the L24 reactor panel never sits over the expanded build checklist (1920x1080 and 1280x800).
 ##  161: no brief the Works map lists holds a {placeholder}.
 ##  159: a placement ghost never ticks (set_process(false) before add_child is undone by READY), so a ghost relief valve whose lamp was freed raises no script error.
@@ -23,6 +24,7 @@ func _initialize() -> void:
 	await _b159()
 	_b161()
 	await _b162()
+	_b163_equation()
 	print("HP4BUGS-FLOW checks=%d" % checks)
 	print("HP4BUGS-FLOW OK" if fails == 0 else "HP4BUGS-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -62,3 +64,11 @@ func _b162() -> void:
 			var a := bc.get_global_rect(); var b := fp.get_global_rect()
 			check(not a.intersects(b), "%s panel (%s) clear of the build checklist (%s) at %s" % [id, str(b), str(a), str(sz)])
 			fp.close(); await frames(2)
+
+func _b163_equation() -> void:
+	var c := Printout.Circled.new()
+	c.text = "251.2 X 2,114 ÷ 3,570 = 148.7 K of adiabatic rise (kJ/mol X mol/m³ ÷ kJ/(m³ K))"; c.size_px = 20; c.size = Vector2(470, 30)
+	var f := EqTheme.font("print"); var fs: int = c.fit_fs()
+	check(f.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= 470.0 + 0.5, "the equation line fits a 470 px card (font %d)" % fs)
+	c.text = "8.31 X 313.2"; check(c.fit_fs() == EqTheme.fs(20), "a short line keeps its size")
+	c.free()
