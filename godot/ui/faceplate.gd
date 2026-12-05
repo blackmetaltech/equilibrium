@@ -760,6 +760,9 @@ func _place(force := false) -> void:
 	if app.world != null and app.world.has_method("unit_screen_pos"): sp = app.world.unit_screen_pos(unit_id)
 	if not CbLayout.phone and sz.x > 40.0: pos = _beside_unit(pos, sz, vr, bottom)
 	if CbLayout.phone and sz.x > 40.0: pos = _phone_pos(vr, sz, bottom, sp)
+	var gr := _guide_rect()
+	if gr.size.x > 0.0 and sz.x > 40.0 and Rect2(pos, sz).intersects(gr):   # no free spot beside the unit: the checklist folds, the plate stays (the head reopens it)
+		var bc := BuildChecklist.panel(app); bc.collapsed = true; bc.refresh()
 	if sz.x > 40.0 and get_child_count() > 0 and size.x > 40.0 and size.x >= get_combined_minimum_size().x - 1.0 and size.y >= get_combined_minimum_size().y - 1.0: _dock_pos = pos; _dock_vr = vr
 	if not force and pos.is_equal_approx(position) and sp.is_equal_approx(_last_pos): return
 	_last_pos = sp; position = pos
@@ -774,6 +777,12 @@ func _place(force := false) -> void:
 func _unit_hits(r: Rect2) -> Vector2i:
 	if app == null or app.world == null or not app.world.has_method("keepout_hits"): return Vector2i.ZERO
 	return app.world.keepout_hits(r.grow(10.0), [unit_id])
+## The expanded build checklist (L24 and the other long builds): a plate may not cover its rows (bug 162).
+func _guide_rect() -> Rect2:
+	var bc := BuildChecklist.panel(app) if app != null else null
+	if bc == null or not is_instance_valid(bc) or not bc.visible or bc.collapsed: return Rect2()
+	return bc.get_global_rect()
+
 func _beside_unit(pos: Vector2, sz: Vector2, vr: Vector2, bottom: float) -> Vector2:
 	if vr.x < sz.x * 3.0: return pos   # no room for a column beside the plant: the docked column stays
 	var best := pos; var h0 := _unit_hits(Rect2(pos, sz))
@@ -789,7 +798,7 @@ func _beside_unit(pos: Vector2, sz: Vector2, vr: Vector2, bottom: float) -> Vect
 	for c in cands:
 		var r := Rect2(c, sz)
 		if r.end.x > vr.x - 4.0 or c.x < 4.0: continue
-		var blocked := false
+		var blocked := _guide_rect().intersects(r.grow(6.0))
 		for bayn in ["bay", "lvbay"]:
 			var bw = app.get(bayn)
 			if bw == null or not is_instance_valid(bw) or not (bw as Control).visible or (bayn == "lvbay" and not bw.active()): continue

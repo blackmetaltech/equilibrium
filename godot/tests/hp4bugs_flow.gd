@@ -1,5 +1,6 @@
 extends SceneTree
 ## Hand play 4 bugs 159-163 (audit 1129). Run: godot --headless --path godot --script res://tests/hp4bugs_flow.gd
+##  162: the L24 reactor panel never sits over the expanded build checklist (1920x1080 and 1280x800).
 ##  161: no brief the Works map lists holds a {placeholder}.
 ##  159: a placement ghost never ticks (set_process(false) before add_child is undone by READY), so a ghost relief valve whose lamp was freed raises no script error.
 var fails := 0
@@ -21,6 +22,7 @@ func _initialize() -> void:
 	root.size = Vector2i(1920, 1080); await frames(4)
 	await _b159()
 	_b161()
+	await _b162()
 	print("HP4BUGS-FLOW checks=%d" % checks)
 	print("HP4BUGS-FLOW OK" if fails == 0 else "HP4BUGS-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
@@ -45,3 +47,18 @@ func _b161() -> void:
 		var br := str((l as Dictionary).get("brief", "")); n += 1
 		check(not br.contains("{"), "%s brief has no raw placeholder: %s" % [str((l as Dictionary).get("id", "")), br.left(80)])
 	check(n >= 30, "the map lists the levels (%d)" % n)
+
+func _b162() -> void:
+	for sz in [Vector2i(1920, 1080), Vector2i(1280, 800)]:
+		root.size = sz; await frames(6)
+		await level("L24"); Faceplate.attach(app)
+		await frames(6)
+		var bc := BuildChecklist.panel(app)
+		check(bc != null and bc.visible, "the build checklist is up on L24 at %s" % str(sz))
+		if bc == null: continue
+		bc.collapsed = false; bc.refresh(); await frames(4)
+		for id in ["R-103", "I-106"]:
+			var fp: Faceplate = Faceplate.open(app, id); await frames(8)
+			var a := bc.get_global_rect(); var b := fp.get_global_rect()
+			check(not a.intersects(b), "%s panel (%s) clear of the build checklist (%s) at %s" % [id, str(b), str(a), str(sz)])
+			fp.close(); await frames(2)
