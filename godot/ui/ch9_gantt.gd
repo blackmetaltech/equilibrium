@@ -16,6 +16,7 @@ func _build() -> void:
 	line.add_child(lbl("LOST %s t" % fnum(view.get("lostTonnes", 0)), 13, PENCIL, "mono_bold"))
 	var cost := float(view.get("costUSD", 0.0)); var bud := float(view.get("budgetUSD", 0.0))
 	line.add_child(lbl("COST %s / %s" % [usd(cost), usd(bud)], 13, STAMP_RED if cost > bud else PENCIL, "mono_bold"))
+	_job_list()
 	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 8); body.add_child(ph)
 	var pl := lbl("PRIORITY ORDER (drag a chip, or pick one and use the arrows)", 13, PENCIL, "semi"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pl.custom_minimum_size = Vector2(120, 0); ph.add_child(pl)   # the arrows keep their place at the right
 	var pr := Chips.new(); pr.chips = []
@@ -36,6 +37,20 @@ func _build() -> void:
 	ctl.add_child(lbl("hire %s" % usd(float(view.get("craneHireUSD", 0.0))), 12, PENCIL))
 	if str(view.get("hint", "")) != "":
 		var hl := lbl(str(view.hint), 12, PENCIL, "sans"); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); body.add_child(hl)
+
+## Bug 206: every job with its days and the jobs it waits for ("after"), readable before the call is locked (the call-it text points here).
+func _job_list() -> void:
+	var names := {}
+	for j in view.get("jobs", []): names[j.id] = str(j.label)
+	body.add_child(lbl("JOBS (days, and what each waits for)", 13, PENCIL, "semi"))
+	for j in view.get("jobs", []):
+		var after := "first, nothing before it"
+		if not (j.deps as Array).is_empty():
+			var l: Array = []
+			for d in j.deps: l.append(str(names.get(d, d)))
+			after = "after " + ", ".join(l)
+		var row := lbl("%s: %d d, %s" % [j.label, int(j.days), after], 12, PENCIL, "sans")
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.custom_minimum_size = Vector2(200, 0); body.add_child(row)
 
 var _sel_keep := -1     ## the picked chip survives the rebuild that follows a move
 
