@@ -36,10 +36,29 @@ func _initialize() -> void:
 	root.size = Vector2i(1600, 900); await frames(6); app._on_resized(CbLayout.kind); await frames(4)   # headless: a size set before the first frames is not kept
 	check(root.size == Vector2i(1600, 900), "the window is 1600x900 once the app is up (%s)" % str(root.size))
 	await _run()
+	await _pressure_knob()
 	print("LIB-HALL-FLOW checks=%d" % checks)
 	print("LIB-HALL-FLOW OK" if fails == 0 else "LIB-HALL-FLOW FAILED %d" % fails)
 	if app.b != null: app.b.stop()
 	quit(0 if fails == 0 else 1)
+
+## Bug 59: the isobutane feed's pressure knob steps 0.1 bar under 2 bar, so the 0.3 to 2 bar vacuum window is reachable by click.
+func _pressure_knob() -> void:
+	app.start_level("LIB_ISOBUTENE", true); await frames(6)
+	Notebook.close(app); await frames(3)
+	Faceplate.attach(app)
+	var fp := Faceplate.open(app, "F-101"); await frames(3)
+	var kn: Knob = fp.knobs.get("P") if fp != null else null
+	check(kn != null, "the isobutane feed has a pressure knob")
+	if kn == null: return
+	kn.set_value(0.5); kn._step(1, false); check(is_equal_approx(kn.value, 0.6), "+ from 0.5 bar goes to 0.6 bar (%s)" % str(kn.value))
+	kn.set_value(1.9); kn._step(1, false); check(is_equal_approx(kn.value, 2.0), "+ from 1.9 bar goes to 2.0 bar (%s)" % str(kn.value))
+	kn._step(1, false); check(is_equal_approx(kn.value, 2.5), "above 2 bar the notch is 0.5 bar (%s)" % str(kn.value))
+	kn._step(-1, false); kn._step(-1, false); check(is_equal_approx(kn.value, 1.9), "back across 2 bar is 0.1 bar again (%s)" % str(kn.value))
+	kn.set_value(0.3); var steps := 0
+	while kn.value < 1.99 and steps < 40: kn._step(1, false); steps += 1
+	check(steps == 17, "the 0.3 to 2 bar window is 17 clicks wide (%d)" % steps)
+	check(kn.tooltip_text.contains("Click the number to type it"), "the tooltip says how to type a value (%s)" % kn.tooltip_text)
 
 func _play(lid: String) -> GenWorld:
 	app.start_level(lid, true); await frames(4)

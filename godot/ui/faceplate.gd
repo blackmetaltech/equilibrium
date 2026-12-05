@@ -353,6 +353,9 @@ func _add_knob(k: Dictionary) -> void:
 		else: kn.relative = true   # the wheel moves ~2 % of the value (0.2 % with Shift) in 1/2/5 steps: fine enough to land a narrow window
 		var ulab := str(dp.unit) if has_dp else str(k.get("unitLabel", unit))
 		kn.setup(lab, PaperStrings.usym(ulab), lo, hi, coarse, fine, float(dp.value) if has_dp else EqFmt.to_disp(float(k.value), unit), bool(k.get("int", false)))
+	if not kn.integer and kn.unit.begins_with("bar") and kn.coarse >= 1.0 and kn.hi > 10.0 and kn.lo < 1.0:   # bug 59: the engine's 5 bar notch skips the whole 0.3 to 2 bar vacuum window
+		kn.tiers = [[2.0, 0.1], [10.0, 0.5]]; kn.engine_steps = true; kn.fine = 0.02
+	kn.tooltip_text = "%s. Click the number to type it." % lab
 	if str(k.key) == "Pfix": kn.zero_text = "off"   # the flask holds its volume while this is 0: no "0.000 bar(a)" setpoint
 	kn.nudge_fine = kn.engine_steps and kn.unit == "°C"   # an interlock set point and a coolant move 1 degC per - / + click, not the 5 degC wheel notch
 	kn.name = "Knob_" + str(k.key); kn.set_meta("key", str(k.key)); kn.set_meta("spec", k)

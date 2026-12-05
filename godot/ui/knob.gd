@@ -32,6 +32,7 @@ var _drag_y := 0.0           ## relative vertical drag: pointer y at the last mo
 var _burst_st := 0.0         ## a relative knob's wheel step is fixed for the whole burst (linear notches, no acceleration while the value grows)
 var lock_reason := ""      ## shown when a locked knob is pressed
 var engine_steps := false     ## coarse / fine come from the engine's knob spec: the wheel and the +/- buttons move by exactly those (fine with Shift)
+var tiers: Array = []         ## [[upper bound, step], ...] ascending: a pressure knob steps 0.1 under 2, 0.5 under 10, then its own coarse step (bug 59); Shift divides by 5
 var nudge := true            ## a - and a + button either side of the dial (touch and fine work)
 var nudge_fine := false      ## the - / + buttons move by the fine step (a temperature knob: 1 degC a click; Shift/Ctrl gives the coarse step); the wheel stays coarse
 
@@ -89,6 +90,13 @@ static func nice(x: float) -> float:
 	var e := pow(10.0, floorf(log(x) / log(10.0))); var m := x / e
 	return e * (5.0 if m >= 5.0 else 2.0 if m >= 2.0 else 1.0)
 
+## The step at v going in direction dir (a tier boundary belongs to the tier above going up and the tier below going down).
+func tier_step(v: float, dir: int) -> float:
+	var at := v + 1e-6 if dir >= 0 else v - 1e-6
+	for t in tiers:
+		if at < float(t[0]): return float(t[1])
+	return coarse
+
 func rel_step(fine_step: bool, nudge_btn := false) -> float:
 	var floor_st := maxf((hi - lo) * 1e-5, 1e-9)
 	return maxf(nice(absf(value) * (0.002 if fine_step else (0.01 if nudge_btn else 0.02))), nice(floor_st))   # a - / + button steps ~1 %: 130 reaches 125 in five clicks
@@ -117,6 +125,7 @@ func _step(dir: int, fine_step: bool, nudge_btn := false) -> void:
 		if dir < 0 and value <= lo + 1e-9: is_off = true; queue_redraw(); changing.emit(off_disp); _timer.start(); return
 	if nudge_btn and nudge_fine: fine_step = not fine_step   # the buttons are the fine control of a temperature knob; the modifier makes them coarse
 	var st := 1.0 if (integer or not choices.is_empty()) else (fine if fine_step else coarse)
+	if not tiers.is_empty() and not integer and choices.is_empty(): st = tier_step(value, dir) / (5.0 if fine_step else 1.0)
 	if relative and not integer and choices.is_empty():
 		if _burst_st <= 0.0 or _timer.is_stopped(): _burst_st = rel_step(fine_step, nudge_btn)
 		st = _burst_st
@@ -164,6 +173,7 @@ func _gui_input(e: InputEvent) -> void:
 				_drag_acc -= n * px
 				var st := 1.0 if (integer or not choices.is_empty()) else coarse
 				if relative and not integer and choices.is_empty(): st = rel_step(_fine_mod())
+				elif not tiers.is_empty() and not integer and choices.is_empty(): st = tier_step(value, 1 if n > 0 else -1)
 				var v := clampf(value + n * st, lo, hi)
 				if relative and choices.is_empty(): v = snappedf(v, st * 0.001)
 				value = v; _f = (value - lo) / maxf(hi - lo, 1e-12); changing.emit(_snap(value, 0.0) if not relative else value); queue_redraw()
