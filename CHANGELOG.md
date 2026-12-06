@@ -40,6 +40,7 @@ Each version is one themed layer (the GIGAWATT pattern). A release is made with 
 - **Career:** players who follow the year reviews lose far fewer runs by month 36 (3 of 40 seeds, was 17). Reviews name every turnaround, contract and programme. The projection is steadier and the catalyst charge is in "worth booking". Retry after a sale starts a new Career. The last review card scrolls and keeps Continue. Both Choose keys are reachable. A refused BOOK shows its reason. A "Works sold" end card.
 - **L38 board:** the job list shows each job's days and what it waits for.
 - **Faceplate:** a cooler or heater on None says it needs a utility, and which.
+- **Works map:** every stop keeps its name on the model (chapters 10 and 11 showed only a number), and the floor round the map is lit.
 - **Fixed:** bugs 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211, each with a check that failed first. Independent sweep 6: mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (target not met for the rest).
 ### Release pictures
 - Every README, site and wiki picture and both GIFs were re-shot from this build on the RTX 4090 (JPEG, same sizes; the old PNGs are gone). New stills: the L01 drafting table, a concept card, L22, L23's result card, L28, the Chemical library and a library stage. The wiki says every chapter and the Career are in the new look.
