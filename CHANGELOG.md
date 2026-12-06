@@ -3,7 +3,9 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
-## [0.14.0] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
+## [0.14.1] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
+0.14.0 was tagged but never published. 0.14.1 is the same release with one fix: packaged builds no longer open a concept card during the start-up self-check. The notes below are the full 0.14 notes.
+
 ### Concept cards
 - **48 concept cards** for chapters 0 to 10, the Chemical library and the Career. Each demo is computed by the engine. You guess first; the picture leaves its numbers off until the first press.
 - One **Basics this job uses** screen before a briefing, with at most two full cards.

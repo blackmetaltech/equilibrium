@@ -6,7 +6,7 @@
 
 A **Godot 4.7** game with the chemistry engine in TypeScript.
 
-> **Alpha (0.14.0).** Every chapter and the Career are in the new look. Played on Linux; Windows and macOS untested. The pictures here are from the 0.14 build.
+> **Alpha (0.14.1).** Every chapter and the Career are in the new look. Played on Linux; Windows and macOS untested. The pictures here are from the 0.14 build.
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 
@@ -212,7 +212,7 @@ docs/        DESIGN, DECISIONS, CRITIQUE-0.3 … CRITIQUE-0.14, readme screensho
 
 ## Status and known gaps
 
-0.14.0 is the latest release. The [0.14 critique](docs/CRITIQUE-0.14.md) says where it stands. Still open:
+0.14.1 is the latest release. The [0.14 critique](docs/CRITIQUE-0.14.md) says where it stands. Still open:
 
 - **Look**: an independent art review of 50 jobs (sweep 6) gave a mean of 6.28 of 10, with 9 jobs at 7 or better; the target of 7 for every job is missed. The control-room jobs (L29-L37) put their worksheet on an angled board, and the Career and the library wall read as dashboards.
 - **Gamepad**: the drafting table plays by pad; a full pad-only pass of every board is not done.
