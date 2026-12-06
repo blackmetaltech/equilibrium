@@ -14,7 +14,7 @@ const GLASS := Color("#0B1A21")
 const INK := Color("#F6FCFB")
 const MUTED := Color(0.74, 0.85, 0.88, 0.86)
 
-static var auto := _auto_default()   ## open by itself before a stage (off under test scripts and shot runs unless CB_PRIMERS=1)
+static var auto := _auto_default()   ## open by itself before a stage (off under test scripts, shot runs and CB_SMOKE unless CB_PRIMERS=1)
 static var _d := {}                  ## the open card: host, panel, body parts
 const BASICS := "@basics"            ## the id of the "Basics this job uses" screen, page 0 of a gate that owes more than two cards
 static var ids: Array = []           ## the pages: BASICS first when there is a basics screen, then the cards in full
@@ -34,7 +34,7 @@ static var _hooked := false
 static func _auto_default() -> bool:
 	var e := OS.get_environment("CB_PRIMERS")
 	if e != "": return e != "0"
-	if OS.get_environment("CB_SHOT") != "": return false
+	if OS.get_environment("CB_SHOT") != "" or OS.has_environment("CB_SMOKE"): return false   # the shell smoke starts levels on a fresh profile: a gate card would stand over them
 	for a in OS.get_cmdline_args(): if str(a) == "--script" or str(a).ends_with("_flow.gd"): return false
 	return true
 
