@@ -97,11 +97,23 @@ func _tame_key(dt: float) -> void:
 	# the title looks straight into the rim light behind the rod: its bloom was a white halo over the rod and the title; turned down there (the lab keeps it for the L14 shots)
 	if _rim == null or not is_instance_valid(_rim): _rim = lab.get_node_or_null("RimLight") as SpotLight3D; _rim_e = _rim.light_energy if _rim != null else -1.0
 	if _rim != null: _rim.light_energy = lerpf(_rim.light_energy, _rim_e * (0.3 if view == "title" else 1.0), clampf(dt * 5.0, 0.0, 1.0))
+	_fill_table(dt)
 	if lab.dais_mat != null:   # the pale gloss epoxy of the dais top: a grey matt one while the table is the subject
 		var m := lab.dais_mat
 		# 11-29 (Sigrid round 2): warm grey in both states, never a white disc
 		m.albedo_color = m.albedo_color.lerp(Color(0.34, 0.33, 0.32) if near else Color(0.44, 0.42, 0.39), clampf(dt * 5.0, 0.0, 1.0))
 		m.roughness = lerpf(m.roughness, 0.55 if near else 0.3, clampf(dt * 5.0, 0.0, 1.0))
+
+## 0.14: with the key spot turned down for the table, the floor round the map was near black and the table floated in a void. On the map view only, a wide soft
+## warm light stands over the table and lights the floor again; it fades out on every other view, so the title, the card and the job halls keep their look.
+var _fill: OmniLight3D
+const TABLE_FILL_E := 6.0
+func _fill_table(dt: float) -> void:
+	if _fill == null or not is_instance_valid(_fill):
+		_fill = OmniLight3D.new(); _fill.name = "TableFill"; _fill.light_color = Color(1.0, 0.93, 0.8); _fill.light_energy = 0.0; _fill.omni_range = 26.0; _fill.omni_attenuation = 0.8
+		_fill.light_specular = 0.0; _fill.shadow_enabled = false; _fill.position = FlaskLab.TABLE_AT + Vector3(0, 9.0, 3.0); lab.add_child(_fill)
+	_fill.light_energy = lerpf(_fill.light_energy, TABLE_FILL_E if view == "table" else 0.0, clampf(dt * 5.0, 0.0, 1.0))
+	_fill.visible = _fill.light_energy > 0.01
 
 # ---- the title screen shows over the lab; the map over the table --------------------------------------------------------------------------------
 ## The title UI root (hidden while the table is shown so the plan has the lab to itself).

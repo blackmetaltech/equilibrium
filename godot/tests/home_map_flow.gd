@@ -76,6 +76,14 @@ func _run() -> void:
 	# a fresh save: the prologue, the gate chapter and chapter 3 are open, the rest is locked
 	var fresh := ["open", "open", "locked", "open", "locked", "locked", "locked", "locked", "locked", "locked", "locked", "locked"]
 	for n in n_ch: check(HomeMap.model.states[n] == fresh[n] and (map.find_child("Stop_%d" % n, true, false) as HomeMap.StopBtn).state == fresh[n], "fresh save: chapter %d is %s on the model and on its tag (model '%s')" % [n, fresh[n], HomeMap.model.states[n]])
+	# 0.14 fix: chapters 10 and 11 showed only "10" and "11" because their tags stand 122 px apart and the old rule folded any pair under 128 px.
+	# Their named tags are narrower than that, so they keep their names; a pair that really would overlap still folds.
+	var c10 := HomeMap.clearance(10, 11, 122.0)
+	check(HomeMap.tag_label(10, false, c10) == "10 Pumps" and HomeMap.tag_label(11, false, c10) == "11 Office", "tags 10 and 11 stand 122 px apart and keep their names (clearance %.1f, reads '%s')" % [c10, HomeMap.tag_label(10, false, c10)])
+	check(HomeMap.tag_label(9, false, HomeMap.clearance(9, 8, 130.0)) == "9 Turnaround", "tag 9 at 130 px from tag 8 keeps its name")
+	var c60 := HomeMap.clearance(10, 11, 60.0)
+	check(HomeMap.tag_label(10, false, c60) == "10" and HomeMap.tag_label(10, true, c60) == "10 Pumps", "tags 60 px apart fold to the number, a chosen one keeps its name")
+	for n in n_ch: check(HomeMap.tag_label(n, false, INF).ends_with(HomeMap.SHORT[n]), "tag %d has a short name when nothing is near" % n)
 	# mouse: hovering a tag shows that chapter's sheet and only that one; a click does too
 	for n in [3, 1, 0, 3]:
 		await hover(tag_at(map.find_child("Stop_%d" % n, true, false)))

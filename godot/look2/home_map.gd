@@ -7,6 +7,18 @@ const SHORT := ["Gate", "QC lab", "Burner", "Converter", "Catalyst", "The loop",
 static var sheet_w := 0.0                 ## the sheet's width while the model stands (LabHome frames the table in the rest of the window); 0 = no site map
 static var model: SiteModel
 
+## Width of a stop's named tag in px (the tag is clamped to its 136 px hit area, see StopLayer).
+static func tag_width(n: int) -> float:
+	return minf(EqStrings.font("cap").get_string_size("%d %s" % [n, SHORT[n]], HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(17)).x + 38.0, 132.0)
+
+## Free px between the named tags of stops a and b when their fronts stand `dist` px apart; below 0 they would cover each other.
+static func clearance(a: int, b: int, dist: float) -> float:
+	return dist - (tag_width(a) + tag_width(b)) * 0.5
+
+## The text of a stop's tag: number and short name, or the number alone for an unchosen tag that would cover a neighbour (clearance < 0).
+static func tag_label(n: int, lit: bool, clear: float) -> String:
+	return "%d %s" % [n, SHORT[n]] if (lit or clear >= 0.0) else str(n)
+
 static func width_for(vw: float) -> float: return clampf(vw * 0.30, 400.0, 480.0)
 
 static func chapter_state(n: int) -> String:
@@ -171,18 +183,17 @@ class StopLayer extends Control:
 			var w := 136.0
 			var y0 := minf(top.y, bot.y) - 4.0; var y1 := bot.y + 34.0
 			sb.position = Vector2(bot.x - w * 0.5, y0); sb.size = Vector2(w, maxf(y1 - y0, 60.0))
-			var gap := INF   # the tags of two neighbouring buildings must not cover each other: when they would, an unchosen tag shows only its number
+			var gap := INF   # the tags of two neighbouring buildings must not cover each other: when they would (clearance < 0), an unchosen tag shows only its number
 			for o in SiteModel.STOPS.size():
-				if o != n and absf(SiteModel.STOPS[o].y - SiteModel.STOPS[n].y) < 0.5: gap = minf(gap, absf(cam.unproject_position(HomeMap.model.front_world(o)).x - bot.x))
-			var tight := gap < 128.0
-			if tight != sb.tight: sb.tight = tight; sb.queue_redraw()
+				if o != n and absf(SiteModel.STOPS[o].y - SiteModel.STOPS[n].y) < 0.5: gap = minf(gap, HomeMap.clearance(n, o, absf(cam.unproject_position(HomeMap.model.front_world(o)).x - bot.x)))
+			if gap != sb.gap: sb.gap = gap; sb.queue_redraw()
 
 ## A chapter's stop: a hit area over its building and a paper tag under it ("4 Catalyst"). Hover, click or pad focus choose the chapter; the tag shows the state.
 class StopBtn extends Button:
 	var chapter := 0
 	var state := "open"
 	var sel := false
-	var tight := false    ## neighbours stand close in this window: an unchosen tag shows its number only
+	var gap := INF        ## least clearance (px) to a neighbouring tag on the same row; below 0 an unchosen tag shows its number only
 	var view: WorksMap.MapView
 	func _init() -> void:
 		flat = true; focus_mode = Control.FOCUS_ALL; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND; clip_text = false
@@ -199,10 +210,13 @@ class StopBtn extends Button:
 		if CbKit.pad_mode:   # A on a stop moves into its sheet
 			var id := HomeMap.default_level(chapter)
 			if CbKit.pad_mode and id != "" and view.nodes.has(id): (view.nodes[id] as Control).call_deferred("grab_focus")
+	func is_lit() -> bool: return sel or has_focus() or is_hovered()
+	## What the tag says: number and short name, or the number alone when an unchosen tag would cover its neighbour.
+	func label_text() -> String: return HomeMap.tag_label(chapter, is_lit(), gap)
 	func _draw() -> void:
 		var f := EqStrings.font("cap")
-		var lit := sel or has_focus() or is_hovered()
-		var txt := "%d %s" % [chapter, HomeMap.SHORT[chapter]] if (lit or not tight) else str(chapter)
+		var lit := is_lit()
+		var txt := label_text()
 		var tw := minf(f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(17)).x + 38.0, size.x - 4.0)
 		var tag := Rect2((size.x - tw) * 0.5, size.y - 31.0, tw, 29.0)
 		var fill := Color(0.97, 0.95, 0.88, 0.96) if state != "locked" else Color(0.82, 0.82, 0.80, 0.92)
