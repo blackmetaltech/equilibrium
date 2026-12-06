@@ -232,6 +232,9 @@ func _surface(sc: ScrollContainer, what: String, tap_too := true, want_option :=
 	await frames(2)
 	if sc == null or not sc.is_visible_in_tree(): check(false, "%s: the scroller is on screen" % what); return
 	var bar := sc.get_v_scroll_bar(); var room := bar.max_value - bar.page
+	# where the list rests depends on how the previous surface's flick glided (frame timing, so machine load): a drag cannot scroll past the list end, and
+	# a start 12 px from it cannot move 20 px. Start where there is room to travel; the check below still demands more than 20 px.
+	if room >= 170.0 and room - sc.scroll_vertical < 170.0 and sc.scroll_vertical > 170.0: sc.scroll_vertical = 0; await frames(2)
 	var b := _pick_button(sc, want_option)
 	if room <= 4.0 or (b == null and want_option): _skipped.append("%s (room %.0f, button %s)" % [what, room, str(b != null)]); return
 	var presses := [0]
@@ -242,7 +245,7 @@ func _surface(sc: ScrollContainer, what: String, tap_too := true, want_option :=
 	var down := sc.scroll_vertical < room - 10.0
 	var y0 := sc.scroll_vertical
 	await drag(c, c + Vector2(0, -150 if down else 150), 6); await frames(2)
-	check(absi(sc.scroll_vertical - y0) > 20, "%s: a drag that starts on a button scrolls the list (%d -> %d)" % [what, y0, sc.scroll_vertical])
+	check(absi(sc.scroll_vertical - y0) > 20, "%s: a drag that starts on a button scrolls the list (%d -> %d, room %d)" % [what, y0, sc.scroll_vertical, int(room)])
 	check(presses[0] == 0, "%s: ... and does not press it (%d presses)" % [what, presses[0]])
 	if b is OptionButton: check(not (b as OptionButton).get_popup().visible, "%s: ... and does not open the dropdown" % what)
 	check(probe.drags == 0, "%s: ... and the camera under the panel sees no finger drag (%d)" % [what, probe.drags])
