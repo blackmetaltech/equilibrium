@@ -6,31 +6,47 @@
 
 A **Godot 4.7** game with the chemistry engine in TypeScript.
 
-> **Alpha (0.13.0).** 0.14 is in progress on branch `v0.14` and is not released. Every chapter and the Career are in the new look on that branch. Played on Linux; Windows and macOS untested.
+> **Alpha (0.14.0).** Every chapter and the Career are in the new look. Played on Linux; Windows and macOS untested. The pictures here are from the 0.14 build.
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 
-## In progress on v0.14 (not released)
+## What is new in 0.14: every job in the hall
 
-**Every job stands in the hall.** Chapters 5 to 10 and the Career, the board levels included, show their plant in 3D behind the worksheet.
+**Every job stands in the hall.** Chapters 5 to 10, the board levels (L29-L39) and the Career show their plant in 3D behind the worksheet. The hall is dark, the units are warm and lit, and the camera stands at eye level.
 
-**A concept card before a new idea.** 48 cards for chapters 0 to 10, the Chemical library and the Career. You guess first, then press and watch the engine compute the demo.
+| The drafting table on L01: the plant to build as a blueprint on a holo-table, the hall behind the glass | A concept card: the demo's numbers come from the engine, and you guess first |
+|---|---|
+| ![the drafting table on L01](docs/readme/table-l01.jpg) | ![concept card: heat and pressure move the ceiling](docs/readme/card-shift.jpg) |
 
-**The Chemical library has 8 stages.** Pick a chemical and build its plant.
+**A concept card before a new idea.** 48 cards for chapters 0 to 10, the Chemical library and the Career. Each demo is computed by the engine. The picture leaves its numbers off until you have guessed and pressed.
 
-**Phone and bugs.** A phone layout pass, and many fixes to cameras, cards and boards; see the [changelog](CHANGELOG.md). The screenshots below are from 0.13 and are not yet re-shot.
+| L22: the methanol loop in the hall | L23: the result card over the plant |
+|---|---|
+| ![L22 in the hall](docs/readme/hall-l22.jpg) | ![L23 result card](docs/readme/result-l23.jpg) |
+
+**The Chemical library has 8 stages.** Pick a chemical and build its plant. The library has its own wall in the lab, and each stage stands in the hall.
+
+| The Chemical library: styrene, with its recipe | A library stage in the hall: the propylene beds |
+|---|---|
+| ![the Chemical library](docs/readme/library.jpg) | ![propylene stage in the hall](docs/readme/library-propylene.jpg) |
+
+| L28: the works in the hall | L30 Tune It: the loop panel beside the plant |
+|---|---|
+| ![L28 in the hall](docs/readme/hall-l28.jpg) | ![L30 Tune It](docs/readme/tune-it.jpg) |
+
+**Phone and bugs.** A phone layout pass, a new Makefile (`make run`, `make test`, `make flows`) and many fixes to cameras, cards, boards and the Career; see the [changelog](CHANGELOG.md).
 
 ## What was new in 0.13: inside the bed
 
 **The packed bed has a quartz window.** Ceramic balls sit over and under the catalyst, iron pellets grey, V2O5 pellets brown. More catalyst is a deeper bed. The pellets glow by the temperature down the bed, and five thermowells read it in °C.
 
-| L15: the bed through its window, the thermowell readings beside it | L18: a glass kettle of peroxide with a head of foam (catalase: the most) |
+| L16: the packed bed through its quartz window, the pellets glowing by temperature | L18: a glass kettle of peroxide with a head of foam (catalase: the most) |
 |---|---|
 | ![bed window](docs/readme/bed-window.jpg) | ![kettle foam](docs/readme/kettle-foam.jpg) |
 
 **L09 is a lab bench in the hall.** A flow calorimeter in a water jacket, a bomb calorimeter and a clamshell tube furnace whose ends glow with its temperature. Chapter 2 is whole in the new look.
 
-| L09: the bench with the furnace reading 361 °C | The Works map: a scale model on the planning table |
+| L09: the bench with the furnace reading 2127 °C (2400 K) | The Works map: a scale model on the planning table |
 |---|---|
 | ![lab bench](docs/readme/lab-bench.jpg) | ![works map](docs/readme/works-map.jpg) |
 
@@ -44,7 +60,7 @@ A **Godot 4.7** game with the chemistry engine in TypeScript.
 
 **The lab is the home screen.** The title, the Works map and the briefings live in your private lab. The map and the brief lie on a drafting table.
 
-| Your sulfur burner in the hall: a drum on saddles, its fan and burner front, the peep window lighting the floor | L08: the fired heater and the feed-effluent exchanger |
+| Your sulfur burner in the hall: a drum on saddles with its fan, the stack behind | L08: the fired heater and the feed-effluent exchanger |
 |---|---|
 | ![burner in the hall](docs/readme/hall-burner.jpg) | ![fired heater](docs/readme/hall-heater.jpg) |
 
@@ -56,29 +72,27 @@ A **Godot 4.7** game with the chemistry engine in TypeScript.
 
 ## What was new in 0.11: chapter 1 in the new look
 
-![L14: the private lab, bright, with the twin flask on the dais](docs/readme/lab-gleam.jpg)
-
 **L14 has a goal you can miss.** Find the temperature where your flask reads the book's 9.15 bar, and show why with one argon test. Six runs.
 
 **Chapter 1 joins the hall.** Your bench plant, the sulfur burner and the boiler stand in 3D once they run.
 
-| Your L13 plant in the hall: a catalyst bed glowing at its band, a boiler steaming behind | The flue analyser reads the engine's own gas, wet basis |
+| Your L13 plant in the hall: a vessel and a horizontal boiler, the X-T staircase at top right | The flue analyser cabinet by the stack, wet basis |
 |---|---|
 | ![chapter 3 hall](docs/readme/ch3-hall-vessels.jpg) | ![flue analyser](docs/readme/flue-analyser.jpg) |
 
-**Pad everywhere.** The drafting table now plays by gamepad alone. **Sound.** The plant hums, roars and hisses with its state; no human has listened yet.
+**Pad everywhere.** The drafting table now plays by gamepad alone.
 
 ## What was new in 0.10: chapter 3 in the new look
 
-![Two Flasks: halve the volume and the brown darkens at once, then fades part of the way back as N2O4 re-forms; argon at constant pressure thins it](docs/readme/colour-shift.gif)
+![Two Flasks: the volume wheel is turned down to half a litre, RUN is pressed, the brown N2O4 darkens and the gauge climbs to 15 bar](docs/readme/colour-shift.gif)
 
 **L14 Two Flasks** is your own experiment: N₂O₄ on NIST-JANAF data beside a flask built to the textbook. Turn the wheels, run, and find where they agree.
 
-| The lab | The rig: wheels, lever, argon valve, clamp, gauge |
+| The lab | The rig after a run at half the volume: wheel, lever, argon valve, gauge |
 |---|---|
 | ![L14 lab](docs/readme/two-flasks-lab.jpg) | ![L14 rig](docs/readme/two-flasks-rig.jpg) |
 
-| L10-L13: the player's own commissioned plant in the hall (beds glow by outlet temperature; boilers steam by duty) | Night Shift: leave the cooler alone (or turn it too late) and the interlock trips the loop |
+| L13: the player's own commissioned plant in the hall (beds glow by outlet temperature; boilers steam by duty) | Night Shift: leave the cooler alone (or turn it too late) and the interlock trips the loop |
 |---|---|
 | ![chapter 3 hall](docs/readme/chapter3-hall.jpg) | ![night trip](docs/readme/night-trip.gif) |
 
@@ -86,11 +100,11 @@ A **Godot 4.7** game with the chemistry engine in TypeScript.
 
 ## What was new in 0.9
 
-| L39: the pump house is the instrument (pipes at their size and coloured by velocity, the NPSH sight-glass, the X-Y plotter, selector knobs) | The same job cavitating: a 2-inch suction from the boiler house |
+| L39: the pump curve against the system curve, with the line and pump selectors | The same job after a run that missed its no-cavitation goal: the result card beside the pump |
 |---|---|
-| ![pump house](docs/readme/pump-house.png) | ![pump cavitation](docs/readme/pump-cavitation.png) |
+| ![pump house](docs/readme/pump-house.jpg) | ![pump cavitation](docs/readme/pump-cavitation.jpg) |
 
-![The Career's inerts incident in the plant: the re-purged loop running, with the side-by-side slip of your fix, the contractor and ignoring it](docs/readme/incident-slip.png)
+![The Career's inerts incident: the board with your fix, the contractor and ignoring it side by side](docs/readme/incident-slip.jpg)
 
 0.9 made every text 16 px or more and the Career trustworthy.
 
@@ -115,39 +129,39 @@ A **Godot 4.7** game with the chemistry engine in TypeScript.
 
 **Cute mode.** Molecule critters fill the pipes. It is on by default.
 
-## Screenshots (classic look)
+## More screenshots
 
-| Night Shift (L00): the Equilibrium Window and balance beam | Notebook brief, goals, budget and flasks (L16) |
+| Night Shift (L00): the cooler is tripped, the Equilibrium Window beside it | The brief for L16: goals, budget and flasks |
 |---|---|
-| ![night shift](docs/readme/night-shift.png) | ![notebook](docs/readme/notebook.png) |
+| ![night shift](docs/readme/night-shift.jpg) | ![notebook](docs/readme/notebook.jpg) |
 | **A run that went wrong: the printout says why (L01)** | **Runaway (L24): Semenov plot, running** |
-| ![printout](docs/readme/printout.png) | ![runaway](docs/readme/runaway.png) |
+| ![printout](docs/readme/printout.jpg) | ![runaway](docs/readme/runaway.jpg) |
 
-## The control room and the boards (classic look)
+## The control room and the boards
 
-| Tune It (L30): bump test, IMC, Nixie IAE | The Interlock (L33): sensors, votes, trip point |
+| Tune It (L30): the loop panel, bump test, IMC, IAE | The Interlock (L33): sensors, votes, trip point |
 |---|---|
-| ![tune it](docs/readme/tune-it.png) | ![interlock](docs/readme/interlock.png) |
-| **HAZOP Node (L34)** | **The Analyser Lies (L37): data reconciliation** |
-| ![hazop](docs/readme/hazop.png) | ![reconcile](docs/readme/reconcile.png) |
+| ![tune it](docs/readme/tune-it.jpg) | ![interlock](docs/readme/interlock.jpg) |
+| **HAZOP Node (L34): the worksheet board** | **The Analyser Lies (L37): data reconciliation** |
+| ![hazop](docs/readme/hazop.jpg) | ![reconcile](docs/readme/reconcile.jpg) |
 
 ## Guidance you can follow
 
 | The build order checklist (L24 start-up): every row ticks from the plant itself and stays up while the plant runs | Career: one decision a year, every option with the terms that make up its MUSD |
 |---|---|
-| ![checklist](docs/readme/l24-checklist.png) | ![career decision](docs/readme/career-decision.png) |
+| ![checklist](docs/readme/l24-checklist.jpg) | ![career decision](docs/readme/career-decision.jpg) |
 
 ## The Works
 
-| The Works Map | Career: year 2 of 5 |
+| The Works map | The Career board |
 |---|---|
-| ![works map](docs/readme/works-map.png) | ![career](docs/readme/career.png) |
+| ![works map](docs/readme/works-map.jpg) | ![career](docs/readme/career.jpg) |
 
 ## On a Steam Deck
 
 The handheld layout (1280×800) keeps the loop panel and the console on screen together.
 
-![Tune It at 1280x800](docs/readme/handheld.png)
+![Tune It at 1280x800](docs/readme/handheld.jpg)
 
 ## Download
 
@@ -198,10 +212,11 @@ docs/        DESIGN, DECISIONS, CRITIQUE-0.3 … CRITIQUE-0.14, readme screensho
 
 ## Status and known gaps
 
-0.13.0 is the last release. 0.14 is in progress on branch `v0.14`: no release, no tag. The [0.14 critique](docs/CRITIQUE-0.14.md) says where it stands. Still open:
+0.14.0 is the latest release. The [0.14 critique](docs/CRITIQUE-0.14.md) says where it stands. Still open:
 
-- **Look**: the art review scored the new look 6.4 on average and the target of 7 per chapter is missed; on the board levels the worksheet covers much of the screen.
+- **Look**: an independent art review of 50 jobs (sweep 6) gave a mean of 6.28 of 10, with 9 jobs at 7 or better; the target of 7 for every job is missed. The control-room jobs (L29-L37) put their worksheet on an angled board, and the Career and the library wall read as dashboards.
 - **Gamepad**: the drafting table plays by pad; a full pad-only pass of every board is not done.
 - **Career**: no careful human has finished all 60 months on this build.
-- **Phone**: played on a device in three passes; the notes are in [docs/look2/audit-1129/PHONE.md](docs/look2/audit-1129/PHONE.md).
+- **Phone**: played on a device in three earlier passes; the notes are in [docs/look2/audit-1129/PHONE.md](docs/look2/audit-1129/PHONE.md). The last layout pass is not played on a device.
+- **Bugs**: the ledger is [docs/look2/audit-1129/BUGS.md](docs/look2/audit-1129/BUGS.md). No high-severity bug is open.
 - Releases are pre-releases: a Linux build (smoke-tested), a Windows zip (untested) and a macOS zip (smoke-run on a Mac build server, never opened by a person); the Android APK is a debug build.

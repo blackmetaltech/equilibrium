@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EQUILIBRIUM · build a chemical plant and read what it makes</title>
-<meta name="description" content="EQUILIBRIUM is a free game about building and running chemical plants: equilibrium, kinetics, recycle loops, interlocks. Chapters 1 and 3 and the prologue are in a new 3D look.">
+<meta name="description" content="EQUILIBRIUM is a free game about building and running chemical plants: equilibrium, kinetics, recycle loops, interlocks. Every chapter and the Career are in a 3D look.">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://equilibrium.blackmetal.tech/">
 <meta property="og:site_name" content="EQUILIBRIUM">
@@ -12,7 +12,7 @@
 <meta property="og:description" content="Build a plant, commission it, and find out whether it works. Equilibrium from NIST-JANAF tables, kinetics from the literature. Free, Linux, Windows and macOS (untested).">
 <meta property="og:url" content="https://equilibrium.blackmetal.tech/">
 <meta property="og:image" content="https://equilibrium.blackmetal.tech/assets/og.jpg">
-<meta property="og:image:alt" content="L14 Two Flasks: a piston flask of brown N2O4 gas with its gauge, the argon bottle and the twin flask on a railed plinth">
+<meta property="og:image:alt" content="EQUILIBRIUM: the title over the private lab, the flask rig on its dais, the tank bay behind the glass">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://equilibrium.blackmetal.tech/assets/og.jpg">
@@ -49,13 +49,13 @@
       <p class="tagline">Build a chemical plant, turn the key, read what it makes.</p>
       <p class="lede">Build it, turn the key, and see if it holds.</p>
       <div class="cta">
-        <a class="btn go" id="dl-main" href="https://github.com/blackmetaltech/equilibrium/releases/latest">Download <small id="dl-main-sub">v0.13.0</small></a>
+        <a class="btn go" id="dl-main" href="https://github.com/blackmetaltech/equilibrium/releases/latest">Download <small id="dl-main-sub">v0.14.0</small></a>
         <a class="btn" href="wiki/">Player wiki</a>
       </div>
       <p class="fine" id="dl-note">Free. Source on <a href="https://github.com/blackmetaltech/equilibrium">GitHub</a>.</p>
     </div>
     <figure class="hero-shot">
-      <a href="assets/shots/rig.jpg" class="zoom"><img src="assets/shots/rig.jpg" alt="L14 Two Flasks: the private lab, the piston flask of brown N2O4 on its dais beside the control desk, the brief and the Call box" width="1600" height="900"></a>
+      <a href="assets/shots/rig.jpg" class="zoom"><img src="assets/shots/rig.jpg" alt="L14 Two Flasks: the piston flask of brown N2O4 after a run at half the volume, the gauge, the argon bottle and the control desk" width="1600" height="900"></a>
       <figcaption>L14 Two Flasks: N₂O₄ on NIST-JANAF data in a piston flask, the textbook's twin beside it.</figcaption>
     </figure>
   </div>
@@ -72,12 +72,12 @@
         <p>A goal with numbers and three flasks to earn. Some jobs ask you to call the answer first.</p>
       </li>
       <li class="step">
-        <a href="assets/shots/chapter3-hall.jpg" class="zoom"><img src="assets/shots/chapter3-hall.jpg" alt="L13: an adiabatic bed in the hall glowing orange by its outlet temperature, the pipe rack behind" width="1600" height="900" loading="lazy"></a>
+        <a href="assets/shots/chapter3-hall.jpg" class="zoom"><img src="assets/shots/chapter3-hall.jpg" alt="L13: a vessel in the hall glowing orange by its temperature, a horizontal boiler beside it, the pipe rack behind" width="1600" height="900" loading="lazy"></a>
         <h3><b>2</b> Build and commission</h3>
         <p>Place parts, pipe them, turn the key. The engine solves your plant.</p>
       </li>
       <li class="step">
-        <a href="assets/shots/night-shift-hall.jpg" class="zoom"><img src="assets/shots/night-shift-hall.jpg" alt="Night Shift: the ammonia loop in the process hall at night, the converter R-106 between the cooler and the separator" width="1600" height="900" loading="lazy"></a>
+        <a href="assets/shots/night-shift-hall.jpg" class="zoom"><img src="assets/shots/night-shift-hall.jpg" alt="Night Shift: the ammonia loop in the process hall at night, the converter between the cooler and the separator, the brief card at the lower left" width="1600" height="900" loading="lazy"></a>
         <h3><b>3</b> Run the shift</h3>
         <p>Pumps trip and catalysts go cold. You have seconds to act.</p>
       </li>
@@ -88,14 +88,27 @@
 <section class="band dark" id="newlook">
   <div class="wrap run-grid">
     <figure class="gif">
-      <img src="assets/shots/colour-shift.gif" decoding="async" alt="A recording of L14: the volume is halved and the brown gas darkens at once, then fades part of the way back; argon at constant pressure thins it" width="640" height="360" loading="lazy">
-      <figcaption>An animated capture from the game: halve the volume and the brown darkens, then fades part of the way back as N₂O₄ re-forms.</figcaption>
+      <img src="assets/shots/colour-shift.gif" decoding="async" alt="A recording of L14: the Kp call is typed, the volume wheel is turned down to half a litre, RUN is pressed and the brown gas darkens while the gauge climbs" width="640" height="360" loading="lazy">
+      <figcaption>An animated capture from the game: turn the volume down to half and the brown N₂O₄ darkens as the pressure rises.</figcaption>
     </figure>
     <div>
-      <p class="kicker">New in 0.13</p>
-      <h2>Inside the bed</h2>
-      <p>The packed bed has a quartz window. Five thermowells read the temperature down the bed.</p>
-      <p>The Works map is a scale model on the lab's planning table. Chapters 2 and 4 build in the hall.</p>
+      <p class="kicker">New in 0.14</p>
+      <h2>Every job in the hall</h2>
+      <p>Every chapter and the Career stand in the hall. Board jobs show their worksheet beside the plant.</p>
+      <p>A concept card comes before each new idea: you guess first, then the engine computes the demo. The Chemical library has 8 stages.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="new014">
+  <div class="wrap">
+    <p class="kicker">New in 0.14</p>
+    <h2>The table, the cards and the library</h2>
+    <div class="gallery">
+      <figure><a href="assets/shots/table-l01.jpg" class="zoom"><img src="assets/shots/table-l01.jpg" alt="L01: the drafting table with the plant to build as a blueprint, a feed bank, a mixer, a reactor, a tank and a vent labelled, the parts tray along the bottom" width="1600" height="900" loading="lazy"></a><figcaption><b>The drafting table.</b> The plant to build is a blueprint on a holo-table.</figcaption></figure>
+      <figure><a href="assets/shots/card-shift.jpg" class="zoom"><img src="assets/shots/card-shift.jpg" alt="A concept card, Heat and pressure move the ceiling: conversion curves at 25, 50 and 100 bar against temperature, with the readouts for the chosen reactor temperature and pressure" width="1600" height="900" loading="lazy"></a><figcaption><b>A concept card.</b> You guess first. The numbers come from the engine.</figcaption></figure>
+      <figure><a href="assets/shots/hall-l22.jpg" class="zoom"><img src="assets/shots/hall-l22.jpg" alt="L22: the methanol loop in the hall, a reactor tower and a column on a steel platform, pipes and a heat exchanger in front, warm lamps overhead" width="1600" height="900" loading="lazy"></a><figcaption><b>The hall.</b> Warm lit units in a dark hall.</figcaption></figure>
+      <figure><a href="assets/shots/library.jpg" class="zoom"><img src="assets/shots/library.jpg" alt="The Chemical library: a list of inorganic and organic chemicals, with styrene chosen and its recipe drawn as feeds, mixer, equilibrium reactor, separator and tank" width="1600" height="900" loading="lazy"></a><figcaption><b>The Chemical library.</b> Pick a chemical and build its plant.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -105,9 +118,9 @@
     <p class="kicker">New in 0.13</p>
     <h2>Look inside the vessel</h2>
     <div class="gallery">
-      <figure><a href="assets/shots/bed-window.jpg" class="zoom"><img src="assets/shots/bed-window.jpg" alt="L15: the packed bed cut open at its window, white ceramic balls over and under catalyst pellets glowing orange, five thermowell readings from 428 to 518 degrees C beside it" width="1600" height="900" loading="lazy"></a><figcaption><b>The bed.</b> More catalyst is a deeper bed; the pellets glow by temperature.</figcaption></figure>
-      <figure><a href="assets/shots/kettle-foam.jpg" class="zoom"><img src="assets/shots/kettle-foam.jpg" alt="L18: a glass kettle of peroxide on a steel frame with a stirrer, a head of foam rising out of it, the CATALASE label on the frame" width="1600" height="900" loading="lazy"></a><figcaption><b>The kettle.</b> The foam rises with the rate: catalase most, iodide less.</figcaption></figure>
-      <figure><a href="assets/shots/lab-bench.jpg" class="zoom"><img src="assets/shots/lab-bench.jpg" alt="L09: a lab bench in the hall with a flow calorimeter in a water jacket, a bomb calorimeter and a tube furnace whose display reads 361 degrees C" width="1600" height="900" loading="lazy"></a><figcaption><b>The bench.</b> L09 finishes chapter 2 in the new look.</figcaption></figure>
+      <figure><a href="assets/shots/bed-window.jpg" class="zoom"><img src="assets/shots/bed-window.jpg" alt="L16: the packed bed cut open at its window, white ceramic balls over and under catalyst pellets glowing orange, the Equilibrium Window at the upper right" width="1600" height="900" loading="lazy"></a><figcaption><b>The bed.</b> More catalyst is a deeper bed; the pellets glow by temperature.</figcaption></figure>
+      <figure><a href="assets/shots/kettle-foam.jpg" class="zoom"><img src="assets/shots/kettle-foam.jpg" alt="L18: a glass kettle of peroxide on a steel frame, a head of foam at the top of it, the CATALASE label on the frame" width="1600" height="900" loading="lazy"></a><figcaption><b>The kettle.</b> The foam rises with the rate: catalase most, iodide less.</figcaption></figure>
+      <figure><a href="assets/shots/lab-bench.jpg" class="zoom"><img src="assets/shots/lab-bench.jpg" alt="L09: a lab bench in the hall with a flow calorimeter in a water jacket, a bomb calorimeter and a tube furnace whose display reads 2127 degrees C" width="1600" height="900" loading="lazy"></a><figcaption><b>The bench.</b> L09 finishes chapter 2 in the new look.</figcaption></figure>
       <figure><a href="assets/shots/works-map.jpg" class="zoom"><img src="assets/shots/works-map.jpg" alt="The Works map as a scale model on the planning table: one building per stop, the Gate lit, the others grey, a sheet beside it with Night Shift and a Start button" width="1600" height="900" loading="lazy"></a><figcaption><b>The Works.</b> A building per stop: lit when open, grey when locked.</figcaption></figure>
     </div>
   </div>
@@ -118,7 +131,7 @@
     <p class="kicker">Campaign</p>
     <h2>A prologue, ten chapters and a Career</h2>
     <div class="gallery">
-      <figure><a href="assets/shots/lab.jpg" class="zoom"><img src="assets/shots/lab.jpg" alt="L02, chapter 1: your sulfur burner in the hall, a drum on saddles with its fan, the peep window lighting the floor" width="1600" height="900" loading="lazy"></a><figcaption><b>The burner house.</b> Chapter 1 in the hall.</figcaption></figure>
+      <figure><a href="assets/shots/lab.jpg" class="zoom"><img src="assets/shots/lab.jpg" alt="L02, chapter 1: your sulfur burner in the hall, a drum on saddles with its fan, the stack behind" width="1600" height="900" loading="lazy"></a><figcaption><b>The burner house.</b> Chapter 1 in the hall.</figcaption></figure>
       <figure><a href="assets/shots/l10-printout.jpg" class="zoom"><img src="assets/shots/l10-printout.jpg" alt="L10 The Wall: your converter in the hall with its platform and caged ladder, the pipe rack behind" width="1600" height="900" loading="lazy"></a><figcaption><b>L10 The Wall.</b> Your plant in the hall once it runs.</figcaption></figure>
       <figure><img src="assets/shots/night-trip.gif" alt="A recording of Night Shift: the cooling water pump trips, nobody turns the cooler, and the interlock takes the loop down to the flare" width="640" height="360" loading="lazy"><figcaption><b>Night Shift.</b> Leave the cooler alone and the interlock trips the loop.</figcaption></figure>
     </div>

@@ -1,9 +1,9 @@
 # Changelog
 
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
-Each version is one themed layer (the GIGAWATT pattern). Repos are private; no public release without the owner's go-ahead.
+Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
-## Unreleased: 0.14 (draft, not released)
+## [0.14.0] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
 ### Concept cards
 - **48 concept cards** for chapters 0 to 10, the Chemical library and the Career. Each demo is computed by the engine. You guess first; the picture leaves its numbers off until the first press.
 - One **Basics this job uses** screen before a briefing, with at most two full cards.
@@ -24,8 +24,8 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 ### Tests
 - New flows: `primer_flow`, `hall56_flow`, `hall_boards_flow`, `lib_hall_flow`, `table_stable_flow`, `career_stable_flow`, `phone_flow`, `session_flow`.
 - `make test`, `make flows` and `make shots` in a Makefile. Flow floors are raised only after a green run.
-- Tests run locally; the CI workflow is manual only.
-- Gate numbers: make test 174 files, 2652 passed, 2 skipped; flows 102 of 102 pass (make flows, two at a time) at c931885; fresh save boots to the title and the first card on the GPU with no script errors.
+- Tests run locally. The CI workflow is removed; GitHub Actions only builds and publishes releases.
+- Gate numbers: make test 180 files, 2674 passed, 2 skipped; flows 124 of 124 pass (make flows, two at a time) at cb3a8e5; a fresh save boots to the title and the first card on the GPU with no script errors.
 ### Finish pass (2026-12-05)
 - **Concept cards:** 48 cards reviewed three times by the educator (6, 6.5, 7.0 of 10); domain fixes applied; one card per idea, guess first.
 - **Look:** board worksheets stand in the hall as boards beside the plant; one table angle for every job; a bench corner with a glazed partition (L09, L18); won-run result frames that stay out of steel. Independent sweep 5: mean 5.53, none of 50 jobs at 7 (target not met; cut list in `docs/DECISIONS.md`).
@@ -41,6 +41,8 @@ Each version is one themed layer (the GIGAWATT pattern). Repos are private; no p
 - **L38 board:** the job list shows each job's days and what it waits for.
 - **Faceplate:** a cooler or heater on None says it needs a utility, and which.
 - **Fixed:** bugs 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211, each with a check that failed first. Independent sweep 6: mean 6.28 (sweep 5: 5.53); 9 of 50 jobs at 7 or better (target not met for the rest).
+### Release pictures
+- Every README, site and wiki picture and both GIFs were re-shot from this build on the RTX 4090 (JPEG, same sizes; the old PNGs are gone). New stills: the L01 drafting table, a concept card, L22, L23's result card, L28, the Chemical library and a library stage. The wiki says every chapter and the Career are in the new look.
 
 ## [0.13.0] - 2026-11-24 · "Inside the Bed" (LOOK2 phase D, layer 0.13)
 ### Changed

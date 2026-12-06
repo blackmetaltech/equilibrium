@@ -51,22 +51,22 @@ export const CHAPTERS: { n: number; title: string; site: string; teach: string; 
   { n: 3, title: 'The Wall', site: 'Converter house', teach: 'Pressure, temperature and inerts against the equilibrium wall of ammonia and SO₃, then Le Chatelier on your own bench. You build on the drafting table; once you commission, your plant stands in the hall.',
     shots: [shot('chapter3-hall.jpg', 'new', 'Your L13 plant in the hall: a catalyst bed glowing at its temperature, a boiler steaming behind', true), shot('two-flasks-lab.jpg', 'new', 'L14 Two Flasks: the twin flask on the dais in the private lab'), shot('flue-analyser.jpg', 'new', 'The flue analyser reads the engine\'s own gas, wet basis')] },
   { n: 4, title: 'Speed', site: 'Catalyst house', teach: 'Kinetics: rate laws, Arrhenius, catalyst and reactor volume. You learn why a hot bed is fast but has a low ceiling.',
-    shots: [shot('staircase.jpg', 'classic', 'L15 The Staircase: the X-T chart with the steps of the reactor'), shot('notebook.jpg', 'classic', 'L16 Light-off: the notebook with the brief, the goals and the flasks')] },
+    shots: [shot('rate-ceiling.jpg', 'new', 'L15 Rate vs Ceiling: the catalyst bed in the hall with the Equilibrium Window and the balance'), shot('notebook.jpg', 'new', 'L16 Light-off: the brief with its goals, budget and flasks over the plot')] },
   { n: 5, title: 'The Loop', site: 'The loop', teach: 'Recycle, purge and the inerts that build up in a loop. You choose how much to purge and pay for it in lost product.',
-    shots: [shot('l23-win.jpg', 'classic', 'L23: the printout of a won run, with the cost per tonne against other runs (an earlier build)')] },
+    shots: [shot('l23-win.jpg', 'new', 'L23: the result card of a won run over the plant in the hall')] },
   { n: 6, title: 'Containment', site: 'Containment yard', teach: 'Relief, interlocks, runaway and the safety case. You find the point where a reactor runs away and what stops it.',
-    shots: [shot('runaway.jpg', 'classic', 'L24 Runaway: the Semenov plot while the plant runs'), shot('l24-checklist.jpg', 'classic', 'L24: the start-up checklist ticks from the plant itself')] },
-  { n: 7, title: 'The Works', site: 'Integrated Works', teach: 'The whole works on one flowsheet: several plants sharing steam, power and feed.', shots: [] },
+    shots: [shot('runaway.jpg', 'new', 'L24 Runaway: the Semenov plot while the plant runs'), shot('l24-checklist.jpg', 'new', 'L24: the build order checklist ticks from the plant itself'), shot('staircase.jpg', 'new', 'L25: the X-T staircase beside the column in the hall')] },
+  { n: 7, title: 'The Works', site: 'Integrated Works', teach: 'The whole works on one flowsheet: several plants sharing steam, power and feed.', shots: [shot('hall-l28.jpg', 'new', 'L28: the reformer, the exchangers and the gas bottles in the hall')] },
   { n: 8, title: 'The Control Room', site: 'Control room', teach: 'Control loops, tuning and alarms. You bump a loop, tune it, and set a trip you can trust.',
-    shots: [shot('tune-it.jpg', 'classic', 'L30 Tune It: bump test, IMC tuning and the error readout'), shot('interlock.jpg', 'classic', 'L33 The Interlock: sensors, votes and the trip point')] },
+    shots: [shot('tune-it.jpg', 'new', 'L30 Tune It: the loop panel beside the plant, for the bump test, IMC tuning and the error readout'), shot('interlock.jpg', 'new', 'L33 The Interlock: sensors, votes and the trip point')] },
   { n: 9, title: 'Turnaround', site: 'Turnaround yard', teach: 'Maintenance, reconciliation and HAZOP. You walk a hazard study, write a start-up sequence, and find the meter that lies.',
-    shots: [shot('hazop.jpg', 'classic', 'L34 HAZOP Node: the worksheet beside the plant'), shot('reconcile.jpg', 'classic', 'L37 The Analyser Lies: data reconciliation')] },
+    shots: [shot('hazop.jpg', 'new', 'L34 HAZOP Node: the worksheet board beside the plant'), shot('reconcile.jpg', 'new', 'L37 The Analyser Lies: the reconciliation sheet')] },
   { n: 10, title: 'Hydraulics', site: 'Pump house', teach: 'Pumps, pipe sizes, NPSH and cavitation. You size a line against the pump curve and pick the cheapest one over a year.',
-    shots: [shot('pump-house.jpg', 'classic', 'L39: the system curve against the pump curve, and the NPSH sight-glass'), shot('pump-cavitation.jpg', 'classic', 'The same job cavitating on a 2-inch suction')] },
+    shots: [shot('pump-house.jpg', 'new', 'L39: the system curve against the pump curve, with the line and pump selectors'), shot('pump-cavitation.jpg', 'new', 'The same job after a run that missed its no-cavitation goal: the result card beside the pump')] },
 ];
 /** Chapters that have no screenshot on the wiki yet; the page says so. */
 export const NO_SHOT = CHAPTERS.filter((c) => c.shots.length === 0).map((c) => c.n);
-const CAREER_SHOTS: Shot[] = [shot('career.jpg', 'classic', 'The Career: year 2 of 5 on the Works'), shot('career-decision.jpg', 'classic', 'The Career: one decision a year, every option with the terms that make up its cost'), shot('incident-slip.jpg', 'classic', 'An incident in the Career: the re-purged loop running, with your fix beside the contractor and ignoring it')];
+const CAREER_SHOTS: Shot[] = [shot('career.jpg', 'new', 'The Career: the board over the Works, with the plant in the hall'), shot('career-decision.jpg', 'new', 'The Career: one decision a year, every option with the terms that make up its cost'), shot('incident-slip.jpg', 'new', 'An incident in the Career: your fix beside the contractor and ignoring it')];
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** A string as the player reads it; run-time {placeholders} become "…". '' when the key does not exist. */
@@ -199,9 +199,9 @@ function howPage(): string {
 <ol class="how"><li><b>Pick a job on the Works Map.</b> The map and the briefing lie on the drafting table in your lab.</li></ol>
 ${figure(shot('title-lab.jpg', 'new', 'Step 1. The lab is the home screen: the title, the Works Map and the briefings are here.'))}
 <ol class="how" start="2"><li><b>Read the brief.</b> The notebook holds the setter's note, the goals with their numbers, the stars and the Call it line. A Call it is a number you predict before you commission; a right call earns a star.</li></ol>
-${figure(shot('notebook.jpg', 'classic', 'Step 2. The notebook: the brief, the goals and the flasks (classic look).'))}
+${figure(shot('notebook.jpg', 'new', 'Step 2. The brief: the goals, the budget and the flasks.'))}
 <ol class="how" start="3"><li><b>Build.</b> Pick units from the parts rack, place them on the plot and pipe them. Each unit has a faceplate with knobs. In Engineer mode a budget is a goal too.</li><li><b>Turn the key.</b> The key goes from DESIGN to COMMISSION to RUN. The solver settles the whole plant, recycle loops included. In the new-look chapters your plant then stands in the hall.</li></ol>
-${figure(shot('chapter3-hall.jpg', 'new', 'Step 4. Commissioned: your plant in the hall, a catalyst bed glowing at its temperature.', true))}
+${figure(shot('chapter3-hall.jpg', 'new', 'Step 4. Commissioned: your plant in the hall, a vessel glowing at its temperature.', true))}
 <ol class="how" start="5"><li><b>Read the printout.</b> It compares your goals and your call with the engine's numbers, and names the verdict when a goal is missed. Ask Why? for the working. Stop, edit and run again; your build is kept.</li></ol>
 ${figure(shot('l10-printout.jpg', 'new', 'Step 5. The printout after the first run: each goal with its number, and your call against the engine\'s.', true))}
 <h2>The three stars</h2>
@@ -215,7 +215,7 @@ ${figure(shot('l10-printout.jpg', 'new', 'Step 5. The printout after the first r
 
 function controlsPage(): string {
   const body = `<h1>Controls</h1>
-<p class="lede">Mouse and keyboard, and gamepad, in the new look (the lab and the hall) and in the classic look (the drafting table).</p>
+<p class="lede">Mouse and keyboard, and gamepad, in the lab, the hall and the drafting table.</p>
 <h2>New look: the lab and the hall</h2>
 <div class="tablewrap"><table class="keys"><thead><tr><th>Do</th><th>Mouse and keyboard</th><th>Pad</th></tr></thead><tbody>
 <tr><td>Move the camera</td><td>Right-drag or middle-drag to orbit. Left-drag to pan. Wheel to zoom. W A S D move. Q and E turn a quarter step.</td><td>Left stick pans, right stick orbits, triggers zoom</td></tr>
@@ -227,7 +227,7 @@ function controlsPage(): string {
 <tr><td>Flip between the drafting table and the hall (chapters 1 to 3)</td><td>B</td><td>R3 (press the right stick). X also flips back while the hall hides the table.</td></tr>
 <tr><td>X-ray of the converter (L00)</td><td>X</td><td>X</td></tr>
 <tr><td>Back, menu</td><td>Esc</td><td>B, Start</td></tr></tbody></table></div>
-<h2>Classic look and the drafting table</h2>
+<h2>The drafting table</h2>
 <div class="tablewrap"><table class="keys"><thead><tr><th>Do</th><th>Mouse and keyboard</th><th>Pad</th></tr></thead><tbody>
 <tr><td>Place a part</td><td>Click a part in the rack, then click the plot. R turns the part in hand.</td><td>LB and RB walk the rack (a folded rack opens first). A takes the part. The D-pad or left stick moves the cursor, A places, X turns, B puts it back.</td></tr>
 <tr><td>Pipe two units</td><td>Drag from one port to another.</td><td>A on a port starts the pipe, A on another port ends it.</td></tr>
@@ -238,13 +238,13 @@ function controlsPage(): string {
 <tr><td>Undo and redo</td><td>Ctrl and Z, Ctrl and Y</td><td>B puts back a part in hand</td></tr>
 <tr><td>Acknowledge alarms</td><td>K</td><td></td></tr></tbody></table></div>
 <p>On a pad, the key hints show along the bottom while the pad is in use. The handheld layout (1280 by 800) keeps the console and the loop panel on screen together.</p>`;
-  return frame('Controls', 'EQUILIBRIUM controls for keyboard, mouse and gamepad, in the new look and the classic look.', '<a href="./">Wiki</a> / Controls', body, 'controls.html');
+  return frame('Controls', 'EQUILIBRIUM controls for keyboard, mouse and gamepad, in the lab, the hall and the drafting table.', '<a href="./">Wiki</a> / Controls', body, 'controls.html');
 }
 
 function careerPage(): string {
   const notes = keysWith('lv.CAREER.note.').sort().map((k) => plain(k)).filter(Boolean);
   const body = `<h1>${esc(plain('lv.CAREER.title') || 'Career')}</h1>
-<p class="lede"><b>What it teaches.</b> Running a works over time: contracts, wear, inspections and turnarounds, and what they cost. ${lookChip('classic')}</p>
+<p class="lede"><b>What it teaches.</b> Running a works over time: contracts, wear, inspections and turnarounds, and what they cost. ${lookChip('new')}</p>
 <p class="meta">${esc(plain('lv.CAREER.place'))}. Five seeded years, sixty months.</p>
 ${CAREER_SHOTS.map(figure).join('\n')}
 <h2>The brief</h2><ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
@@ -265,16 +265,16 @@ function codexPage(): string {
 // ---- the home page -------------------------------------------------------------------------------------------------------------
 /** Not built yet, in plain words. Review with each release. */
 export const PLANNED: string[] = [
-  'The next release (0.14) puts chapter 5 (the recycle loop) and chapter 6 (containment) in the hall: the loop with its compressor, the column and the fermenter, the reactor in its bund with its relief.',
-  'A stray A press that opens the Codex from the notebook strip was reported in 0.12 and could not be reproduced in 0.13.',
-  'Chapters 7 to 10 and the Career in the new look. No date is set.',
+  'Each job gets its own opening view and the four result views that were mid frames are re-shot as end states.',
+  'The control-room jobs (L29 to L37) show their worksheet on an angled board in the hall. A board that reads as a room is the next look pass.',
+  'The drawer diet and a Career redesign. No date is set.',
 ]
 export const IDEAS = 'Ideas from the design doc that are not built or scheduled: a daily shift, Hindi strings, more plants (urea, chlor-alkali), stage-by-stage distillation, a teacher mode.';
 export const NOT_CHECKED: string[] = [
-  'The art review of 0.13 scored the new look 6.5 of 10 (6.48) against a target of 6.5 or more. Ten of 26 scenes are under 6.5; vessel materials are the main reason.',
+  'An independent art review of 50 jobs scored the look 6.28 of 10 (9 jobs at 7 or better) against a target of 7 for every job.',
   'Nobody has listened to the sound.',
   'The Windows build has not been played by a person.',
-  'The phone layout was not re-checked by hand in 0.13.',
+  'The phone layout was played on a device in earlier passes, not after the last layout change. Career years 4 and 5 were not played by hand on the new balance.',
 ];
 
 function nowSection(): string {
@@ -319,7 +319,7 @@ ${nowSection()}
 <h2>The campaign</h2>
 <ul class="chapters">
 ${items}
-<li class="card-row"><a href="career.html"><b>Career · five years</b></a> ${lookChip('classic')}<span>Run the whole Works for sixty months.</span></li>
+<li class="card-row"><a href="career.html"><b>Career · five years</b></a> ${lookChip('new')}<span>Run the whole Works for sixty months.</span></li>
 </ul>`;
   return frame('Wiki', 'The EQUILIBRIUM player wiki: what is in the game now, every chapter and job, the controls and the codex.', 'Wiki', body, 'index.html');
 }
