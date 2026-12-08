@@ -64,6 +64,10 @@ class KeyDial extends Control:
 			queue_redraw()
 	func _gui_input(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_accept") and not (e is InputEventKey): sw.step_requested.emit(); accept_event(); return   # pad A on the focused key: one turn
+		# E2: the pad turns the key like a rotary: right goes DESIGN -> COMMISSION -> RUN, left goes COMMISSION -> DESIGN. At the ends the press is not taken, so the focus walks on to the
+		# speed dial (right, at RUN) or away from the key (left, at DESIGN or RUN: a stray left never stops a run; A and Y still do).
+		if not (e is InputEventKey) and e.is_action_pressed("ui_right") and pos < 2: sw.goto_requested.emit(pos + 1); accept_event(); return
+		if not (e is InputEventKey) and e.is_action_pressed("ui_left") and pos == 1: sw.goto_requested.emit(0); accept_event(); return
 		if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: accept_event(); return   # the wheel over the key never zooms the camera
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _click(e.position); accept_event()
 		elif e is InputEventScreenTouch and e.pressed: _click(e.position); accept_event()
@@ -110,7 +114,9 @@ class KeyDial extends Control:
 		draw_rect(Rect2(-3, -17, 6, 17), EqTheme.TEAL)                                                          # the pointer
 		draw_circle(Vector2.ZERO, 5.0, Color("#0E0B0A"))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if has_focus(): draw_rect(Rect2(Vector2.ZERO, size), EqTheme.TEAL, false, 2.0)
+		if has_focus():   # a pad ring round the plate (dark under, bright over) and the whole control boxed
+			draw_arc(c, 33.0, 0, TAU, 40, Color("#0B1413"), 5.0); draw_arc(c, 33.0, 0, TAU, 40, EqTheme.TEAL, 3.0)
+			draw_rect(Rect2(Vector2.ZERO, size), EqTheme.TEAL, false, 2.0)
 
 ## The rotary speed selector: ‖ 1× 4× 16×.
 class SpeedDial extends Control:
