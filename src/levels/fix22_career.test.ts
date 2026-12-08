@@ -118,11 +118,11 @@ describe('F22: reviews say what the player\'s own choice earned', () => {
       const c = playCareerFollower(seed);
       for (const y of c.years) {
         const txt = cardNote(y); if (txt === '') continue;
-        const m = /you chose ([AB]).*?: ([AB]) earned ([+-][\d.]+) MUSD of cash against ([AB]) this year/.exec(txt);
+        const m = /you chose ([AB]).*? and earned ([+-][\d.]+) MUSD against ([AB])\./.exec(txt);
         expect(m, txt).not.toBeNull();
-        expect(m![2]).toBe(m![1]); expect(m![4]).not.toBe(m![1]);
+        expect(m![3]).not.toBe(m![1]);
         const mine = (y.card!.choice === 0 ? 1 : -1) * y.card!.realisedUSD / 1e6;
-        expect(Number(m![3])).toBeCloseTo(Math.round(mine * 10) / 10, 5);
+        expect(Number(m![2])).toBeCloseTo(Math.round(mine * 10) / 10, 5);
         if (m![1] === 'B') nb++; else na++;
       }
     }
@@ -156,7 +156,7 @@ describe('F22: the numbers are labelled', () => {
     }
     const e = start(2), c = careerOf(e.state)!; while (c.ending === '' && c.m < 24) { if (pendingDecision(c) !== null) decide(c, 'answer', 1); advance(c, 1); }
     for (const y of view(e).review as { maraNote: string; mara: number }[]) {
-      if (y.mara < 100) expect(y.maraNote).toMatch(new RegExp(`Score ${y.mara} = 100 less ${100 - y.mara}: \\d+ for energy use over design, \\d+ for exchanger U under 95 %, \\d+ for catalyst activity under 90 %`));
+      if (y.mara < 100) expect(y.maraNote).toMatch(new RegExp(`Score ${y.mara} = 100 less ${100 - y.mara}: \\d+ energy over design, \\d+ exchanger U under 95 %, \\d+ catalyst under 90 %`));
       else expect(y.maraNote).toContain('no points lost');
     }
     expect(worn).toBeGreaterThanOrEqual(0);

@@ -387,7 +387,7 @@ func _year_popup(before: int) -> void:
 	if old != null and is_instance_valid(old) and (old as Node).is_inside_tree(): (old as Node).queue_free()
 	var y: Dictionary = ys[ys.size() - 1]
 	var vh: float = app_ref.get_viewport().get_visible_rect().size.y
-	var d: Dictionary = app_ref.dialog("career_year_review", 760.0, minf(vh - 48.0, 780.0), EqTheme.PEN_GREEN, 0.6)   # pass 2 (playtest): a fixed height inside the window; the memo scrolls, Continue stays in view
+	var d: Dictionary = app_ref.dialog("career_year_review", minf(1040.0, app_ref.get_viewport().get_visible_rect().size.x - 48.0), minf(vh - 24.0, 800.0), EqTheme.PEN_GREEN, 0.6)   # pass 2 (playtest): a fixed height inside the window; the memo scrolls, Continue stays in view
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
 	if GlassSkin.on(): GlassSkin.apply(d.panel, true)   # opaque: it opens over the board
 	app_ref.set_meta("career_year_popup", host)
@@ -1058,12 +1058,11 @@ func _reviews(d: Dictionary) -> void:
 func _memo(y: Dictionary, title: String, prev: Dictionary = {}) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 3)
 	v.add_child(lbl(title, 13, EqTheme.INK, "mono_bold"))
-	v.add_child(lbl("TO: Plant manager     CC: Board", 11, PENCIL))
-	v.add_child(HSeparator.new())
+	# E5: the regulator's strike lines come first, in the warning colour; the memo header lines and the table's own title are gone (the title is in the grid), so the whole review fits its card
+	for sn in y.get("strikeNotes", []): var sl := lbl(str(sn), 11, STAMP_RED, "mono_bold"); sl.name = "StrikeNote"; sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sl.custom_minimum_size = Vector2(200, 0); v.add_child(sl)
 	# MARGIN DRIVERS: one small table, this year against last (MUSD)
-	v.add_child(lbl("MARGIN DRIVERS (MUSD)", 11, PENCIL, "semi"))
 	var g := GridContainer.new(); g.name = "MemoMoney"; g.columns = 4; g.add_theme_constant_override("h_separation", 10 if CbLayout.phone else 16); g.add_theme_constant_override("v_separation", 1); v.add_child(g)
-	for h in ["", "THIS YEAR", "LAST YEAR", "CHANGE"]: g.add_child(lbl(h, 10, PENCIL, "semi"))
+	for h in ["MARGIN DRIVERS (MUSD)", "THIS YEAR", "LAST YEAR", "CHANGE"]: g.add_child(lbl(h, 10, PENCIL, "semi"))
 	var op := float(y.get("opMarginUSD", float(y.rev) - float(y.cost) - float(y.pen)))   # one number: the table, the Victor line and the score all read the engine's operating margin
 	var rows := [["REVENUE", float(y.rev), float(prev.get("rev", 0.0)), false], ["OPERATING COST", float(y.cost), float(prev.get("cost", 0.0)), false], ["PENALTIES", float(y.pen), float(prev.get("pen", 0.0)), false],
 		["OPERATING MARGIN (the score)", op, float(prev.get("opMarginUSD", 0.0)), true], ["INVESTMENTS incl. catalyst (apart)", float(y.get("investmentsUSD", y.inv)), float(prev.get("inv", 0.0)), false], ["NET", float(y.get("netUSD", y.margin)), float(prev.get("margin", 0.0)), false]]
@@ -1075,9 +1074,9 @@ func _memo(y: Dictionary, title: String, prev: Dictionary = {}) -> Control:
 		g.add_child(lbl("%.1f" % (float(r[1]) / 1e6), 11, EqTheme.INK, f))
 		g.add_child(lbl(("%.1f" % (float(r[2]) / 1e6)) if not prev.is_empty() else "-", 11, PENCIL, f))
 		g.add_child(lbl(("%+.1f" % ((float(r[1]) - float(r[2])) / 1e6)) if not prev.is_empty() else "-", 11, PENCIL, f))
-	if float(y.get("fine", 0.0)) > 0.0: v.add_child(lbl("Year-end emissions fine %.1f MUSD is inside the operating cost." % (float(y.fine) / 1e6), 11, STAMP_RED, "sans"))
-	for sn in y.get("strikeNotes", []): var sl := lbl(str(sn), 11, STAMP_RED, "mono_bold"); sl.name = "StrikeNote"; sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sl.custom_minimum_size = Vector2(200, 0); v.add_child(sl)
-	# the three reviewers: name, score, one note
+	var tail := HBoxContainer.new(); tail.name = "MemoTail"; tail.add_theme_constant_override("separation", 16)   # the fine and the cap line share a row when they fit
+	if float(y.get("fine", 0.0)) > 0.0: var fl := lbl("Year-end emissions fine %.1f MUSD is inside the operating cost." % (float(y.fine) / 1e6), 11, STAMP_RED, "sans"); fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fl.custom_minimum_size = Vector2(200, 0); tail.add_child(fl)
+	# the three reviewers: name, score, one note (the card is wide now, so the notes sit beside the names)
 	var rg := GridContainer.new(); rg.name = "MemoScores"; rg.columns = 3; rg.add_theme_constant_override("h_separation", 12); rg.add_theme_constant_override("v_separation", 3); v.add_child(rg)
 	var lines := [
 		["VICTOR (finance)", int(y.victor), str(y.get("victorNote", "Operating margin %s." % _m(float(y.get("opMarginUSD", y.margin)))))],
@@ -1092,10 +1091,12 @@ func _memo(y: Dictionary, title: String, prev: Dictionary = {}) -> Control:
 		var rn := lbl(str(y.revenueNote), 11, PENCIL, "sans"); rn.name = "RevenueNote"; rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(rn)
 	if str(y.get("cardNote", "")) != "":
 		var cnl := lbl(str(y.cardNote).replace("LAST YEAR'S CARD", "This year's card"), 11, EqTheme.INK, "sans"); cnl.name = "CardNote"; cnl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cnl.custom_minimum_size = Vector2(200, 0); v.add_child(cnl)   # bug 187: the card priced is the one answered at the start of the year under review (year 1 had no last year)
-	if str(y.get("outlookNote", "")) != "":
+	if str(y.get("outlookNote", "")) != "" and not str(y.outlookNote).begins_with("ENDING:"):   # the end card says the ending; the memo does not say it twice
 		var on := lbl(str(y.outlookNote), 12, EqTheme.INK, "sans"); on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(on)
 	if str(y.get("capNote", "")) != "":
-		var cn := lbl(str(y.capNote), 12, AMBER_INK, "sans"); cn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(cn)
+		var cn := lbl(str(y.capNote), 12, AMBER_INK, "sans"); cn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cn.custom_minimum_size = Vector2(200, 0); tail.add_child(cn)
+	if tail.get_child_count() > 0: v.add_child(tail)
+	else: tail.free()
 	return _paper(v, Color("#FBF8EC"))
 
 ## The last annual review (year 5 when the career ran its course) is shown BEFORE the end card. Returns true when it opened (the shell then waits); CONTINUE opens the printout.
@@ -1110,7 +1111,7 @@ static func review_first(app) -> bool:
 	var y: Dictionary = ys[ys.size() - 1]
 	var tmp := CareerBoard.new()
 	var vh: float = app.get_viewport().get_visible_rect().size.y
-	var d: Dictionary = app.dialog("career_review", 760.0, minf(vh - 48.0, 780.0), EqTheme.PEN_GREEN, 0.6)   # bug 184: a fixed height inside the window; the memo scrolls, Continue stays in view
+	var d: Dictionary = app.dialog("career_review", minf(1040.0, app.get_viewport().get_visible_rect().size.x - 48.0), minf(vh - 24.0, 800.0), EqTheme.PEN_GREEN, 0.6)   # bug 184: a fixed height inside the window; the memo scrolls, Continue stays in view
 	var host: Control = d.host; var vb: VBoxContainer = d.vb
 	app.end_ui = host; app.set_meta("career_review_host", host)
 	var ed := str((lv as Dictionary).get("dashboard", {}).get("ending", ""))

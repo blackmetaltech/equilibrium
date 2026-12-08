@@ -47,9 +47,9 @@ describe('F24: the year review prices the card like for like', () => {
     let inside = 0;
     for (const { c, y, k } of cards) {
       const txt = cardNote(y);
-      if (Math.abs(k.realisedUSD - k.fcUSD) <= k.spreadUSD) { inside++; expect(k.within).toBe(true); expect(txt).toContain('inside the card\'s stated spread'); continue; }
+      if (Math.abs(k.realisedUSD - k.fcUSD) <= k.spreadUSD) { inside++; expect(k.within).toBe(true); expect(txt).toContain('Inside the stated spread'); continue; }
       expect(k.within, `${c.seed} ${k.kind}`).toBe(false);
-      expect(txt).toContain('outside the card\'s stated spread'); expect(txt).toContain('By term, forecast and realised');
+      expect(txt).toContain('Outside the stated spread'); expect(txt).toContain('By term, forecast and realised');
       const mv = k.terms.find((x) => x.key === k.moved.key)!;
       expect(mv, `${c.seed} ${k.kind}`).toBeDefined();
       expect(k.moved.delta).toBeCloseTo(mv.real - mv.fc, 0);

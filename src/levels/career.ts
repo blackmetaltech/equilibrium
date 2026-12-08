@@ -322,7 +322,21 @@ export function cardNote(y: Review): string {
   return t('lv.CAREER.cardnote', { kind: t(`lv.CAREER.dec.kind.${cd.kind}`), opt: cd.choice === 0 ? 'A' : 'B', alt: cd.choice === 0 ? 'B' : 'A', mine: s1(mine), lapse: cd.lapsed ? t('lv.CAREER.cardnote.lapse') : '', said: s1(cd.cardUSD), cut: cd.months > cd.fcMonths ? t('lv.CAREER.cardnote.cut', { fc: s1(cd.fcUSD) }) : '', months: cd.months, fcMonths: cd.fcMonths, fc: s1(cd.fcUSD), spread: `±${(cd.spreadUSD / 1e6).toFixed(1)}`, real: s1(cd.realisedUSD), why, verdict, terms: terms + moved, market });
 }
 /** Strikes of a review year as sentences: each names its plant, month and cause. */
-const strikeNotes = (c: Career, year1: number): string[] => c.log.filter((l) => (l.s !== undefined || (l.kind === 'fine' && l.code === 'inspection')) && (l.kind === 'fine' ? l.m / 12 : Math.floor(l.m / 12) + 1) === year1).map(logLabel);
+/** The review's strike lines, short: one line per strike event, and one line for the plants that were also overdue at the same year end (their rows are the regulator's "also" findings). */
+const strikeNotes = (c: Career, year1: number): string[] => {
+  const rows = c.log.filter((l) => (l.s !== undefined || (l.kind === 'fine' && l.code === 'inspection')) && (l.kind === 'fine' ? l.m / 12 : Math.floor(l.m / 12) + 1) === year1);
+  const out: string[] = [], more: LogRow[] = [];
+  for (const l of rows) {
+    const sv = { plant: plantLabel(l.plant), plantLc: plantLabel(l.plant).toLowerCase(), n: l.n, s: l.s ?? 0, max: STRIKES_MAX, month: l.kind === 'fine' ? l.m : l.m + 1 };
+    const flag = l.s === 1 ? t('lv.CAREER.strikenote.flag') : '';
+    if (l.kind === 'critical') out.push(t('lv.CAREER.strikenote.critical', sv) + flag);
+    else if (l.kind === 'fine' && l.code === 'inspection' && l.s === undefined) more.push(l);
+    else if (l.kind === 'fine') out.push(t(`lv.CAREER.strikenote.${l.code}`, sv) + flag);
+    else out.push(logLabel(l));
+  }
+  if (more.length > 0) out.push(t('lv.CAREER.strikenote.more', { month: more[0]!.m, list: more.map((l) => `${plantLabel(l.plant).toLowerCase()} ${l.n}`).join(', ') }));
+  return out;
+};
 
 export const careerOf = (s: S): Career | null => { const c = s.lv.c as Career | undefined; return c !== undefined && c.v === 1 ? c : null; };
 const good = (c: Career): boolean => c.ending === 'chief' || c.ending === 'steady';
@@ -442,7 +456,7 @@ export const CAREER: LevelSpec = {
       offers: c.offers.map((o) => ({ id: o.id, plant: o.p, tpm: o.tpm, priceUSD: o.price, term: o.term, penaltyUSDPerT: o.pen, spotUSD: spot(o.p), premium: o.price / spot(o.p) - 1, shareOfCap: o.tpm / DEFS[o.p].cap, shareOfNominal: o.tpm / outputOf(c, o.p), nominalT: Math.round(outputOf(c, o.p)), exposureNote: exposureNote(c, o), taNote: ((): string => { const r = offerTaShort(c, o); return r === null ? '' : t('lv.CAREER.warn.offer_ta', { plant: plantLabel(o.p).toLowerCase(), month: r.month + 1, days: r.days, t: Math.round(r.shortT), usd: (r.penaltyUSD / 1e6).toFixed(2) }); })(), taPenaltyUSD: Math.round(offerTaShort(c, o)?.penaltyUSD ?? 0), overCapacity: !offerFills(c, o), canFill: offerFills(c, o) })),
       calendar: PLANTS.map((p) => ({ plant: p, inspectionDueMonth: c.m + Math.max(0, INSPECT_EVERY - c.plants[p].insp), turnaroundMonth: c.plants[p].ta })),
       options: { invest: Object.fromEntries(Object.entries(INVEST_PRICE).map(([k, v]) => [k, { level: c.invest[k as 'heat'], max: 3, nextUSD: investCost(c, k as 'heat'), prices: v.slice(), preview: investText(c, k as 'heat'), realised: realisedText(c, k as 'heat') }])), crews: { hired: c.crews, max: 3, limit: crewLimit(c), base: CREW_BASE, nextMonthlyUSD: CREW_USD_PER_MONTH * CREW_STEP }, craneHireUSD: TA_CRANE_HIRE_USD, crewHireUSD: TA_CREW_HIRE_USD },
-      review: c.years.map((y, i) => ({ ...y, opMarginUSD: y.opMargin, investmentsUSD: y.inv, netUSD: y.margin, victorNote: victorText(y), noorNote: y.noor, maraNote: maraText(y), driverNote: driverNote(y), revenueNote: revenueNote(y, c.years[i - 1]), capNote: capText(y), strikeNotes: strikeNotes(c, y.year), outlookNote: y.outlook !== undefined ? outlookNote(y.outlook) : '', cardNote: cardNote(y) })),
+      review: c.years.map((y, i) => ({ ...y, opMarginUSD: y.opMargin, investmentsUSD: y.inv, netUSD: y.margin, victorNote: victorText(y), noorNote: y.noor, maraNote: maraText(y), driverNote: driverNote(y), revenueNote: revenueNote(y, c.years[i - 1]), capNote: capText(y), strikeNotes: strikeNotes(c, y.year), outlookNote: y.outlook !== undefined ? outlookNote(y.outlook, false) : ''   /* the levers (with their numbers) stand on the board's ENDINGS panel: the review keeps the course and what would move it */, cardNote: cardNote(y) })),
       endings: endingsView(c),
       history: c.hist.map((h) => ({ m: h.m, marginUSD: h.margin, cashUSD: h.cash, gas: h.gas })),
       log: c.log.slice(-40).map((l) => ({ ...l, t: l.m, stamp: `Y${Math.floor(l.m / 12) + 1} M${String((l.m % 12) + 1).padStart(2, '0')}`, label: logLabel(l) })),
