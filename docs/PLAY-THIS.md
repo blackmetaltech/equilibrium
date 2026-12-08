@@ -25,6 +25,9 @@ Other starts: `make run LEVEL=L28` (one job, no save written), `LEVEL=C` (Career
 - Career balance: players who follow the review levers lose 3 of 40 seeds by month 36 (was 17).
 - Round 4 fixed these hand-play bugs, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211 (open and by-design ones below).
 
+## Playing through the desk harness
+`core/qa/desk.sh` and `padgame.sh` start whatever `godot/sidecar/bridge.mjs` is on disk and never rebuild it, so a desk play could run a stale engine. Start desk slots with `make desk SLOT=e` (add `PAD=1` for the pad, `ARGS="CB_LEVEL=L01"` for a job): it rebuilds the sidecar first, then calls the harness. Other commands go the same way: `make desk SLOT=e CMD="shot name"`, `CMD=stop`.
+
 ## Try these first (about 25 minutes)
 1. **The table on L01** (4 min, `SAVE=fresh`). Open L01. Look at the near-square view, the painted scale models, the hall behind the glass and the lamp on the next part. Pick a part from the tray and drag it onto the table. Lay a pipe: only the useful port caps show. The bottom bar is empty until the first run.
 2. **A hall mid frame on L22** (3 min, `SAVE=tour`). Dark hall, warm lit units, haze, eye-level camera. Check the floor for glare and the near units for light.

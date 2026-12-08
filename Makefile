@@ -47,11 +47,12 @@ ifneq ($(filter $(SAVE),fresh continue),)
 RUN_ENV += XDG_DATA_HOME=$(FRESH_DIR)
 endif
 
-.PHONY: help run build test flows shots clean distclean deps import
+.PHONY: help run build test flows shots clean distclean deps import desk
 
 help: ## List the targets
 	@echo "$(GAME): make <target>"
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  make %-10s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
+	@echo "desk:  make desk SLOT=a [PAD=1] [CMD=\"shot x\"] [ARGS=\"VAR=VAL\"]  (rebuilds the sidecar first; use it instead of calling core/qa/desk.sh by hand)"
 	@echo "Options for run:  SAVE=fresh (play from the beginning on a new separate save; SAVE=continue goes on with it; yours is not touched)"
 	@echo "                  SAVE=tour (a separate save with every chapter open; yours is not touched)"
 	@echo "                  LOW=1 (compatibility renderer, integrated GPU)  CLASSIC=1 (classic look)"
@@ -80,6 +81,16 @@ run: $(SIDECAR) $(IMPORTED) ## Play the game in a window (Forward+ on the NVIDIA
 	@if [ -z "$(LOW)" ] && [ ! -f "$(NVIDIA_ICD)" ]; then echo "run: $(NVIDIA_ICD) not found; the game will use whatever GPU Vulkan finds"; fi
 	@echo "starting $(GAME) ($(RENDER)); log: $(RUN_LOG)"
 	cd godot && env $(GPU_ENV) DISPLAY=$${DISPLAY:-:0.0} $(RUN_ENV) $(GODOT) --path . --rendering-method $(RENDER) --windowed --resolution $(WIN) 2>&1 | tee ../$(RUN_LOG)
+
+# E1: core/qa/desk.sh and padgame.sh start whatever godot/sidecar/bridge.mjs is on disk and never rebuild it, so a desk play ran a stale engine. `make desk` rebuilds the bridge every time first.
+#   make desk SLOT=e                      start the game in slot e at WIN (default $(WIN))
+#   make desk SLOT=e PAD=1                the same through core/qa/padgame.sh (controllers on)
+#   make desk SLOT=e CMD="shot name"      any other desk.sh command (click, key, log, stop ...): no rebuild, the running game is not touched
+#   make desk SLOT=e ARGS="CB_LEVEL=L01"  extra VAR=VAL for the start
+desk: | deps $(IMPORTED) ## Rebuild the sidecar, then drive a desk slot (SLOT=a..h, PAD=1, CMD="...", ARGS="VAR=VAL")
+	@test -n "$(SLOT)" || { echo "desk: SLOT=<a..h> is required (see make help)"; exit 2; }
+	$(if $(and $(CMD),$(if $(filter start%,$(firstword $(CMD))),,x)),@echo "desk: $(firstword $(CMD)) does not start the game: no rebuild",npx vite build -c vite.bridge.config.ts)
+	$(if $(PAD),zsh core/qa/padgame.sh $(SLOT) $(WIN) $(ARGS),zsh core/qa/desk.sh $(SLOT) $(or $(CMD),start $(WIN) $(ARGS)))
 
 test: | deps ## Typecheck and run the unit tests (4 workers)
 	npx tsc --noEmit
