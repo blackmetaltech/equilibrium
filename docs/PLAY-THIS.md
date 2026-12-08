@@ -45,5 +45,5 @@ Other starts: `make run LEVEL=L28` (one job, no save written), `LEVEL=C` (Career
 - High: none.
 - Fixed this round, each with a check that failed first: 56, 152, 155, 158, 163, 173, 175, 180, 182, 188-193, 195-200, 202-204, 206-209, 211.
 - Closed by design or not reproduced (reasons in BUGS.md): 150, 162, 176 (L34 hint), 194 (Retry double click), 205, 210 (the Hess primer stays on sulfur), 144 (hint bar overlap not reachable).
-- Open: 201 (keys shift under the cursor).
+- Fixed on branch pad-and-career: 201 (keys shift under the cursor).
 - 143 needs a core change (pad Controls tab), filed on the factory board with a patch.

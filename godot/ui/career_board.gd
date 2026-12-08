@@ -28,6 +28,7 @@ var _hold_month := -1
 var _offer_lock_until := 0    ## msec: after an ACCEPT or DECLINE the other offers stay dark for under a second, so the next click cannot sign what slid up into the spot
 var _insp_slot := {}          ## plant id -> {prefix, idx, size}: the Inspect key (or strike row) a second press just took away; its slot stays as an "Inspected" mark until the next month, so nothing slides under the cursor
 var _alert_hold := {}         ## plant id -> {idx, h}: the alert row of a plant that was just inspected keeps its slot (an "inspected" line) until the next month
+var _notes_h := 0.0           ## bug 201: the height of the notes under the calendar before an act; they keep it until the next month (the "+3 months stops here" line goes when its plant is inspected)
 var _alert_rows := {}         ## plant id -> its row in the alert strip, as drawn now
 var _hold_lbl := {}           ## pinned label name -> {h, idx}: the warning lines keep their height (or a spacer of it stays) until the next month, so an Inspect does not pull the keys under them up
 var _last_run := "3"          ## the last multi-month key pressed ("3" or "next"): CONTINUE ANYWAY acknowledges and runs it again
@@ -158,7 +159,7 @@ func _build() -> void:
 	var d: Dictionary = view.get("dashboard", {})
 	if d.is_empty(): body.add_child(lbl("The office is closed.", 14, PENCIL)); return
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
-	if month != _hold_month: _hold_h.clear(); _armed.clear(); _insp_slot.clear(); _hold_lbl.clear(); _alert_hold.clear(); _hold_month = month
+	if month != _hold_month: _hold_h.clear(); _armed.clear(); _insp_slot.clear(); _hold_lbl.clear(); _alert_hold.clear(); _notes_h = 0.0; _hold_month = month
 	body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
 	_cards.clear(); _anchors.clear(); _shown_warn.clear(); _below_warn.clear(); _alert_rows.clear()
 	for k in ["emWarn", "endAhead"]:   # the named warning banners are the ones that stay; the stopped / open-warning lines that repeat them are dropped
@@ -206,9 +207,9 @@ func _build() -> void:
 	for p in view.get("plants", []): var c := _plant_card(p, d); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; g.add_child(c); _cards[str(p.id)] = c; _anchors["plant:" + str(p.id)] = c
 	body.add_child(head("INBOX: CONTRACT OFFERS", "%d waiting" % (view.get("offers", []) as Array).size()))
 	_offers()
-	_contracts()
 	body.add_child(head("INVESTMENTS AND CREWS", ""))
 	_invest()
+	_contracts()   # bug 201: the signed contracts stand under the keys, not between the offers and the investments: signing one adds a row here and moves no key
 	body.add_child(head("ANNUAL REVIEW", ""))
 	_reviews(d)
 	body.add_child(head("SITE LOG", ""))
@@ -314,6 +315,8 @@ func emit_act(name: String, args: Array = []) -> void:
 
 ## Remember how tall every plant card is now: a purchase or a booking changes the text inside a card, and a card that got shorter would slide the next one under the cursor, so a card keeps its height until the next month.
 func _hold_layout() -> void:
+	var notes := body.find_child("AdvanceNotes", true, false) as Control
+	if notes != null: _notes_h = maxf(_notes_h, notes.size.y)
 	for nm in HOLD_NAMES:
 		var l := pin.find_child(nm, true, false) as Label
 		if l != null and l.is_visible_in_tree() and not _hold_lbl.has(nm): var sl := _slot_of(l); _hold_lbl[nm] = {"h": (sl as Control).size.y, "idx": sl.get_index(), "host": str(sl.get_parent().name) if sl.get_parent() != pin else "pin"}
@@ -693,15 +696,24 @@ func _insp_press(pid: String, k, prefix: String) -> void:
 		_insp_slot[pid] = {"prefix": prefix, "idx": row.get_index(), "size": row.size}
 	_confirm("inspect:" + pid, "inspect", [pid])
 
+## The card's own Inspect key: when the plant is also on the strike warning or the stop line, that row keeps its place as an "inspected" mark (the rows under it do not slide up).
+func _card_inspect_press(id: String) -> void:
+	for prefix in ["StrikeInspect_", "StopInspect_"]:
+		var sk := pin.find_child(prefix + id, true, false)
+		if sk != null: _insp_press(id, sk, prefix); return
+	_confirm("inspect:" + id, "inspect", [id])
+
 ## What stands where an inspected plant's key stood.
 func _inspected_mark(pid: String, size: Vector2) -> Control:
 	var l := lbl("%s inspected" % str(PLANT_TAG.get(pid, pid)), 11, OKGREEN, "mono_bold"); l.name = "InspSettled_" + pid; l.custom_minimum_size = size; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER   # bug 188: named, so four of them say which plant
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# bug 201: one line, never wrapped. A wrapped mark (160 px wide, two lines) was taller than the key row it replaced and pushed every row under it down by 27 px.
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size.x = maxf(size.x, ceilf(l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x) + 2.0)
 	return l
 
 ## The notes that go with the keys but need not stay in view: what NEXT DECISION will stop at, last month, the flags +3 MONTHS stops at.
 func _advance_notes(d: Dictionary) -> Control:
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 3)
+	var v := VBoxContainer.new(); v.name = "AdvanceNotes"; v.add_theme_constant_override("separation", 3); v.custom_minimum_size.y = _notes_h
 	var over := bool(d.over)
 	var dcv: Variant = d.get("decision", null); var pend := dcv is Dictionary and bool((dcv as Dictionary).get("pending", false))
 	var nn := lbl(str(d.get("nextNote", "")), 11, AMBER_INK if pend else PENCIL, "sans"); nn.name = "NextNote"; nn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nn.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nn.custom_minimum_size = Vector2(200, 0); v.add_child(nn)
@@ -777,7 +789,7 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	if int(p.turnaroundMonth) >= 0:   # the booking, stamped on the card itself (folded or open): BOOK is never silent
 		var bs := stamp("BOOKED month %d" % (int(p.turnaroundMonth) + 1), OKGREEN, 11); bs.name = "Booked_" + id; bs.tooltip_text = "The turnaround of this plant is booked. CANCEL is on the open card."; bs.mouse_filter = Control.MOUSE_FILTER_PASS; hh.add_child(bs)
 	var open := _plant_open(id, d)
-	var kt := key("▾ FOLD" if open else "▸ OPEN", func(): _open[id] = not open; _hold_h.clear(); _refresh_keep(), false, 11); kt.name = "PlantToggle_" + id; kt.tooltip_text = "Fold or open this plant card."; hh.add_child(kt); hh.move_child(kt, 1)
+	var kt := key("▾ FOLD" if open else "▸ OPEN", func(): _open[id] = not open; _hold_h.clear(); _refresh_keep(), false, 11); kt.name = "PlantToggle_" + id; kt.tooltip_text = "Fold or open this plant card."; hh.add_child(kt)   # bug 201: last in the header, at the right edge: a DOWN or BOOKED stamp appearing beside the name no longer slides the key sideways
 	if not open:   # folded: the numbers that matter, the inspection state and the booking in two lines
 		var ist0 := str(p.get("inspectionState", "ok")); var icol0: Color = STAMP_RED if ist0 == "overdue" else (AMBER_INK if ist0 == "due" else PENCIL)
 		var sm := lbl("catalyst %d%% · exchanger U %d%% · wear %d%% · rate ×%.2f · risk %s%%" % [int(round(float(p.catalyst) * 100.0)), int(round(float(p.exchangerU) * 100.0)), int(round(float(p.compressorWear) * 100.0)), float(p.rate), fnum(float(p.risk) * 100.0, 1)], 11, PENCIL, "mono"); sm.name = "Summary_" + id; sm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sm.custom_minimum_size = Vector2(160, 0); v.add_child(sm)
@@ -796,11 +808,12 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	var ist := str(p.get("inspectionState", "ok"))   # ONE state: locked / ok / due / overdue
 	var icol: Color = STAMP_RED if ist == "overdue" else (AMBER_INK if ist == "due" else PENCIL)
 	var il := lbl("INSPECTION %s" % str(p.get("inspectionNote", "")), 12, icol, "mono_bold")
-	il.name = "InspNote_" + id; il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; il.custom_minimum_size = Vector2(160, 0); v.add_child(il)
+	il.name = "InspNote_" + id; il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(il)
+	var probe := lbl("A\nB", 12, icol, "mono_bold"); il.custom_minimum_size = Vector2(160, probe.get_minimum_size().y); probe.free()   # bug 201: two lines held: the note is one line before an Inspect and two after, and the keys under it moved by a line
 	var ol := lbl("output %s t/mo of %s nominal%s · risk %s%%" % [fnum(float(p.outputT)), fnum(float(p.nominalT)), (" · contracted %s t" % fnum(float(p.contractedT))) if float(p.contractedT) > 0.0 else "", fnum(float(p.risk) * 100.0, 1)], 11, PENCIL, "sans"); ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(ol)
 	var keys := HFlowContainer.new(); keys.add_theme_constant_override("h_separation", 6); keys.add_theme_constant_override("v_separation", 4); v.add_child(keys)
 	var iarm := _armed.has("inspect:" + id)
-	var ki := key(("Press again: inspect $150k" if iarm else "Inspect $150k"), func(): _confirm("inspect:" + id, "inspect", [id]), iarm, 11); ki.name = "Inspect_" + id; ki.disabled = over or ist == "locked"; ki.tooltip_text = "Needs six months since the last one. The plant is down a day. It pays $150k, so the key asks twice. " + str(p.get("inspectDoes", "")); keys.add_child(ki)
+	var ki := key(("Press again: inspect $150k" if iarm else "Inspect $150k"), func(): _card_inspect_press(id), iarm, 11); ki.name = "Inspect_" + id; ki.disabled = over or ist == "locked"; ki.tooltip_text = "Needs six months since the last one. The plant is down a day. It pays $150k, so the key asks twice. " + str(p.get("inspectDoes", "")); keys.add_child(ki)
 	_reserve(ki, ["Inspect $150k", "Press again: inspect $150k"], 11)
 	if ist == "locked": ki.tooltip_text = str(p.get("inspectionNote", ""))
 	keys.add_child(_cancel_slot(iarm, "InspectCancel_" + id, func(): _armed.erase("inspect:" + id); _refresh_keep(), 11)); ki.get_parent().move_child(keys.get_child(keys.get_child_count() - 1), ki.get_index() + 1)
@@ -1017,7 +1030,11 @@ func _invest() -> void:
 		h.add_child(_cancel_slot(iarm, "InvestCancel_" + str(k), func(): _armed.erase("invest:" + str(k)); _refresh_keep(), 12))
 		var iv := VBoxContainer.new(); iv.add_theme_constant_override("separation", 1); iv.add_child(h)
 		var rl := str(o.get("realised", ""))
-		if rl != "": var rll := lbl(rl, 11, OKGREEN, "sans"); rll.name = "Realised_" + str(k); rll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rll.custom_minimum_size = Vector2(200, 0); iv.add_child(rll)
+		# bug 201: the "saving about ..." line of the heat card (two lines at card width) appears with the first purchase; its place is held before, so the keys under it do not move
+		var rhold := 0.0
+		if str(k) == "heat": var probe := lbl("A\nB", 11, PENCIL, "sans"); rhold = probe.get_minimum_size().y; probe.free()
+		if rl != "": var rll := lbl(rl, 11, OKGREEN, "sans"); rll.name = "Realised_" + str(k); rll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rll.custom_minimum_size = Vector2(200, rhold); iv.add_child(rll)
+		elif rhold > 0.0: var rsp := Control.new(); rsp.name = "RealisedHold_" + str(k); rsp.custom_minimum_size = Vector2(200, rhold); rsp.mouse_filter = Control.MOUSE_FILTER_IGNORE; iv.add_child(rsp)
 		var pv := str(o.get("preview", ""))
 		if pv != "" and lvl < mx: var pl := lbl(pv, 11, PENCIL, "sans"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.custom_minimum_size = Vector2(200, 0); iv.add_child(pl)
 		g.add_child(_paper(iv))

@@ -3,6 +3,11 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
+## Unreleased
+
+### Fixed
+- **Career board: keys stay where they are (bug 201).** After an Inspect, a purchase or a signed offer the rows under the cursor no longer move. The "Ammonia inspected" mark is one line (it wrapped to two and pushed every row down 27 px); the heat card keeps room for its "saving about" line; the "+3 months stops here" notes keep their height; a plant card's own Inspect keeps the strike row's place; the fold key stands at the right edge of the card header; signed contracts are listed under the investments, not above them. Check: `career_layout_flow` records every key's rect, presses one key (twice where it asks twice) and compares, on the STRIKE AHEAD panel, the plant cards, the investments and the contract offers.
+
 ## [0.14.1] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
 0.14.0 was tagged but never published. 0.14.1 is the same release with one fix: packaged builds no longer open a concept card during the start-up self-check. The notes below are the full 0.14 notes.
 
