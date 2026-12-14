@@ -66,6 +66,15 @@ func _initialize() -> void:
 	root.size = Vector2i(2424, 1080); await frames(4); CbLayout.update(root); app._relayout(); await frames(3)
 	check(CbLayout.kind == "phone" and absf(app.vw() - 1212.0) < 60.0, "phone layout at 2424x1080 (vw %.0f)" % app.vw())
 	var only := OS.get_cmdline_user_args()
+	# mobile-port steps: not in the default run (written without core, never run: see docs/MOBILE.md). Name them to run: `-- back knob_fine portrait tablet`
+	var extra := ["back", "knob_fine", "portrait", "tablet"]
+	if not only.is_empty():
+		for step in extra:
+			if not only.has(step): continue
+			var c1 := checks
+			await call("_" + step)
+			await frames(2)
+			print("PHONE-FLOW step %s: %d checks" % [step, checks - c1])
 	for step in ["title", "save", "drawer", "map", "camera", "brief", "inspector", "picking", "targets", "intercom", "engine", "scroll", "console", "hall_switch", "hall_cam", "brief_lib", "boards", "sheets", "keypad", "result", "faceplate", "text", "surfaces2", "memo", "hud", "state", "board98", "title117", "card107", "career125"]:
 		if not only.is_empty() and not only.has(step): continue
 		var c0 := checks
@@ -1144,3 +1153,99 @@ func _career125() -> void:
 		var ka2 := bay.find_child("Choose_A", true, false) as Button
 		check(ka2 != null and absf(ka2.get_global_rect().position.x - r0.position.x) < 0.6 and absf(ka2.size.x - r0.size.x) < 0.6, "the first press keeps the key where it was and as wide")
 	await _inset_off()
+
+
+# ---- mobile port: Back, the touch fine mode of the knobs, portrait and tablet ------------------------------------------------------------------------
+## Android Back (BM.back_requested): closes one layer, then opens the pause plate, never quits; the app going to the background (BM.focus_lost) stops the plant clock.
+func _back() -> void:
+	await level("L02")
+	check(app.menu_ui == null or not is_instance_valid(app.menu_ui), "no pause plate before Back")
+	BM.back_requested.emit(); await frames(6)
+	check(app.menu_ui != null and is_instance_valid(app.menu_ui), "Back with nothing open opens the pause plate")
+	BM.back_requested.emit(); await frames(6)
+	check(app.menu_ui == null or not is_instance_valid(app.menu_ui), "Back again closes it (one layer a press, no double handling)")
+	var kd: Dictionary = Knob.keypad(app, "Test", "kg", "", 0.0, 100.0, func(_v: float) -> void: pass); await frames(4)
+	var host: Control = kd.host
+	BM.back_requested.emit(); await frames(6)
+	check(not is_instance_valid(host) or not host.is_inside_tree() or not host.is_visible_in_tree(), "Back closes the keypad first")
+	check(app.menu_ui == null or not is_instance_valid(app.menu_ui), "...and did not also open the pause plate")
+	app.started = false; app.menus.title(); await frames(6)
+	BM.back_requested.emit(); await frames(6)
+	check(app.menu_ui == null or not is_instance_valid(app.menu_ui), "Back on the title does nothing (the game is never quit by Back)")
+	await level("L02"); app.set_speed(2); await frames(2)
+	BM.focus_lost.emit(); await frames(4)
+	check(app.speed == 0, "focus lost stops the plant clock (speed %d)" % app.speed)
+
+## A long press on a dial is the touch fine mode (no Shift, no wheel on a phone): it shows FINE, the drag then moves the fine step, and it ends when the finger lifts.
+func _knob_fine() -> void:
+	await level("L02")
+	for a in [["feed", 0, 0, 0], ["stoich_reactor", 8, 0, 0]]: app.b.act("placeUnit", a)
+	app.game_on_changed(); await frames(4)
+	Faceplate.open(app, "F-101"); await create_timer(0.5).timeout
+	var fp: Faceplate = Faceplate.plates.get("F-101")
+	check(fp != null, "the feed plate opens")
+	if fp == null: return
+	var kn: Array = fp.find_children("*", "Knob", true, false).filter(func(k): return (k as Control).is_visible_in_tree() and (k as Knob).choices.is_empty() and (k as Knob).editable)
+	check(not kn.is_empty(), "the plate has a numeric knob")
+	if kn.is_empty(): return
+	var k := kn[0] as Knob
+	var c := k.get_global_rect().position + k._center()
+	var v0 := k.value
+	await drag(c, c + Vector2(0, -60), 6)
+	var plain := k.value - v0
+	k.set_value(v0)
+	ev_touch(c, true); ev_mouse(c, true, true); ev_mouse(c, true); await create_timer(Knob.FINE_HOLD + 0.2).timeout
+	check(k._fine_touch, "held still on the dial: the fine mode is on")
+	var prev := c
+	for i in range(1, 7):
+		var p := c + Vector2(0, -10 * i); ev_mouse(p, true, true, p - prev); prev = p; await frames(1)
+	var fine_d := k.value - v0
+	ev_touch(prev, false); ev_mouse(prev, false); await frames(3)
+	check(absf(fine_d) > 0.0 and absf(fine_d) < absf(plain), "the fine drag moves less than the plain drag (%.4g against %.4g)" % [fine_d, plain])
+	check(not k._fine_touch, "the fine mode ends with the touch")
+	Faceplate.close_all(); await frames(2)
+
+## One layout pass at a given window size and insets: the title, the HUD at a level, a unit plate, the pause plate and the keypad stay inside the safe area and clear of each other.
+func _layout_pass(tag: String, size: Vector2i, kind: String, inset: String) -> void:
+	CbLayout.forced = kind
+	root.size = size; await frames(4); CbLayout.update(root); OS.set_environment("CB_INSET", inset); app._apply_safe_area(); app._relayout(); await frames(4)
+	OS.set_environment("CB_UNLOCK_ALL", "1")
+	var vp := Rect2(Vector2(app.inset.x, app.inset.y), Vector2(app.vw(), app.vs_h()))
+	print("PHONE-FLOW layout %s: kind '%s', safe area %s of %s" % [tag, CbLayout.kind, str(vp), str(size)])
+	check(Rect2(Vector2.ZERO, Vector2(size)).grow(1.0).encloses(vp), "%s: the safe area is inside the window (%s)" % [tag, str(vp)])
+	app.started = false; app.menus.title(); await frames(8)
+	for st in root.find_children("Strip_*", "", true, false):
+		if not (st as Control).is_visible_in_tree(): continue
+		check(vp.grow(1.0).encloses((st as Control).get_global_rect()), "%s: title strip %s is inside the safe area (%s)" % [tag, st.name, str((st as Control).get_global_rect())])
+		size_ok(st as Control, tag + " title strip " + str(st.name), DP * 0.9)
+	await level("L02"); await frames(6)
+	var rs := _chrome_rects()
+	for i in rs.size():
+		var r: Rect2 = rs[i][1]
+		check(vp.grow(1.0).encloses(r), "%s: %s is inside the safe area (%s)" % [tag, rs[i][0], str(r)])
+		for j in range(i + 1, rs.size()):
+			if rs[i][0] != "console" and rs[j][0] != "console": check(not r.intersects((rs[j][1] as Rect2).grow(-1.0)), "%s: %s and %s do not overlap" % [tag, rs[i][0], rs[j][0]])
+	await _build_l02()
+	Faceplate.open(app, "F-101"); await create_timer(0.5).timeout
+	var fp: Faceplate = Faceplate.plates.get("F-101")
+	if fp != null: check(vp.grow(1.0).encloses(fp.get_global_rect()), "%s: the unit plate is inside the safe area (%s)" % [tag, str(fp.get_global_rect())])
+	Faceplate.close_all(); await frames(2)
+	app.game_menu(); await frames(6)
+	if app.menu_ui != null and is_instance_valid(app.menu_ui):
+		for pc in app.menu_ui.find_children("*", "PanelContainer", true, false):
+			check(vp.grow(1.0).encloses((pc as Control).get_global_rect()), "%s: the pause plate is inside the safe area (%s)" % [tag, str((pc as Control).get_global_rect())]); break
+		for st in app.menu_ui.find_children("Strip_*", "", true, false): size_ok(st as Control, tag + " pause strip " + str(st.name), DP * 0.9)
+		app.menus.close_menu(); await frames(3)
+	var kd: Dictionary = Knob.keypad(app, "Test", "kg", "", 0.0, 100.0, func(_v: float) -> void: pass); await frames(5)
+	var host: Control = kd.host
+	for nm in ["Key_7", "Key_0", "Backspace"]:
+		var kb := host.find_child(nm, true, false) as Control
+		check(kb != null and vp.grow(1.0).encloses(kb.get_global_rect()), "%s: keypad %s is inside the safe area" % [tag, nm])
+		if kb != null: size_ok(kb, tag + " keypad " + nm, DP * 0.9)
+	BM.back_requested.emit(); await frames(5)
+	OS.set_environment("CB_INSET", "")
+
+## Portrait phone, 720x1280 (status bar on top, gesture bar below). The game ships landscape only (orientation 4): this is the pass that has to be green before that is changed.
+func _portrait() -> void: await _layout_pass("portrait 720x1280", Vector2i(720, 1280), "phone", "0,48,0,24")
+## Tablet, 2560x1600, with the system bars and the rounded corners of a 10-inch tablet; screenshots: tests/phone_shots.gd 'phone|tablet' 2560x1600.
+func _tablet() -> void: await _layout_pass("tablet 2560x1600", Vector2i(2560, 1600), "tablet", "0,48,0,48")

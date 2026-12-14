@@ -1,6 +1,6 @@
 class_name Knob
 extends Control
-## A Bakelite rotary knob: 270 degree sweep, drag to rotate (Shift or LT = fine), mouse wheel (coarse; Ctrl/Shift = fine), arrow keys / D-pad when focused,
+## A Bakelite rotary knob: 270 degree sweep, drag to rotate (Shift or LT = fine; on a touch screen: hold the finger still on the dial for a moment, it buzzes, the dial shows FINE, then drag), mouse wheel (coarse; Ctrl/Shift = fine), arrow keys / D-pad when focused,
 ## tap the number for the keypad. Works in display units; the owner converts to SI. Emits `committed(value)` once the player lets go (or after the wheel
 ## pauses), never per mouse move. Choice knobs (`choices` non-empty) step through the options and report the index.
 signal committed(value: float)
@@ -28,6 +28,11 @@ var _f := 0.0
 var _timer: Timer
 var _hover_num := false
 var _drag_acc := 0.0
+const FINE_HOLD := 0.35      ## touch: a finger resting this long on the dial (seconds, moved less than FINE_SLOP px) switches the drag to fine steps for that touch
+const FINE_SLOP := 10.0
+var _fine_touch := false     ## the long-press fine mode of the touch in progress (drawn as an amber ring and a FINE tag)
+var _press_pos := Vector2.ZERO
+var _fine_t: Timer
 var _drag_y := 0.0           ## relative vertical drag: pointer y at the last motion event
 var _burst_st := 0.0         ## a relative knob's wheel step is fixed for the whole burst (linear notches, no acceleration while the value grows)
 var lock_reason := ""      ## shown when a locked knob is pressed
@@ -82,7 +87,7 @@ func _snap(v: float, step: float) -> float:
 	if step <= 0.0: return clampf(v, lo, hi)
 	return clampf(roundf(v / step) * step, lo, hi)
 
-func _fine_mod() -> bool: return Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4 or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4
+func _fine_mod() -> bool: return _fine_touch or Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4 or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4
 
 ## A round step (1, 2, 5 x 10^n) at or just under x.
 static func nice(x: float) -> float:
@@ -115,7 +120,21 @@ func _hold_tick() -> void:
 	if _hold_dir == 0 or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _hold_dir = 0; return
 	_step(_hold_dir, _fine_mod(), true); _hold_t.start(0.07)
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_FOCUS_EXIT or what == NOTIFICATION_VISIBILITY_CHANGED: _hold_stop()
+	if what == NOTIFICATION_FOCUS_EXIT or what == NOTIFICATION_VISIBILITY_CHANGED: _hold_stop(); _fine_end()
+
+## Touch has no Shift and no wheel: a long press on the dial (finger still for FINE_HOLD) is the fine mode. It buzzes once, the dial shows FINE, and the drag steps a sixth as fast
+## (the Shift rate) until the finger lifts. Moving more than FINE_SLOP before the hold ends is an ordinary drag. Only where the layout is touch (CbLayout.touch).
+func _fine_arm() -> void:
+	if not CbLayout.touch: return
+	if _fine_t == null: _fine_t = Timer.new(); _fine_t.one_shot = true; add_child(_fine_t); _fine_t.timeout.connect(_fine_on)
+	_fine_t.start(FINE_HOLD)
+func _fine_on() -> void:
+	if not _drag: return
+	_fine_touch = true; _drag_acc = 0.0; queue_redraw()
+	if OS.has_feature("mobile"): Input.vibrate_handheld(25)
+func _fine_end() -> void:
+	if _fine_t != null: _fine_t.stop()
+	if _fine_touch: _fine_touch = false; queue_redraw()
 
 func _step(dir: int, fine_step: bool, nudge_btn := false) -> void:
 	if is_finite(off_disp):   # below the bottom of the scale the knob clicks to OFF; any step up from OFF returns to the bottom
@@ -152,11 +171,11 @@ func _gui_input(e: InputEvent) -> void:
 					for dd in [-1, 1]:
 						if _nudge_rect(dd).has_point(mb.position): _step(dd, _fine_mod(), true); _hold_start(dd); accept_event(); return
 				if (mb.position - _center()).length() <= R + 8.0:
-					_drag = true; _last_ang = _angle(mb.position); _drag_y = mb.position.y; _drag_acc = 0.0
+					_drag = true; _last_ang = _angle(mb.position); _drag_y = mb.position.y; _drag_acc = 0.0; _press_pos = mb.position; _fine_arm()
 					if not choices.is_empty(): _step(1, false); _drag = false
 					accept_event()
 			else:
-				_hold_stop()
+				_hold_stop(); _fine_end()
 				if _drag: _drag = false; set_value(value if relative else _snap(value, fine)); queue_redraw(); _timer.stop(); committed.emit(value)
 				accept_event()
 		elif mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -165,15 +184,17 @@ func _gui_input(e: InputEvent) -> void:
 		var mm := e as InputEventMouseMotion
 		_hover_num = _num_rect().has_point(mm.position)
 		if _drag:
+			if _fine_t != null and not _fine_t.is_stopped() and (mm.position - _press_pos).length() > FINE_SLOP: _fine_t.stop()   # it moved before the hold ended: a plain drag
 			# relative vertical drag: every 6 px up or down is one step (a tenth of that with Shift), however wide the scale; the pointer's angle about the dial is ignored
 			var dy := _drag_y - mm.position.y; _drag_y = mm.position.y; _drag_acc += dy
-			var px := 6.0 * (6.0 if _fine_mod() else 1.0)
+			var cont := integer or not choices.is_empty()
+			var px := 6.0 * (6.0 if _fine_mod() and (cont or not _fine_touch) else 1.0)   # Shift slows the pointer six-fold; the touch fine mode keeps the 6 px notch and takes the fine step instead
 			var n := int(_drag_acc / px)
 			if n != 0:
 				_drag_acc -= n * px
-				var st := 1.0 if (integer or not choices.is_empty()) else coarse
+				var st := 1.0 if cont else (fine if _fine_touch else coarse)
 				if relative and not integer and choices.is_empty(): st = rel_step(_fine_mod())
-				elif not tiers.is_empty() and not integer and choices.is_empty(): st = tier_step(value, 1 if n > 0 else -1)
+				elif not tiers.is_empty() and not integer and choices.is_empty(): st = tier_step(value, 1 if n > 0 else -1) / (5.0 if _fine_touch else 1.0)
 				var v := clampf(value + n * st, lo, hi)
 				if relative and choices.is_empty(): v = snappedf(v, st * 0.001)
 				value = v; _f = (value - lo) / maxf(hi - lo, 1e-12); changing.emit(_snap(value, 0.0) if not relative else value); queue_redraw()
@@ -221,11 +242,14 @@ func _draw() -> void:
 			draw_rect(br, EqTheme.PORCELAIN.darkened(0.08)); draw_rect(br, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.4), false, 1.0)
 			draw_line(bc + Vector2(-5, 0), bc + Vector2(5, 0), EqTheme.INK, 2.0)
 			if dd > 0: draw_line(bc + Vector2(0, -5), bc + Vector2(0, 5), EqTheme.INK, 2.0)
+	if _fine_touch:   # the long-press fine mode: an amber ring and a tag, so the player knows the drag is slow now
+		draw_arc(c, R + 7.0, 0.0, TAU, 48, Color(0, 0, 0, 0.6), 5.0, true); draw_arc(c, R + 7.0, 0.0, TAU, 48, EqTheme.AMBER, 3.0, true)
 	if _drag:   # the readout above the dial while a finger or the pointer covers the number
 		var bf := EqTheme.font("mono_bold"); var bt := value_text(); var bs := EqTheme.fs(18)
 		var bw := bf.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 16.0
 		var brc := Rect2(c.x - bw * 0.5, -26.0, bw, 26.0)
-		draw_rect(brc, EqTheme.INK); EqTheme.ds(self, bf, brc.position + Vector2(8, 19), bt, HORIZONTAL_ALIGNMENT_LEFT, bw, bs, EqTheme.PORCELAIN)
+		if _fine_touch: bt = "FINE  " + bt; bw = bf.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 16.0; brc = Rect2(c.x - bw * 0.5, -26.0, bw, 26.0)
+		draw_rect(brc, EqTheme.INK); EqTheme.ds(self, bf, brc.position + Vector2(8, 19), bt, HORIZONTAL_ALIGNMENT_LEFT, bw, bs, EqTheme.AMBER if _fine_touch else EqTheme.PORCELAIN)
 	# number, then the unit in a smaller hand beside it
 	var nr := _num_rect(); var f := EqTheme.font("mono_bold"); var fs := EqTheme.fs(14)
 	var num_t := _num_text(); var uf := EqTheme.font("sans"); var us := EqTheme.fs(13)

@@ -48,7 +48,36 @@ func game_build_world(parent: Node) -> Node:
 	plant_world = PlantWorld.new(); plant_world.app = self; parent.add_child(plant_world)
 	plant_world.set_cute.call_deferred(EqSettings.cute)
 	audio_eq = EqAudio.new(); add_child(audio_eq); audio_eq.start_music.call_deferred()
+	if CbLayout.is_mobile() or BM.is_mobile():   # Android Back and the app going to the background (BLACKMETAL kit, README "On phones and tablets")
+		if not BM.back_requested.is_connected(_on_bm_back): BM.back_requested.connect(_on_bm_back)
+		if not BM.focus_lost.is_connected(_on_bm_focus_lost): BM.focus_lost.connect(_on_bm_focus_lost)
 	return plant_world
+
+## Android Back, when no kit panel (the Saves panel) took it. Back means what Esc means: close one layer (a dialog, a sheet, a faceplate, a build tool in hand), and with
+## nothing open, the pause plate. The shell may already close its own layers on Back (core is not in this tree to read): so the answer is decided one frame later, and only
+## when Back changed nothing. On the title there is nothing to go back to: the game is never quit by Back (a swipe would lose a Career month the player meant to keep).
+func _on_bm_back() -> void:
+	var before := _back_state()
+	_back_after.call_deferred(before)
+func _back_state() -> Array:
+	var m = modal()
+	return [m.get_instance_id() if m != null else 0, menu_ui.get_instance_id() if menu_ui != null and is_instance_valid(menu_ui) else 0, \
+		str(plant_world.placing) if plant_world != null and "placing" in plant_world else "", Faceplate.plates.size(), get_tree().root.get_child_count()]
+func _back_after(before: Array) -> void:
+	if not is_inside_tree() or _back_state() != before: return   # the shell took it
+	if not started and modal() == null: return
+	Input.parse_input_event(_esc_event(true)); Input.parse_input_event(_esc_event(false))   # the same road as the keyboard: _input() above sets _from_esc and the shell's modal discipline runs
+func _esc_event(down: bool) -> InputEventKey:
+	var k := InputEventKey.new(); k.keycode = KEY_ESCAPE; k.physical_keycode = KEY_ESCAPE; k.pressed = down; return k
+
+## The app left the foreground (another app, the home screen, a call; a phone may kill it there): write the engine autosave, the design edits and the Career at once, stop the
+## plant clock (a run must not play on with nobody looking) and leave it stopped: the key is one tap away. The kit snapshots the saves after this returns.
+func _on_bm_focus_lost() -> void:
+	if not started or b == null: return
+	_save_dirty = true; _save_at = 0.0
+	_autosave_design()
+	_autosave()   # core's: the engine autosave, and the Career copy (CareerSave.store, below)
+	if chrome != null and speed != 0 and str(b.g.get("status", "playing")) == "playing": chrome.choose_speed(0)
 
 ## Design edits are autosaved too (the engine only saves on ticks and wins): a killed game's Continue brings the plant back. Written once the player pauses for a second.
 var _save_dirty := false

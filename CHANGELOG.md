@@ -4,6 +4,7 @@ All notable changes to EQUILIBRIUM. The release workflow publishes the section w
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
 ## Unreleased
+- **Phone and tablet pass.** Android Back means Esc (closes a layer, then the pause plate, never quits); sending the app to the background saves and stops the plant clock; on a touch screen a long press on a knob is a visible fine mode (amber ring, FINE tag, buzz); `scripts/relink-libnode-16k.sh` documents the 16 KB relink of `libnode.so`; portrait and tablet layout checks added to `phone_flow` (opt-in). See `docs/MOBILE.md`.
 - **Saves that are not lost.** The BLACKMETAL kit (`godot/addons/blackmetal`, autoload `BM`) heals a damaged save from its backup or a snapshot at start, keeps verified snapshots, and shows the studio launch screen. Settings, the campaign file, the Career resume file, the incident marker and the engine autosave copy are now written atomically (temp file, read-back, rename) with backups. Pause menu has a **Saves** entry: export all saves to one `.bmsave` file, import one on another computer, go back to a snapshot.
 
 ## [0.14.1] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
