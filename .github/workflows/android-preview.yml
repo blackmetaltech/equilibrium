@@ -1,0 +1,93 @@
+# Debug-signed Android APK preview, published as a GitHub pre-release. Not part of the desktop release flow.
+name: android-preview
+on:
+  push:
+    branches: [claude/android-apk]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+  GAME: EQUILIBRIUM
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core submodule over SSH (deploy key CORE_SSH_KEY)
+        env: { CORE_SSH_KEY: "${{ secrets.CORE_SSH_KEY }}" }
+        run: |
+          mkdir -p ~/.ssh && printf '%s\n' "$CORE_SSH_KEY" > ~/.ssh/core_key && chmod 600 ~/.ssh/core_key
+          ssh-keyscan -t ed25519,rsa github.com >> ~/.ssh/known_hosts 2>/dev/null
+          git config --global core.sshCommand "ssh -i ~/.ssh/core_key -o IdentitiesOnly=yes"
+          git config --global url."git@github.com:${{ github.repository_owner }}/cobanana-core".insteadOf "https://github.com/${{ github.repository_owner }}/cobanana-core"
+          git submodule update --init --recursive
+      - name: Print Android build docs
+        run: |
+          ls -la core/android
+          echo "=== README ==="; cat core/android/README.md
+          echo "=== build-native.sh ==="; cat core/android/build-native.sh
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - name: Build the engine sidecar
+        run: ./node_modules/.bin/vite build -c vite.bridge.config.ts
+      - name: Godot + export templates
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip $base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          curl -fsSL -o templates.tpz $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          d=$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p $d && unzip -q templates.tpz -d /tmp/tpl && mv /tmp/tpl/templates/* $d/
+      - name: Native libs (nodejs-mobile etc.)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"; ls $ANDROID_HOME $ANDROID_HOME/ndk || true
+          scripts/build-android-native.sh
+          git status --short
+      - name: Debug keystore + Godot editor settings
+        run: |
+          keytool -genkeypair -v -keystore $HOME/debug.keystore -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p $HOME/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > $HOME/.config/godot/editor_settings-4.tres
+      - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/../debug-keystore-path
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
+          mkdir -p godot/build/android
+          godot --headless --path godot --import || true
+          godot --headless --path godot --install-android-build-template || true
+          ls godot/android || true
+          godot --headless --path godot --export-debug Android build/android/EQUILIBRIUM.apk
+          ls -la godot/build/android
+      - name: Name and checksum
+        id: name
+        run: |
+          n="${GAME}-android-preview-${{ github.run_number }}-debug.apk"
+          cp godot/build/android/EQUILIBRIUM.apk "$n"
+          sha256sum "$n" > "$n.sha256"
+          echo "apk=$n" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: |
+            ${{ steps.name.outputs.apk }}
+            ${{ steps.name.outputs.apk }}.sha256
+      - name: Publish pre-release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cat > notes.md <<NOTES
+          Debug-signed Android preview built by CI from the claude/mobile-port branch at ${GITHUB_SHA::7}. It is for sideloading only (enable installs from unknown sources); it is signed with a throwaway debug key, so it will not update over a different build's signature and is not a Play Store build. The author has not installed or run it on any device: arm64-v8a only (no 32-bit or x86 emulator support), and it is unverified that it installs, launches, that the bundled Node sidecar starts, that touch controls work, and that performance or saves behave on real hardware. Expect rough edges.
+          NOTES
+          gh release create "android-preview-${{ github.run_number }}" --prerelease --target "$GITHUB_SHA" \
+            --title "Android preview ${{ github.run_number }} (debug, untested)" --notes-file notes.md \
+            "${{ steps.name.outputs.apk }}" "${{ steps.name.outputs.apk }}.sha256"
