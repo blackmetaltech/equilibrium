@@ -12,6 +12,7 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
@@ -64,10 +65,9 @@ jobs:
         run: |
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
           mkdir -p godot/build/android
-          godot --headless --path godot --import || true
-          godot --headless --path godot --install-android-build-template || true
-          ls godot/android || true
-          godot --headless --path godot --export-debug Android build/android/EQUILIBRIUM.apk
+          timeout 10m godot --headless --path godot --import || true
+          ls godot/android/build | head -30
+          timeout 40m godot --headless --verbose --path godot --export-debug Android build/android/EQUILIBRIUM.apk
           ls -la godot/build/android
       - name: Name and checksum
         id: name
