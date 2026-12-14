@@ -30,7 +30,7 @@ static func save_all() -> void:
 	c.set_value("a", "home_lab", home_lab)
 	c.set_value("a", "primers", PackedStringArray(primers_seen))
 	c.set_value("a", "primers_read", PackedStringArray(primers_read))
-	c.save(path)
+	BmSave.write_text(path, c.encode_to_text())   # atomic, with backups (addons/blackmetal)
 
 ## A concept card has been shown: it does not open by itself again on this save (the Concepts list still has it).
 static func mark_primer(id: String) -> void:

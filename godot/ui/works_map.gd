@@ -100,7 +100,7 @@ class Campaign:
 		var c := ConfigFile.new()
 		c.set_value("meta", "version", 2)   # the sections below always exist, even with no star yet
 		for k in stars: c.set_value("stars", k, stars[k]); c.set_value("hard", k, hard.get(k, false))
-		c.save(path)
+		BmSave.write_text(path, c.encode_to_text())   # atomic, with backups (addons/blackmetal)
 
 	static func reset() -> void:
 		_loaded = true; stars.clear(); hard.clear(); done_list = []; save_all()

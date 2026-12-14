@@ -22,6 +22,10 @@ slug="equilibrium"
 ; Online scores server (cobanana-scores); empty = offline. CB_SCORES_URL overrides.
 scores_url=""
 
+[autoload]
+
+BM="*res://addons/blackmetal/bm.gd"
+
 [display]
 
 window/size/viewport_width=1920

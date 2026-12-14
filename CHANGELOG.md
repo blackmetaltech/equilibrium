@@ -3,6 +3,9 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
+## Unreleased
+- **Saves that are not lost.** The BLACKMETAL kit (`godot/addons/blackmetal`, autoload `BM`) heals a damaged save from its backup or a snapshot at start, keeps verified snapshots, and shows the studio launch screen. Settings, the campaign file, the Career resume file, the incident marker and the engine autosave copy are now written atomically (temp file, read-back, rename) with backups. Pause menu has a **Saves** entry: export all saves to one `.bmsave` file, import one on another computer, go back to a snapshot.
+
 ## [0.14.1] - 2026-12-06 · "Every Job in the Hall" (concept cards, the hall, the Chemical library)
 0.14.0 was tagged but never published. 0.14.1 is the same release with one fix: packaged builds no longer open a concept card during the start-up self-check. The notes below are the full 0.14 notes.
 
