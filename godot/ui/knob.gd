@@ -1,7 +1,7 @@
 class_name Knob
 extends Control
 ## A Bakelite rotary knob: 270 degree sweep, drag to rotate (Shift or LT = fine; on a touch screen: hold the finger still on the dial for a moment, it buzzes, the dial shows FINE, then drag), mouse wheel (coarse; Ctrl/Shift = fine), arrow keys / D-pad when focused,
-## tap the number for the keypad. Works in display units; the owner converts to SI. Emits `committed(value)` once the player lets go (or after the wheel
+## tap the number for the keypad. A finger is read as a finger (`_finger`, `_finger_move`: docs/TOUCH-LESSONS.md), never through its emulated mouse. Works in display units; the owner converts to SI. Emits `committed(value)` once the player lets go (or after the wheel
 ## pauses), never per mouse move. Choice knobs (`choices` non-empty) step through the options and report the index.
 signal committed(value: float)
 signal changing(value: float)
@@ -40,18 +40,34 @@ var engine_steps := false     ## coarse / fine come from the engine's knob spec:
 var tiers: Array = []         ## [[upper bound, step], ...] ascending: a pressure knob steps 0.1 under 2, 0.5 under 10, then its own coarse step (bug 59); Shift divides by 5
 var nudge := true            ## a - and a + button either side of the dial (touch and fine work)
 var nudge_fine := false      ## the - / + buttons move by the fine step (a temperature knob: 1 degC a click; Shift/Ctrl gives the coarse step); the wheel stays coarse
+# ---- a finger on the knob ----
+const TOUCH_NOTCH_DP := 8.0  ## finger travel for one step (the mouse's 6 px is 0.7 mm of glass on a phone: a lifting finger changed the value)
+const TOUCH_SLOP_DP := 6.0   ## travel before a touch is a turn and not a tap
+var _tid := -1               ## the finger turning this knob (-1: none). Any finger can: the emulated mouse only ever follows the first one down
+var _tzone := ""             ## where it went down: "dial", "num", "dec", "inc"
+var _tstart := Vector2.ZERO
+var _tlast := Vector2.ZERO
+var _tturn := false          ## it has moved past the slop: the touch is a turn
+var _taxis := 0              ## 1: up and down turn it, 2: left and right do (the way the finger first went)
 
 func _init() -> void:
 	custom_minimum_size = Vector2(112, 132); focus_mode = Control.FOCUS_ALL; mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	set_meta("own_drag", true)   # EqTouchScroll: a finger on a knob turns the knob; the list under it stays put (it used to scroll with the finger, so the knob never saw the finger move)
 	_timer = Timer.new(); _timer.one_shot = true; _timer.wait_time = 0.3; add_child(_timer); _timer.timeout.connect(_flush)
 
 func setup(p_label: String, p_unit: String, p_lo: float, p_hi: float, p_coarse: float, p_fine: float, p_value: float, p_int := false, p_choices: Array = []) -> Knob:
 	label = p_label; unit = p_unit; lo = p_lo; hi = p_hi; coarse = p_coarse; fine = p_fine; integer = p_int; choices = p_choices
 	set_value(p_value); return self
 
+## On a touch layout the knob is two finger targets wide (the - half and the + half of the dial row, 48 dp each: 62.4 px on the phone).
+func _min_w() -> float:
+	if not (CbLayout.touch or CbLayout.phone): return 112.0
+	return maxf(112.0, ceilf(2.0 * maxf(CbLayout.tap(), EqTheme.PHONE_TAP if CbLayout.phone else 48.0)))
+
 func set_value(v: float) -> void:
 	value = clampf(v, lo, hi); _f = (value - lo) / maxf(hi - lo, 1e-12); queue_redraw()
 	if CbLayout.phone: _phone_width()
+	elif CbLayout.touch and custom_minimum_size.x < _min_w(): custom_minimum_size.x = _min_w()
 
 ## Phone: the text floor is 21 px, and "600.0 kmol/h" no longer fits the 112 px column (the next knob's number ran into it). The column grows to the widest of the
 ## current value and the top of the range, so it does not change width while the number moves.
@@ -62,7 +78,7 @@ func _phone_width() -> void:
 		var nt := PaperStrings.num(v, integer)
 		worst = maxf(worst, f.get_string_size(nt, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(14)).x)
 	var uw := uf.get_string_size(" " + unit, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(13)).x if unit != "" and choices.is_empty() else 0.0
-	var want := maxf(112.0, ceilf(worst + uw) + 10.0)
+	var want := maxf(_min_w(), ceilf(worst + uw) + 10.0)
 	if absf(custom_minimum_size.x - want) > 0.5: custom_minimum_size.x = want
 
 func set_off(on: bool) -> void:
@@ -117,19 +133,21 @@ func _hold_stop() -> void:
 	_hold_dir = 0
 	if _hold_t != null: _hold_t.stop()
 func _hold_tick() -> void:
-	if _hold_dir == 0 or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _hold_dir = 0; return
+	if _hold_dir == 0 or not (_tid != -1 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): _hold_dir = 0; return
 	_step(_hold_dir, _fine_mod(), true); _hold_t.start(0.07)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_FOCUS_EXIT or what == NOTIFICATION_VISIBILITY_CHANGED: _hold_stop(); _fine_end()
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_EXIT_TREE:
+		if _tid != -1: _finger_end(false)   # the lift will never arrive: keep the value shown, drop the finger
 
 ## Touch has no Shift and no wheel: a long press on the dial (finger still for FINE_HOLD) is the fine mode. It buzzes once, the dial shows FINE, and the drag steps a sixth as fast
 ## (the Shift rate) until the finger lifts. Moving more than FINE_SLOP before the hold ends is an ordinary drag. Only where the layout is touch (CbLayout.touch).
-func _fine_arm() -> void:
-	if not CbLayout.touch: return
+func _fine_arm(finger := false) -> void:
+	if not finger and not CbLayout.touch: return
 	if _fine_t == null: _fine_t = Timer.new(); _fine_t.one_shot = true; add_child(_fine_t); _fine_t.timeout.connect(_fine_on)
 	_fine_t.start(FINE_HOLD)
 func _fine_on() -> void:
-	if not _drag: return
+	if not _drag and _tid == -1: return
 	_fine_touch = true; _drag_acc = 0.0; queue_redraw()
 	if OS.has_feature("mobile"): Input.vibrate_handheld(25)
 func _fine_end() -> void:
@@ -157,10 +175,72 @@ func _flush() -> void:
 	_burst_st = 0.0
 	committed.emit(off_disp if is_off else value)
 
+## The dial row split down the middle: the - target and the + target of a finger (each at least 48 dp wide, see _min_w).
+func _side(p: Vector2) -> int: return -1 if p.x < size.x * 0.5 else 1
+func _in_dial_row(p: Vector2) -> bool: return p.y < _num_rect().position.y
+
+## A finger went down on the knob or came up.
+##  - on the - / + boxes beside the dial: one step at once, repeating while held (as with the mouse);
+##  - on the dial or the number: nothing yet. Moved past the slop it turns the knob (`_finger_move`); held still for FINE_HOLD the turn is fine; lifted
+##    where it went down it was a tap: on the number the keypad opens, on the dial the knob steps once, down on its left half and up on its right half.
+func _finger(e: InputEventScreenTouch) -> void:
+	if e.pressed:
+		if _tid != -1: return   # a second finger on the same knob takes no part
+		_tid = e.index; _tstart = e.position; _tlast = e.position; _tturn = false; _taxis = 0; _drag_acc = 0.0; _press_pos = e.position
+		grab_focus()
+		if not choices.is_empty(): _tzone = "num" if not _in_dial_row(e.position) else "dial"; return   # a selector steps on the tap, wherever it lands
+		if not _in_dial_row(e.position): _tzone = "num"
+		elif nudge and (e.position - _center()).length() > R + 8.0: _tzone = "dec" if _side(e.position) < 0 else "inc"
+		else: _tzone = "dial"
+		if _tzone == "dec" or _tzone == "inc": _step(_side(e.position), _fine_mod(), true); _hold_start(_side(e.position)); return
+		_fine_arm(true)
+	elif e.index == _tid:
+		_finger_end(not e.canceled, e.position)
+
+func _finger_end(lifted: bool, p := Vector2.ZERO) -> void:
+	var zone := _tzone; var turned := _tturn; var was_fine := _fine_touch
+	_tid = -1; _tzone = ""; _tturn = false
+	_hold_stop(); _fine_end()
+	if turned:
+		_drag = false; set_value(value if relative else _snap(value, fine)); queue_redraw(); _timer.stop(); committed.emit(value)
+	elif lifted and not was_fine and p.distance_to(_tstart) <= EqGesture.dp(TOUCH_SLOP_DP) * 2.0:
+		if not choices.is_empty(): _step(1, false)
+		elif zone == "num": _tap_number()
+		elif zone == "dial" and nudge: _step(_side(_tstart), false, true)
+	queue_redraw()
+
+## The finger moved. One step per TOUCH_NOTCH_DP of travel along the way it first went: up or to the right is more. In the fine mode a step is the fine step.
+func _finger_move(e: InputEventScreenDrag) -> void:
+	if e.index != _tid or _tzone == "dec" or _tzone == "inc" or not choices.is_empty(): return
+	var p := e.position
+	if not _tturn:
+		var d := p - _tstart
+		if d.length() <= EqGesture.dp(TOUCH_SLOP_DP): return   # still a hold (the fine mode may yet come on) or a tap
+		if _fine_t != null: _fine_t.stop()   # (a hold that has already turned fine stays fine)
+		_tturn = true; _drag = true; _taxis = 1 if absf(d.y) >= absf(d.x) else 2; _tlast = _tstart; _drag_acc = 0.0
+	var dv := (_tlast.y - p.y) if _taxis == 1 else (p.x - _tlast.x)
+	_tlast = p; _drag_acc += dv
+	var px := EqGesture.dp(TOUCH_NOTCH_DP)
+	var n := int(_drag_acc / px)
+	if n != 0:
+		_drag_acc -= n * px
+		var cont := integer
+		var st := 1.0 if cont else (fine if _fine_touch else coarse)
+		if relative and not integer: st = rel_step(_fine_touch)
+		elif not tiers.is_empty() and not integer: st = tier_step(value, 1 if n > 0 else -1) / (5.0 if _fine_touch else 1.0)
+		var v := clampf(value + n * st, lo, hi)
+		if relative: v = snappedf(v, st * 0.001)
+		if v != value:
+			value = v; _f = (value - lo) / maxf(hi - lo, 1e-12); changing.emit(_snap(value, 0.0) if not relative else value)
+	queue_redraw()
+
 func _gui_input(e: InputEvent) -> void:
 	if not editable:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and lock_reason != "" and app != null: app.toast(lock_reason, "warn")
+		if ((e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not EqGesture.emulated(e)) or (e is InputEventScreenTouch and e.pressed)) and lock_reason != "" and app != null: app.toast(lock_reason, "warn")
 		return
+	if e is InputEventScreenTouch: _finger(e); accept_event(); return
+	if e is InputEventScreenDrag: _finger_move(e); accept_event(); return
+	if EqGesture.emulated(e): accept_event(); return   # finger 0's mouse copy: the finger itself was read above
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -235,7 +315,7 @@ func _draw() -> void:
 		draw_arc(c, R + 4.0, 0.0, TAU, 48, Color(1, 0.9, 0.25), 3.5, true)
 		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(1, 0.9, 0.25, 0.9), false, 2.0)
 	if is_off: draw_arc(c, R + 2.0, 0.0, TAU, 48, EqTheme.RED, 2.0, true)
-	if _drag: draw_arc(c, R + 12.0, deg_to_rad(-SWEEP * 0.5 - 90.0), deg_to_rad(-SWEEP * 0.5 - 90.0 + SWEEP * _f), 40, EqTheme.TEAL, 3.0, true)
+	if _drag or _fine_touch: draw_arc(c, R + 12.0, deg_to_rad(-SWEEP * 0.5 - 90.0), deg_to_rad(-SWEEP * 0.5 - 90.0 + SWEEP * _f), 40, EqTheme.TEAL, 3.0, true)
 	if nudge and choices.is_empty() and editable:
 		for dd in [-1, 1]:
 			var nr2: Rect2 = _nudge_rect(dd); var bc := nr2.get_center(); var br := Rect2(bc - Vector2(11, 14), Vector2(22, 28))
@@ -244,7 +324,7 @@ func _draw() -> void:
 			if dd > 0: draw_line(bc + Vector2(0, -5), bc + Vector2(0, 5), EqTheme.INK, 2.0)
 	if _fine_touch:   # the long-press fine mode: an amber ring and a tag, so the player knows the drag is slow now
 		draw_arc(c, R + 7.0, 0.0, TAU, 48, Color(0, 0, 0, 0.6), 5.0, true); draw_arc(c, R + 7.0, 0.0, TAU, 48, EqTheme.AMBER, 3.0, true)
-	if _drag:   # the readout above the dial while a finger or the pointer covers the number
+	if _drag or _fine_touch:   # the readout above the dial while a finger or the pointer covers the number
 		var bf := EqTheme.font("mono_bold"); var bt := value_text(); var bs := EqTheme.fs(18)
 		var bw := bf.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 16.0
 		var brc := Rect2(c.x - bw * 0.5, -26.0, bw, 26.0)

@@ -1130,12 +1130,18 @@ func release_target(p: Vector2, from: Dictionary) -> Dictionary:
 		if not sn.is_empty(): best = sn.mark
 	return best
 
+## A finger's tap is a whole click (down and up at once): it must not leave a press open, or the NEXT tap's lift, somewhere else, read as the end of a
+## port drag and connected or dropped the pipe before that tap was even looked at.
+func _tap_at(p: Vector2) -> void:
+	_click_at(p); _press_port = {}
+
 var _press_at := Vector2.ZERO
 var _press_port := {}           ## the port a left press started on: releasing over another port finishes a drag-to-connect
 ## A port drag ends where the button goes up. This runs before the GUI sees the release (a panel or the console under the cursor would swallow it from `_unhandled_input`),
 ## so a drag released over empty ground, over a panel or off the plot always gets its answer: the pipe connects, or "Dropped on nothing".
 func _input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton) or e.pressed or e.button_index != MOUSE_BUTTON_LEFT or _press_port.is_empty(): return
+	if EqGesture.emulated(e): return   # a finger's mouse copy never ends a port drag: on touch a pipe is tap, tap (see _tap_at)
 	if not input_ok(): _press_port = {}; return
 	var from := _press_port; _press_port = {}
 	if e.position.distance_to(_press_at) < 10.0: return   # a click, not a drag: the pipe stays in hand for the second click (a port that sits over another unit's body must not connect to that unit)
@@ -1387,7 +1393,7 @@ func _build_camera() -> void:
 func _build_buttons() -> void:
 	_btn_layer = CanvasLayer.new(); _btn_layer.layer = 5; add_child(_btn_layer)
 	_btns = CamButtons.new(); _btns.pressed.connect(_on_btn); _btn_layer.add_child(_btns); _btn_layer.visible = false
-	cam_rig.tapped.connect(_click_at)
+	cam_rig.tapped.connect(_tap_at)
 
 ## Pipes that end in a vent, flare or stack: their critters look lost (Cute mode).
 func _lost_pipes() -> Dictionary:

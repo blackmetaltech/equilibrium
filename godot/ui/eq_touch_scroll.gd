@@ -90,7 +90,7 @@ func _input(e: InputEvent) -> void:
 
 func _begin(p: Vector2) -> void:
 	if OS.has_feature("debug") and OS.has_environment("CB_TAPLOG"): print("TAP ", p, " top=", _top_at(p))
-	_stop_glide(); _down = false
+	_stop_glide(); _down = false; EqGesture.scroll_holds = false
 	_cands.clear(); _btn = null; _dragging = false; _pressing = false; _start = p; _last = p; _acc = Vector2.ZERO; scrolled_total = Vector2.ZERO
 	_samples = [[Time.get_ticks_usec(), p]]
 	var hit: Array = []
@@ -112,7 +112,7 @@ func _begin(p: Vector2) -> void:
 	for bt in top.find_children("*", "BaseButton", true, false):
 		var c := bt as Control
 		if c.is_visible_in_tree() and c.get_global_rect().has_point(p): _btn = bt as BaseButton; break
-	_pressing = true
+	_pressing = true; EqGesture.scroll_holds = true   # (a press that falls through a pass-through panel to the 3D view is still the list's finger)
 
 func _move(p: Vector2) -> void:
 	if _cands.is_empty(): return
@@ -144,6 +144,7 @@ func _start_drag(p: Vector2) -> void:
 func _end(p: Vector2) -> void:
 	var was_swallow := _swallow; _swallow = false
 	_down = false
+	EqGesture.scroll_holds = false
 	if not _pressing: _cands.clear(); return
 	_pressing = false
 	var now := Time.get_ticks_usec()
@@ -163,7 +164,7 @@ func _end(p: Vector2) -> void:
 
 func _cancel() -> void:
 	if _dragging or _pressing: _last_end = Time.get_ticks_msec()
-	_stop_glide(); _cands.clear(); _dragging = false; _pressing = false; _down = false
+	_stop_glide(); _cands.clear(); _dragging = false; _pressing = false; _down = false; EqGesture.scroll_holds = false
 
 func _release_velocity(now: int) -> Vector2:
 	if _samples.size() < 2: return Vector2.ZERO

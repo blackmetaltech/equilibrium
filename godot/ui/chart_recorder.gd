@@ -158,6 +158,7 @@ var _press_ok := false
 func _on_paper(p: Vector2) -> bool: return Rect2(Vector2(10, 6), size - Vector2(20, 12)).has_point(p)
 func _gui_input(e: InputEvent) -> void:
 	if big: return
+	if EqGesture.emulated(e): return   # the finger itself is read below (one tap, one click)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed: _press_ok = _on_paper(e.position)
 		else:

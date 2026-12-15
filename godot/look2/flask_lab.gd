@@ -814,28 +814,35 @@ func _process(dt: float) -> void:
 	_ft_tick(dt)
 
 # ---- wheels: drag to turn (left press on a wheel, drag sideways, release commits) ----------------------------------------------------------------
+## The mouse and a finger share these (LabWorld's handle contract). `_wdrag_raw` is the value before it is rounded to a step: the rounding used to run on every
+## motion event, so a slow drag (a finger sends 1 to 5 px an event; the V wheel needs 25 px for one step) rounded back each time and the wheel never turned.
+var _wdrag_raw := 0.0
+func _grab_at(p: Vector2) -> bool:
+	var r := pick_control(p)
+	if r != "wheel_v" and r != "wheel_t": return false
+	_wdrag = "V" if r == "wheel_v" else "T"; _wdrag_v = flask_V if _wdrag == "V" else flask_T; _wdrag_raw = _wdrag_v
+	return true
+func _grabbing() -> bool: return _wdrag != ""
+func _grab_move(dx: float) -> void:
+	if _wdrag == "V":
+		_wdrag_raw = clampf(_wdrag_raw + dx * 2.0e-6, 0.25e-3, 2.0e-3); _wdrag_v = clampf(snappedf(_wdrag_raw, 0.05e-3), 0.25e-3, 2.0e-3); wheel_v.rotation.y += dx * 0.02
+		set_control_value("V", _wdrag_v)
+	else:
+		_wdrag_raw = clampf(_wdrag_raw + dx * 0.25, 250.0, 520.0); _wdrag_v = clampf(snappedf(_wdrag_raw, 1.0), 250.0, 520.0); wheel_t.rotation.y += dx * 0.02; flask_T = _wdrag_v
+func _grab_end() -> void:
+	if _wdrag == "": return
+	control_changed.emit(_wdrag, _wdrag_v); set_control_value(_wdrag, _wdrag_v); _wdrag = ""
+func _tap_control(p: Vector2) -> bool:
+	var r := pick_control(p)
+	if r in ["lever", "argon_valve", "clamp"]: press_control(r); return true
+	return false
+
 func _unhandled_input(e: InputEvent) -> void:
+	if EqGesture.emulated(e): return   # a finger is read as a finger (LabWorld's gesture): its tap works a switch, its drag turns a wheel, and neither also orbits
 	if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var wr := pick_control((e as InputEventMouseButton).position)
 		if wr == "wheel_v" or wr == "wheel_t": pad_turn(wr, 1 if (e as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else -1); get_viewport().set_input_as_handled(); return   # playtest: scroll over a wheel turns it
-	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var mb := e as InputEventMouseButton
-		if mb.pressed:
-			var r := pick_control(mb.position)
-			if r in ["lever", "argon_valve", "clamp"]: press_control(r); get_viewport().set_input_as_handled(); return
-			if r == "wheel_v" or r == "wheel_t":
-				_wdrag = "V" if r == "wheel_v" else "T"; _wdrag_v = flask_V if _wdrag == "V" else flask_T
-				get_viewport().set_input_as_handled(); return
-		elif _wdrag != "":
-			control_changed.emit(_wdrag, _wdrag_v); set_control_value(_wdrag, _wdrag_v); _wdrag = ""
-			get_viewport().set_input_as_handled(); return
-	if e is InputEventMouseMotion and _wdrag != "":
-		var dx := (e as InputEventMouseMotion).relative.x
-		if _wdrag == "V":
-			_wdrag_v = clampf(snappedf(_wdrag_v + dx * 2.0e-6, 0.05e-3), 0.25e-3, 2.0e-3); wheel_v.rotation.y += dx * 0.02
-			set_control_value("V", _wdrag_v)
-		else:
-			_wdrag_v = clampf(snappedf(_wdrag_v + dx * 0.25, 1.0), 250.0, 520.0); wheel_t.rotation.y += dx * 0.02; flask_T = _wdrag_v
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (e as InputEventMouseButton).pressed and _tap_control((e as InputEventMouseButton).position):
 		get_viewport().set_input_as_handled(); return
 	super(e)
 

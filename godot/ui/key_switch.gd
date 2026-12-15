@@ -64,6 +64,7 @@ class KeyDial extends Control:
 			queue_redraw()
 	func _gui_input(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_accept") and not (e is InputEventKey): sw.step_requested.emit(); accept_event(); return   # pad A on the focused key: one turn
+		if EqGesture.emulated(e): accept_event(); return   # the finger itself is read below; with its mouse copy too, one tap turned the key twice
 		if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: accept_event(); return   # the wheel over the key never zooms the camera
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _click(e.position); accept_event()
 		elif e is InputEventScreenTouch and e.pressed: _click(e.position); accept_event()
@@ -140,6 +141,7 @@ class SpeedDial extends Control:
 		sw.speed_chosen.emit(best)
 	func _gui_input(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_accept") and not (e is InputEventKey): sw.speed_chosen.emit((pos + 1) % 4); accept_event(); return   # pad A on the focused dial: the next speed (the pause bars after 16x)
+		if EqGesture.emulated(e): accept_event(); return   # (as the key: a tap on the hub stepped the speed twice)
 		if e is InputEventMouseButton and e.pressed:
 			if e.button_index == MOUSE_BUTTON_LEFT: _pick(e.position); accept_event()
 			elif e.button_index == MOUSE_BUTTON_WHEEL_UP: sw.speed_chosen.emit(mini(pos + 1, 3)); accept_event()
