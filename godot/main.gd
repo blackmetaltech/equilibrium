@@ -229,6 +229,12 @@ func game_build_chrome(r: Control) -> void:
 	if GlassSkin.on(): GlassSkin.apply(lvbay)   # pass 2: the worksheets are smoked glass over the hall, not cream paper
 	chrome.notebook_requested.connect(func(): Notebook.open(self))
 	look2 = Look2.new(); look2.app = self; look2.name = "Look2"; add_child(look2)
+	EqOnboard.attach(self)   # first-run onboarding and the ? key (ui/eq_onboard.gd)
+## A card is being read (ui/eq_onboard.gd): the plant clock stops, as it does when the app leaves the foreground. The key is one tap away.
+func hold_clock() -> void:
+	if not started or b == null or speed == 0 or str(b.g.get("status", "playing")) != "playing": return
+	if look2 != null and look2.on and look2.hud != null: look2.hud.choose_speed(0)
+	elif chrome != null: chrome.choose_speed(0)
 func game_chrome_visible(v: bool) -> void:
 	_chrome_on = v
 	if chrome != null: chrome.set_chrome_visible(v)

@@ -14,6 +14,8 @@ Android first (Pixel 9a tested, see `docs/look2/audit-1129/PHONE.md`), iOS secon
 `godot --headless --path godot -s tests/safe_area_test.gd` (258 checks, needs neither core nor the sidecar): ten phone and tablet windows (16:9 to 21:9, portrait, 4:3, UI scales 1.33 to 2.67), a hole left or right, bars, no answer, the other orientation's rectangle, a root shifted right. Run under xvfb in real 2400x1080 and 1080x2400 windows as well. Not run: the real game with core, any device.
 
 `godot/tests/phone_flow.gd` has four opt-in steps (not in the default run, never run: core is not in the tree where they were written): `-- back knob_fine portrait tablet`. `portrait` is 720x1280 with a status bar and a gesture bar, `tablet` is 2560x1600; both check title strips, HUD pieces, a unit plate, the pause plate and the keypad against the safe area. Run them, read the failures, then add the names to the default list and raise `flow-min.txt`. `tests/phone_shots.gd` takes the pictures (`phone|tablet`, `WxH`).
+`scripts/onboard-test.sh` (no core needed, `docs/ONBOARDING.md`) walks the first-run cards with real taps at 2400x1080 and 1080x2400 inside a notch and a gesture bar.
+
 `scripts/touch-test.sh` (no core needed, see `docs/TOUCH-LESSONS.md`) covers the gesture state machine, the plot and hall cameras, the lab's wheels, the knob, the cooler dial, the camera buttons and the list scroller with real touch events at phone window sizes.
 
 ## Portrait

@@ -22,7 +22,7 @@ const S := {
 	"GEAR_TIP": "Menu (Esc)", "PARTS_TAB": "Parts", "PARTS_TIP": "Show or hide the parts rack",
 	# --- keys of other workers below this line ---
 	"PR_Q_AMOUNT": "amount (moles)", "PR_Q_MASS": "mass", "PR_Q_TEMP": "temperature", "PR_Q_HEAT": "heat", "PR_Q_PRESSURE": "pressure", "PR_Q_EQ": "conversion", "PR_Q_RATE": "rate", "PR_Q_MONEY": "money",
-	"PAUSE_CONCEPTS": "Concepts",
+	"PAUSE_CONCEPTS": "Concepts", "PAUSE_HELP": "Help: how to play",
 }
 
 static var _loaded := false

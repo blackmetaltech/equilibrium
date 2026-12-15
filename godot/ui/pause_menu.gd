@@ -22,6 +22,7 @@ static func toggle(app: CbApp) -> bool:
 	var entries: Array = [["resume", "PAUSE_RESUME", func(): app.menus.close_menu()]]
 	if app.started: entries.append(["restart", "PAUSE_RESTART", func(): app.menus.close_menu(); _restart(app)])
 	if in_level and app.get("chrome") != null: entries.append(["notebook", "PAUSE_NOTEBOOK", func(): app.menus.close_menu(); app.chrome.notebook_requested.emit(); Notebook.return_to_menu(app)])
+	entries.append(["help", "PAUSE_HELP", func(): app.menus.close_menu(); EqOnboard.help(app)])   # this stage, How to play, the tour of the screen, the introduction (ui/eq_onboard.gd)
 	entries.append(["concepts", "PAUSE_CONCEPTS", func(): app.menus.close_menu(); PrimerList.open(app)])
 	entries.append(["settings", "PAUSE_SETTINGS", func(): app.menus.close_menu(); app.open_settings()])
 	entries.append(["map", "PAUSE_MAP", func(): app.menus.close_menu(); WorksMap.open(app)])
