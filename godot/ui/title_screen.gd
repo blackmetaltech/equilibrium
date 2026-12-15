@@ -36,6 +36,7 @@ static func build(app: CbApp, root: Control) -> bool:
 	entries.append(["map", T("TITLE_MAP"), func(): WorksMap.open(app)])
 	entries.append(["library", ChemLibrary.T("LIB_TITLE"), func(): ChemLibrary.open(app)])   # 11-29: the Chemical library (pick a chemical, its stage opens); replaces the old "Chapter 3 (new look)" entry
 	entries.append(["sandbox", T("TITLE_SANDBOX"), func(): app.new_game("sandbox")])
+	if not CbLayout.phone: entries.append(["help", "How to play", func(): EqOnboard.help(app)])   # the introduction and How to play (ui/eq_onboard.gd); a phone has no room for a ninth row (bug 117): its key is over the footer
 	entries.append(["settings", T("TITLE_SETTINGS"), func(): app.open_settings()])
 	if not CbLayout.is_mobile(): entries.append(["quit", T("TITLE_QUIT"), func(): app.quit_game()])
 	var first: Strip = null
@@ -86,6 +87,10 @@ static func build(app: CbApp, root: Control) -> bool:
 	if CbLayout.phone:   # the strips fill the right-hand side down to the bottom: the footer moves under the logo
 		foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); foot.grow_horizontal = Control.GROW_DIRECTION_END; foot.grow_vertical = Control.GROW_DIRECTION_BEGIN; foot.offset_left = 24.0; foot.offset_bottom = -12.0
 	root.add_child(foot)
+	if CbLayout.phone:
+		var hk := HoloTheme.button("How to play", "", 18); hk.name = "HelpKey"; hk.custom_minimum_size = Vector2(190.0, EqTheme.PHONE_TAP); hk.pressed.connect(func(): EqOnboard.help(app))
+		hk.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); hk.grow_vertical = Control.GROW_DIRECTION_BEGIN; hk.offset_left = 24.0; hk.offset_bottom = -52.0; hk.offset_top = -52.0 - EqTheme.PHONE_TAP
+		root.add_child(hk)
 	if first != null: _focus_later.call_deferred(first)
 	LabHome.env_views.call_deferred(app)
 	return true
@@ -127,6 +132,8 @@ static func continue_play(app: CbApp, info: Dictionary) -> void:
 static func new_works(app: CbApp, confirmed := false) -> void:
 	if not confirmed and WorksMap.Campaign.total_stars() > 0:
 		CbKit.confirm(app, WorksMap.T("MAP_NEW_ASK"), func(): new_works(app, true), WorksMap.T("MAP_NEW_YES")); return
+	var lv0: Array = app.b.levels()
+	if EqOnboard.gate_intro(app, func(): new_works(app, true), str((lv0[0] as Dictionary).get("id", "")) if not lv0.is_empty() else ""): return   # a first game: the introduction, then the job (ui/eq_onboard.gd)
 	if CbSettings.last_mode == "" or CbSettings.last_mode == "sandbox": CbSettings.last_mode = "learner"
 	WorksMap.Campaign.reset(); WorksMap.Campaign.push_world(app)
 	var lv: Array = app.b.levels()

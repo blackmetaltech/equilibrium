@@ -21,6 +21,7 @@ var _hover := false
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL; custom_minimum_size = Vector2(176, 168); mouse_filter = Control.MOUSE_FILTER_STOP
+	set_meta("own_drag", true)   # EqTouchScroll: a finger on the dial turns the dial, never the list under it
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_entered.connect(queue_redraw); focus_exited.connect(queue_redraw)
 	mouse_entered.connect(func(): _hover = true; queue_redraw()); mouse_exited.connect(func(): _hover = false; queue_redraw())
@@ -102,8 +103,41 @@ func _soon() -> void:   # wheel / keys: commit when the player stops turning
 	var t := get_tree().create_timer(0.35); _timer = t
 	t.timeout.connect(func(): if _timer == t and not _drag: _commit())
 
+# ---- a finger on the dial (docs/TOUCH-LESSONS.md): it grabs the dial where it lands and turns it by the angle it travels about the centre. The value never jumps
+# to the finger on the press (a thumb resting on the dial set the cooler 200 K away); a tap, down and up in place, sets it there as a click does. ----------
+var _tid := -1            ## the finger on the dial (-1: none); any finger can turn it, the emulated mouse only follows the first one down
+var _tstart := Vector2.ZERO
+var _ta := 0.0
+var _traw := 0.0          ## the value before rounding to a kelvin: a slow turn adds up
+var _tturn := false
+func _finger(e: InputEventScreenTouch) -> void:
+	if e.pressed:
+		if _tid != -1: return
+		_tid = e.index; _tstart = e.position; _tturn = false; grab_focus()
+	elif e.index == _tid:
+		_tid = -1
+		if _tturn: _drag = false; _commit()
+		elif not e.canceled and e.position.distance_to(_tstart) <= EqGesture.dp(12.0): _set_from_pos(e.position); _timer = null; _commit()   # (one commit: the pending one is dropped)
+		queue_redraw()
+func _finger_move(e: InputEventScreenDrag) -> void:
+	if e.index != _tid: return
+	var d := e.position - _centre()
+	if not _tturn:
+		if e.position.distance_to(_tstart) <= EqGesture.dp(6.0): return
+		_tturn = true; _drag = true; _ta = (_tstart - _centre()).angle(); _traw = value_k
+	if d.length() < 10.0: return   # on the hub the angle means nothing
+	var da := wrapf(d.angle() - _ta, -PI, PI); _ta = d.angle()
+	_traw = clampf(_traw + da / SWEEP * (hi_k - lo_k), lo_k, hi_k)
+	_apply_k(roundf(_traw), false)
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and _tid != -1:
+		_tid = -1; _tturn = false; _drag = false   # the lift will never arrive
+
 func _gui_input(e: InputEvent) -> void:
 	if not enabled: return
+	if e is InputEventScreenTouch: _finger(e); accept_event(); return
+	if e is InputEventScreenDrag: _finger_move(e); accept_event(); return
+	if EqGesture.emulated(e): accept_event(); return   # finger 0's mouse copy: the finger itself was read above
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:

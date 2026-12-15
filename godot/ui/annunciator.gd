@@ -77,6 +77,7 @@ func _process(dt: float) -> void:
 	if unacked() > 0 and not CbSettings.reduced_motion: queue_redraw()
 
 func _gui_input(e: InputEvent) -> void:
+	if EqGesture.emulated(e): return   # the finger itself is read below; with its mouse copy too, a tap on one window acknowledged it and then all the others
 	var p := Vector2.ZERO; var hit := false
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: p = e.position; hit = true
 	elif e is InputEventScreenTouch and e.pressed: p = e.position; hit = true

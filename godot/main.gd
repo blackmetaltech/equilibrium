@@ -229,6 +229,12 @@ func game_build_chrome(r: Control) -> void:
 	if GlassSkin.on(): GlassSkin.apply(lvbay)   # pass 2: the worksheets are smoked glass over the hall, not cream paper
 	chrome.notebook_requested.connect(func(): Notebook.open(self))
 	look2 = Look2.new(); look2.app = self; look2.name = "Look2"; add_child(look2)
+	EqOnboard.attach(self)   # first-run onboarding and the ? key (ui/eq_onboard.gd)
+## A card is being read (ui/eq_onboard.gd): the plant clock stops, as it does when the app leaves the foreground. The key is one tap away.
+func hold_clock() -> void:
+	if not started or b == null or speed == 0 or str(b.g.get("status", "playing")) != "playing": return
+	if look2 != null and look2.on and look2.hud != null: look2.hud.choose_speed(0)
+	elif chrome != null: chrome.choose_speed(0)
 func game_chrome_visible(v: bool) -> void:
 	_chrome_on = v
 	if chrome != null: chrome.set_chrome_visible(v)
@@ -239,6 +245,7 @@ func game_chrome_visible(v: bool) -> void:
 		if tag != null and tag.has_method("dismiss"): tag.dismiss()
 	if look2 != null and b != null: look2.sync()
 func game_relayout() -> void:
+	if root != null and CbLayout.is_mobile(): EqSafe.fit(self, true)   # bug 202: the root is on the screen before anything is laid out in it (no-op off a device)
 	if chrome != null: chrome.layout()
 	if bay != null: bay.layout()
 	if lvbay != null: lvbay.layout()
@@ -293,19 +300,47 @@ const FF_MAX := 32
 const FF_PER_FRAME := 2
 var _owed := 0.0
 var _wall_us := 0
-## Phone pass 3: a landscape phone turned over keeps its window size (no resize signal) but moves the camera hole to the other side: the safe area is read again twice a second.
+## Phone pass 3: a landscape phone turned over keeps its window size (no resize signal) but moves the camera hole to the other side: the safe area is read again four times a second.
+## Bug 202 (the whole UI shifted to the right and cut off on a phone): Android answers (0,0,0,0) until the window has its insets and a portrait rectangle while the phone turns, and the
+## first answer read here was stored without being applied. Now every new answer goes to the shell (_apply_safe_area), and EqSafe checks the result: a root that is off the screen, or an
+## inset the screen cannot have, is repaired (ui/eq_safe.gd; a debug build prints one EQ_SAFE line per change and shows it for 20 s, so a photo of the phone carries the numbers).
 var _sa_last := Rect2i()
 var _sa_t := 0.0
+var _sa_loops := 0
+var _sa_note: Label
 func _watch_safe_area(dt: float) -> void:
-	if not CbLayout.is_mobile(): return
+	if not CbLayout.is_mobile() or root == null: return
 	_sa_t += dt
-	if _sa_t < 0.5: return
+	if _sa_t < 0.25: return
 	_sa_t = 0.0
 	var sa := DisplayServer.get_display_safe_area()
-	if sa != _sa_last:
-		var first := _sa_last == Rect2i()
-		_sa_last = sa
-		if not first: _relayout()
+	var moved := sa != _sa_last
+	var first := _sa_last == Rect2i()
+	_sa_last = sa
+	if not bool(EqSafe.device().known):   # a desktop or a flow imitating a phone: as before (the shell's CB_INSET stands)
+		if moved and not first: _relayout()
+		return
+	if moved: _apply_safe_area()
+	if EqSafe.fit(self, true) or moved:
+		if _sa_loops < 4: _sa_loops += 1; _relayout()   # (bounded: a shell that puts its own insets back at every layout is repaired in game_relayout, not answered with another layout)
+	else: _sa_loops = 0
+	_safe_note()
+
+## Debug builds on a device (and EQ_SAFE_SHOW=1): the EQ_SAFE line on the screen for the first 20 s and for 20 s after it changes.
+var _sa_note_line := ""
+var _sa_note_until := 0
+func _safe_note() -> void:
+	if not ((OS.is_debug_build() and (OS.has_feature("android") or OS.has_feature("ios"))) or OS.get_environment("EQ_SAFE_SHOW") == "1"): return
+	var line := "%s window=%s fixes=%d" % [EqSafe.last_line, str(get_tree().root.size), EqSafe.fixes]
+	if line != _sa_note_line: _sa_note_line = line; _sa_note_until = Time.get_ticks_msec() + 20000
+	var on := Time.get_ticks_msec() < _sa_note_until
+	if _sa_note == null and on:
+		var layer := CanvasLayer.new(); layer.layer = 120; layer.name = "SafeNote"; add_child(layer)
+		_sa_note = Label.new(); _sa_note.mouse_filter = Control.MOUSE_FILTER_IGNORE; _sa_note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		_sa_note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); _sa_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_sa_note.add_theme_color_override("font_color", Color(1, 0.9, 0.3)); _sa_note.add_theme_color_override("font_outline_color", Color.BLACK); _sa_note.add_theme_constant_override("outline_size", 4)
+		layer.add_child(_sa_note)
+	if _sa_note != null: _sa_note.visible = on; _sa_note.text = line
 
 func _process(dt: float) -> void:
 	_watch_safe_area(dt)

@@ -22,6 +22,7 @@ func relayout() -> void:
 	custom_minimum_size = Vector2(cols * s + (cols - 1) * gap, rows * s + (rows - 1) * gap); size = custom_minimum_size
 
 func _input_btn(e: InputEvent, which: String, c: Control) -> void:
+	if EqGesture.emulated(e): return   # the finger itself is read below; with its mouse copy too, one tap turned or zoomed twice
 	if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 		pressed.emit(which); _hot = which; c.queue_redraw(); get_tree().create_timer(0.12).timeout.connect(func() -> void:
 			_hot = ""; if is_instance_valid(c): c.queue_redraw())

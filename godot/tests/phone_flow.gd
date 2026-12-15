@@ -1198,7 +1198,8 @@ func _knob_fine() -> void:
 	check(k._fine_touch, "held still on the dial: the fine mode is on")
 	var prev := c
 	for i in range(1, 7):
-		var p := c + Vector2(0, -10 * i); ev_mouse(p, true, true, p - prev); prev = p; await frames(1)
+		var p := c + Vector2(0, -10 * i); ev_mouse(p, true, true, p - prev)
+		var sd := InputEventScreenDrag.new(); sd.index = 0; sd.position = p; sd.relative = p - prev; root.push_input(sd, true); prev = p; await frames(1)   # the knob reads the finger, not its mouse copy
 	var fine_d := k.value - v0
 	ev_touch(prev, false); ev_mouse(prev, false); await frames(3)
 	check(absf(fine_d) > 0.0 and absf(fine_d) < absf(plain), "the fine drag moves less than the plain drag (%.4g against %.4g)" % [fine_d, plain])
