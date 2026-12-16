@@ -230,6 +230,7 @@ func game_build_chrome(r: Control) -> void:
 	chrome.notebook_requested.connect(func(): Notebook.open(self))
 	look2 = Look2.new(); look2.app = self; look2.name = "Look2"; add_child(look2)
 	EqOnboard.attach(self)   # first-run onboarding and the ? key (ui/eq_onboard.gd)
+	EqTap.attach(self)       # a finger tap on a key always presses it, whatever became of the engine's own press (ui/eq_tap.gd)
 ## A card is being read (ui/eq_onboard.gd): the plant clock stops, as it does when the app leaves the foreground. The key is one tap away.
 func hold_clock() -> void:
 	if not started or b == null or speed == 0 or str(b.g.get("status", "playing")) != "playing": return

@@ -29,6 +29,8 @@ static func is_busy() -> bool:
 	if _down and Time.get_ticks_msec() - _down_ms > 2500: _down = false
 	return _down or _gliding or Time.get_ticks_msec() - _last_end < SETTLE_MS
 
+static var modal: Node = null   ## a card that covers the whole screen (ui/eq_onboard_card.gd): only the lists inside it scroll while it is up
+
 var _last := Vector2.ZERO
 var _btn: BaseButton = null
 var _pressing := false
@@ -96,6 +98,7 @@ func _begin(p: Vector2) -> void:
 	var hit: Array = []
 	for s in get_tree().root.find_children("*", "ScrollContainer", true, false):
 		var sc := s as ScrollContainer
+		if modal != null and is_instance_valid(modal) and modal.is_inside_tree() and not modal.is_ancestor_of(sc): continue   # an onboarding card is up: the lists under it are not the finger's (a drag over Next scrolled the title's list and let the key go)
 		if sc.is_visible_in_tree() and sc.get_global_rect().has_point(p) and not _covered(sc, p):
 			var depth := 0; var q: Node = sc
 			while q != null: depth += 1; q = q.get_parent()

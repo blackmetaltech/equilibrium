@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The onboarding tests (godot/tests/onboard): the introduction, the stage cards, the tours, Help and what is remembered, with real touch events at phone window sizes
 # (2400x1080 and 1080x2400 at 2 px per logical px, with a notch and a gesture bar) and on a desktop window.
+# The first phone that ran the cards is one of the windows (2424x1080, 2 px per logical px, root at (76,6) 1122x526): Next, Back and Skip are tapped there with the
+# focus taken from them every frame, by a second finger while a thumb rests, without the finger's mouse copy, and by a mouse; a HUD key the same way (ui/eq_tap.gd).
 # They run WITHOUT core: the game's ui and look2 folders and the kit's BmSave are copied into a scratch project next to the stubs of tests/touch, and the HUD the tours
 # point at is a stand-in with the real node names. They prove the cards, not the real HUD under them: that needs the game (core) or a device.
 # Usage: scripts/onboard-test.sh [out-dir]      (GODOT=godot; SHOTS=1 under a display, e.g. xvfb-run -a, also writes pictures)

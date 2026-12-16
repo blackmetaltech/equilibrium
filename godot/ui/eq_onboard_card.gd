@@ -4,6 +4,10 @@ extends CanvasLayer
 ## A page may point at a piece of the screen (`find`: node names): the card then sits beside it, the scrim over the game has a hole there with a teal ring,
 ## and the pieces of the earlier pages stay half lit, so a screen is shown one piece at a time instead of all at once.
 ## Nothing under the card can be touched while it is up. Esc and Android Back skip; Enter, Space and pad A press the key in focus.
+## The keys are pressed HERE, from `_input`, not by the engine's Button (first phone run: the card was up and Next could not be pressed, the game was stuck).
+## A finger (any finger, not only the first one down), its left-button copy or a mouse that goes down on a key and lifts on it presses it, once a tap. So a
+## key works whether or not it still holds the focus when the finger lifts (the engine drops a press whose key lost the focus), whether or not the finger has
+## a mouse copy, and whatever the list scroller does with the copy. The Button under it only draws.
 ## Free of core: it asks its owner for the safe rectangle (`safe_fn`) and for a named, visible control (`find_fn`).
 signal finished(skipped: bool)
 
@@ -34,6 +38,11 @@ var _settle := 0
 var _body_h := -1.0
 var _t := 0.0
 var _font_log: Array = []   ## every text size set on this card (a test reads it against the floor)
+var _fingers := {}          # finger index -> [key, where it went down]
+var _mouse_key = null       # the key the left button (a mouse, or a finger's copy) went down on
+var _mouse_at := Vector2.ZERO
+var _spent := false         # this tap has pressed its key: its other copy (the touch after the mouse copy) presses nothing
+var taps := 0               ## keys pressed (tests)
 
 class Scrim extends Control:
 	var dark := 0.8
@@ -70,6 +79,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	add_to_group("bm_back_modal")   # BM.GROUP_BACK: Android Back comes here first (bm_back below)
+	EqTouchScroll.modal = self
 	host = Control.new(); host.name = "Host"; host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); host.mouse_filter = Control.MOUSE_FILTER_STOP; add_child(host)
 	scrim = Scrim.new(); scrim.name = "Scrim"; scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); host.add_child(scrim)
 	panel = PanelContainer.new(); panel.name = "Panel"; panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -80,11 +90,11 @@ func _ready() -> void:
 	scroll = ScrollContainer.new(); scroll.name = "Scroll"; scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(scroll)
 	body = VBoxContainer.new(); body.name = "Body"; body.add_theme_constant_override("separation", 10); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; scroll.add_child(body)
 	var foot := HBoxContainer.new(); foot.name = "Foot"; foot.add_theme_constant_override("separation", 10); vb.add_child(foot)
-	skip_btn = _button("Skip", ""); skip_btn.name = "Skip"; skip_btn.pressed.connect(skip); foot.add_child(skip_btn)
+	skip_btn = _button("Skip", ""); skip_btn.name = "Skip"; _wire(skip_btn, skip); foot.add_child(skip_btn)
 	count = _label("", 16, HoloTheme.MUTED, 500); count.name = "Count"; count.size_flags_horizontal = Control.SIZE_EXPAND_FILL; count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(count)
-	back_btn = _button("Back", ""); back_btn.name = "Back"; back_btn.pressed.connect(back); foot.add_child(back_btn)
-	next_btn = _button("Next", "go"); next_btn.name = "Next"; next_btn.pressed.connect(next); foot.add_child(next_btn)
+	back_btn = _button("Back", ""); back_btn.name = "Back"; _wire(back_btn, back); foot.add_child(back_btn)
+	next_btn = _button("Next", "go"); next_btn.name = "Next"; _wire(next_btn, next); foot.add_child(next_btn)
 	get_viewport().size_changed.connect(_resettle)
 	show_page(index)
 
@@ -95,6 +105,30 @@ func _button(text: String, style: String) -> Button:
 	var b := HoloTheme.button(text, style, 18); _font_log.append(HoloTheme.fs(18))
 	b.custom_minimum_size = Vector2(118.0, tap())   # a 48 dp target on a phone, wide enough for a thumb
 	return b
+
+## What a key does. It is called from `_input` (below), never from the Button's own `pressed`.
+func _wire(b: Button, act: Callable) -> void: b.set_meta("eq_act", act)
+
+## The key of this card at p (the root viewport's logical pixels, as `_input` gets them), or null.
+func key_at(p: Vector2) -> Button:
+	if panel == null or not panel.get_global_rect().has_point(p): return null
+	for k in [skip_btn, back_btn, next_btn] + body.find_children("*", "Button", true, false):
+		var b := k as Button
+		if not b.has_meta("eq_act") or not b.is_visible_in_tree() or b.disabled or not b.get_global_rect().has_point(p): continue
+		if scroll.is_ancestor_of(b) and not scroll.get_global_rect().has_point(p): continue   # scrolled out of the page
+		return b
+	return null
+
+## A finger or the button lifted at p; it went down on `k` at `from`.
+func _lift(k, from: Vector2, p: Vector2) -> void:
+	if _spent or done or k == null or not is_instance_valid(k): return
+	var b := k as Button
+	if not b.is_visible_in_tree() or b.disabled or not b.has_meta("eq_act"): return
+	var slop := EqGesture.dp(8.0)
+	if not b.get_global_rect().grow(slop).has_point(p): return
+	if scroll.is_ancestor_of(b) and (p.distance_to(from) > slop or EqTouchScroll.is_busy()): return   # the page was dragged, not a key tapped
+	_spent = true; taps += 1
+	(b.get_meta("eq_act") as Callable).call()
 
 ## The smallest side of a key: 48 dp on a phone (62.4 logical px in the phone layout), 44 px with a mouse.
 func tap() -> float: return 62.4 if (phone or touch) else 44.0
@@ -123,7 +157,7 @@ func show_page(i: int) -> void:
 	for a in acts:
 		var b := _button(str(a[0]), ""); b.name = "Act_" + str(a[2]) if a.size() > 2 else b.name; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var act: Callable = a[1]
-		b.pressed.connect(func(): act.call())
+		_wire(b, func(): act.call())
 		grid.add_child(b)
 	var last := index == pages.size() - 1
 	back_btn.visible = index > 0
@@ -150,11 +184,39 @@ func bm_back() -> void: skip()
 func close(skipped: bool) -> void:
 	if done: return
 	done = true
+	if EqTouchScroll.modal == self: EqTouchScroll.modal = null
 	finished.emit(skipped)
 	queue_free()
 
+func _exit_tree() -> void:
+	if EqTouchScroll.modal == self: EqTouchScroll.modal = null
+
 func _input(e: InputEvent) -> void:
-	if done: return
+	if done or host == null: return
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if t.pressed:
+			_spent = false
+			var k := key_at(t.position)
+			if k != null: _fingers[t.index] = [k, t.position]
+			else: _fingers.erase(t.index)
+		elif _fingers.has(t.index):
+			var f: Array = _fingers[t.index]; _fingers.erase(t.index)
+			if not t.canceled: _lift(f[0], f[1], t.position)
+		return
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mb := e as InputEventMouseButton
+		if mb.pressed: _spent = false; _mouse_key = key_at(mb.position); _mouse_at = mb.position
+		else:
+			var k = _mouse_key; _mouse_key = null
+			_lift(k, _mouse_at, mb.position)
+		return
+	if e.is_action_pressed("ui_accept") and not e.is_echo():   # Enter, Space, pad A: the key in focus, or Next when the focus was taken off the card
+		var fo := get_viewport().gui_get_focus_owner()
+		var k: Button = fo as Button if fo is Button and (fo as Button).has_meta("eq_act") and panel.is_ancestor_of(fo) else next_btn
+		get_viewport().set_input_as_handled()
+		if k.is_visible_in_tree() and not k.disabled: taps += 1; (k.get_meta("eq_act") as Callable).call()
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match (e as InputEventKey).keycode:
 			KEY_ESCAPE: get_viewport().set_input_as_handled(); skip()
