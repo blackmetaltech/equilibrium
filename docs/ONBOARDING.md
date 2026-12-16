@@ -16,7 +16,7 @@ The introduction's last page is the first job's card, so L00 does not show a sec
 
 ## Where it lives
 - `godot/ui/eq_onboard.gd` `EqOnboard`: what has been seen, which card a screen is owed (`Watch`, four times a second: introduction, then stage card, then tour; one at a time; never over a dialog of the shell), Help, the ? key.
-- `godot/ui/eq_onboard_card.gd` `EqOnboardCard`: the card. It blocks everything under it, sits beside the piece it points at (`place`), and keeps inside the safe rectangle it is given.
+- `godot/ui/eq_onboard_card.gd` `EqOnboardCard`: the card. It blocks everything under it, sits beside the piece it points at (`place`), and keeps inside the safe rectangle it is given. Its keys are pressed from the card's own `_input` (a finger, any finger, a mouse, Enter or pad A), not by the engine's Button: a key works whether or not it still holds the focus when the finger lifts (first phone run: Next could not be pressed; `docs/TOUCH-LESSONS.md` fact 6). `ui/eq_tap.gd` is the same net under every other key (the pause plate, Saves, the ? key, the title).
 - `godot/ui/eq_onboard_data.gd` `EqOnboardData`: the words. `STAGES` has one entry per job in `src/levels/registry.ts`, written from the engine's briefs and goals. A new job needs an entry (the test lists the ids); without one the card falls back to the engine's title and first note.
 - Hooks: `main.gd` (`EqOnboard.attach`, `hold_clock`: a card is read with the plant clock stopped), `ui/title_screen.gd` (`gate_intro` in New works, the title's key), `ui/pause_menu.gd`.
 - Remembered in `user://eq_onboard.cfg`, written through `BmSave` (atomic, backups, part of export and snapshots). A debug session writes nothing of the owner's.

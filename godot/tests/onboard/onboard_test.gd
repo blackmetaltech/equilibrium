@@ -22,6 +22,25 @@ func tap(p: Vector2) -> void:
 		await frames(1)
 func tap_on(c: Control) -> void: await tap(c.get_global_rect().get_center())
 
+## A tap as a hand makes it: finger `index` down, held for a few frames, a little travel, up. Window pixels = logical pixels x scale, as a phone sends them.
+func finger(index: int, p: Vector2, down: bool) -> void:
+	var t := InputEventScreenTouch.new(); t.index = index; t.position = p * scale; t.pressed = down
+	Input.parse_input_event(t); Input.flush_buffered_events()
+func tap_real(p: Vector2, index := 0, travel := Vector2(1.5, 1.0), hold := 4) -> void:
+	finger(index, p, true); await frames(hold)
+	if travel != Vector2.ZERO:
+		var d := InputEventScreenDrag.new(); d.index = index; d.position = (p + travel) * scale; d.relative = travel * scale
+		Input.parse_input_event(d); Input.flush_buffered_events(); await frames(1)
+	finger(index, p + travel, false); await frames(3)
+
+## What the shell does to a key that is not its own: something else takes the keyboard focus, every frame. The engine's Button drops a press that is under
+## way when its key loses the focus, so with this running a key that leans on the engine's press is dead (the first phone run: "cannot press Next").
+class Thief extends Node:
+	var park: Button
+	var on := false
+	func _process(_dt: float) -> void:
+		if on and park != null and park.is_inside_tree() and get_viewport().gui_get_focus_owner() != park: park.grab_focus()
+
 func window(px: Vector2i, factor: float) -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS; root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	root.content_scale_size = Vector2i(1920, 1080) if px.x > px.y else Vector2i(1080, 1920)
@@ -61,7 +80,8 @@ func _initialize() -> void:
 	check(not EqOnboard.auto, "under a test script the automatic cards are off by themselves (the game's flow tests are not stood over)")
 	EqOnboard.auto = true
 	_words(); _rules(); _memory()
-	for mode in [["phone-landscape", Vector2i(2400, 1080), 2.0, Vector4(48, 0, 0, 12), true], ["phone-upright", Vector2i(1080, 2400), 2.0, Vector4(0, 52, 0, 24), true], ["desktop", Vector2i(1920, 1080), 1.0, Vector4.ZERO, false]]:
+	# phone-real: the first phone that ran the cards (EQ_SAFE win=(2424,1080) view=(1212,540) root=[P:(76,6),S:(1122,526)]), with the focus taken from the card's keys all the time
+	for mode in [["phone-real", Vector2i(2424, 1080), 2.0, Vector4(76, 6, 14, 8), true], ["phone-landscape", Vector2i(2400, 1080), 2.0, Vector4(48, 0, 0, 12), true], ["phone-upright", Vector2i(1080, 2400), 2.0, Vector4(0, 52, 0, 24), true], ["desktop", Vector2i(1920, 1080), 1.0, Vector4.ZERO, false]]:
 		await window(mode[1], mode[2])
 		CbLayout.phone = mode[4]; CbLayout.touch = mode[4]
 		print("ONBOARD-TEST %s: window %s, logical %s" % [mode[0], str(root.size), str(root.get_visible_rect().size)])
@@ -209,6 +229,59 @@ func _page_ok(tag: String, app: App, safe: Rect2, phone: bool) -> void:
 	if out_dir != "" and DisplayServer.get_name() != "headless":
 		_shot += 1; root.get_texture().get_image().save_png("%s/%s-%02d-%s-%d.png" % [out_dir, tag, _shot, c.kind, c.index + 1])
 
+## The first card, pressed the hard ways (the first phone run: the card was up, Next and Skip did nothing). Leaves the card on its first page.
+func _hard(tag: String, thief: Thief) -> void:
+	await frames(10)
+	var c := EqOnboard.card
+	var at := func(b: Button) -> Vector2: return b.get_global_rect().get_center()
+	thief.on = true; await frames(2)
+	check(root.gui_get_focus_owner() == thief.park, "%s: (the focus is off the card, on a key of the shell)" % tag)
+	await tap_real(at.call(c.next_btn))
+	check(c.index == 1 and c.taps == 1, "%s: Next under a finger goes on one page though the focus is taken from it all the time (page %d, %d presses)" % [tag, c.index + 1, c.taps])
+	await tap_real(at.call(c.back_btn))
+	check(c.index == 0, "%s: Back the same" % tag)
+	await tap(at.call(c.next_btn)); await frames(2)
+	check(c.index == 1, "%s: a one-frame tap on Next the same" % tag)
+	finger(0, Vector2(c.host.size.x - 20.0, c.host.size.y - 20.0), true); await frames(2)   # a thumb resting on the glass: the first finger down owns the mouse copy
+	await tap_real(at.call(c.next_btn), 1)
+	check(c.index == 2, "%s: Next under a second finger, while a thumb rests on the glass, goes on one page (page %d)" % [tag, c.index + 1])
+	finger(0, Vector2(c.host.size.x - 20.0, c.host.size.y - 20.0), false); await frames(2)
+	check(c.index == 2, "%s: and the thumb lifting presses nothing" % tag)
+	Input.emulate_mouse_from_touch = false
+	await tap_real(at.call(c.next_btn))
+	check(c.index == 3, "%s: Next works without the finger's mouse copy (page %d)" % [tag, c.index + 1])
+	Input.emulate_mouse_from_touch = true
+	await tap_real(at.call(c.next_btn), 0, Vector2(0, 120))
+	check(c.index == 3, "%s: a finger that slides off Next presses nothing" % tag)
+	for down in [true, false]:   # a mouse (a desktop, a phone layout under test)
+		var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = down; mb.position = at.call(c.back_btn) * scale; mb.global_position = mb.position
+		Input.parse_input_event(mb); Input.flush_buffered_events(); await frames(2)
+	check(c.index == 2, "%s: Back under a mouse click goes back one page" % tag)
+	var key := InputEventKey.new(); key.keycode = KEY_ENTER; key.physical_keycode = KEY_ENTER; key.pressed = true; Input.parse_input_event(key); Input.flush_buffered_events(); await frames(2)
+	key = InputEventKey.new(); key.keycode = KEY_ENTER; key.physical_keycode = KEY_ENTER; key.pressed = false; Input.parse_input_event(key); Input.flush_buffered_events(); await frames(2)
+	check(c.index == 3 and thief.park.button_pressed == false, "%s: Enter presses Next though the focus is on a key under the card (page %d)" % [tag, c.index + 1])
+	for i in 3: await tap_real(at.call(c.back_btn))
+	check(c.index == 0 and not c.back_btn.visible, "%s: and three taps on Back are three pages back" % tag)
+	var n0 := c.taps
+	await tap_real(c.title.get_global_rect().get_center()); await tap_real(Vector2(c.host.size.x * 0.5, 3.0))
+	check(c.index == 0 and c.taps == n0 and EqOnboard.is_open(), "%s: a tap on the card's text or on the scrim presses nothing" % tag)
+	thief.on = false
+	# a list of the screen under the card (the title's) is not the finger's while the card is up: a drag across Next moves nothing under it
+	var app := thief.get_parent() as App
+	var ts := EqTouchScroll.new(); app.add_child(ts)
+	var lst := ScrollContainer.new(); lst.name = "TitleList"; lst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); app.root.add_child(lst)
+	var col := VBoxContainer.new(); lst.add_child(col)
+	for i in 40:
+		var row := Button.new(); row.text = "row %d" % i; row.custom_minimum_size = Vector2(300, 62); col.add_child(row)
+	await frames(3); lst.scroll_vertical = 200; await frames(2)
+	await tap_real(at.call(c.next_btn), 0, Vector2(0, -60))
+	check(lst.scroll_vertical == 200 and c.index == 0, "%s: a finger dragged across the card scrolls no list under it (scroll %d)" % [tag, lst.scroll_vertical])
+	await tap_real(at.call(c.next_btn), 0, Vector2(3, -2))
+	check(c.index == 1, "%s: and Next over a list of the screen under the card still goes on" % tag)
+	await tap_real(at.call(c.back_btn))
+	check(c.index == 0, "%s: (back on the first page)" % tag)
+	lst.free(); ts.free(); await frames(2)
+
 ## Walk the card that is up to its end with real taps on Next. Returns how many pages were seen.
 func _walk(tag: String, app: App, safe: Rect2, phone: bool) -> int:
 	var n := 0
@@ -227,6 +300,9 @@ func _play(tag: String, inset: Vector4) -> void:
 	app.root = Control.new(); app.root.name = "Root"; app.root.mouse_filter = Control.MOUSE_FILTER_IGNORE; app.add_child(app.root)
 	app.root.position = Vector2(inset.x, inset.y); app.root.size = view - Vector2(inset.x + inset.z, inset.y + inset.w)   # as the shell insets its root (core's _apply_safe_area, ui/eq_safe.gd)
 	var safe := Rect2(app.root.position, app.root.size)
+	var park := Button.new(); park.name = "Park"; park.text = "shell key"; park.focus_mode = Control.FOCUS_ALL; park.position = Vector2(2, 2); park.size = Vector2(60, 30); app.root.add_child(park)
+	var thief := Thief.new(); thief.park = park; app.add_child(thief)
+	EqTap.attach(app)   # as main.gd does
 	var w := EqOnboard.attach(app)
 	w.set_process(false)   # the test takes the watcher's steps itself (under a display its own quarter-second clock would open the next card between two checks)
 	await frames(3)
@@ -237,6 +313,8 @@ func _play(tag: String, inset: Vector4) -> void:
 	var went := [0]
 	check(EqOnboard.gate_intro(app, func(): went[0] += 1, "L00") and EqOnboard.is_open() and EqOnboard.card.kind == "intro", "%s: New works on a new save opens the introduction first" % tag)
 	check(went[0] == 0, "%s: and the job waits for it" % tag)
+	await _hard(tag, thief)
+	thief.on = tag == "phone-real"   # this phone walks everything below with the focus taken away all the time
 	var n: int = await _walk(tag, app, safe, phone)
 	check(n == EqOnboardData.INTRO.size() and went[0] == 1 and EqOnboard.intro_seen, "%s: %d pages by taps on Next, then the job starts once, and the introduction is remembered" % [tag, n])
 	check(EqOnboard.stages_seen == ["L00"], "%s: the introduction's last page stands for the first job's stage card" % tag)
@@ -270,6 +348,19 @@ func _play(tag: String, inset: Vector4) -> void:
 	await frames(2)
 	await tap_on(hud.get_node("Brief/Begin")); await frames(2)
 	check(app.pressed_under == 1, "%s: with the card gone the Begin key under it works" % tag)
+	# a key that is not the card's, with the focus taken from it between finger down and finger up: the engine drops the press, EqTap presses it, once
+	var was_on := thief.on; var r0 := EqTap.rescued
+	thief.on = true
+	await tap_real(hud.get_node("Brief/Begin").get_global_rect().get_center()); await frames(2)
+	check(app.pressed_under == 2, "%s: a key of the HUD pressed by a finger while something else takes the focus still presses, once (%d)" % [tag, app.pressed_under])
+	check(EqTap.rescued > r0, "%s: (the engine did drop that press: the focus left the key under the finger)" % tag)
+	thief.on = false; r0 = EqTap.rescued
+	await tap_real(hud.get_node("Brief/Begin").get_global_rect().get_center()); await frames(2)
+	check(app.pressed_under == 3 and EqTap.rescued == r0, "%s: and a tap the engine handles is not pressed a second time (%d)" % [tag, app.pressed_under])
+	var p_off: Vector2 = hud.get_node("Brief/Begin").get_global_rect().get_center()
+	await tap_real(p_off, 0, Vector2(0, 90)); await frames(2)
+	check(app.pressed_under == 3, "%s: a finger that slides off a key presses nothing" % tag)
+	thief.on = was_on
 
 	# the ? key and Help
 	check(w.help_btn.visible and safe.grow(0.5).encloses(w.help_btn.get_global_rect()) and w.help_btn.size.x >= (62.0 if phone else 43.5), "%s: the ? key is inside the safe area and a full target (%s)" % [tag, str(w.help_btn.get_global_rect())])
@@ -307,8 +398,10 @@ func _play(tag: String, inset: Vector4) -> void:
 	check(w.step() == "stage" and EqOnboard.card.kind == "stage" and EqOnboard.card.title.text == "Moles, Not Kilograms", "%s: a new job opens on its stage card" % tag)
 	await _page_ok(tag, app, safe, phone)
 	check(EqOnboard.card.kicker.text == "Chapter 1  ·  The Bench  ·  QC lab, pilot skid", "%s: it names the chapter and the place" % tag)
-	await tap_on(EqOnboard.card.skip_btn); await frames(3)
-	check(not EqOnboard.is_open() and EqOnboard.stages_seen.has("L01"), "%s: Skip closes it and it is not shown again" % tag)
+	var th := thief.on; thief.on = true; await frames(2)
+	await tap_real(EqOnboard.card.skip_btn.get_global_rect().get_center()); await frames(3)
+	thief.on = th
+	check(not EqOnboard.is_open() and EqOnboard.stages_seen.has("L01"), "%s: Skip under a finger closes it, though the focus is taken from it, and it is not shown again" % tag)
 	check(w.step() == "tour" and EqOnboard.card.kind == "tour", "%s: then the build screen's tour" % tag)
 	check(EqOnboard.card.pages.size() == 7, "%s: the build tour has the steps this screen has pieces for (%d)" % [tag, EqOnboard.card.pages.size()])
 	n = await _walk(tag, app, safe, phone)
