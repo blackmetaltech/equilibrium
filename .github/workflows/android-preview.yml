@@ -4,6 +4,11 @@ on:
   push:
     branches: [claude/android-apk]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing release tag to attach the APK to (e.g. v0.15.0); empty = publish a pre-release'
+        required: false
+        default: ''
 
 env:
   GODOT_VERSION: 4.7.2
@@ -16,6 +21,8 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.sha }}
       - name: Core submodule over SSH (deploy key CORE_SSH_KEY)
         env: { CORE_SSH_KEY: "${{ secrets.CORE_SSH_KEY }}" }
         run: |
@@ -88,6 +95,13 @@ jobs:
           cat > notes.md <<NOTES
           Debug-signed Android preview built by CI from the claude/mobile-port branch at ${GITHUB_SHA::7}. It is for sideloading only (enable installs from unknown sources); it is signed with a throwaway debug key, so it will not update over a different build's signature and is not a Play Store build. The author has not installed or run it on any device: arm64-v8a only (no 32-bit or x86 emulator support), and it is unverified that it installs, launches, that the bundled Node sidecar starts, that touch controls work, and that performance or saves behave on real hardware. Expect rough edges.
           NOTES
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            v="${{ inputs.release_tag }}"; v="${v#v}"
+            cp "${{ steps.name.outputs.apk }}" "${GAME}-${v}-android-debug.apk"
+            sha256sum "${GAME}-${v}-android-debug.apk" > "${GAME}-${v}-android-debug.apk.sha256"
+            gh release upload "${{ inputs.release_tag }}" "${GAME}-${v}-android-debug.apk" "${GAME}-${v}-android-debug.apk.sha256" --clobber
+            exit 0
+          fi
           gh release create "android-preview-${{ github.run_number }}" --prerelease --target "$GITHUB_SHA" \
             --title "Android preview ${{ github.run_number }} (debug, untested)" --notes-file notes.md \
             "${{ steps.name.outputs.apk }}" "${{ steps.name.outputs.apk }}.sha256"

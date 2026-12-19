@@ -3,7 +3,10 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
-## Unreleased
+## [0.15.0] - 2026-12-19 · "Pocket Works" (saves, mobile port, onboarding)
+Mobile is a preview-quality port: debug-signed Android APK, tested only by the owner on one phone. Desktop gains the new saves, the introduction and the touch-aware cards.
+- **Launch options and splash:** the BLACKMETAL studio launch screen and launch options.
+- **App icons** for the Android build and the site.
 - **Fix: the introduction's Next and Skip could not be pressed on a phone** (first phone run of the cards: the game was stuck on page 1). The cards now read their own fingers, and a finger tap on any key presses it even when the engine drops its own press (the key lost the keyboard focus under the finger, the finger had no mouse copy). Details: `docs/TOUCH-LESSONS.md` fact 6, `godot/ui/eq_tap.gd`.
 - **A first game starts with an introduction, not a full plant.** Six short pages before the first job: what the Works is, what it makes and why, what a job is, how to read the plant, and tonight's job. Every job then opens on a stage card (chapter, what is made, your job, what wins, what to watch), and the night shift and the build screen are shown one piece at a time the first time, the rest of the screen dark until it is told. Help (the ? key at the edge during a job, the pause plate, the title) brings back the stage card, How to play, the tour and the introduction; every card can be skipped, and what was seen is kept with the saves. Written for a phone: inside the safe area, 48 dp keys, text at 16 sp. `docs/ONBOARDING.md`; `scripts/onboard-test.sh`.
 - **Phone and tablet pass.** Android Back means Esc (closes a layer, then the pause plate, never quits); sending the app to the background saves and stops the plant clock; on a touch screen a long press on a knob is a visible fine mode (amber ring, FINE tag, buzz); `scripts/relink-libnode-16k.sh` documents the 16 KB relink of `libnode.so`; portrait and tablet layout checks added to `phone_flow` (opt-in). See `docs/MOBILE.md`.
