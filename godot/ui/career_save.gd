@@ -19,12 +19,9 @@ static func _read(p: String) -> String:
 	var f := FileAccess.open(p, FileAccess.READ)
 	return f.get_as_text() if f != null else ""
 
+## Atomic (temp file, read-back, rename) with rotating backups: the Career file is the master copy of a run, so it is the one that must survive a crash mid-write.
 static func _write(p: String, text: String) -> bool:
-	var tmp := p + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null: return false
-	f.store_string(text); f.close()
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(p)) == OK
+	return BmSave.write_text(p, text)
 
 ## Save the run in progress now (the engine writes its autosave slot; the file is copied). A finished run deletes the file instead. Returns true when the file holds the run.
 static func store(app: CbApp) -> bool:
@@ -38,7 +35,8 @@ static func store(app: CbApp) -> bool:
 	return text != "" and _write(path, text)
 
 static func clear() -> void:
-	if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for p in [path, path + ".bak1", path + ".bak2", path + ".bak3"]:   # a finished run leaves no backup that could bring it back
+		if FileAccess.file_exists(p): DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 ## What the file holds, or {} when there is no resumable run: month (months already run), cash (USD), seed, mode, pending (a yearly card waits).
 static func info() -> Dictionary:
@@ -57,11 +55,9 @@ static func info() -> Dictionary:
 static func restore(app: CbApp) -> bool:
 	if info().is_empty(): return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://saves"))
-	var ef := engine_file()
-	var f := FileAccess.open(ef + ".tmp", FileAccess.WRITE)
-	if f == null: return false
-	f.store_string(_read(path)); f.close()
-	if DirAccess.rename_absolute(ef + ".tmp", ef) != OK: return false
+	# The Career file is the master of the pair (it is copied from the engine slot after every change, so it is never older): the engine slot is rewritten from it atomically.
+	# No backups beside the slot (backups=0): the engine's key store lists that folder.
+	if not BmSave.write_text("user://saves/" + ENGINE_SAVE, _read(path), 0): return false
 	app.load_slot("auto")
 	return is_career(app)
 

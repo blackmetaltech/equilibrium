@@ -17,12 +17,12 @@ const S := {
 	"TITLE_SUB": "run the plant that feeds the world", "TITLE_CONTINUE": "Continue shift", "TITLE_NEW": "New works", "TITLE_MAP": "Works map", "TITLE_NEWLOOK": "Chapter 3 · The Wall  (new look)", "TITLE_SANDBOX": "Sandbox",
 	"TITLE_SETTINGS": "Settings", "TITLE_QUIT": "Quit", "TITLE_FOOT": "Kestrel Bay Works",
 	"PAUSE_TITLE": "Paused", "PAUSE_RESUME": "Resume", "PAUSE_RESTART": "Restart job", "PAUSE_NOTEBOOK": "Notebook", "PAUSE_SETTINGS": "Settings",
-	"PAUSE_MAP": "Works map", "PAUSE_TITLE_BTN": "Title",
+	"PAUSE_MAP": "Works map", "PAUSE_SAVES": "Saves", "PAUSE_TITLE_BTN": "Title",
 	"HOME_ON": "Lab home: on", "HOME_OFF": "Lab home: off", "HOME_HINT": "The title, the chapter map and the briefings are in the private lab. Off: the plain screens.", "CUTE_ON": "Cute mode: on", "CUTE_OFF": "Cute mode: off", "CUTE_HINT": "Molecules become little critters. The count, size and speed still follow the physics.",
 	"GEAR_TIP": "Menu (Esc)", "PARTS_TAB": "Parts", "PARTS_TIP": "Show or hide the parts rack",
 	# --- keys of other workers below this line ---
 	"PR_Q_AMOUNT": "amount (moles)", "PR_Q_MASS": "mass", "PR_Q_TEMP": "temperature", "PR_Q_HEAT": "heat", "PR_Q_PRESSURE": "pressure", "PR_Q_EQ": "conversion", "PR_Q_RATE": "rate", "PR_Q_MONEY": "money",
-	"PAUSE_CONCEPTS": "Concepts",
+	"PAUSE_CONCEPTS": "Concepts", "PAUSE_HELP": "Help: how to play",
 }
 
 static var _loaded := false

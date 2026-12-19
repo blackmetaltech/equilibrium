@@ -2,7 +2,8 @@ class_name PlantCamera
 extends Node3D
 ## The orthographic camera rig: 35 degree pitch, yaw in 90 degree steps (animated), three zoom presets plus smooth zoom, pan bounded to
 ## the plot. Inputs: mouse (wheel zoom, right/middle drag pan), keyboard (WASD/arrows pan, +/- zoom; Q/E come from main.gd), touch
-## (one finger drags the ground, pinch zooms, two-finger twist snaps a quarter turn), pad via pad_move(). Emits `tapped` for a short touch.
+## (EqGesture: one finger drags the ground, two fingers pinch about their centre and carry the ground with them, or twist a quarter turn; never both),
+## pad via pad_move(). Emits `tapped` for a short touch. Touch moves the view directly (no easing: the ground stays under the finger).
 signal tapped(pos: Vector2)
 const PITCH := 35.0
 const YAW0 := 45.0
@@ -21,13 +22,7 @@ var _size_to := 56.0
 var _pan := Vector3.ZERO
 var _pan_to := Vector3.ZERO
 var _instant := true
-var _touches := {}                   # index -> position
-var _touch_start := {}               # index -> [pos, ms]
-var _moved := false
-var _pinch_d0 := 0.0
-var _pinch_s0 := 56.0
-var _twist_a0 := 0.0
-var _twist_done := false
+var gesture := EqGesture.new()       # the fingers this view owns (see _input)
 var _flick := false
 var h_shift_px := 0.0
 ## Hall look attempt 3: the holo-table's lens. fov 0 is the orthographic rig (the classic look); fov > 0 a perspective lens at the same view height
@@ -39,6 +34,10 @@ var v_shift_px := 0.0   ## +px = the bottom of the screen is covered (console): 
 func _init() -> void:
 	cam = Camera3D.new(); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = _size; cam.near = 0.5; cam.far = 700.0
 	cam.position = Vector3(0, 0, 120.0); add_child(cam)
+	gesture.twist_deg = 30.0
+	gesture.tapped.connect(func(p: Vector2) -> void: tapped.emit(p))
+	gesture.dragged.connect(_finger_drag); gesture.pinched.connect(_finger_pinch)
+	gesture.twisted.connect(func(dir: int) -> void: rotate_view(-dir))
 
 func _ready() -> void: cam.current = true
 
@@ -133,6 +132,10 @@ func _process(dt: float) -> void:
 
 func apply() -> void:
 	if _instant: _yaw = _yaw_to; _pan = _pan_to; _size = _size_to
+	_place()
+	_instant = false
+
+func _place() -> void:
 	position = _pan
 	rotation_degrees = Vector3(-pitch, _yaw, 0.0)
 	cam.size = _size
@@ -140,7 +143,6 @@ func apply() -> void:
 	var vr := get_viewport().get_visible_rect().size
 	cam.h_offset = h_shift_px * _size / maxf(1.0, vr.y)
 	cam.v_offset = -v_shift_px * 0.5 * _size / maxf(1.0, vr.y)
-	_instant = false
 
 ## Stick input (CbPad.enabled gates the call): left pans, right Y zooms, right X flicks a quarter turn.
 func pad_move(left: Vector2, right: Vector2, dt: float, pan_enabled := true) -> void:
@@ -153,7 +155,7 @@ func pad_move(left: Vector2, right: Vector2, dt: float, pan_enabled := true) -> 
 	elif absf(right.x) < 0.3: _flick = false
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not _allowed(): _touches.clear(); return
+	if not _allowed(): gesture.cancel(); return
 	if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 		if (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN) and _over_panel(): return   # the wheel belongs to the panel under it (knobs, key, bays)
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: zoom_by(1.0 / 1.15)   # smooth wheel zoom, clamped ZMIN..ZMAX
@@ -164,32 +166,46 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.keycode:
 			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: zoom_step(1)
 			KEY_MINUS, KEY_KP_SUBTRACT: zoom_step(-1)
-	elif e is InputEventScreenTouch: _touch(e)
-	elif e is InputEventScreenDrag: _drag(e)
+	elif e is InputEventScreenTouch:
+		# a press that reaches here fell on no control: the finger is the view's from now on. (Finger 0 on a list's pass-through panel is the list's.)
+		if e.pressed and e.index == 0 and EqGesture.scroll_holds: return
+		gesture.feed(e)
+	elif e is InputEventScreenDrag: gesture.feed(e)   # (live drags of an owned finger are taken in _input; this serves events handed over directly)
 
-func _touch(e: InputEventScreenTouch) -> void:
-	if e.pressed:
-		_touches[e.index] = e.position; _touch_start[e.index] = [e.position, Time.get_ticks_msec()]
-		if _touches.size() == 1: _moved = false
-		elif _touches.size() == 2:
-			var p: Array = _touches.values(); _pinch_d0 = (p[0] as Vector2).distance_to(p[1]); _pinch_s0 = _size_to
-			_twist_a0 = ((p[1] as Vector2) - (p[0] as Vector2)).angle(); _twist_done = false; _moved = true
-	else:
-		if _touches.size() == 1 and not _moved and _touch_start.has(e.index):
-			var st: Array = _touch_start[e.index]
-			if Time.get_ticks_msec() - int(st[1]) < 450: tapped.emit(e.position)
-		_touches.erase(e.index); _touch_start.erase(e.index)
-		if _touches.size() < 2: _twist_done = false
+## A finger that went down on the plot stays the view's until it lifts, wherever it goes (EqGesture.take): its drags and its lift are taken here, before the GUI.
+func _input(e: InputEvent) -> void:
+	if gesture.count() == 0: return
+	if not _allowed(): gesture.cancel(); return
+	if gesture.take(e, get_viewport()): get_viewport().set_input_as_handled()
 
-func _drag(e: InputEventScreenDrag) -> void:
-	if not _touches.has(e.index): return
-	_touches[e.index] = e.position
-	if _touches.size() == 1:
-		var st: Array = _touch_start.get(e.index, [e.position, 0])
-		if _moved or e.position.distance_to(st[0]) > 12.0: _moved = true; pan_pixels(e.relative)
-	elif _touches.size() == 2:
-		var p: Array = _touches.values(); var d := (p[0] as Vector2).distance_to(p[1])
-		if _pinch_d0 > 8.0: set_size(_pinch_s0 * _pinch_d0 / maxf(8.0, d))
-		var a := ((p[1] as Vector2) - (p[0] as Vector2)).angle(); var da := wrapf(a - _twist_a0, -PI, PI)
-		if not _twist_done and absf(rad_to_deg(da)) > 38.0:
-			_twist_done = true; rotate_view(-1 if da > 0.0 else 1)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_EXIT_TREE: gesture.cancel()   # the lift will never arrive
+
+## The ground (y = 0) under a screen point, or null.
+func ground_under(p: Vector2) -> Variant:
+	if not is_inside_tree() or not cam.is_inside_tree(): return null
+	var o := cam.project_ray_origin(p); var n := cam.project_ray_normal(p)
+	if n.y > -0.05: return null
+	return o + n * (-o.y / n.y)
+
+## Touch is direct: what the finger did is on screen this frame (the eased follow is for keys, sticks and the wheel).
+func _settle() -> void:
+	_pan = _pan_to; _size = _size_to
+	if is_inside_tree(): _place()
+
+func _finger_drag(rel: Vector2, pos: Vector2) -> void:
+	_settle()
+	var a = ground_under(pos - rel); var b = ground_under(pos)
+	if a != null and b != null: pan_ground(a - b)
+	else: pan_pixels(rel)
+	_settle()
+
+## Two fingers: the ground point under their centre stays under it while the view scales (factor > 1: the fingers spread, the view comes closer).
+func _finger_pinch(factor: float, centre: Vector2, pan: Vector2) -> void:
+	_settle()
+	var a = ground_under(centre - pan)
+	set_size(_size_to / factor); _settle()
+	var b = ground_under(centre)
+	if a != null and b != null: pan_ground(a - b)
+	elif pan != Vector2.ZERO: pan_pixels(pan)
+	_settle()

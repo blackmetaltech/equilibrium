@@ -62,6 +62,7 @@ static func begin(args: PackedStringArray = PackedStringArray(), force_debug := 
 	CbSettings.persist = false
 	WorksMap.Campaign.path = dir.path_join("eq_campaign.cfg")
 	EqSettings.path = dir.path_join("eq_settings.cfg")
+	EqOnboard.path = dir.path_join("eq_onboard.cfg")
 	CareerSave.path = dir.path_join("eq_career_resume.json")
 	CareerIncident.path = dir.path_join("eq_career_incident.json")
 	print("[session] debug session: level=%s unlock_all=%s, files in %s (the save is not touched)" % [level, str(unlock_all), dir])

@@ -1005,33 +1005,80 @@ func _apply_cam() -> void:
 		var at2 := cam.attributes as CameraAttributesPractical
 		at2.dof_blur_far_distance = dist * 1.6 + 0.5; at2.dof_blur_far_transition = dist * 1.5 + 1.0
 		at2.dof_blur_far_enabled = tier == "ultra" and dist < 6.0
-var _fingers := {}   ## finger index -> position, for the fingers that are down (see _unhandled_input)
 func _typing() -> bool:
 	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	return f is LineEdit or f is TextEdit
 
+# ---- handles in the world (the handwheel; FlaskLab adds its wheels): press on one, drag sideways, release commits. The mouse and a finger share these. ----
+var _wh_raw := 0.0   ## the wheel's value before it is rounded to a step: a slow drag (1 px an event) adds up instead of rounding away each time
+func _grab_at(p: Vector2) -> bool:
+	if wheel == null or pick(p) != "wheel": return false
+	_wh_drag = true; _wh_val = wheel_k; _wh_raw = wheel_k; return true
+func _grabbing() -> bool: return _wh_drag
+func _grab_move(dx: float) -> void:
+	_wh_raw = clampf(_wh_raw - dx * 0.5, 400.0, 800.0); _wh_val = snappedf(_wh_raw, 1.0); wheel.rotation.z -= dx * 0.015
+func _grab_end() -> void:
+	if not _wh_drag: return
+	_wh_drag = false; wheel_k = _wh_val; control_changed.emit("T", _wh_val)
+## A finger tapped the world: a switch under it takes the tap (FlaskLab: lever, valve, clamp). True when one did.
+func _tap_control(_p: Vector2) -> bool: return false
+
+# ---- fingers (EqGesture, docs/TOUCH-LESSONS.md): one orbits, two pinch (zoom, and carry the floor with them); a finger on a handle turns it ------------
+var _gest: EqGesture
+func gesture() -> EqGesture:
+	if _gest == null:
+		_gest = EqGesture.new()
+		_gest.pressed.connect(func(_i: int, p: Vector2) -> void:
+			if _gest.count() == 1 and _grab_at(p): _gest.grab = true)
+		_gest.dragged.connect(_finger_drag); _gest.pinched.connect(_finger_pinch); _gest.finished.connect(_grab_end)
+		_gest.tapped.connect(func(p: Vector2) -> void:
+			if _tap_control(p): return
+			var r := pick(p)
+			if r != "": picked.emit(r))
+	return _gest
+func _finger_drag(rel: Vector2, _p: Vector2) -> void:
+	if _grabbing(): _grab_move(rel.x); return
+	t_yaw -= rel.x * 0.006; t_pitch = clampf(t_pitch - rel.y * 0.005, -1.35, 0.25)
+func _finger_pinch(factor: float, _centre: Vector2, pan: Vector2) -> void:
+	t_dist = clampf(t_dist / factor, 0.45, 80.0)
+	if pan != Vector2.ZERO and get("_board") == null:   # (a board level keeps its floor where it is, as with the mouse)
+		var s := dist * 0.0016
+		t_focus += Basis(Vector3.UP, yaw) * Vector3(-pan.x * s, 0, -pan.y * s)
+func _touch_off() -> bool:
+	if visible and (app == null or app.modal() == null): return false
+	if _gest != null: _gest.cancel()
+	_grab_end()   # a handle held when a dialog opened or the hall was hidden: it keeps the value it shows
+	return true
+
+## A finger that went down on the hall stays the hall's until it lifts (EqGesture.take): its drags never stop on the HUD they cross.
+func _input(e: InputEvent) -> void:
+	if _gest == null or _gest.count() == 0 or _touch_off(): return
+	if _gest.take(e, get_viewport()): get_viewport().set_input_as_handled()
+
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_EXIT_TREE) and _gest != null: _gest.cancel()
+
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible: _fingers.clear()
-	if not visible or (app != null and app.modal() != null): return
+	if _touch_off(): return
+	if EqGesture.emulated(e): return   # a finger is read as a finger (below), never also as its left-button copy: one drag used to pan AND orbit
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed: t_dist = clampf(t_dist * 0.88, 0.45, 80.0); get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed: t_dist = clampf(t_dist / 0.88, 0.45, 80.0); get_viewport().set_input_as_handled()
 		elif mb.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]: _drag = 1 if mb.pressed else 0
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and wheel != null and pick(mb.position) == "wheel":   # grab the handwheel: drag sideways to turn it, release to commit
-				_wh_drag = true; _wh_val = wheel_k; get_viewport().set_input_as_handled(); return
-			if not mb.pressed and _wh_drag:
-				_wh_drag = false; wheel_k = _wh_val; control_changed.emit("T", _wh_val); get_viewport().set_input_as_handled(); return
+			if mb.pressed and _grab_at(mb.position):   # grab the handwheel: drag sideways to turn it, release to commit
+				get_viewport().set_input_as_handled(); return
+			if not mb.pressed and _grabbing():
+				_grab_end(); get_viewport().set_input_as_handled(); return
 			if mb.pressed: _drag = 2; _drag_moved = 0.0
 			else:
 				if _drag == 2 and _drag_moved < 6.0:
 					var r := pick(mb.position)
 					if r != "": picked.emit(r)
 				_drag = 0
-	elif e is InputEventMouseMotion and _wh_drag:
-		var dx := (e as InputEventMouseMotion).relative.x
-		_wh_val = clampf(snappedf(_wh_val - dx * 0.5, 1.0), 400.0, 800.0); wheel.rotation.z -= dx * 0.015; get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion and _grabbing():
+		_grab_move((e as InputEventMouseMotion).relative.x); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion and _drag != 0:
 		var mm := e as InputEventMouseMotion
 		_drag_moved += mm.relative.length()
@@ -1040,13 +1087,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			var s := dist * 0.0016
 			t_focus += Basis(Vector3.UP, yaw) * Vector3(-mm.relative.x * s, 0, -mm.relative.y * s)
 	elif e is InputEventScreenTouch:
-		var st := e as InputEventScreenTouch
-		if st.pressed: _fingers[st.index] = st.position
-		else: _fingers.erase(st.index)
-	elif e is InputEventScreenDrag:
-		var sd := e as InputEventScreenDrag
-		if _fingers.size() <= 1:   # one finger orbits; with two down (a pinch or a twist) the angle stays put and the pinch zooms
-			t_yaw -= sd.relative.x * 0.006; t_pitch = clampf(t_pitch - sd.relative.y * 0.005, -1.35, 0.25)
+		if (e as InputEventScreenTouch).pressed and (e as InputEventScreenTouch).index == 0 and EqGesture.scroll_holds: return   # the press fell through a list's panel: the list's finger
+		gesture().feed(e)
+	elif e is InputEventScreenDrag: gesture().feed(e)   # (live drags of an owned finger are taken in _input; this serves events handed over directly)
 	elif e is InputEventMagnifyGesture: t_dist = clampf(t_dist / (e as InputEventMagnifyGesture).factor, 0.45, 80.0)
 
 func key(e: InputEventKey) -> bool:

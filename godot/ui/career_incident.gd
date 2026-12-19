@@ -26,9 +26,7 @@ static func go(app, ic: Dictionary) -> bool:
 	if not CareerSave.store(app):
 		if app.has_method("toast"): app.toast("The Career could not be saved, so the plant cannot be opened.", "bad")
 		return false
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null: return false
-	f.store_string(JSON.stringify({"level": level, "pre": ic.pre, "month": int(ic.get("month", 0)), "id": str(ic.get("id", ""))}, "", false, true)); f.close()
+	if not BmSave.write_text(path, JSON.stringify({"level": level, "pre": ic.pre, "month": int(ic.get("month", 0)), "id": str(ic.get("id", ""))}, "", false, true), 0): return false   # atomic; no backups (a stale marker must never come back)
 	app.start_level(level, true)
 	return true
 

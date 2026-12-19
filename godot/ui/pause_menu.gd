@@ -1,7 +1,7 @@
 class_name PauseMenu
 extends RefCounted
 ## The pause menu (cfg game_menu -> true): an enamel plate with Dymo-tape strips as plain lines (not a grid of bordered buttons): Resume, Restart job,
-## Notebook, Concepts (the concept cards, ui/primers/primer_list.gd), Settings, Works map, Title; and the Cute mode switch (persisted in user://eq_settings.cfg, read through `EqSettings.cute`).
+## Notebook, Concepts (the concept cards, ui/primers/primer_list.gd), Settings, Works map, Saves (the BLACKMETAL kit panel: export / import), Title; and the Cute mode switch (persisted in user://eq_settings.cfg, read through `EqSettings.cute`).
 ## Esc toggles it (the shell's modal discipline: the host is `app.menu_ui`, so Esc / pad B / Android Back close it).
 
 static func T(key: String) -> String: return EqStrings.T(key)
@@ -22,9 +22,11 @@ static func toggle(app: CbApp) -> bool:
 	var entries: Array = [["resume", "PAUSE_RESUME", func(): app.menus.close_menu()]]
 	if app.started: entries.append(["restart", "PAUSE_RESTART", func(): app.menus.close_menu(); _restart(app)])
 	if in_level and app.get("chrome") != null: entries.append(["notebook", "PAUSE_NOTEBOOK", func(): app.menus.close_menu(); app.chrome.notebook_requested.emit(); Notebook.return_to_menu(app)])
+	entries.append(["help", "PAUSE_HELP", func(): app.menus.close_menu(); EqOnboard.help(app)])   # this stage, How to play, the tour of the screen, the introduction (ui/eq_onboard.gd)
 	entries.append(["concepts", "PAUSE_CONCEPTS", func(): app.menus.close_menu(); PrimerList.open(app)])
 	entries.append(["settings", "PAUSE_SETTINGS", func(): app.menus.close_menu(); app.open_settings()])
 	entries.append(["map", "PAUSE_MAP", func(): app.menus.close_menu(); WorksMap.open(app)])
+	entries.append(["saves", "PAUSE_SAVES", func(): app.menus.close_menu(); _open_saves(app)])   # BLACKMETAL kit: export / import saves, snapshots
 	entries.append(["title", "PAUSE_TITLE_BTN", func(): app.menus.close_menu(); app.to_title(), "Press again to leave"])   # bug 80: leaving asks first
 	if not CbLayout.is_mobile(): entries.append(["quit", "TITLE_QUIT", func(): app.quit_game(), "Press again to quit"])
 	var first: Button = null
@@ -48,6 +50,12 @@ static func toggle(app: CbApp) -> bool:
 	if CbKit.pad_mode: first.call_deferred("grab_focus")   # no focus until asked: a lone Space must not press Resume under the keyboard
 	app.focus_dialog()
 	return true
+
+## The kit's Saves panel (export, import, snapshots). It closes itself (Esc or its Close button, which is focused first, so keyboard and pad reach it); the pause menu comes back after it.
+static func _open_saves(app: CbApp) -> void:
+	var p := BmSavesPanel.open(app)
+	p.closed.connect(func():
+		if is_instance_valid(app) and app.is_inside_tree() and not is_instance_valid(app.menu_ui): toggle.call_deferred(app))
 
 static func _restart(app: CbApp) -> void:
 	var li = app.b.q("levelInfo") if app.started and (app.b.init_data.get("queries", []) as Array).has("levelInfo") else null

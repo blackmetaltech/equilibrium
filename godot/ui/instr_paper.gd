@@ -51,6 +51,7 @@ func _morph_start() -> void:
 
 func _gui_input(e: InputEvent) -> void:
 	if big: return
+	if EqGesture.emulated(e): return   # the finger itself is read below (one tap, one click)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: clicked.emit(); accept_event()
 	elif e is InputEventScreenTouch and e.pressed: clicked.emit(); accept_event()
 
