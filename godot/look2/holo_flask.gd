@@ -53,8 +53,13 @@ func _build_cmd() -> void:
 	left.add_child(HoloTheme.label("Your flask", 16, HoloTheme.TEAL_HI, 700))
 	for k in ["T", "V", "clamp", "argon"]:
 		var l := HoloTheme.label("", 16, HoloTheme.INK, 500); l.name = "St_" + k; left.add_child(l); _st[k] = l
-	left.add_child(HoloTheme.label("Point at a control to see its name. Drag a wheel sideways (or scroll over it). Click the clamp, the argon valve and the RUN lever.", 16, HoloTheme.MUTED, 400))
-	(left.get_child(left.get_child_count() - 1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var how := HoloTheme.label("Point at a control to see its name. Drag a wheel sideways (or scroll over it). Click the clamp, the argon valve and the RUN lever.", 16, HoloTheme.MUTED, 400)
+	how.name = "How"; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; how.visible = false   # interface pass (1219): the how-to and the key list wait behind one quiet key
+	var keys := HoloTheme.label("Keys: 1 to 6 views, Q and E turn. Pad: D-pad picks a control, up/down turns it, A presses", 16, HoloTheme.MUTED, 400)
+	keys.name = "Keys"; keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; keys.visible = false
+	var hk := HoloTheme.link("How to work the bench ▾", 16); hk.name = "HowKey"; hk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	hk.pressed.connect(func(): how.visible = not how.visible; keys.visible = how.visible; hk.text = "How to work the bench ▴" if how.visible else "How to work the bench ▾")
+	left.add_child(hk); left.add_child(how); left.add_child(keys)
 	var rule := HoloTheme.label("To release the clamp: first run once with no argon at the same T and V.", 16, HoloTheme.AMBER, 500); rule.name = "ClampRule"; rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; left.add_child(rule)   # bug 178: the rule is stated before the first try
 	left.custom_minimum_size.x = 300
 	row.add_child(left); row.add_child(h._vsep())
@@ -74,7 +79,7 @@ func _build_cmd() -> void:
 	run_btn = HoloTheme.button("RUN", "go", 20); run_btn.name = "Run"; run_btn.custom_minimum_size = Vector2(0, 52); run_btn.pressed.connect(run); right.add_child(run_btn)
 	row.add_child(right)
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 6); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(row); col.add_child(HoloTheme.label("Keys: 1 to 6 views, Q and E turn. Pad: D-pad picks a control, up/down turns it, A presses", 16, HoloTheme.MUTED, 400))
+	col.add_child(row)
 	h._cmd = HoloPanel.new(col, 14); h._cmd.name = "Command"; h.add_child(h._cmd)
 
 func _build_list() -> void:

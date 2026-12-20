@@ -41,9 +41,15 @@ static func build(app: CbApp, root: Control) -> bool:
 	if not CbLayout.is_mobile(): entries.append(["quit", T("TITLE_QUIT"), func(): app.quit_game()])
 	var first: Strip = null
 	var strips: Array = []
+	var calm := not CbLayout.phone and not compact   # interface pass (1219): the first row is the one teal key; How to play, Settings and Quit are quiet small rows with the two switches
 	for en in entries:
-		var s := Strip.new(str(en[1]), 20 if compact else int(26 * k)); s.name = "Strip_" + str(en[0]); s.pressed.connect(en[2]); vb.add_child(s); strips.append(s)
-		if first == null: first = s
+		var small: bool = calm and str(en[0]) in ["help", "settings", "quit"]
+		var s := Strip.new(str(en[1]), (int(18 * k) if small else (20 if compact else int(26 * k))), small); s.name = "Strip_" + str(en[0]); s.pressed.connect(en[2])
+		if small and vb.get_node_or_null("QuietGap") == null:
+			var qg := Control.new(); qg.name = "QuietGap"; qg.custom_minimum_size = Vector2(0, 10.0 * k); qg.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(qg)
+		vb.add_child(s); strips.append(s)
+		if first == null:
+			first = s; s.primary = calm
 	var cute := Strip.new(T("CUTE_ON") if EqSettings.cute else T("CUTE_OFF"), 16 if compact else int(18 * k), true); cute.name = "Strip_cute"; cute.tooltip_text = T("CUTE_HINT")
 	cute.pressed.connect(func():
 		EqSettings.set_cute(app, not EqSettings.cute)
@@ -143,6 +149,7 @@ static func new_works(app: CbApp, confirmed := false) -> void:
 ## One Dymo-tape menu strip: black tape with embossed white caps, and a teal indicator lamp at the left that lights on focus / hover.
 class Strip extends Button:
 	var dim := false
+	var primary := false   ## interface pass (1219): the one key of the screen, a teal plate with dark letters (Resume, Continue)
 	var fsize := 26
 	var cap := ""
 	func _init(t := "", size := 26, is_dim := false) -> void:
@@ -163,8 +170,14 @@ class Strip extends Button:
 		var tw := f.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var row := Rect2(0, size.y * 0.5 - (sz * 0.75 + 4.0), tw + 52.0, sz * 1.5 + 8.0)
 		var sb := HoloTheme.box(Color(HoloTheme.TEAL, 0.16) if lit else Color(1, 1, 1, 0.0), Color(HoloTheme.TEAL, 0.9) if lit else Color(1, 1, 1, 0.0), 1, 8, 0)
+		if primary:
+			row.size.x = maxf(row.size.x, minf(size.x, 260.0))
+			draw_style_box(HoloTheme.box(HoloTheme.TEAL.lightened(0.18) if is_hovered() else Color(HoloTheme.TEAL, 0.94), HoloTheme.TEAL_HI, 1, 8, 0), row)
+			if has_focus(): draw_style_box(HoloTheme.box(Color(0, 0, 0, 0), HoloTheme.INK, 2, 10, 0), row.grow(3.0))
+			EqTheme.ds(self, f, Vector2(20.0, row.position.y + row.size.y * 0.5 + sz * 0.34), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color("#04161A"))
+			return
 		draw_style_box(sb, row)
-		draw_circle(Vector2(16, size.y * 0.5), 4.0, HoloTheme.TEAL_HI if lit else Color(HoloTheme.TEAL, 0.35))
+		if not dim or lit: draw_circle(Vector2(16, size.y * 0.5), 4.0 if not dim else 3.0, HoloTheme.TEAL_HI if lit else Color(HoloTheme.TEAL, 0.35))   # a quiet row has no lamp at rest
 		var y := row.position.y + row.size.y * 0.5 + sz * 0.34
 		EqTheme.ds(self, f, Vector2(32.0, y), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, ((Color(HoloTheme.INK, 0.74) if CbLayout.phone else HoloTheme.MUTED) if dim else (HoloTheme.INK if lit else Color(HoloTheme.INK, 0.9 if CbLayout.phone else 0.86))))
 

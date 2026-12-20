@@ -14,9 +14,10 @@ static func toggle(app: CbApp) -> bool:
 	var d: Dictionary = app.dialog("menu", 460.0, 0.0, EqTheme.ENAMEL_HI, 0.55)
 	app.menu_ui = d.host
 	var panel: PanelContainer = d.panel
-	panel.add_theme_stylebox_override("panel", EqTheme.enamel_sb(8, 20.0 if not compact else 12.0))
+	var calm := GlassSkin.on() and not CbLayout.phone   # interface pass (1219): a glass plate, one teal key (Resume), four full rows, the rest as a quiet two-column list
+	panel.add_theme_stylebox_override("panel", HoloTheme.box(Color(HoloTheme.GLASS, 0.94), Color(HoloTheme.TEAL, 0.35), 1, 14, 26) if calm else EqTheme.enamel_sb(8, 20.0 if not compact else 12.0))
 	var vb: VBoxContainer = d.vb; vb.add_theme_constant_override("separation", 4 if compact else 8)
-	var title := EqTheme.label(T("PAUSE_TITLE").to_upper(), 34 if compact else 44, EqTheme.TEXT, "title"); title.name = "Title"; vb.add_child(title)
+	var title := EqTheme.label(T("PAUSE_TITLE") if calm else T("PAUSE_TITLE").to_upper(), (26 if calm else 44) if not compact else 34, HoloTheme.MUTED if calm else EqTheme.TEXT, "head" if calm else "title"); title.name = "Title"; vb.add_child(title)
 	var li = app.b.q("levelInfo") if app.started and (app.b.init_data.get("queries", []) as Array).has("levelInfo") else null
 	var in_level: bool = li is Dictionary and li.has("id") and li.get("active", true) != false
 	var entries: Array = [["resume", "PAUSE_RESUME", func(): app.menus.close_menu()]]
@@ -31,21 +32,38 @@ static func toggle(app: CbApp) -> bool:
 	if not CbLayout.is_mobile(): entries.append(["quit", "TITLE_QUIT", func(): app.quit_game(), "Press again to quit"])
 	var first: Button = null
 	var strips: Array = []
+	var minor: GridContainer = null
+	if calm:
+		minor = GridContainer.new(); minor.name = "Minor"; minor.columns = 2; minor.add_theme_constant_override("h_separation", 6); minor.add_theme_constant_override("v_separation", 0)
 	for en in entries:
-		var s := TitleScreen.Strip.new(T(str(en[1])), 20 if compact else 24); s.name = "Strip_" + str(en[0])
+		var small: bool = calm and not (str(en[0]) in ["resume", "restart", "notebook", "map"])
+		var s := TitleScreen.Strip.new(T(str(en[1])), (18 if small else (20 if compact else 24)), small); s.name = "Strip_" + str(en[0])
+		s.primary = calm and str(en[0]) == "resume"
 		if en.size() > 3:   # a leaving entry: the first press arms it and says so, the second does it
 			var st := {"armed": false}; var act: Callable = en[2]; var armed_text := str(en[3]); var strip := s
 			s.pressed.connect(func():
 				if bool(st.armed): act.call()
 				else: st.armed = true; strip.set_label(armed_text))
 		else: s.pressed.connect(en[2])
-		vb.add_child(s); strips.append(s)
+		if small: s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; minor.add_child(s)
+		else: vb.add_child(s)
+		strips.append(s)
 		if first == null: first = s
-	for i in strips.size():
-		var s2: Button = strips[i]
-		s2.focus_neighbor_top = strips[(i - 1 + strips.size()) % strips.size()].get_path(); s2.focus_neighbor_bottom = strips[(i + 1) % strips.size()].get_path()
-	vb.add_child(HSeparator.new())
-	vb.add_child(cute_toggle(app))
+	if calm:   # the four rows walk up and down; the small list is walked by where its keys stand (the engine's own neighbour search), and wraps to Resume
+		var rule := ColorRect.new(); rule.color = Color(1, 1, 1, 0.10); rule.custom_minimum_size = Vector2(0, 1); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_top", 8); pad.add_theme_constant_override("margin_bottom", 6); pad.add_child(rule); vb.add_child(pad)
+		vb.add_child(minor); minor.add_child(cute_toggle(app))
+		var rows: Array = []
+		for s3 in strips: if (s3 as Control).get_parent() == vb: rows.append(s3)
+		for i in rows.size():
+			if i > 0: (rows[i] as Control).focus_neighbor_top = (rows[i - 1] as Control).get_path()
+			if i + 1 < rows.size(): (rows[i] as Control).focus_neighbor_bottom = (rows[i + 1] as Control).get_path()
+	else:
+		for i in strips.size():
+			var s2: Button = strips[i]
+			s2.focus_neighbor_top = strips[(i - 1 + strips.size()) % strips.size()].get_path(); s2.focus_neighbor_bottom = strips[(i + 1) % strips.size()].get_path()
+		vb.add_child(HSeparator.new())
+		vb.add_child(cute_toggle(app))
 	app.audio.play("open")
 	if CbKit.pad_mode: first.call_deferred("grab_focus")   # no focus until asked: a lone Space must not press Resume under the keyboard
 	app.focus_dialog()

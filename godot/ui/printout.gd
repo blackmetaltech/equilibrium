@@ -164,7 +164,9 @@ static func open(app) -> bool:
 		var f := Notebook.Flask.new(); f.filled = bool(earned[i]) if i < earned.size() else false
 		if f.filled: n_stamped += 1; f.name = "Stamp_%d" % i
 		f.pivot_offset = Vector2(23, 23); f.rotation_degrees = [-9.0, 5.0, -3.0][i]; f.modulate = Color(1, 1, 1, 1.0 if f.filled else 0.45); fr.add_child(f)
+	var frv := VBoxContainer.new(); frv.name = "FlaskFold"; frv.add_theme_constant_override("separation", 3); frv.visible = _flask_open   # interface pass: the flask rules fold under one key on the glass card
 	_call_line(vb, rc)   # bug 156 / callit33: headline and flasks, then the CALL IT line, so it is in view at every size; the flask rules and Mara's note follow
+	var after_call := vb.get_child_count()   # glass: the goals come next (moved up below), the flask rules and the numbers fold away
 	# art review 6.5: while the card is up the intercom does not repeat its goal line ("Goal met: ..."); it points at the card (the old line stays in the log)
 	if app.chrome != null and app.chrome.intercom != null and str(app.chrome.intercom.last().get("text", "")).begins_with(PaperStrings.t("IC_GOAL_MET").split("%s")[0]):
 		app.chrome.intercom.say("MARA", PaperStrings.t("IC_SEE_CARD"), "info")
@@ -178,22 +180,23 @@ static func open(app) -> bool:
 		var own: Array = rc.get("starOwn", []) if rc.get("starOwn") is Array else []
 		var met_not_paid := not got and i > 0 and own.size() > i and bool(own[i])   # bug 150: this flask's own condition holds; it is awarded once the goals are met too
 		var col := INKC if (got or met_not_paid) else EqTheme.RED.darkened(0.15)
-		_line(vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 19, "FlaskRule%d" % (i + 1))
+		_line(frv if glass else vb, "FLASK %d: %s%s" % [i + 1, rule, ("  (met; it counts once the goals are met)" if met_not_paid else "")], col, 19, "FlaskRule%d" % (i + 1))
 		var now := str(nows[i]) if i < nows.size() and nows[i] != null else ""
-		if now != "" and not got and not met_not_paid: _line(vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
+		if now != "" and not got and not met_not_paid: _line(frv if glass else vb, "      " + now, col, 18, "FlaskNow%d" % (i + 1))
 	# Mara's note in blue pen, at the margin: the first sentence here, the rest under the Numbers key (the card was a wall of text)
 	var lesson_rest := ""
+	var note_box: Control = null
 	if str(rc.get("lesson", "")) != "":
 		var lt := str(rc.lesson); var cut := _first_sentence_end(lt)
 		var lead := lt.left(cut) if cut > 0 else lt
 		if cut > 0: lesson_rest = lt.substr(cut).strip_edges()
 		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
 		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), lead], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
-		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt)
+		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt); note_box = nt
 		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
-	if abort_t != "": _line(vb, abort_t, INKC if not_met else EqTheme.RED.darkened(0.15), 22, "Verdict")   # the engine's whole sentence: never "lost: (...)" around a fragment
-	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 22, "Verdict")
+	if abort_t != "": _line(vb, abort_t, INKC if (not_met or glass) else EqTheme.RED.darkened(0.15), 19 if glass else 22, "Verdict")   # glass: the headline is already red on an abort; the sentence reads in body ink   # the engine's whole sentence: never "lost: (...)" around a fragment
+	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 19 if glass else 22, "Verdict")
 	if won and str(rc.get("cause", "")) != "":   # a win that still broke a stated limit (bug 149): the card says why, in the warning colour
 		_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
 	if not won:
@@ -202,24 +205,45 @@ static func open(app) -> bool:
 		if str(rc.get("equation", "")) != "":
 			var cl := Circled.new(); cl.name = "Equation"; cl.text = str(rc.equation); cl.circle_last = true; cl.size_px = 20; vb.add_child(cl)
 	# goals
-	_line(vb, "", INKC, 10)
-	_line(vb, "GOALS", INKC, 22)
+	var gbox := VBoxContainer.new(); gbox.name = "GoalsBox"; gbox.add_theme_constant_override("separation", 4 if glass else 3); vb.add_child(gbox)
+	_line(gbox, "", INKC, 10)
+	_line(gbox, "Goals" if glass else "GOALS", INKC.lerp(Color.WHITE, 0.3) if glass else INKC, 18 if glass else 22)
 	var goal_rows: Array = rc.get("goals", []) if (rc.get("goals") is Array and not (rc.get("goals") as Array).is_empty()) else li.get("goals", [])   # the card's own verdicts (PASS is held back when the shift ended off spec)
 	for g in goal_rows:
 		var ok := bool(g.get("met", false))
-		var gr := HBoxContainer.new(); gr.name = "GoalRow_" + str(g.key); gr.add_theme_constant_override("separation", 10); vb.add_child(gr)
+		var gr := HBoxContainer.new(); gr.name = "GoalRow_" + str(g.key); gr.add_theme_constant_override("separation", 10); gbox.add_child(gr)
 		gr.add_child(chip(ok, "GoalChip_" + str(g.key)))
-		var gl := _line(gr, str(g.text), INKC if ok else EqTheme.RED.darkened(0.15), 21, "Goal_" + str(g.key))
+		var gl := _line(gr, str(g.text), INKC if (ok or glass) else EqTheme.RED.darkened(0.15), 19 if glass else 21, "Goal_" + str(g.key))   # glass: the chip carries the colour, the sentence stays in body ink
 		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if glass:   # interface pass: verdict first. Headline, the call, the goals; then one paragraph; everything else behind a key
+		vb.move_child(gbox, after_call)
+		var air := Control.new(); air.name = "GoalsAir"; air.custom_minimum_size = Vector2(0, 10); air.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(air); vb.move_child(air, after_call + 1)
+		var hd := vb.get_node_or_null("Header") as Label
+		if hd != null: hd.label_settings = EqTheme.settings(18, INKC.lerp(Color.WHITE, 0.3), _k)   # the run stamp is a footnote; the headline under it is the verdict
+		if note_box != null and not won and (abort_t != "" or str(rc.get("verdictText", "")) != ""): vb.remove_child(note_box)   # a missed run already says what went wrong: the setter's line waits under Numbers
+		else: note_box = null
 	# metrics, the comparison slip and the histogram: folded under one key, so the card stays a narrow strip beside the plant (pass 3)
 	_line(vb, "", INKC, 8)
 	var dv := VBoxContainer.new(); dv.name = "Detail"; dv.add_theme_constant_override("separation", 3); dv.visible = _detail_open
-	var dk := EqTheme.key_button(("Numbers ▴" if _detail_open else "Numbers ▾"), false, 16); dk.name = "DetailKey"; dk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var dk := (EqTheme.link_button(("Numbers ▴" if _detail_open else "Numbers ▾"), 17) if glass else EqTheme.key_button(("Numbers ▴" if _detail_open else "Numbers ▾"), false, 16)); dk.name = "DetailKey"; dk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	dk.tooltip_text = "The run's numbers, and how other runs did."
 	dk.pressed.connect(func():
 		_detail_open = not _detail_open; dv.visible = _detail_open; dk.text = "Numbers ▴" if _detail_open else "Numbers ▾"
 		if is_instance_valid(sc) and is_instance_valid(vb): _fit.call_deferred(app, pn, sc, vb, max_h))
-	vb.add_child(dk); vb.add_child(dv)
+	if glass:   # the fold keys share one row of quiet text keys: Flasks (what each one asks, and why an empty one is empty), Numbers
+		var folds := HBoxContainer.new(); folds.name = "Folds"; folds.add_theme_constant_override("separation", 22); vb.add_child(folds)
+		if frv.get_child_count() > 0:
+			var have := 0
+			for e in earned: if bool(e): have += 1
+			var ft := "Flasks %d of 3" % have
+			var fk := EqTheme.link_button(ft + (" ▴" if _flask_open else " ▾"), 17); fk.name = "FlaskKey"; fk.tooltip_text = "What each flask asks."
+			fk.pressed.connect(func():
+				_flask_open = not _flask_open; frv.visible = _flask_open; fk.text = ft + (" ▴" if _flask_open else " ▾")
+				if is_instance_valid(sc) and is_instance_valid(vb): _fit.call_deferred(app, pn, sc, vb, max_h))
+			folds.add_child(fk)
+		folds.add_child(dk); vb.add_child(frv); vb.add_child(dv)
+		if note_box != null: dv.add_child(note_box)
+	else: vb.add_child(dk); vb.add_child(dv); frv.free()
 	if lesson_rest != "":
 		var nr := _line(dv, lesson_rest, EqTheme.PEN_BLUE if _k == "print" else INKC, 19, "MarginRest"); nr.add_theme_constant_override("line_spacing", 2)
 		_line(dv, "", INKC, 8)
@@ -272,8 +296,18 @@ static func open(app) -> bool:
 	if nxt.begins_with("CAREER_FIX") or str(app.b.g.get("level", "")).begins_with("CAREER_FIX"): nxt = ""   # an incident level is reached from the Career board only
 	if won and nxt != "":
 		var nb := EqTheme.key_button(PaperStrings.t("PR_NEXT"), true, 18); nb.name = "Next"; nb.pressed.connect(func(): host.queue_free(); app.end_ui = null; app.start_level(nxt, true)); row.add_child(nb)
-	var cp := EqTheme.key_button(PaperStrings.t("PR_COPY"), false, 18); cp.name = "Copy"
-	cp.pressed.connect(func(): DisplayServer.clipboard_set(str(rc.get("designCode", ""))); app.toast(PaperStrings.t("PR_COPIED"), "good")); row.add_child(cp)
+	var cp := (EqTheme.link_button(PaperStrings.t("PR_COPY"), 17) if glass else EqTheme.key_button(PaperStrings.t("PR_COPY"), false, 18)); cp.name = "Copy"
+	cp.pressed.connect(func(): DisplayServer.clipboard_set(str(rc.get("designCode", ""))); app.toast(PaperStrings.t("PR_COPIED"), "good"))
+	if glass:   # one primary key, first and wide; the rest quiet. Copy design code is a text key under Numbers
+		cp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; dv.add_child(cp)
+		var pri: Button = null
+		for nm in ["Next", "BackToCareer", "Retry"]:
+			var c := row.get_node_or_null(nm) as Button
+			if c != null and (nm != "Retry" or not won): pri = c; break
+		if pri != null: row.move_child(pri, 0); pri.custom_minimum_size.x = maxf(pri.custom_minimum_size.x, 190.0)
+		for c in row.get_children():
+			if c != pri and c is Button and (c as Button).name == "Retry" and won: EqTheme.as_link(c as Button, 17)   # after a win, starting over is the least likely move
+	else: row.add_child(cp)
 	host.set_meta("stamped", n_stamped); host.set_meta("has_histogram", won and hg is Dictionary)
 	_fit.call_deferred(app, pn, sc, vb, max_h)
 	app.focus_dialog()
@@ -282,6 +316,7 @@ static func open(app) -> bool:
 ## Round 3: the card is a strip on the right side, so the plant stays in view on the left.
 ## Pass 3: narrower (the numbers fold under one key): about 28 % of the window, 460 px at the least, 620 at the most.
 static var _detail_open := false   ## the Numbers fold, remembered for the session
+static var _flask_open := false    ## the Flasks fold (glass card), remembered for the session
 static func dock_w(vs: Vector2) -> float: return minf(clampf(vs.x * 0.28, 460.0, 620.0), vs.x - 24.0)
 
 ## Pixels at the bottom the docked card leaves to the console (zero on a phone, where only the thumb clusters stand there).

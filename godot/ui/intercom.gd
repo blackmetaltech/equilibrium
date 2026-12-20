@@ -246,6 +246,15 @@ class LampRow extends Control:
 		for n in Intercom.NAMES:
 			var w := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 28.0; widths.append(w); total += w
 		var tight := total > size.x   # narrow console: only the speaker's name is spelled out, the other lamps are dots
+		if GlassSkin.on() and not CbLayout.phone:   # interface pass (1219): one name on the row, the one who is speaking; three idle names and their dark lamps were read every time and said nothing
+			for i in 4:
+				var n0: String = Intercom.NAMES[i]
+				if owner_ic == null or owner_ic.speaker != n0: continue
+				var col0 := EqTheme.AMBER if owner_ic.last().get("kind", "") in ["warn", "bad"] else EqTheme.TEAL
+				var c0 := Vector2(7, size.y * 0.5)
+				draw_circle(c0, 6.0, Color("#0E1A18")); draw_circle(c0, 4.5, col0); draw_circle(c0 + Vector2(-1, -1.2), 1.4, Color(1, 1, 1, 0.8)); draw_circle(c0, 9.0, Color(col0, 0.18))
+				EqTheme.ds(self, f, Vector2(18, size.y * 0.5 + sz * 0.35), n0.capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, sz, EqTheme.TEXT)
+			return
 		for i in 4:
 			var n: String = Intercom.NAMES[i]
 			var on: bool = owner_ic != null and owner_ic.speaker == n

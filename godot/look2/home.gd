@@ -185,10 +185,11 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 		_call_box(app, vb, ci as Dictionary)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
 	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 18); go.name = "CardStart"; row.add_child(go)
-	var back := EqTheme.key_button(WorksMap.T("CARD_BACK"), false, 18); back.name = "CardBack"; row.add_child(back)
+	var back := EqTheme.link_button(WorksMap.T("CARD_BACK"), 18, INK); back.name = "CardBack"; row.add_child(back)   # interface pass (1219): Start work is the card's one key
+	go.custom_minimum_size.x = 170.0
 	var own := PrimerCard.own(app, id)
 	if not own.is_empty():   # the job's concept cards, open again over the briefing
-		var pc := EqTheme.key_button(PrimerCard.ui(app, "again"), false, 18); pc.name = "CardConcepts"; row.add_child(pc)
+		var pc := EqTheme.link_button(PrimerCard.ui(app, "again"), 18, INK); pc.name = "CardConcepts"; row.add_child(pc)
 		pc.pressed.connect(func(): PrimerCard.open_own(app, id))
 	if CbLayout.phone: _phone_scroll(vb, row, vh)   # bug 107: the card was taller than a phone (the heading and Start work ran off the top and the bottom)
 	var host := card_host

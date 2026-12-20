@@ -42,8 +42,12 @@ static func build(view: WorksMap.MapView, vb: VBoxContainer) -> void:
 	# header: the title and Close
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10); vb.add_child(hb)
 	var t := EqTheme.label(WorksMap.T("MAP_TITLE"), 30, WorksMap.P_INK, "title"); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.name = "Title"; hb.add_child(t)
-	var x := EqTheme.key_button(WorksMap.T("MAP_CLOSE"), false, 16); x.name = "Close"; x.pressed.connect(func(): host.queue_free()); hb.add_child(x)
-	vb.add_child(view._rank_plate(true))
+	var x := EqTheme.link_button(WorksMap.T("MAP_CLOSE"), 17, WorksMap.P_INK); x.name = "Close"; x.pressed.connect(func(): host.queue_free()); hb.add_child(x)   # interface pass (1219): START is the sheet's one key; Close is a text key
+	var rank := view._rank_plate(true)
+	var flat := StyleBoxEmpty.new(); flat.content_margin_bottom = 6; rank.add_theme_stylebox_override("panel", flat)   # the rank is one plain line under the title, not a box
+	var rs := rank.find_child("RankStars", true, false) as Label
+	if rs != null: rs.label_settings = EqTheme.settings(16, WorksMap.P_DIM, "sans")
+	vb.add_child(rank)
 	# the chapters' groups, one at a time
 	view.scroll = ScrollContainer.new(); view.scroll.name = "List"; view.scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	view.scroll.follow_focus = true; vb.add_child(view.scroll)
@@ -52,7 +56,9 @@ static func build(view: WorksMap.MapView, vb: VBoxContainer) -> void:
 	for ch in WorksMap.CHAPTERS:
 		var g := _group(view, int(ch[0])); g.visible = false; col.add_child(g); view.groups[int(ch[0])] = g
 	# the chosen job: its brief or the rule that locks it, and START
-	var ib := PanelContainer.new(); ib.name = "InfoBar"; ib.add_theme_stylebox_override("panel", WorksMap.plate_box()); vb.add_child(ib)
+	var ib := PanelContainer.new(); ib.name = "InfoBar"; vb.add_child(ib)
+	var ibs := StyleBoxFlat.new(); ibs.bg_color = Color(0, 0, 0, 0); ibs.border_color = Color(0.3, 0.38, 0.5, 0.35); ibs.border_width_top = 1; ibs.content_margin_top = 10   # one rule above the chosen job; no box inside the sheet
+	ib.add_theme_stylebox_override("panel", ibs)
 	var ibh := VBoxContainer.new(); ibh.add_theme_constant_override("separation", 6); ib.add_child(ibh)
 	view.info = EqTheme.label(WorksMap.T("MAP_PICK"), 17, WorksMap.P_INK, "sans"); view.info.name = "Info"; view.info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	view.info.custom_minimum_size = Vector2(0, 92); view.info.vertical_alignment = VERTICAL_ALIGNMENT_TOP; ibh.add_child(view.info)
@@ -60,6 +66,7 @@ static func build(view: WorksMap.MapView, vb: VBoxContainer) -> void:
 	view.start_btn.pressed.connect(func(): if WorksMap.sel_id != "": WorksMap.start(app, host, WorksMap.sel_id))
 	ibh.add_child(view.start_btn)
 	var lg := EqTheme.label("lit: open   grey: locked   flag: done   book: exam bridge", 16, WorksMap.P_DIM, "sans"); lg.name = "Legend"; lg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(lg)
+	lg.visible = false   # the row marks say it: a lit row opens, a grey one names its lock in the line above START
 	# the model on the table and the tags over it
 	var lab = LabHome.up.lab if LabHome.is_up() else null
 	var table: Node = lab.get_node_or_null("PlanningTable") if lab != null else null

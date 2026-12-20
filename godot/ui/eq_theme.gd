@@ -224,3 +224,25 @@ static func key_button(text: String, primary := false, size := 17) -> Button:
 	b.add_theme_color_override("font_disabled_color", INK.lerp(PORCELAIN if not primary else TEAL, 0.5))   # a disabled key keeps its label, greyed (never a blank box)
 	b.custom_minimum_size = Vector2(0, 44)
 	return b
+
+## Interface pass (1219): a quiet text key for what is secondary on a screen (a fold, "more", a second route). No box at rest; a faint wash and a thin
+## line under the pointer or the focus. On a glass sheet the skin turns `col` (dark ink) light, like the text round it.
+static func link_button(text: String, size := 17, col: Color = INK) -> Button:
+	var b := TapButton.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL
+	as_link(b, size, col)
+	return b
+
+static func as_link(b: Button, size := 17, col: Color = INK) -> void:
+	if b.has_meta("no_glass"): b.remove_meta("no_glass")
+	b.add_theme_font_override("font", font("semi")); b.add_theme_font_size_override("font_size", fs(size))
+	var none := _sb(Color(col, 0.0), Color(col, 0.0), 4, 1, 4.0)
+	var hov := _sb(Color(col, 0.07), Color(col, 0.35), 4, 1, 4.0)
+	var foc := _sb(Color(col, 0.07), TEAL, 4, 2, 4.0)
+	b.add_theme_stylebox_override("normal", none); b.add_theme_stylebox_override("disabled", none)
+	b.add_theme_stylebox_override("hover", hov); b.add_theme_stylebox_override("pressed", hov); b.add_theme_stylebox_override("focus", foc)
+	var soft := col.lerp(PORCELAIN, 0.22)
+	b.add_theme_color_override("font_color", soft)
+	for c in ["font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, col)
+	b.add_theme_color_override("font_disabled_color", col.lerp(PORCELAIN, 0.6))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(0, 40)

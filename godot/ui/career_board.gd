@@ -272,6 +272,9 @@ func _alerts(d: Dictionary) -> Control:
 		for h0 in handled:
 			var hl := lbl("%s: %s" % [str(PLANT_TAG.get(str(h0.plant), str(h0.plant))), str(h0.text).trim_prefix(str(h0.label) + ": ")], 11, OKGREEN, "sans"); hl.name = "Handled_%s" % str(h0.plant); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); v.add_child(hl)
 		var r0 := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); r0.name = "StrikeRule"; r0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r0.custom_minimum_size = Vector2(200, 0); v.add_child(r0)
+		if GlassSkin.on() and not CbLayout.phone and handled.is_empty() and not bool(d.get("over", false)):   # interface pass (1219): nothing wrong is one quiet line, no card; the strike rule is read when an alert is up
+			(v.get_child(0) as Label).text = "No alerts."; (v.get_child(0) as Label).label_settings = EqTheme.settings(12, OKGREEN, "semi"); r0.visible = false
+			return v
 		return _paper(v, Color("#EFF3E2"))
 	var by := {}; var order: Array = []   # one row per plant: all of its alerts, one JUMP TO PLANT key
 	for a in al:
@@ -301,7 +304,7 @@ func jump_to(pid: String) -> void:
 
 # ---- calendar -------------------------------------------------------------------------------------------------------------------------------
 func _calendar(d: Dictionary) -> Control:
-	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 84); return c   # pass 2: room for a two-line legend
+	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 62 if (GlassSkin.on() and not CbLayout.phone) else 84); return c   # pass 2: room for a two-line legend
 
 var _busy := false            ## a month advance is running: input is ignored (never queued and replayed later)
 func emit_act(name: String, args: Array = []) -> void:
@@ -425,7 +428,7 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 			h.add_child(_cancel_slot(carm, "ChooseCancel_%s" % str(o.label), func(): _armed.erase(ckey); _refresh_keep(), 13))
 		else:
 			var tag := lbl("YOU CHOSE %s%s" % [str(o.label), "  (the decision lapsed)" if bool(dc.get("lapsed", false)) else ""], 12, OKGREEN if not bool(dc.get("lapsed", false)) else AMBER_INK, "mono_bold"); tag.name = "DecisionChosen"; h.add_child(tag)
-		var ef := lbl(str(o.effectText), 13, STAMP_RED if float(o.effectUSD) < 0.0 else PENCIL, "semi"); ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(420 if str(o.get("commitShort", "")) != "" else 200, 0); ef.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ef)
+		var ef := lbl(str(o.effectText), 13, STAMP_RED if (float(o.effectUSD) < 0.0 and not (GlassSkin.on() and not CbLayout.phone)) else PENCIL, "sans" if (GlassSkin.on() and not CbLayout.phone) else "semi");   # interface pass (1219): the key carries the signed figure; the paragraph under it reads in plain ink ef.name = "Effect_%s" % str(o.label); ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(420 if str(o.get("commitShort", "")) != "" else 200, 0); ef.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(ef)
 		var ot := lbl(("%s: " % str(o.label) if pending else "") + str(o.text), 12, PENCIL, "sans"); ot.name = "OptionText_%s" % str(o.label); ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; (dv if pending else v).add_child(ot)
 	if cards != null: v.add_child(cards); v.move_child(cards, 0)   # the two cards lead the slip; the title and DETAILS follow them
 	if pending and (_choice_armed() or _lapse_warn):
@@ -726,6 +729,18 @@ func _ending(d: Dictionary) -> Control:
 # ---- ledger ---------------------------------------------------------------------------------------------------------------------------------
 func _ledger(d: Dictionary) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2)
+	# interface pass (1219): two figures lead (the cash, the score); the twelve-cell ledger, the notes, the spot prices and the chart wait behind one text key
+	var calm := GlassSkin.on() and not CbLayout.phone
+	var fold := VBoxContainer.new(); fold.name = "LedgerFold"; fold.add_theme_constant_override("separation", 2); fold.visible = (not calm) or _more.has("Ledger")
+	if calm:
+		var hero := HBoxContainer.new(); hero.name = "LedgerHero"; hero.add_theme_constant_override("separation", 36); v.add_child(hero)
+		var cash0 := float(d.cashUSD)
+		for hr in [["Cash", _m(cash0), STAMP_RED if cash0 < 0 else (AMBER_INK if cash0 < 1e7 else OKGREEN), 30], ["Score: operating margin so far", _m(float(d.get("opMarginTotalUSD", d.marginTotalUSD))), PENCIL, 22]]:
+			var hc := VBoxContainer.new(); hc.add_theme_constant_override("separation", 0); hero.add_child(hc)
+			hc.add_child(lbl(str(hr[0]), 12, PENCIL, "sans")); var hn := lbl(str(hr[1]), int(hr[3]), hr[2], "head"); hn.size_flags_vertical = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND; hc.add_child(hn)
+		var sp0 := Control.new(); sp0.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero.add_child(sp0)
+		var lk := EqTheme.link_button("Ledger ▴" if fold.visible else "Ledger ▾", 16, PENCIL); lk.name = "LedgerKey"; lk.size_flags_vertical = Control.SIZE_SHRINK_END; lk.pressed.connect(func(): _toggle_more("Ledger")); hero.add_child(lk)
+	v.add_child(fold); var v_out := v; v = fold
 	v.add_child(lbl("CASH LEDGER", 12, PENCIL, "semi"))
 	var g := GridContainer.new(); g.name = "LedgerGrid"; g.columns = 4 if (not narrow and fit_w >= 1000.0) else 2; g.add_theme_constant_override("h_separation", 18); v.add_child(g)   # four columns of long captions are wider than an 800 px board: two there
 	var cash := float(d.cashUSD)
@@ -739,7 +754,7 @@ func _ledger(d: Dictionary) -> Control:
 	pr.add_child(lbl("SPOT:", 11, PENCIL, "semi"))
 	for p in view.get("prices", []): pr.add_child(lbl("%s $%s/t" % [str(PLANT_TAG.get(str(p.plant), str(p.label))), fnum(float(p.spotUSDPerT))], 12, PLANT_COL.get(str(p.plant), PENCIL), "mono_bold"))
 	var sp := Spark.new(); sp.hist = view.get("history", []); sp.custom_minimum_size = Vector2(300, 70); v.add_child(sp)
-	return _paper(v)
+	return _paper(v_out)
 
 # ---- endings strip: Sold / Shut / Steady / Flagship, the state of each and what it needs ---------------------------------------------------------
 const END_STATE_COL := {"achieved": Color("#2E7D4F"), "course": Color("#2E7D4F"), "open": Color("#4A4A48"), "danger": Color("#C8323C"), "closed": Color("#9A9A94")}
@@ -750,6 +765,12 @@ func _endings() -> Control:
 	if e.is_empty(): return _paper(lbl("The endings appear when the career starts.", 12, PENCIL))
 	var note := lbl(str(e.get("note", "")), 12, PENCIL, "sans"); note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(note)
 	var lv: Array = e.get("levers", [])
+	var v_out := v
+	if GlassSkin.on() and not CbLayout.phone:   # interface pass (1219): the course in one paragraph; the levers and the four endings open on a text key
+		var eopen := _more.has("Endings")
+		var ek := EqTheme.link_button("Levers and the four endings ▴" if eopen else "Levers and the four endings ▾", 16, PENCIL); ek.name = "EndingsKey"; ek.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ek.custom_minimum_size.y = 32
+		ek.pressed.connect(func(): _toggle_more("Endings")); v.add_child(ek)
+		v = VBoxContainer.new(); v.name = "EndingsFold"; v.add_theme_constant_override("separation", 4); v.visible = eopen; v_out.add_child(v)
 	if not lv.is_empty():
 		v.add_child(lbl("WHAT WOULD MOVE YOU", 11, PENCIL, "semi"))
 		for x in lv: var ll := lbl("•  " + str(x), 12, EqTheme.INK, "sans"); ll.name = "Lever"; ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ll.custom_minimum_size = Vector2(200, 0); v.add_child(ll)
@@ -762,7 +783,7 @@ func _endings() -> Control:
 		for n in r.get("needs", []):
 			var t := lbl(("%s  %s" % ["[x]" if bool(n.met) else "[ ]", str(n.text)]), 11, OKGREEN if bool(n.met) else PENCIL, "sans"); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(t)
 		g.add_child(_paper(c, Color("#FBF8EC")))
-	return _paper(v)
+	return _paper(v_out)
 
 # ---- plant cards -----------------------------------------------------------------------------------------------------------------------------
 func _plant_card(p: Dictionary, d: Dictionary) -> Control:
@@ -1126,7 +1147,9 @@ class Cal extends Control:
 				if int(c.inspectionDueMonth) == mo: draw_circle(Vector2(r.position.x + w - 20, r.position.y + 6 + k * 8), 3.0, pc)
 		var lg := "dot = inspection due   T = turnaround booked   (colours: ammonia blue, sulfuric acid orange, methanol green, ethanol purple)"
 		var lf := EqTheme.font("sans")
-		if lf.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(10)).x <= size.x: EqTheme.ds(self, lf, Vector2(2, 54), lg, HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
+		if GlassSkin.on() and not CbLayout.phone:   # interface pass (1219): one short key line; the plant colours are on every plant card
+			EqTheme.ds(self, lf, Vector2(2, 54), "dot: inspection due     T: turnaround booked", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
+		elif lf.get_string_size(lg, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(10)).x <= size.x: EqTheme.ds(self, lf, Vector2(2, 54), lg, HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
 		else:   # pass 2: the narrower glass board: the legend on two lines (it was clipped at 660 px)
 			EqTheme.ds(self, lf, Vector2(2, 54), "dot = inspection due   T = turnaround booked", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))
 			EqTheme.ds(self, lf, Vector2(2, 74), "ammonia blue, sulfuric acid orange, methanol green, ethanol purple", HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(10), Color("#4A4A48"))

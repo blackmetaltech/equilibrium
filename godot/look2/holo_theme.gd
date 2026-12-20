@@ -70,6 +70,19 @@ static func style(b: Button, kind: String) -> void:
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, dark if go else INK)
 	b.add_theme_color_override("font_disabled_color", DIM)
 
+## Interface pass (1219): a quiet text key (a fold, a second route): no box at rest, a faint teal wash under the pointer or the focus.
+static func link(text: String, size := 16) -> Button:
+	var b := Button.new(); b.text = text; b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_override("font", font(600)); b.add_theme_font_size_override("font_size", fs(size))
+	b.custom_minimum_size = Vector2(0, 34); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var none := box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 1, 7, 6)
+	b.add_theme_stylebox_override("normal", none); b.add_theme_stylebox_override("disabled", none)
+	b.add_theme_stylebox_override("hover", box(Color(TEAL, 0.14), Color(TEAL, 0.5), 1, 7, 6)); b.add_theme_stylebox_override("pressed", box(Color(TEAL, 0.22), Color(TEAL, 0.5), 1, 7, 6))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), TEAL_HI, 2, 7, 6))
+	b.add_theme_color_override("font_color", MUTED)
+	for c in ["font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, INK)
+	return b
+
 ## The pressed / current state of a segmented button (speed, camera).
 static func set_active(b: Button, on: bool) -> void:
 	b.add_theme_stylebox_override("normal", box(Color(TEAL, 0.28) if on else Color(1, 1, 1, 0.07), TEAL_HI if on else Color(1, 1, 1, 0.20), 1, 9, 10))
