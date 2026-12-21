@@ -355,7 +355,12 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		var ckey := str(ci.get("key", ""))
 		var cr := HBoxContainer.new(); cr.name = "CallIt" if cis.size() == 1 else "CallIt_" + ckey; cr.add_theme_constant_override("separation", 10); cbox.add_child(cr)
 		if calm:
-			var ccap := EqTheme.label(PaperStrings.t("NB_CALLIT"), 16, cap_col, "semi"); ccap.size_flags_vertical = Control.SIZE_SHRINK_CENTER; cr.add_child(ccap)
+			# the quiet caption keeps the tape's exact box (same font, same margins, no fill): the prompt beside it wraps inside a scroll area, and a caption a few px narrower
+			# set the page resizing without end on L31 at 1280x800 (cam_clear_flow: the message queue filled)
+			var ccap := EqTheme.dymo(PaperStrings.t("NB_CALLIT"), 13); ccap.remove_meta("no_glass")
+			var cpad := EqTheme.dymo_sb(); cpad.bg_color = Color(0, 0, 0, 0); ccap.add_theme_stylebox_override("panel", cpad)
+			(ccap.get_child(0) as Label).label_settings = EqTheme.settings(13, cap_col, "dymo")
+			cr.add_child(ccap)
 		else: cr.add_child(EqTheme.dymo(PaperStrings.t("NB_CALLIT"), 13))
 		var pl := EqTheme.label(str(ci.prompt) + ":", 18, EqTheme.INK, "sans"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cr.add_child(pl)
 		var answered := bool(ci.get("answered", false)) and ci.get("value") != null
