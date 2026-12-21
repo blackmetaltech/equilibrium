@@ -99,6 +99,9 @@ static func open(app) -> Control:
 	mg.add_theme_constant_override("margin_left", 70); mg.add_theme_constant_override("margin_top", 22); mg.add_theme_constant_override("margin_bottom", 24)
 	vb.reparent(mg)
 	var sc := ScrollContainer.new(); sc.name = "PageScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; mg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# interface pass (1221): no scroll bar on the glass page. A bar that appears narrows the page, the lines wrap again and the bar goes: on a page about as tall as its window that
+	# never settled (L31 and the styrene stage at 1280x800 filled the message queue once the page got shorter). The wheel, a drag and the "more below" tag stay.
+	if GlassSkin.on(): sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	sc.add_child(mg)   # a page taller than the screen scrolls instead of running off it...
 	var outer := VBoxContainer.new(); outer.name = "Page"; outer.add_theme_constant_override("separation", 0); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; outer.add_child(sc); pn.add_child(outer)
 	var fm := MarginContainer.new(); fm.name = "FooterMargin"; fm.add_theme_constant_override("margin_left", 70); fm.add_theme_constant_override("margin_right", 28); fm.add_theme_constant_override("margin_bottom", 14); fm.add_theme_constant_override("margin_top", 4)
@@ -347,6 +350,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	var cbox := VBoxContainer.new(); cbox.name = "CallBox"; cbox.add_theme_constant_override("separation", 6); cbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not cis.is_empty():   # the call rows scroll inside the page (a four-item bench must not push the title and the Start key off a 1080p screen)
 		var csc := ScrollContainer.new(); csc.name = "CallScroll"; csc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; csc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; csc.add_child(cbox); fvb.add_child(csc)
+		if calm: csc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # (the same, for the call rows)
 		_fit_calls.call_deferred(app, csc, cbox)
 	for ci in cis:
 		if not (ci is Dictionary): continue
@@ -355,12 +359,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		var ckey := str(ci.get("key", ""))
 		var cr := HBoxContainer.new(); cr.name = "CallIt" if cis.size() == 1 else "CallIt_" + ckey; cr.add_theme_constant_override("separation", 10); cbox.add_child(cr)
 		if calm:
-			# the quiet caption keeps the tape's exact box (same font, same margins, no fill): the prompt beside it wraps inside a scroll area, and a caption a few px narrower
-			# set the page resizing without end on L31 at 1280x800 (cam_clear_flow: the message queue filled)
-			var ccap := EqTheme.dymo(PaperStrings.t("NB_CALLIT"), 13); ccap.remove_meta("no_glass")
-			var cpad := EqTheme.dymo_sb(); cpad.bg_color = Color(0, 0, 0, 0); ccap.add_theme_stylebox_override("panel", cpad)
-			(ccap.get_child(0) as Label).label_settings = EqTheme.settings(13, cap_col, "dymo")
-			cr.add_child(ccap)
+			var ccap := EqTheme.label(PaperStrings.t("NB_CALLIT"), 16, cap_col, "semi"); ccap.size_flags_vertical = Control.SIZE_SHRINK_CENTER; cr.add_child(ccap)
 		else: cr.add_child(EqTheme.dymo(PaperStrings.t("NB_CALLIT"), 13))
 		var pl := EqTheme.label(str(ci.prompt) + ":", 18, EqTheme.INK, "sans"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cr.add_child(pl)
 		var answered := bool(ci.get("answered", false)) and ci.get("value") != null
