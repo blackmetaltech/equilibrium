@@ -434,6 +434,8 @@ func _decision_card(dc: Dictionary, over: bool) -> Control:
 	if pending and (_choice_armed() or _lapse_warn):
 		var aw := lbl("Not answered yet: press the key again to confirm, or Cancel." if not _lapse_warn else ("Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." if not _lapse_armed else "Advance did not run: your choice is not confirmed. Press Choose again to confirm it, or Advance again and the decision lapses to B."), 12, AMBER_INK, "mono_bold")
 		aw.name = "DecisionLapseWarn" if _lapse_warn else "DecisionArmed"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); aw.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(aw)
+	if pending and not (_choice_armed() or _lapse_warn) and GlassSkin.on() and not CbLayout.phone:   # interface pass (1219): the "press again" line has its slot from the start, so arming a Choose key moves nothing under the pointer (the Ledger key stands in view below)
+		var slot := lbl(" ", 12, AMBER_INK, "mono_bold"); slot.name = "DecisionArmedSlot"; v.add_child(slot)
 	if pending:
 		if bool(dc.get("learner", false)):
 			var hi := lbl(str(dc.hint), 12, OKGREEN, "sans"); hi.name = "DecisionHint"; hi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hi.custom_minimum_size = Vector2(220, 0); hi.visible = det; dv.add_child(hi)

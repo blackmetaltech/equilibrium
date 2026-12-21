@@ -202,6 +202,12 @@ func _l33() -> void:
 	check(nb != null, "the L33 notebook opens")
 	if nb == null: return
 	var sc := nb.find_child("PageScroll", true, false) as ScrollContainer
+	# interface pass 12-19: the flask rules fold behind a key, so the page fits at rest. Opened (the More lines too), it is taller than the screen again: the hint and the scroll are checked there.
+	Notebook._stars_open.clear()
+	for kn in ["StarKey", "NoteMoreBtn"]:
+		var fk := nb.find_child(kn, true, false) as Button
+		if fk != null and (kn == "StarKey" or fk.text != PaperStrings.t("NB_LESS")): fk.pressed.emit(); await frames(4)
+	await frames(6)
 	var hint := nb.find_child("ScrollHint", true, false) as Control
 	var content := (sc.get_child(0) as Control).size.y
 	check(content > sc.size.y + 10.0, "at 1280x800 the L33 page needs scrolling (%d > %d)" % [int(content), int(sc.size.y)])

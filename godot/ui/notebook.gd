@@ -261,7 +261,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		for ln in extra:
 			var l2 := EqTheme.label(str(ln), 17, EqTheme.PEN_BLUE, "sans"); l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; xv.add_child(l2)
 		var mb := (EqTheme.link_button(PaperStrings.t("NB_LESS") if xv.visible else PaperStrings.t("NB_MORE"), 16, EqTheme.PEN_BLUE) if calm else EqTheme.key_button(PaperStrings.t("NB_LESS") if xv.visible else PaperStrings.t("NB_MORE"), false, 15)); mb.name = "NoteMoreBtn"; mb.custom_minimum_size = Vector2(0 if calm else 120, 36); mb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		mb.pressed.connect(func(): xv.visible = not xv.visible; _more_open[lid0] = xv.visible; mb.text = PaperStrings.t("NB_LESS") if xv.visible else PaperStrings.t("NB_MORE"))
+		mb.pressed.connect(func(): xv.visible = not xv.visible; _more_open[lid0] = xv.visible; mb.text = PaperStrings.t("NB_LESS") if xv.visible else PaperStrings.t("NB_MORE"); _after_fold(host))
 		note.add_child(mb); note.add_child(xv)
 	var sg := EqTheme.label("— " + str(li.get("setter", "")), 19, EqTheme.PEN_BLUE, "semi"); sg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; note.add_child(sg)
 	note.rotation_degrees = -0.4
@@ -337,7 +337,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	if calm and srv.get_child_count() > 0:
 		var sid := str(li.get("id", ""))
 		var sk := EqTheme.link_button("What they ask ▴" if srv.visible else "What they ask ▾", 16); sk.name = "StarKey"; sk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		sk.pressed.connect(func(): srv.visible = not srv.visible; _stars_open[sid] = srv.visible; sk.text = "What they ask ▴" if srv.visible else "What they ask ▾")
+		sk.pressed.connect(func(): srv.visible = not srv.visible; _stars_open[sid] = srv.visible; sk.text = "What they ask ▴" if srv.visible else "What they ask ▾"; _after_fold(host))
 		fv.add_child(sk); vb.add_child(srv)
 	else: srv.free()
 	# call it: one row per prediction (levelInfo.callIts when the level has several, else the single callIt)
@@ -429,6 +429,17 @@ static func _fit_calls(app, csc: ScrollContainer, cbox: Control) -> void:
 	await csc.get_tree().process_frame
 	if not is_instance_valid(csc) or not is_instance_valid(cbox): return
 	csc.custom_minimum_size.y = minf(cbox.get_combined_minimum_size().y, maxf(140.0, app.vs_h() * 0.30))
+
+## A fold opened on the page can make it taller than its window: the "more below" tag is set up then too (it was only looked at when the page first settled).
+static func _after_fold(host: Control) -> void:
+	if not is_instance_valid(host) or not host.is_inside_tree(): return
+	for i in 2:
+		await host.get_tree().process_frame
+		if not is_instance_valid(host): return
+	var sc := host.find_child("PageScroll", true, false) as ScrollContainer
+	if sc == null or sc.get_parent() == null: return
+	var pn := sc.get_parent().get_parent() as Control
+	if pn != null: _scroll_hint(pn, sc)
 
 static var _stars_open := {}   ## level id -> the flask rules fold is open (glass page), for the session
 static var _given_open := {}   ## "level/key" -> the "What you have" fold is open
