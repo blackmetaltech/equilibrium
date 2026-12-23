@@ -64,7 +64,7 @@ func _build_calm() -> void:
 	var gap := Control.new(); gap.custom_minimum_size.y = 4; body.add_child(gap)
 	for m in view.get("meters", []):
 		var ex := bool(m.excluded); var fl := bool(m.flagged); var on: Array = m.get("onNodes", []); var big: bool = m.z != null and absf(float(m.z)) > zl and not ex
-		var row := HBoxContainer.new(); row.name = "Meter_%s" % str(m.i); row.add_theme_constant_override("separation", 10); row.custom_minimum_size.y = 58; body.add_child(row)
+		var row := HBoxContainer.new(); row.name = "Meter_%d" % int(m.i); row.add_theme_constant_override("separation", 10); row.custom_minimum_size.y = 58; body.add_child(row)
 		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -2); row.add_child(v)
 		v.add_child(lbl(str(m.label), 15, Color(EqTheme.INK, 0.5) if ex else EqTheme.INK, "semi"))
 		var dim := lbl(str(m.tag) + ("" if m.adjust == null else ", moved %+.2f" % float(m.adjust)) + ("" if m.z == null else ", z %+.2f" % float(m.z)), 13, PENCIL, "sans"); dim.name = "Dim"; dim.tooltip_text = "On " + ", ".join(PackedStringArray(on)) if on.size() > 0 else ""; dim.mouse_filter = Control.MOUSE_FILTER_PASS; v.add_child(dim)
