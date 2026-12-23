@@ -59,7 +59,7 @@ func _row(nm: String, title: String, dim: String, figure: String, status: String
 	var h := HBoxContainer.new(); h.name = "Line"; h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); h.offset_left = 12; h.offset_right = -10; h.add_theme_constant_override("separation", 12); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h)
 	if mark.a > 0.0:
 		var m := ColorRect.new(); m.color = mark; m.custom_minimum_size = Vector2(6, 0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(m); h.offset_left = 0
-	var l := VBoxContainer.new(); l.name = "Names"; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_theme_constant_override("separation", -2); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(l)
+	var l := VBoxContainer.new(); l.name = "Names"; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_theme_constant_override("separation", 0); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(l)
 	l.add_child(lbl(title, 17, EqTheme.INK, "semi"))
 	if dim != "":
 		var dl := lbl(dim, 13, PENCIL, "sans"); dl.name = "Dim"; dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; dl.tooltip_text = dim; l.add_child(dl)
@@ -87,10 +87,10 @@ func _calm_page(d: Dictionary) -> void:
 	var al := _alerts(d); body.add_child(al)
 	var cash := float(d.cashUSD); var last := float(d.lastMonthUSD)
 	var hero := HBoxContainer.new(); hero.name = "CashHero"; hero.add_theme_constant_override("separation", 14); body.add_child(hero)
-	var cv := VBoxContainer.new(); cv.add_theme_constant_override("separation", -4); cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero.add_child(cv)
+	var cv := VBoxContainer.new(); cv.add_theme_constant_override("separation", 0); cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero.add_child(cv)
 	var cn := lbl(_usd_m(cash / 1e6), 46 if _big else 36, STAMP_RED if cash < 0.0 else ink(), "head"); cn.name = "Cash"; cn.tooltip_text = _m(cash); cv.add_child(cn)
 	cv.add_child(lbl("Cash", 14, ink(), "sans"))
-	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", -2); sv.size_flags_vertical = Control.SIZE_SHRINK_END; hero.add_child(sv)
+	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 0); sv.size_flags_vertical = Control.SIZE_SHRINK_END; hero.add_child(sv)
 	var sn := lbl("%s of %s" % [_usd_m(float(d.get("opMarginTotalUSD", d.marginTotalUSD)) / 1e6), _usd_m(float(d.get("chiefMarginUSD", 140e6)) / 1e6, 0)], 22, ink(), "semi"); sn.name = "Score"; sn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(sn)
 	var sc := lbl("Earned, of the Flagship goal", 14, ink(), "sans"); sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(sc)
 	var nt := _advance_notes(d); body.add_child(nt)
@@ -104,7 +104,7 @@ func _calm_page(d: Dictionary) -> void:
 	_section("offers", "Contracts", ("%d new offer%s" % [n_off, "" if n_off == 1 else "s"]) if n_off > 0 else ("%d active" % n_con if n_con > 0 else "none"), func(): _offers(); _contracts())
 	_section("invest", "Investments and crews", "", func(): _invest())
 	_section("ledger", "Ledger", "", func(): body.add_child(_ledger(d)))
-	_section("endings", "Where this is heading", "", func(): body.add_child(_endings()))
+	_section("endings", "Endings", "", func(): body.add_child(_endings()))
 	var dc: Variant = d.get("decision", null)
 	_section("review", "Reviews and decisions", "", func():
 		if dc is Dictionary and not bool((dc as Dictionary).get("pending", false)): body.add_child(_decision_card(dc as Dictionary, over))
@@ -157,8 +157,8 @@ func _decision_hero(dc: Dictionary, over: bool) -> Control:
 		var cost := lbl(_usd_m(eff, 2, true) if absf(eff) >= 0.005 else "$0", 28 if tight else 42, STAMP_RED if eff < -0.005 else (OKGREEN if eff > 0.005 else EqTheme.INK), "head"); cost.name = "Cost_" + lab; cost.tooltip_text = "%+.2f MUSD against doing nothing" % eff; cv.add_child(cost)
 		var mi := str(o.effectText).find(" over "); var span := str(o.effectText).substr(mi + 6).get_slice(" ", 0) if mi >= 0 else ""
 		var line := cs if (cs != "" and cs.to_lower() != _option_name(o).to_lower()) else ("Expected over %s months" % span if span.is_valid_int() else "Nothing changes")
-		var sub := lbl(line, 14, PENCIL, "sans"); sub.name = "CardNote_" + lab; sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sub.tooltip_text = cs; cv.add_child(sub)
-		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 2 if tight else 8); cv.add_child(gap)
+		var sub := lbl(line, 14, PENCIL, "sans"); sub.name = "CardNote_" + lab; sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(120, 0); cv.add_child(sub)
+		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 2 if tight else 8); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; cv.add_child(gap)   # the two keys stand on one line whatever the line above them needs
 		var k := key("Press again to confirm" if carm else "Choose " + lab, func(): _choose_press(ix, true, ckey), best or carm, 15); k.name = "Choose_" + lab; k.disabled = over or _busy; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.custom_minimum_size.y = 36 if tight else 44
 		k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else ""); cv.add_child(k)
 		var pc := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#FFFBEE"); sb.border_color = EqTheme.TEAL if best else Color("#C9B88F"); sb.set_border_width_all(2 if best else 1); sb.set_corner_radius_all(5)
@@ -236,6 +236,7 @@ func _compact() -> bool: return fit_h < 700.0 or fit_w < 600.0
 func open_all() -> void:
 	_hold_h.clear()
 	for p in view.get("plants", []): _open[str(p.id)] = true
+	if _plain: for k in ["offers", "invest", "ledger", "endings", "review", "log"]: _more["sec:" + k] = true   # the calm desk's closed papers too
 	_refresh_keep()
 
 ## Re-draw after a local change (fold, arm, draft) without the scroll jumping back to the top.
@@ -456,7 +457,7 @@ func jump_to(pid: String) -> void:
 # ---- calendar -------------------------------------------------------------------------------------------------------------------------------
 func _calendar(d: Dictionary) -> Control:
 	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 62 if (GlassSkin.on() and not CbLayout.phone) else 84)
-	if _plain: c.plain = true; c.custom_minimum_size.y = 62.0 if c.marked() else 38.0
+	if _plain: c.plain = true; c.custom_minimum_size.y = 52.0   # one height, marked or not: a booking must not push the cards down
 	return c   # pass 2: room for a two-line legend
 
 var _busy := false            ## a month advance is running: input is ignored (never queued and replayed later)
@@ -1324,10 +1325,6 @@ class Cal extends Control:
 	var plain := false   ## the calm desk: twelve letters, the month in hand filled, what is due as dots under it
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_PASS
 	func _base() -> int: var d: Dictionary = view.get("dashboard", {}); return mini(int((int(d.get("monthNow", int(d.get("month", 0)) + 1)) - 1) / 12), 4) * 12
-	func marked() -> bool:
-		for c in view.get("calendar", []):
-			for k in ["turnaroundMonth", "inspectionDueMonth"]: if int(c.get(k, -1)) >= _base() and int(c.get(k, -1)) < _base() + 12: return true
-		return false
 	func _draw_plain() -> void:
 		var d: Dictionary = view.get("dashboard", {}); var m := int(d.get("monthNow", int(d.get("month", 0)) + 1)) - 1; var base := _base()
 		var w := size.x / 12.0; var f := EqTheme.font("semi"); var fs := 18; var ink := Color("#3A3328")

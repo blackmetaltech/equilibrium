@@ -74,6 +74,7 @@ func _score() -> void:
 	check(str(e.note).to_lower().contains("on this pace") and str(e.note).contains("operating margin"), "course line says 'on this pace' and 'operating margin': %s" % str(e.note).left(120))
 
 func _cards() -> void:
+	board().open_all(); await frames(4)   # interface pass 12-23: a plant is one closed row; its inspection lines are on the open card
 	var b := board()
 	var t := all_text(b)
 	check(t.contains("last inspected month") or t.contains("not inspected yet") or t.contains("inspected month"), "plant cards carry last inspected / due month")

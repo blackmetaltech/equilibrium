@@ -203,7 +203,7 @@ func _hall() -> void:
 	check(app.chrome.hall_hold, "L02: the hall shows")
 	var sb := app.chrome.panel.get_theme_stylebox("panel") as StyleBoxFlat
 	check(sb.bg_color.get_luminance() < 0.09 and sb.bg_color.a < 0.97, "the console over the hall is dark smoked glass, not the teal slab (%s)" % str(sb.bg_color))
-	check(sb.bg_color != teal and sb.border_width_top <= 2 and sb.shadow_size >= 10, "the hall console has a thin edge and a deep shadow (border %d, shadow %d)" % [sb.border_width_top, sb.shadow_size])
+	check(sb.bg_color == teal and sb.border_width_top <= 2 and sb.shadow_size >= 10, "the console is the same glass in both views (interface pass 12-23), with a thin edge and a deep shadow (border %d, shadow %d)" % [sb.border_width_top, sb.shadow_size])
 	var line1: String = str(l2._banner_lbl.text).get_slice("\n", 0)
 	check(line1.length() <= 56 and line1.contains("B: drafting table"), "the banner's first line is short and plain: '%s'" % line1)
 	check(not str(l2._banner_lbl.text).contains("New look"), "no 'New look' in the banner")
@@ -231,6 +231,7 @@ func _small_text() -> void:
 	app.start_level("L04", true); await frames(10)
 	var sp: Control = app.chrome.keys.speed
 	var t: Array = []
+	app.chrome.keys.set_speed_enabled(true)   # interface pass 12-23: the speeds are drawn only while a clock can run
 	EqTheme.drawn.clear(); EqTheme.audit = true; sp.queue_redraw(); await frames(2); EqTheme.audit = false
 	var marks := 0
 	for k in EqTheme.drawn:
