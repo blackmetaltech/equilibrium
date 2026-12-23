@@ -95,6 +95,7 @@ func _dials() -> void:
 	var all_ok := true
 	for w in want:
 		var a: float = w[1]; var p := org + c + Vector2(sin(a), -cos(a)) * 40.0
+		if app.chrome.keys.plain(): p = org + Vector2((float(w[0]) + 0.5) * sd.size.x / 4.0, sd.size.y - 28.0)   # interface pass 12-23: on the desktop bar the four speeds are cells in a row
 		await click_at(p, 0)
 		if app.speed != int(w[0]): all_ok = false; print("  speed after click at angle %.2f: %d (want %d)" % [a, app.speed, int(w[0])])
 	check(all_ok, "eight back-to-back clicks on the speed dial each set the speed they point at")
