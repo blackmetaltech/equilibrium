@@ -279,7 +279,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		note.rotation_degrees = -0.4
 	# goals
 	if calm:
-		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 8); vb.add_child(gap)
+		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 8 if not CbLayout.phone else 0); vb.add_child(gap)
 	else: vb.add_child(EqTheme.dymo(PaperStrings.t("NB_GOALS"), 13))
 	var gv := VBoxContainer.new(); gv.name = "Goals"; gv.add_theme_constant_override("separation", 0); vb.add_child(gv)
 	for g in li.get("goals", []):
@@ -375,7 +375,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		var csc := ScrollContainer.new(); csc.name = "CallScroll"; csc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; csc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; csc.add_child(cbox); 
 		if calm:   # the one box of the page: the call, on a faint ground of its own
 			var cpn := PanelContainer.new(); cpn.name = "CallPanel"; var csb := StyleBoxFlat.new(); csb.bg_color = Color(EqTheme.INK, 0.06); csb.set_corner_radius_all(10); csb.set_content_margin_all(14); csb.content_margin_left = 18
-			cpn.add_theme_stylebox_override("panel", csb); cpn.add_child(csc); fvb.add_child(cpn)
+			cpn.add_theme_stylebox_override("panel", csb); cpn.add_child(csc); (vb if CbLayout.phone else fvb).add_child(cpn)   # a phone: the call is part of the page (pinned, it took half the drawer and the goals were under the fold)
 		else: fvb.add_child(csc)
 		if calm: csc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # (the same, for the call rows)
 		_fit_calls.call_deferred(app, csc, cbox)
@@ -461,10 +461,11 @@ static func _fit_calls(app, csc: ScrollContainer, cbox: Control) -> void:
 	if not is_instance_valid(csc) or not is_instance_valid(cbox): return
 	await csc.get_tree().process_frame
 	if not is_instance_valid(csc) or not is_instance_valid(cbox): return
+	if CbLayout.phone and GlassSkin.on(): csc.custom_minimum_size.y = cbox.get_combined_minimum_size().y; _after_fold(csc.get_tree().root.find_child("notebook", true, false)); return
 	csc.custom_minimum_size.y = minf(cbox.get_combined_minimum_size().y, maxf(140.0, app.vs_h() * 0.30))
 
 ## A fold opened on the page can make it taller than its window: the "more below" tag is set up then too (it was only looked at when the page first settled).
-static func _after_fold(host: Control) -> void:
+static func _after_fold(host) -> void:
 	if not is_instance_valid(host) or not host.is_inside_tree(): return
 	for i in 2:
 		await host.get_tree().process_frame

@@ -620,7 +620,7 @@ func _update() -> void:
 		if st.has("T") and key == "T": _pv.pv = EqFmt.to_disp(float(st.T), unit)
 		elif st.has("P") and key == "P": _pv.pv = EqFmt.to_disp(float(st.P), unit)
 		elif key == "flow" and flow != null: _pv.pv = EqFmt.to_disp(float(flow), unit)
-	if calm(): _pv.visible = not _bank and is_finite(_pv.pv)   # a bar with nothing to read is not drawn
+	if calm(): _pv.visible = not _bank and not is_feed and _phase() != "design" and is_finite(_pv.pv)   # a bar with nothing to read is not drawn
 	_pv.queue_redraw()
 	# knobs follow the engine (but never fight a hand on the knob); a commanded shift ramp keeps the knob at its target until the plant arrives
 	var running := _phase() == "shift"

@@ -17,6 +17,9 @@ func _init() -> void:
 	station = HydStation.new(); station.board = self; station.name = "HydStation"
 	if GlassSkin.on() and not CbLayout.phone: GlassSkin.apply(self, true)   # 1224: the pump house does not show through the curves
 
+func _ready() -> void:
+	if GlassSkin.on() and not CbLayout.phone: use_parent_material = false   # its own, opaque glass, not the bay's
+
 func _exit_tree() -> void:
 	if station != null and is_instance_valid(station) and not station.is_queued_for_deletion(): station.queue_free()
 

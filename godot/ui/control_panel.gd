@@ -98,7 +98,11 @@ func _size_chart() -> void:
 	var below := _bottom.get_combined_minimum_size().y + 4.0
 	if _hero != null: below += 24.0
 	if _scen.visible: below += _scen.get_combined_minimum_size().y + 4.0
-	chart.custom_minimum_size = Vector2(300, clampf(room - below, 70.0, 230.0))
+	var least := 70.0
+	if plain() and _scen.visible:   # L33 on a short window: the trace stays readable and the dials stand right under it; the cases follow, on the wheel
+		var tight := room - below < 110.0; least = 130.0
+		_body.move_child(_scen, _body.get_child_count() - 1 if tight else chart.get_index() + 1)
+	chart.custom_minimum_size = Vector2(300, clampf(room - below, least, 230.0))
 func _settle() -> void:
 	_size_chart(); _fit_scroll()
 	await get_tree().process_frame
