@@ -248,7 +248,7 @@ func _rebuild() -> void:
 	_scroll = null; _head_box = head; _outer = null; _foot = null
 	# bug 152: a plate taller than the strip above the console (phone and desktop alike): header pinned, the rest scrolls
 	_scroll = ScrollContainer.new(); _scroll.name = "PlateScroll"; _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8 if not cm else 5); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8 if not cm else 4); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(inner); _body.add_child(_scroll); _outer = _body; _body = inner
 	# body: PV bar + knobs
 	var mid := HBoxContainer.new(); mid.add_theme_constant_override("separation", 6); _body.add_child(mid)
@@ -308,7 +308,7 @@ func _rebuild() -> void:
 	var bt := HBoxContainer.new(); bt.add_theme_constant_override("separation", 4); (_outer if _outer != null else _body).add_child(bt); _foot = bt   # phone: Why? / Lens / Window stay pinned under the scrolling body
 	_why = _btn(PaperStrings.t("FP_WHY"), _on_why); _lens = _btn(PaperStrings.t("FP_LENS"), func(): _open_extra("open_lens")); _win = _btn(PaperStrings.t("FP_WINDOW"), func(): _open_extra("open_window"))
 	for b in [_why, _lens, _win]: bt.add_child(b)
-	if cm: _need.custom_minimum_size = Vector2(190, 82); _need.clip_text = true; _need.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _need.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bt.add_child(_need)   # what the unit still needs, beside the key that explains it: its room is always there, so it never moves a field
+	if cm: _need.custom_minimum_size = Vector2(190, 76); _need.clip_text = true; _need.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _need.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bt.add_child(_need)   # what the unit still needs, beside the key that explains it: its room is always there, so it never moves a field
 	if cm: _lens.visible = app != null and app.has_method("open_lens"); _win.visible = app != null and app.has_method("open_window")   # a key that can never be pressed is not shown
 
 ## The pad's focus ring on a chip: a bright border over whatever the chip looks like (the old focus style was the hover tint, which no one could see).

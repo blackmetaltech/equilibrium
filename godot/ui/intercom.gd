@@ -24,6 +24,7 @@ var _log: Button
 var _act: Button           ## an action key on the newest line ("Delete all unconnected"): one press, then it is spent
 var _side: BoxContainer
 var _rest: Control         ## glass bar: the room after the links, so "why?" and "log" stand right after the words and not at the far end of an empty strip
+var _seen_w := -1.0
 const CPS := 70.0
 const READ_W := 1000.0     ## the widest line of radio text on the glass bar; a longer one wraps
 
@@ -65,7 +66,8 @@ func _init() -> void:
 	_log = _link("Log", "IC_LOG", EqTheme.BAR_DIM); _log.pressed.connect(open_full); side.add_child(_log)
 	_rest = Control.new(); _rest.name = "Rest"; _rest.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _rest.visible = false; row.add_child(_rest)
 	row.resized.connect(func(): _show_last())
-	_text.resized.connect(func(): if _rest.visible: _show_last())
+	_text.resized.connect(func():   # the words got another width: fit their type again (a line fitted while the box was still narrow or empty kept the large type and lost its end)
+		if absf(_text.size.x - _seen_w) > 0.5: _seen_w = _text.size.x; _show_last.call_deferred())
 	_why.visible = false; _got.visible = false
 	say("MARA", EqStrings.T("IC_IDLE"), "info")
 

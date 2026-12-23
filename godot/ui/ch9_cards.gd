@@ -255,6 +255,7 @@ class Gauges extends Control:
 		var f := EqTheme.font("mono_bold")
 		if plain:
 			var u := cap.get_slice(" ", 1) if cap.contains(" ") else ""; var nm: String = {"O2": "Oxygen", "P": "Pressure", "T": "Temperature", "RESIDUAL": "Residual gas"}.get(cap.get_slice(" ", 0), cap)
+			if EqTheme.font("sans").get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(17)).x + EqTheme.font("semi").get_string_size("%s %s" % [Ch9Board.fnum(v, 1 if absf(v) < 10 else 0), u], HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(18)).x + 8.0 > w: nm = {"Oxygen": "O₂", "Pressure": "P", "Temperature": "Temp"}.get(nm, nm)   # a narrow sheet (1280x800)
 			EqTheme.ds(self, EqTheme.font("sans"), Vector2(x, y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, w, EqTheme.fs(17), Ch9Board.PENCIL)
 			EqTheme.ds(self, EqTheme.font("semi"), Vector2(x, y + 18), "%s %s" % [Ch9Board.fnum(v, 1 if absf(v) < 10 else 0), u], HORIZONTAL_ALIGNMENT_RIGHT, w, EqTheme.fs(18), EqTheme.INK)
 			var rr := Rect2(x, y + 28, w, 6); draw_rect(rr, Color(EqTheme.INK, 0.14)); draw_rect(Rect2(rr.position, Vector2(w * clampf((v - lo) / (hi - lo), 0, 1), 6)), col)

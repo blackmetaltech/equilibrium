@@ -38,7 +38,7 @@ func _init() -> void:
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 4); add_child(vb)
 	var head := HBoxContainer.new(); vb.add_child(head)
 	_title = EqTheme.label(T("TITLE"), 12, EqTheme.INK, "semi"); _title.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(_title)
-	stop_key = EqTheme.key_button(T("STOP"), false, 12); stop_key.name = "StopKey"; stop_key.custom_minimum_size = Vector2(0, 40); stop_key.tooltip_text = T("STOP_HINT"); stop_key.visible = false
+	stop_key = EqTheme.key_button(T("STOP"), false, 12); stop_key.name = "StopKey"; stop_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER; stop_key.custom_minimum_size = Vector2(0, 40); stop_key.tooltip_text = T("STOP_HINT"); stop_key.visible = false
 	stop_key.pressed.connect(func(): if app_ref != null and app_ref.chrome != null: app_ref.chrome.stop_and_edit())
 	head.add_child(stop_key)
 	_head = head; head.custom_minimum_size = Vector2(0, 46)   # the Stop key's row is always reserved: showing or hiding Stop never moves the dials or the chart
@@ -67,7 +67,7 @@ var _hero: HBoxContainer
 func _plain_desk(fp: PanelContainer) -> void:
 	_title.label_settings = EqTheme.settings(20, EqTheme.INK, "semi"); _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # a bar that comes and goes re-wraps the rows
 	_body.add_theme_constant_override("separation", 10)
-	_hero = HBoxContainer.new(); _hero.name = "Hero"; _hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _hero.add_theme_constant_override("separation", 16); _body.add_child(_hero); _body.move_child(_hero, 0)
+	_hero = HBoxContainer.new(); _hero.name = "Hero"; _hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _hero.add_theme_constant_override("separation", 16); _head.add_child(_hero); _head.move_child(_hero, 0); _title.visible = false; _head.custom_minimum_size.y = 66   # the figure is the panel's heading; Stop keeps its place beside it
 	nix.reparent(_hero, false); nix.plain = true; nix.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nix.custom_minimum_size = Vector2(170, 66)
 	bump_key.reparent(_hero, false); EqTheme.as_link(bump_key, 17); bump_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_right.visible = false
@@ -96,7 +96,7 @@ func _size_chart() -> void:
 	# the chart takes what the dials, the Nixie and (L33) the voting strip leave of the room above the console: measured from the laid-out rows, not guessed
 	var room := avail - _chrome_h()
 	var below := _bottom.get_combined_minimum_size().y + 4.0
-	if _hero != null: below += _hero.get_combined_minimum_size().y + 34.0
+	if _hero != null: below += 24.0
 	if _scen.visible: below += _scen.get_combined_minimum_size().y + 4.0
 	chart.custom_minimum_size = Vector2(300, clampf(room - below, 70.0, 230.0))
 func _settle() -> void:
@@ -106,6 +106,7 @@ func _settle() -> void:
 func _fit_scroll() -> void:
 	if _scroll == null: return
 	var want := _body.get_combined_minimum_size().y
+	if plain() and (view.has("ponr") or view.has("scenarios")): want = maxf(want, avail - _chrome_h())   # L33: the cases arrive with the first run: their room is there from the start, so nothing under them moves
 	_scroll.custom_minimum_size.y = maxf(minf(want, avail - _chrome_h()), 100.0)
 func _unused(chart_h: float, narrow: bool) -> void:
 	chart.custom_minimum_size = Vector2(300, chart_h)

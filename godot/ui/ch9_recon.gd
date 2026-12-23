@@ -67,11 +67,11 @@ func _build_calm() -> void:
 		var row := HBoxContainer.new(); row.name = "Meter_%s" % str(m.i); row.add_theme_constant_override("separation", 10); row.custom_minimum_size.y = 58; body.add_child(row)
 		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -2); row.add_child(v)
 		v.add_child(lbl(str(m.label), 15, Color(EqTheme.INK, 0.5) if ex else EqTheme.INK, "semi"))
-		var dim := lbl(str(m.tag) + ("" if m.adjust == null else ", moved %+.2f" % float(m.adjust)), 13, PENCIL, "sans"); dim.name = "Dim"; dim.tooltip_text = "On " + ", ".join(PackedStringArray(on)) if on.size() > 0 else ""; dim.mouse_filter = Control.MOUSE_FILTER_PASS; v.add_child(dim)
+		var dim := lbl(str(m.tag) + ("" if m.adjust == null else ", moved %+.2f" % float(m.adjust)) + ("" if m.z == null else ", z %+.2f" % float(m.z)), 13, PENCIL, "sans"); dim.name = "Dim"; dim.tooltip_text = "On " + ", ".join(PackedStringArray(on)) if on.size() > 0 else ""; dim.mouse_filter = Control.MOUSE_FILTER_PASS; v.add_child(dim)
 		var fv := VBoxContainer.new(); fv.alignment = BoxContainer.ALIGNMENT_CENTER; fv.add_theme_constant_override("separation", -2); row.add_child(fv)
 		var f1 := lbl(fnum(m.reading, 2) if m.recon == null else fnum(m.recon, 2), 20, EqTheme.INK if not ex else Color(EqTheme.INK, 0.5), "semi"); f1.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; fv.add_child(f1)
 		var f2 := lbl("± %s" % fnum(m.sigma, 2) if m.recon == null else "read %s ± %s" % [fnum(m.reading, 2), fnum(m.sigma, 2)], 13, PENCIL, "sans"); f2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; fv.add_child(f2)
-		var st := "Left out" if ex else ("Flagged" if fl else ("" if m.z == null else ("Suspect" if big else "Fine")))
+		var st := "Flagged" if fl else ("Left out" if ex else ("" if m.z == null else ("Suspect" if big else "Fine")))
 		var sl := lbl(st, 14, STAMP_RED if big else (PENCIL if ex or fl else OKGREEN), "semi"); sl.name = "Status"; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sl.custom_minimum_size.x = 74; sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sl.mouse_filter = Control.MOUSE_FILTER_PASS
 		sl.tooltip_text = "" if m.z == null else "z = %+.2f, limit %s" % [float(m.z), fnum(zl, 2)]; row.add_child(sl)
 		var ks := VBoxContainer.new(); ks.alignment = BoxContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("separation", 0); ks.custom_minimum_size.x = 84; row.add_child(ks)

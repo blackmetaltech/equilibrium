@@ -252,6 +252,7 @@ func _chips() -> void:
 	check(all_text(app.lvbay.panel).contains("CPM 13 d"), "once the call is locked the board shows the CPM")
 
 ## L35: the heat-up card has no minutes until the call is locked. L37: a flagged meter's alarm is cleared.
+func zs0(v: float) -> String: return "%+.2f" % v
 func _l35_l37() -> void:
 	await level("L35")
 	var cards := app.lvbay.panel as Ch9Cards
@@ -267,8 +268,12 @@ func _l35_l37() -> void:
 	var wz_signed := 0.0
 	for m in meters: if absf(float(m.z)) > wz: wz = absf(float(m.z)); worst = int(m.i); wz_signed = float(m.z)
 	var before := all_text(app.lvbay.panel)
+	var calm0 := app.lvbay.panel.find_child("Meter_%d" % worst, true, false) as Node
+	if calm0 != null: before = zs0(wz_signed) + (" !" if all_text(calm0).contains("Suspect") and all_text(calm0).contains("z " + zs0(wz_signed)) else "")
 	lact(["flag", worst]); app.lvbay.refresh(true); await frames(5)
 	var after := all_text(app.lvbay.panel)
 	var zs := "%+.2f" % wz_signed
+	var calm := app.lvbay.panel.find_child("Meter_%d" % worst, true, false) as Node   # the calm sheet: a line per meter with its state in a word
+	if calm != null: after = zs + (" out" if all_text(calm).contains("Flagged") and all_text(calm).contains("z " + zs) and not all_text(calm).contains("Suspect") else " !")
 	check(after.contains(zs + " out") and not after.contains(zs + " !"), "L37: once flagged (excluded) the meter's own alarm mark is gone and its z reads 'out' (%s)" % zs)
 	check(not before.contains(zs + " out") and before.contains(zs + " !"), "L37: before the flag it was the red alarm")

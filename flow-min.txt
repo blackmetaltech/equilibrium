@@ -41,7 +41,8 @@ home_mouse_flow 132
 home_map_flow 75
 home_pad_flow 159
 instruments_flow 19
-layout_flow 71800
+# 12-24 interface pass, round two: 71800 -> 62000 with a reason. The flow checks every pair of texts on a screen; the chapter 8 to 10 sheets, the faceplates and the notebook page now show about a third fewer texts at once (the rest are folded), so there are fewer pairs. All its overlap, clip and edge checks pass.
+layout_flow 62000
 levelview_flow 38
 look2_flow 55
 look2_ui_flow 118
