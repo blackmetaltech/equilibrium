@@ -49,15 +49,22 @@ static func toggle(app: CbApp) -> bool:
 		else: vb.add_child(s)
 		strips.append(s)
 		if first == null: first = s
-	if calm:   # the four rows walk up and down; the small list is walked by where its keys stand (the engine's own neighbour search), and wraps to Resume
+	if calm:   # the four rows walk up and down; the small list is walked by where its keys stand and wraps to Resume
 		var rule := ColorRect.new(); rule.color = Color(1, 1, 1, 0.10); rule.custom_minimum_size = Vector2(0, 1); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_top", 8); pad.add_theme_constant_override("margin_bottom", 6); pad.add_child(rule); vb.add_child(pad)
-		vb.add_child(minor); minor.add_child(cute_toggle(app))
+		vb.add_child(minor); var cute := cute_toggle(app); cute.size_flags_horizontal = Control.SIZE_EXPAND_FILL; minor.add_child(cute)
 		var rows: Array = []
 		for s3 in strips: if (s3 as Control).get_parent() == vb: rows.append(s3)
 		for i in rows.size():
 			if i > 0: (rows[i] as Control).focus_neighbor_top = (rows[i - 1] as Control).get_path()
 			if i + 1 < rows.size(): (rows[i] as Control).focus_neighbor_bottom = (rows[i + 1] as Control).get_path()
+		var kids := minor.get_children(); var n := kids.size()   # down a column, then round to Resume (a pad walked into Cute mode and stopped there); left and right cross the columns
+		for i in n:
+			var kc := kids[i] as Control
+			kc.focus_neighbor_top = (kids[i - 2] as Control).get_path() if i >= 2 else (rows[-1] as Control).get_path()
+			kc.focus_neighbor_bottom = (kids[i + 2] as Control).get_path() if i + 2 < n else (rows[0] as Control).get_path()
+		(rows[-1] as Control).focus_neighbor_bottom = (kids[0] as Control).get_path()
+		(rows[0] as Control).focus_neighbor_top = (kids[n - 1] as Control).get_path()
 	else:
 		for i in strips.size():
 			var s2: Button = strips[i]
