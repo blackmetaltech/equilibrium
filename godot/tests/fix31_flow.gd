@@ -155,7 +155,9 @@ func _confirms() -> void:
 	check(not opt.is_empty(), "an option of the card says what it buys or books (%s)" % str(dc.get("kind", "")))
 	if not opt.is_empty():
 		var nm := "Choose_%s" % str(opt.label)
-		check(has_text(nm, str(opt.commitShort)), "the key says it: %s" % str(key(nm).text if key(nm) != null else ""))
+		var said := ""   # interface pass 12-23: said on the option's card, over its key (the option's name, or the line under the figure)
+		for on in ["OptionName_", "CardNote_"]: var ol := board().find_child(on + str(opt.label), true, false) as Label; if ol != null and ol.is_visible_in_tree(): said += ol.text + " | "
+		check(said.to_lower().contains(str(opt.commitShort).to_lower()), "the card says it: %s" % said)
 		await press(nm)
 		check(bool(dash().get("decision", {}).get("pending", false)), "one press chooses nothing")
 		check(has_text(nm, "Press again") and key("ChooseCancel_%s" % str(opt.label)) != null, "the key arms and a CANCEL appears")

@@ -172,6 +172,7 @@ func _decision_hero(dc: Dictionary, over: bool) -> Control:
 	var kd := EqTheme.link_button("Why ▴" if det else "Why ▾", 18 if _big else 16); kd.name = "DecisionDetails"; kd.custom_minimum_size.y = 32; kd.tooltip_text = "The situation, each option in words and the advice."; kd.pressed.connect(func(): _dec_open = 0 if det else 1; _refresh_keep()); foot.add_child(kd)
 	var fs := Control.new(); fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(fs)
 	if armed_lab != "":
+		if not _lapse_warn: var al := lbl("Nothing is chosen yet", 14, AMBER_INK, "semi"); al.name = "DecisionArmed"; al.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(al)
 		var ax := int(str(_armed.keys()[0]).get_slice(":", 1)) if not _armed.is_empty() else 0
 		var kx := EqTheme.link_button("Cancel", 18 if _big else 16); kx.name = "ChooseCancel_" + armed_lab; kx.custom_minimum_size.y = 32; kx.pressed.connect(func(): _armed.erase("choose:%d" % ax); _refresh_keep()); foot.add_child(kx)
 	if _lapse_warn:
@@ -981,7 +982,9 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	var dl_note := ""
 	var tg := lbl("%s" % str(p.label).to_upper(), 14, col, "mono_bold"); tg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hh.add_child(tg)
 	if int(p.downDays) > 0:
-		var db := stamp("DOWN %dd" % int(p.downDays), STAMP_RED, 11); db.tooltip_text = str(p.get("downNote", "")); db.mouse_filter = Control.MOUSE_FILTER_PASS; hh.add_child(db)
+		var db := stamp("DOWN %dd" % int(p.downDays), STAMP_RED, 11); db.tooltip_text = str(p.get("downNote", "")); db.mouse_filter = Control.MOUSE_FILTER_PASS
+		if _plain: db.free()   # the row above says Down, in the place where it always says how the plant is
+		else: hh.add_child(db)
 		dl_note = str(p.get("downNote", ""))   # F31: drawn at the foot of the card, so a plant that goes down never shifts the rate dial and the keys by a line
 	if _plain: tg.visible = false
 	if int(p.turnaroundMonth) >= 0 and not _plain:   # the booking, stamped on the card itself (folded or open): BOOK is never silent
