@@ -32,6 +32,155 @@ var _alert_rows := {}         ## plant id -> its row in the alert strip, as draw
 var _hold_lbl := {}           ## pinned label name -> {h, idx}: the warning lines keep their height (or a spacer of it stays) until the next month, so an Inspect does not pull the keys under them up
 var _last_run := "3"          ## the last multi-month key pressed ("3" or "next"): CONTINUE ANYWAY acknowledges and runs it again
 
+## THE CALM DESK (interface pass, 12-23): one thing leads at a time. The waiting decision is a pair of cards; under it only the year strip, the cash and one row per plant; every other
+## paper (offers, ledger, endings, investments, reviews, log) is one closed row that opens on a press. The phone's drawer and the classic look keep the old page.
+func _calm() -> bool: return GlassSkin.on() and not CbLayout.phone and not _short()
+static var _big := false      ## a wide window: 18 px is the smallest text on the board, else 16
+static var _plain := false    ## the calm desk's one typeface (no typewriter rows)
+static func _sz(n: int) -> int: return maxi(n + 3, 18 if _big else 16) if _plain else n
+static func lbl(text: String, size := 14, col := Color("#1E2A2E"), kind := "mono") -> Label:
+	if _plain: kind = {"mono": "sans", "mono_bold": "semi"}.get(kind, kind)
+	return Ch9Board.lbl(text, _sz(size) if size < 20 else size, col, kind)
+static func key(text: String, cb: Callable, primary := false, size := 13) -> Button: return Ch9Board.key(text, cb, primary, _sz(size))
+
+func head(title: String, right := "") -> HBoxContainer:
+	if not _plain: return super(title, right)
+	var h := HBoxContainer.new(); h.add_child(lbl(title.capitalize(), 13, ink(), "semi")); return h
+
+const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+## One closed line: a colour mark (plants), the name with a dim line under it, one figure, one status word, a chevron. The whole line is the key.
+func _row(nm: String, title: String, dim: String, figure: String, status: String, scol: Color, open: bool, cb: Callable, mark := Color(0, 0, 0, 0)) -> Button:
+	var b := EqTheme.TapButton.new(); b.name = nm; b.focus_mode = Control.FOCUS_ALL; b.pressed.connect(cb); b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color("#F4EEDC") if st == "normal" else Color("#FFFBEE"); sb.set_corner_radius_all(4)
+		if st == "focus": sb.draw_center = false; sb.border_color = EqTheme.TEAL; sb.set_border_width_all(2)
+		b.add_theme_stylebox_override(st, sb)
+	var h := HBoxContainer.new(); h.name = "Line"; h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); h.offset_left = 12; h.offset_right = -10; h.add_theme_constant_override("separation", 12); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(h)
+	if mark.a > 0.0:
+		var m := ColorRect.new(); m.color = mark; m.custom_minimum_size = Vector2(6, 0); m.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(m); h.offset_left = 0
+	var l := VBoxContainer.new(); l.name = "Names"; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.alignment = BoxContainer.ALIGNMENT_CENTER; l.add_theme_constant_override("separation", -2); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(l)
+	l.add_child(lbl(title, 17, EqTheme.INK, "semi"))
+	if dim != "":
+		var dl := lbl(dim, 13, PENCIL, "sans"); dl.name = "Dim"; dl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; dl.tooltip_text = dim; l.add_child(dl)
+	if figure != "":
+		var fl := lbl(figure, 19 if _big else 16, EqTheme.INK, "semi"); fl.name = "Figure"; fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(fl)
+	if status != "":
+		var sl := lbl(status, 14, scol, "semi"); sl.name = "Status"; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sl.custom_minimum_size.x = 128.0 if mark.a > 0.0 else 0.0; sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(sl)
+	var ch := lbl("▴" if open else "▾", 15, PENCIL, "sans"); ch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ch)
+	b.custom_minimum_size = Vector2(0, (62.0 if _big else 52.0) if dim != "" else (48.0 if _big else 42.0))
+	return b
+
+## A closed paper: its row, and what `fill` builds under it (built either way: a warning may point at it), shown when the row is open.
+func _section(id: String, title: String, status: String, fill: Callable) -> void:
+	var open := _more.has("sec:" + id)
+	body.add_child(_row("Section_" + id, title, "", "", status, PENCIL, open, func(): _toggle_more("sec:" + id)))
+	var box := VBoxContainer.new(); box.name = "SectionBody_" + id; box.add_theme_constant_override("separation", 6); box.visible = open
+	var page := body; page.add_child(box); body = box; fill.call(); body = page
+
+## The page under the pinned strip on the calm desk.
+func _calm_page(d: Dictionary) -> void:
+	var over := bool(d.over)
+	body.add_theme_constant_override("separation", 6)
+	body.add_child(_calendar(d))
+	if str(d.ending) != "": body.add_child(_ending(d))
+	var al := _alerts(d); body.add_child(al)
+	var cash := float(d.cashUSD); var last := float(d.lastMonthUSD)
+	var hero := HBoxContainer.new(); hero.name = "CashHero"; hero.add_theme_constant_override("separation", 14); body.add_child(hero)
+	var cv := VBoxContainer.new(); cv.add_theme_constant_override("separation", -4); cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hero.add_child(cv)
+	var cn := lbl(_usd_m(cash / 1e6), 46 if _big else 36, STAMP_RED if cash < 0.0 else ink(), "head"); cn.name = "Cash"; cn.tooltip_text = _m(cash); cv.add_child(cn)
+	cv.add_child(lbl("Cash", 14, ink(), "sans"))
+	var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", -2); sv.size_flags_vertical = Control.SIZE_SHRINK_END; hero.add_child(sv)
+	var sn := lbl("%s of %s" % [_usd_m(float(d.get("opMarginTotalUSD", d.marginTotalUSD)) / 1e6), _usd_m(float(d.get("chiefMarginUSD", 140e6)) / 1e6, 0)], 22, ink(), "semi"); sn.name = "Score"; sn.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(sn)
+	var sc := lbl("Earned, of the Flagship goal", 14, ink(), "sans"); sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sv.add_child(sc)
+	var nt := _advance_notes(d); body.add_child(nt)
+	var nn := nt.find_child("NextNote", true, false) as Control
+	if nn != null and _decision_pending(): nn.visible = false   # the card above says it
+	var lm := nt.find_child("LastMonth", true, false) as Label
+	if lm != null: lm.visible = absf(last) > 0.5 or str(d.get("lastEvent", "")) != ""; lm.text = lm.text.left(1).to_upper() + lm.text.substr(1)
+	for p in view.get("plants", []):
+		var c := _plant_card(p, d); body.add_child(c); _cards[str(p.id)] = c; _anchors["plant:" + str(p.id)] = c
+	var n_off := (view.get("offers", []) as Array).size(); var n_con := (view.get("contracts", []) as Array).size()
+	_section("offers", "Contracts", ("%d new offer%s" % [n_off, "" if n_off == 1 else "s"]) if n_off > 0 else ("%d active" % n_con if n_con > 0 else "none"), func(): _offers(); _contracts())
+	_section("invest", "Investments and crews", "", func(): _invest())
+	_section("ledger", "Ledger", "", func(): body.add_child(_ledger(d)))
+	_section("endings", "Where this is heading", "", func(): body.add_child(_endings()))
+	var dc: Variant = d.get("decision", null)
+	_section("review", "Reviews and decisions", "", func():
+		if dc is Dictionary and not bool((dc as Dictionary).get("pending", false)): body.add_child(_decision_card(dc as Dictionary, over))
+		_reviews(d))
+	_section("log", "Site log", "", func(): _site_log())
+
+func _site_log() -> void:
+	var lg: Array = view.get("log", [])
+	for i in range(lg.size() - 1, maxi(-1, lg.size() - 9), -1):
+		var r: Dictionary = lg[i]; var sev := str(r.kind) in ["critical", "fine", "strike", "penalty", "notice"]
+		var lr := lbl("%s  %s" % [str(r.get("stamp", "m%02d" % int(r.m))), str(r.label)], 12, STAMP_RED if sev else PENCIL); lr.name = "LogRow"
+		lr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lr.custom_minimum_size = Vector2(160, 0); body.add_child(lr, true)   # F31: a long row (the plant fix, the contractor) used to stretch the whole board past the window after a resume
+
+## Money on the calm desk: "$60.0M", "-$0.07M", "+$6.48M".
+static func _usd_m(v: float, d := 1, plus := false) -> String:
+	var a := "%.*f" % [d, absf(v)]
+	return ("-" if v < 0.0 and a.to_float() > 0.0 else ("+" if plus else "")) + "$" + a + "M"
+static func _tonnes(v: float) -> String:
+	var t := str(int(round(v))); var i := t.length() - 3
+	while i > 0: t = t.insert(i, ","); i -= 3
+	return t + " t"
+
+## "Sulfuric acid: DECISION: an economy catalyst grade, or the standard one" -> "An economy catalyst grade, or the standard one"
+static func _plain_title(t: String) -> String:
+	var i := t.find("DECISION: ")
+	if i >= 0: t = t.substr(i + 10)
+	return t.left(1).to_upper() + t.substr(1)
+## The option's own name: the capitals its text opens with ("STAY ON SPOT: sell at...") in sentence case.
+static func _option_name(o: Dictionary) -> String:
+	var t := str(o.get("text", "")); var i := t.find(":")
+	if i <= 0 or i > 28: return "Option " + str(o.label)
+	return t.left(1) + t.substr(1, i - 1).to_lower()
+
+## The waiting decision: a plain title, two equal cards (name, one figure, one line, its key), and the reading behind "Why".
+func _decision_hero(dc: Dictionary, over: bool) -> Control:
+	var det := _dec_open == 1; var tight := fit_h < 700.0
+	var v := VBoxContainer.new(); v.name = "DecisionCard"; v.add_theme_constant_override("separation", 4 if tight else 8)
+	var pn := str(dc.get("plantName", ""))
+	var t := lbl((pn + ": " if pn != "" else "") + (_plain_title(str(dc.title)).left(1).to_lower() + _plain_title(str(dc.title)).substr(1) if pn != "" else _plain_title(str(dc.title))), 20 if tight else 26, EqTheme.INK, "semi"); t.name = "DecisionTitle"; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(220, 0); v.add_child(t)
+	var pair := HBoxContainer.new(); pair.name = "DecisionCards"; pair.add_theme_constant_override("separation", 12); v.add_child(pair)
+	var dv := VBoxContainer.new(); dv.name = "DecisionReading"; dv.add_theme_constant_override("separation", 6); dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b := lbl(str(dc.body), 14, PENCIL, "sans"); b.name = "DecisionBody"; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(220, 0); dv.add_child(b)
+	var armed_lab := ""
+	for o in dc.get("options", []):
+		var ix := int(o.index); var lab := str(o.label); var ckey := "choose:%d" % ix; var carm := _armed.has(ckey); var cs := str(o.get("commitShort", "")); var eff := float(o.effMusd)
+		if carm: armed_lab = lab
+		var best := ix == int(dc.best) and bool(dc.get("learner", false))
+		var cv := VBoxContainer.new(); cv.name = "OptionCard_" + lab; cv.add_theme_constant_override("separation", 0 if tight else 2)
+		var nl := lbl(_option_name(o), 17, EqTheme.INK, "semi"); nl.name = "OptionName_" + lab; nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; cv.add_child(nl)
+		var cost := lbl(_usd_m(eff, 2, true) if absf(eff) >= 0.005 else "$0", 28 if tight else 42, STAMP_RED if eff < -0.005 else (OKGREEN if eff > 0.005 else EqTheme.INK), "head"); cost.name = "Cost_" + lab; cost.tooltip_text = "%+.2f MUSD against doing nothing" % eff; cv.add_child(cost)
+		var mi := str(o.effectText).find(" over "); var span := str(o.effectText).substr(mi + 6).get_slice(" ", 0) if mi >= 0 else ""
+		var line := cs if (cs != "" and cs.to_lower() != _option_name(o).to_lower()) else ("Expected over %s months" % span if span.is_valid_int() else "Nothing changes")
+		var sub := lbl(line, 14, PENCIL, "sans"); sub.name = "CardNote_" + lab; sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sub.tooltip_text = cs; cv.add_child(sub)
+		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 2 if tight else 8); cv.add_child(gap)
+		var k := key("Press again to confirm" if carm else "Choose " + lab, func(): _choose_press(ix, true, ckey), best or carm, 15); k.name = "Choose_" + lab; k.disabled = over or _busy; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.custom_minimum_size.y = 36 if tight else 44
+		k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else ""); cv.add_child(k)
+		var pc := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#FFFBEE"); sb.border_color = EqTheme.TEAL if best else Color("#C9B88F"); sb.set_border_width_all(2 if best else 1); sb.set_corner_radius_all(5)
+		for sd in ["left", "right"]: sb.set("content_margin_" + sd, 12.0)
+		for sd in ["top", "bottom"]: sb.set("content_margin_" + sd, 6.0 if tight else 10.0)
+		pc.add_theme_stylebox_override("panel", sb); pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pc.custom_minimum_size = Vector2(120, 0); pc.add_child(cv); pair.add_child(pc)
+		var ef := lbl("%s: %s" % [_option_name(o), str(o.effectText)], 14, PENCIL, "sans"); ef.name = "Effect_" + lab; ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(220, 0); ef.visible = det; dv.add_child(ef)
+		var ot := lbl(_option_name(o) + str(o.text).substr(maxi(str(o.text).find(":"), 0)), 14, PENCIL, "sans"); ot.name = "OptionText_" + lab; ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; dv.add_child(ot)
+	# one row of one height under the cards, armed or not: Why, and (once a key is armed) the way back
+	var foot := HBoxContainer.new(); foot.name = "DecisionFoot"; foot.add_theme_constant_override("separation", 10); foot.custom_minimum_size = Vector2(0, 34); v.add_child(foot)
+	var kd := EqTheme.link_button("Why ▴" if det else "Why ▾", 18 if _big else 16); kd.name = "DecisionDetails"; kd.custom_minimum_size.y = 32; kd.tooltip_text = "The situation, each option in words and the advice."; kd.pressed.connect(func(): _dec_open = 0 if det else 1; _refresh_keep()); foot.add_child(kd)
+	var fs := Control.new(); fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(fs)
+	if armed_lab != "":
+		var ax := int(str(_armed.keys()[0]).get_slice(":", 1)) if not _armed.is_empty() else 0
+		var kx := EqTheme.link_button("Cancel", 18 if _big else 16); kx.name = "ChooseCancel_" + armed_lab; kx.custom_minimum_size.y = 32; kx.pressed.connect(func(): _armed.erase("choose:%d" % ax); _refresh_keep()); foot.add_child(kx)
+	if _lapse_warn:
+		var aw := lbl("Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." if not _lapse_armed else "Advance did not run: your choice is not confirmed. Press the key again to confirm it, or Advance again and the decision lapses to B.", 14, STAMP_RED, "semi"); aw.name = "DecisionLapseWarn"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); v.add_child(aw)
+	if bool(dc.get("learner", false)): var hi := lbl(str(dc.hint), 14, OKGREEN, "sans"); hi.name = "DecisionHint"; hi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hi.custom_minimum_size = Vector2(220, 0); dv.add_child(hi)
+	var bl := lbl(str(dc.blocks), 13, PENCIL, "sans"); bl.name = "DecisionBlocks"; bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bl.custom_minimum_size = Vector2(220, 0); dv.add_child(bl)
+	var sc := ScrollContainer.new(); sc.name = "DecisionReadingScroll"; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.visible = det; sc.custom_minimum_size.y = 120.0 if tight else 210.0; sc.add_child(dv); v.add_child(sc)
+	return _paper(v, Color("#F6E7B8"))
+
 func _init() -> void:
 	super()
 	remove_child(scroll)
@@ -105,7 +254,7 @@ func _snap_anchor() -> void:
 	var top := scroll.global_position.y; var best := INF
 	for k in _anchors.keys():
 		var c = _anchors[k]
-		if c == null or not is_instance_valid(c) or not (c as Control).is_inside_tree(): continue
+		if c == null or not is_instance_valid(c) or not (c as Control).is_visible_in_tree(): continue
 		var y := (c as Control).global_position.y
 		if y + (c as Control).size.y <= top + 2.0 or y >= best or y >= top + scroll.size.y: continue   # bug 3: only a card that is on screen anchors; a card far below the view used to drag the whole board down by the height of a card that arrived in the pinned strip
 		best = y; _anc_key = str(k); _anc_y = y
@@ -123,7 +272,7 @@ func _restore_scroll() -> void:
 
 ## RESERVED WIDTHS: a key keeps one width through its states (idle, armed, done), and the CANCEL that appears beside it has its slot held open, so a press never widens a card or moves its neighbours.
 func _tw(text: String, size: int) -> float:
-	var b := EqTheme.key_button(text, false, size)
+	var b := EqTheme.key_button(text, false, _sz(size))
 	var w := b.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
 	b.free()
 	return ceilf(w) + 26.0
@@ -155,11 +304,12 @@ func _paper(inner: Control, col := Color("#F4EEDC")) -> PanelContainer:
 func _m(v: float) -> String: return ("%.1f MUSD" % (v / 1e6))
 
 func _build() -> void:
+	_plain = _calm(); _big = _plain and fit_h >= 700.0
 	var d: Dictionary = view.get("dashboard", {})
 	if d.is_empty(): body.add_child(lbl("The office is closed.", 14, PENCIL)); return
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
 	if month != _hold_month: _hold_h.clear(); _armed.clear(); _insp_slot.clear(); _hold_lbl.clear(); _alert_hold.clear(); _hold_month = month
-	body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
+	if not _plain: body.add_child(head("PLANT MANAGER'S OFFICE", "YEAR %d of 5  ·  MONTH %d / %d" % [yr, month, int(d.months)]))
 	_cards.clear(); _anchors.clear(); _shown_warn.clear(); _below_warn.clear(); _alert_rows.clear()
 	for k in ["emWarn", "endAhead"]:   # the named warning banners are the ones that stay; the stopped / open-warning lines that repeat them are dropped
 		var wt := str(d.get(k, ""))
@@ -182,7 +332,7 @@ func _build() -> void:
 			pin.add_child(_banner(str(bn[1]), bt.substr(0, cut) if cut >= 0 else bt, STAMP_RED, "mono_bold", 12))
 	var dc: Variant = d.get("decision", null)
 	var dpend := dc is Dictionary and bool((dc as Dictionary).get("pending", false))
-	if dpend and not dec_first: pin.add_child(_decision_card(dc as Dictionary, bool(d.over)))
+	if dpend and not dec_first: pin.add_child(_decision_hero(dc as Dictionary, bool(d.over)) if _plain else _decision_card(dc as Dictionary, bool(d.over)))
 	var icv: Variant = d.get("incident", null)
 	if icv is Dictionary and not bool(d.over):
 		if bool((icv as Dictionary).get("pending", false)):   # bug 154: the card with its three answers sits right under the action row, above the long warning lines: the strip's cap can no longer hide it
@@ -193,6 +343,9 @@ func _build() -> void:
 	var ewt := str(d.get("emWarn", ""))
 	if ewt != "" and ewt.find(" Levers:") >= 0 and not bool(d.over):
 		var el := lbl("EMISSIONS LEVERS:" + ewt.substr(ewt.find(" Levers:") + 8), 12, AMBER_INK, "sans"); el.name = "EmLevers"; el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; el.custom_minimum_size = Vector2(200, 0); body.add_child(_paper(el, Color("#F8EBD0")))
+	if _plain:
+		_calm_page(d); _apply_hold(); _wrap_long(body); _wrap_long(pin)
+		call_deferred("_cap_pin"); _cap_pin_late(); return
 	body.add_child(_calendar(d))   # bug 76: the calendar leads the board, so a tall strip of alerts below it never squeezes it
 	body.add_child(_alerts(d))
 	if dc is Dictionary and not dpend: body.add_child(_decision_card(dc as Dictionary, bool(d.over)))
@@ -212,11 +365,7 @@ func _build() -> void:
 	body.add_child(head("ANNUAL REVIEW", ""))
 	_reviews(d)
 	body.add_child(head("SITE LOG", ""))
-	var lg: Array = view.get("log", [])
-	for i in range(lg.size() - 1, maxi(-1, lg.size() - 9), -1):
-		var r: Dictionary = lg[i]; var sev := str(r.kind) in ["critical", "fine", "strike", "penalty", "notice"]
-		var lr := lbl("%s  %s" % [str(r.get("stamp", "m%02d" % int(r.m))), str(r.label)], 12, STAMP_RED if sev else PENCIL); lr.name = "LogRow"
-		lr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lr.custom_minimum_size = Vector2(160, 0); body.add_child(lr, true)   # F31: a long row (the plant fix, the contractor) used to stretch the whole board past the window after a resume
+	_site_log()
 	_apply_hold()
 	_wrap_long(body); _wrap_long(pin)
 	call_deferred("_cap_pin"); _cap_pin_late()
@@ -274,6 +423,7 @@ func _alerts(d: Dictionary) -> Control:
 		var r0 := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); r0.name = "StrikeRule"; r0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r0.custom_minimum_size = Vector2(200, 0); v.add_child(r0)
 		if GlassSkin.on() and not CbLayout.phone and handled.is_empty() and not bool(d.get("over", false)):   # interface pass (1219): nothing wrong is one quiet line, no card; the strike rule is read when an alert is up
 			(v.get_child(0) as Label).text = "No alerts."; (v.get_child(0) as Label).label_settings = EqTheme.settings(12, OKGREEN, "semi"); r0.visible = false
+			if _plain: v.visible = false   # nothing wrong needs no line: every plant row says Healthy
 			return v
 		return _paper(v, Color("#EFF3E2"))
 	var by := {}; var order: Array = []   # one row per plant: all of its alerts, one JUMP TO PLANT key
@@ -304,7 +454,9 @@ func jump_to(pid: String) -> void:
 
 # ---- calendar -------------------------------------------------------------------------------------------------------------------------------
 func _calendar(d: Dictionary) -> Control:
-	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 62 if (GlassSkin.on() and not CbLayout.phone) else 84); return c   # pass 2: room for a two-line legend
+	var c := Cal.new(); c.name = "Calendar"; c.view = view; c.custom_minimum_size = Vector2(300, 62 if (GlassSkin.on() and not CbLayout.phone) else 84)
+	if _plain: c.plain = true; c.custom_minimum_size.y = 62.0 if c.marked() else 38.0
+	return c   # pass 2: room for a two-line legend
 
 var _busy := false            ## a month advance is running: input is ignored (never queued and replayed later)
 func emit_act(name: String, args: Array = []) -> void:
@@ -604,15 +756,21 @@ func _advance_row(d: Dictionary) -> Control:
 	var v := VBoxContainer.new(); v.name = "ActionRow"; v.add_theme_constant_override("separation", 3)
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 8); v.add_child(h)
 	var over := bool(d.over)
+	if _plain:
+		var mn := int(d.get("monthNow", int(d.month) + 1))
+		var yl := lbl("%s, year %d" % [MONTHS[(mn - 1) % 12], int(d.year)], 20 if _big else 17, ink(), "semi"); yl.name = "Month"; yl.custom_minimum_size = Vector2(218 if _big else 186, 0); h.add_child(yl)   # one width in every month: the keys beside it never move
 	var k1 := key("Advance 1 month", func(): advance_months(1), true, 15); k1.name = "Advance1"; k1.disabled = over or _busy; h.add_child(k1)
 	k1.tooltip_text = "One month. A waiting yearly decision lapses to option B."
-	var gap := Control.new(); gap.custom_minimum_size = Vector2(28, 1); h.add_child(gap)   # keeps the multi-month keys a thumb away from ADVANCE
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(28 if not _plain else 0, 1); h.add_child(gap)   # keeps the multi-month keys a thumb away from ADVANCE
 	var ack := bool(d.get("needsAck", false)); var locked := Time.get_ticks_msec() < _lock_until
 	var dcv: Variant = d.get("decision", null); var pend := dcv is Dictionary and bool((dcv as Dictionary).get("pending", false))
 	var kn := key("Next decision ▸", func(): advance_to_decision(), true, 15); kn.name = "NextDecision"; kn.disabled = over or _busy or ack or locked or pend
 	kn.tooltip_text = str(d.get("nextNote", "")); h.add_child(kn)
 	var k3 := key("+3 months", func(): advance_months(3), false, 13); k3.name = "Advance3"; k3.disabled = over or _busy or ack or locked or pend
 	k3.tooltip_text = "Stops early at an inspection coming due, a worn catalyst, a fouled exchanger and the annual review. A warning that is open (and not covered by a booked turnaround) must be acknowledged first: Continue anyway."; h.add_child(k3)
+	if _plain:   # while a decision (or an incident) waits, its keys are the teal ones: the months step back to plain keys; the run keys are text until they can be pressed
+		if pend or (d.get("incident", null) is Dictionary and bool((d.incident as Dictionary).get("pending", false))): _outline(k1)
+		_outline(kn); _outline(k3)
 	if ack and not over:
 		var kc := key("Continue anyway", func(): continue_anyway(), true, 12); kc.name = "ContinueAnyway"; kc.disabled = _busy or locked or pend
 		kc.tooltip_text = "Acknowledge the open warnings (each one, by plant and due date) and keep running, in one press. Advance 1 month always works."; h.add_child(kc)
@@ -661,6 +819,15 @@ func _advance_row(d: Dictionary) -> Control:
 		var ik2 := HFlowContainer.new(); ik2.name = "StoppedInspect"; ik2.add_theme_constant_override("h_separation", 6); ik2.add_theme_constant_override("v_separation", 4)
 		_stop_marks(ik2, {}); v.add_child(ik2)
 	return v
+
+## A secondary key on the desk: a thin line, no fill, no cap edge. The width it had stays.
+func _outline(b: Button) -> void:
+	if b.has_meta("no_glass"): b.remove_meta("no_glass")
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color(1, 1, 1, 0.0 if st in ["normal", "disabled"] else 0.35); sb.border_color = Color(ink(), 0.45 if st != "disabled" else 0.15); sb.set_border_width_all(1); sb.set_corner_radius_all(4)
+		sb.content_margin_left = 8; sb.content_margin_right = 8; sb.content_margin_top = 2; sb.content_margin_bottom = 2; b.add_theme_stylebox_override(st, sb)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, ink())
+	b.add_theme_color_override("font_disabled_color", Color(ink(), 0.45))
 
 ## Where the banner that a stop line repeats stands: the emissions and ending banners are under the action row, the stop and warning lines above them.
 func _see(text: String) -> String:
@@ -732,7 +899,7 @@ func _ending(d: Dictionary) -> Control:
 func _ledger(d: Dictionary) -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2)
 	# interface pass (1219): two figures lead (the cash, the score); the twelve-cell ledger, the notes, the spot prices and the chart wait behind one text key
-	var calm := GlassSkin.on() and not CbLayout.phone
+	var calm := GlassSkin.on() and not CbLayout.phone and not _plain
 	var fold := VBoxContainer.new(); fold.name = "LedgerFold"; fold.add_theme_constant_override("separation", 2); fold.visible = (not calm) or _more.has("Ledger")
 	if calm:
 		var hero := HBoxContainer.new(); hero.name = "LedgerHero"; hero.add_theme_constant_override("separation", 36); v.add_child(hero)
@@ -768,7 +935,7 @@ func _endings() -> Control:
 	var note := lbl(str(e.get("note", "")), 12, PENCIL, "sans"); note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(note)
 	var lv: Array = e.get("levers", [])
 	var v_out := v
-	if GlassSkin.on() and not CbLayout.phone:   # interface pass (1219): the course in one paragraph; the levers and the four endings open on a text key
+	if GlassSkin.on() and not CbLayout.phone and not _plain:   # interface pass (1219): the course in one paragraph; the levers and the four endings open on a text key
 		var eopen := _more.has("Endings")
 		var ek := EqTheme.link_button("Levers and the four endings ▴" if eopen else "Levers and the four endings ▾", 16, PENCIL); ek.name = "EndingsKey"; ek.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ek.custom_minimum_size.y = 32
 		ek.pressed.connect(func(): _toggle_more("Endings")); v.add_child(ek)
@@ -791,16 +958,35 @@ func _endings() -> Control:
 func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	var id := str(p.id); var col: Color = PLANT_COL.get(id, PENCIL); var m := int(d.month); var over := bool(d.over)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 3)
+	var row: Button = null
+	if _plain:
+		var popen := _plant_open(id, d); var ist1 := str(p.get("inspectionState", "ok")); var w1 := "Healthy"; var wc := OKGREEN
+		if int(p.downDays) > 0: w1 = "Down %d d" % int(p.downDays); wc = STAMP_RED
+		elif ist1 == "overdue": w1 = "Inspection late"; wc = STAMP_RED
+		elif int(p.turnaroundMonth) >= 0: w1 = "Booked"; wc = OKGREEN
+		elif ist1 == "due": w1 = "Inspect"; wc = AMBER_INK
+		elif float(p.catalyst) < 0.7: w1 = "Catalyst worn"; wc = AMBER_INK
+		elif float(p.exchangerU) < 0.75: w1 = "Fouled"; wc = AMBER_INK
+		elif float(p.compressorWear) > 0.5: w1 = "Worn"; wc = AMBER_INK
+		row = _row("PlantToggle_" + id, str(PLANT_TAG.get(id, p.label)), "catalyst %d%%, exchanger %d%%, wear %d%%" % [int(round(float(p.catalyst) * 100.0)), int(round(float(p.exchangerU) * 100.0)), int(round(float(p.compressorWear) * 100.0))], _tonnes(float(p.outputT)), w1, wc, popen, func(): _open[id] = not popen; _hold_h.clear(); _refresh_keep(), col)
+		row.tooltip_text = "Output a month, and what this plant needs. Press to open its dial, inspection, catalyst and turnaround."
+		var dm := row.find_child("Dim", true, false); if dm != null: dm.name = "Summary_" + id
+		if not popen:
+			var ss := row.find_child("Status", true, false); if ss != null: ss.name = "InspNote_" + id; (ss as Label).tooltip_text = "Inspection " + str(p.get("inspectionNote", ""))
+			if int(p.turnaroundMonth) >= 0 and ss != null: ss.name = "Booked_" + id
+			return row
 	var hh := HBoxContainer.new(); v.add_child(hh)
 	var dl_note := ""
 	var tg := lbl("%s" % str(p.label).to_upper(), 14, col, "mono_bold"); tg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hh.add_child(tg)
 	if int(p.downDays) > 0:
 		var db := stamp("DOWN %dd" % int(p.downDays), STAMP_RED, 11); db.tooltip_text = str(p.get("downNote", "")); db.mouse_filter = Control.MOUSE_FILTER_PASS; hh.add_child(db)
 		dl_note = str(p.get("downNote", ""))   # F31: drawn at the foot of the card, so a plant that goes down never shifts the rate dial and the keys by a line
-	if int(p.turnaroundMonth) >= 0:   # the booking, stamped on the card itself (folded or open): BOOK is never silent
+	if _plain: tg.visible = false
+	if int(p.turnaroundMonth) >= 0 and not _plain:   # the booking, stamped on the card itself (folded or open): BOOK is never silent
 		var bs := stamp("BOOKED month %d" % (int(p.turnaroundMonth) + 1), OKGREEN, 11); bs.name = "Booked_" + id; bs.tooltip_text = "The turnaround of this plant is booked. CANCEL is on the open card."; bs.mouse_filter = Control.MOUSE_FILTER_PASS; hh.add_child(bs)
 	var open := _plant_open(id, d)
-	var kt := key("▾ FOLD" if open else "▸ OPEN", func(): _open[id] = not open; _hold_h.clear(); _refresh_keep(), false, 11); kt.name = "PlantToggle_" + id; kt.tooltip_text = "Fold or open this plant card."; hh.add_child(kt); hh.move_child(kt, 1)
+	if not _plain:
+		var kt := key("▾ FOLD" if open else "▸ OPEN", func(): _open[id] = not open; _hold_h.clear(); _refresh_keep(), false, 11); kt.name = "PlantToggle_" + id; kt.tooltip_text = "Fold or open this plant card."; hh.add_child(kt); hh.move_child(kt, 1)
 	if not open:   # folded: the numbers that matter, the inspection state and the booking in two lines
 		var ist0 := str(p.get("inspectionState", "ok")); var icol0: Color = STAMP_RED if ist0 == "overdue" else (AMBER_INK if ist0 == "due" else PENCIL)
 		var sm := lbl("catalyst %d%% · exchanger U %d%% · wear %d%% · rate ×%.2f · risk %s%%" % [int(round(float(p.catalyst) * 100.0)), int(round(float(p.exchangerU) * 100.0)), int(round(float(p.compressorWear) * 100.0)), float(p.rate), fnum(float(p.risk) * 100.0, 1)], 11, PENCIL, "mono"); sm.name = "Summary_" + id; sm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sm.custom_minimum_size = Vector2(160, 0); v.add_child(sm)
@@ -838,7 +1024,10 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 	if idn != "": v.add_child(_banner("InspectDoes_" + id, idn, PENCIL, "sans", 11))
 	v.add_child(_ta_row(p, m, over))
 	_down_note(v, dl_note)
-	var card := _paper(v)
+	var card: Control = _paper(v)
+	if row != null:
+		if hh.get_child_count() == 1: hh.visible = false
+		var wrap := VBoxContainer.new(); wrap.add_theme_constant_override("separation", 0); wrap.add_child(row); wrap.add_child(card); card = wrap
 	if _hold_h.has(id): card.custom_minimum_size = Vector2(0, float(_hold_h[id]))
 	return card
 
@@ -860,7 +1049,7 @@ func _confirm(akey: String, act_name: String, args: Array) -> void:
 ## Open by the player's choice; otherwise open on a desktop, and on a handheld only where the plant has an alert that a booked turnaround does not already cover.
 func _plant_open(id: String, d: Dictionary) -> bool:
 	if _open.has(id): return bool(_open[id])
-	if not _compact(): return true
+	if not _compact() and not _plain: return true   # the calm desk: a plant is one row until it has an alert or the player opens it
 	for a in d.get("alerts", []):
 		if str(a.plant) == id and not bool(a.get("handled", false)): return true
 	return false
@@ -1131,8 +1320,29 @@ static func review_first(app) -> bool:
 # ---- widgets ------------------------------------------------------------------------------------------------------------------------------
 class Cal extends Control:
 	var view := {}
+	var plain := false   ## the calm desk: twelve letters, the month in hand filled, what is due as dots under it
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_PASS
+	func _base() -> int: var d: Dictionary = view.get("dashboard", {}); return mini(int((int(d.get("monthNow", int(d.get("month", 0)) + 1)) - 1) / 12), 4) * 12
+	func marked() -> bool:
+		for c in view.get("calendar", []):
+			for k in ["turnaroundMonth", "inspectionDueMonth"]: if int(c.get(k, -1)) >= _base() and int(c.get(k, -1)) < _base() + 12: return true
+		return false
+	func _draw_plain() -> void:
+		var d: Dictionary = view.get("dashboard", {}); var m := int(d.get("monthNow", int(d.get("month", 0)) + 1)) - 1; var base := _base()
+		var w := size.x / 12.0; var f := EqTheme.font("semi"); var fs := 18; var ink := Color("#3A3328")
+		for i in 12:
+			var mo := base + i; var r := Rect2(i * w + 2, 2, w - 4, 34)
+			if mo == m: draw_style_box(HoloTheme.box(ink, ink, 0, 5, 0), r)
+			else: draw_style_box(HoloTheme.box(Color(1, 1, 1, 0.28 if mo > m else 0.0), Color(0, 0, 0, 0), 0, 5, 0), r)
+			EqTheme.ds(self, f, Vector2(r.position.x, 26), CareerBoard.MON[i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("#FFFBEE") if mo == m else Color(ink, 1.0 if mo > m else 0.55))
+			var n := 0
+			for c in view.get("calendar", []):
+				var pc: Color = CareerBoard.PLANT_COL.get(str(c.plant), Color.BLACK)
+				if int(c.turnaroundMonth) == mo: draw_rect(Rect2(r.position.x + 4 + n * 12, 41, 9, 9), pc); n += 1
+				if int(c.inspectionDueMonth) == mo: draw_circle(Vector2(r.position.x + 9 + n * 12, 45), 4.5, pc); n += 1
+	func _get_tooltip(_p: Vector2) -> String: return "Dot: an inspection is due. Square: a turnaround is booked. The colour is the plant's." if plain else ""
 	func _draw() -> void:
+		if plain: _draw_plain(); return
 		var d: Dictionary = view.get("dashboard", {}); var m := int(d.get("monthNow", int(d.get("month", 0)) + 1)) - 1; var base := mini(int(m / 12), 4) * 12   # the strip follows the month in progress across every year turn
 		var w := size.x / 12.0; var f := EqTheme.font("mono_bold"); var fs := EqTheme.fs(12)
 		for i in 12:
