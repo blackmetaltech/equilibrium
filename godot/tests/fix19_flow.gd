@@ -110,7 +110,9 @@ func _card_rounding(sz: Vector2i) -> void:
 		var lab: String = str(o.label)
 		var ch := b.find_child("Choose_" + lab, true, false) as Button; var ef := b.find_child("Effect_" + lab, true, false) as Label
 		var want := "%+.2f" % float(o.effMusd)
-		check(ch != null and ch.text.contains(want + " MUSD"), "CHOOSE %s says %s: %s%s" % [lab, want, ch.text if ch != null else "-", tag])
+		var cost := b.find_child("Cost_" + lab, true, false) as Label   # interface pass 12-23: the figure is the big number of the option's card ("-$4.21M"), its key says only Choose
+		var fig := cost.text.replace("$", "").replace("M", "") if cost != null else ""
+		check(ch != null and cost != null and absf(fig.to_float() - float(o.effMusd)) < 0.006, "option %s says %s: %s%s" % [lab, want, cost.text if cost != null else "-", tag])
 		check(ef != null and (float(o.effMusd) == 0.0 or ef.text.contains(want)), "and the effect line says the same%s" % tag)
 
 ## A year ends under the board's own keys: the review opens as a card with last year's card priced against the road not taken.

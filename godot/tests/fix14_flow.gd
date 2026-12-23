@@ -52,7 +52,8 @@ func _card(sz: Vector2i) -> void:
 	var card := b.find_child("DecisionCard", true, false) as Control
 	check(card != null, "the board shows the yearly decision card" + tag)
 	var ka := b.find_child("Choose_A", true, false) as Button; var kb := b.find_child("Choose_B", true, false) as Button
-	check(ka != null and kb != null and ka.text.contains("MUSD") and kb.text.contains("MUSD"), "two option keys carry their expected MUSD: %s | %s" % [ka.text if ka != null else "-", kb.text if kb != null else "-"])
+	var ca := b.find_child("Cost_A", true, false) as Label; var cb := b.find_child("Cost_B", true, false) as Label   # interface pass 12-23: the figure is the big number over each key
+	check(ka != null and kb != null and ca != null and cb != null and ca.is_visible_in_tree() and cb.is_visible_in_tree() and ca.text.contains("$") and cb.text.contains("$"), "two option cards carry their expected figure: %s | %s" % [ca.text if ca != null else "-", cb.text if cb != null else "-"])
 	var nd := b.find_child("NextDecision", true, false) as Button; var k3 := b.find_child("Advance3", true, false) as Button; var k1 := b.find_child("Advance1", true, false) as Button
 	check(nd != null and nd.text.begins_with("Next decision"), "the NEXT DECISION key exists" + tag)
 	check(nd != null and nd.disabled and k3 != null and k3.disabled and k1 != null and not k1.disabled, "a pending decision darkens NEXT DECISION and +3 MONTHS; ADVANCE 1 MONTH stays")

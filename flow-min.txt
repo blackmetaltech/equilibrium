@@ -108,7 +108,8 @@ cam_clear_flow 630
 pad_settings_flow 7
 bug176_flow 5
 bug182_flow 12
-bug56_flow 35
+# 12-23 interface pass: 35 -> 34. The intercom line is wider (no speaker grille), so one coach tip that used to be cut now fits, and the "cut at its end" check only runs on a tip that does not fit.
+bug56_flow 34
 bug152_flow 8
 bug163_flow 26
 bug173_flow 14

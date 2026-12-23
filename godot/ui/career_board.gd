@@ -251,6 +251,7 @@ var _anc_key := ""
 var _anc_y := 0.0
 func _snap_anchor() -> void:
 	_anc_key = ""
+	if _plain and scroll.scroll_vertical == 0: return   # the calm desk shows its rows from the top: a page at its top stays at its top when a card arrives above it
 	var top := scroll.global_position.y; var best := INF
 	for k in _anchors.keys():
 		var c = _anchors[k]
@@ -971,10 +972,10 @@ func _plant_card(p: Dictionary, d: Dictionary) -> Control:
 		row = _row("PlantToggle_" + id, str(PLANT_TAG.get(id, p.label)), "catalyst %d%%, exchanger %d%%, wear %d%%" % [int(round(float(p.catalyst) * 100.0)), int(round(float(p.exchangerU) * 100.0)), int(round(float(p.compressorWear) * 100.0))], _tonnes(float(p.outputT)), w1, wc, popen, func(): _open[id] = not popen; _hold_h.clear(); _refresh_keep(), col)
 		row.tooltip_text = "Output a month, and what this plant needs. Press to open its dial, inspection, catalyst and turnaround."
 		var dm := row.find_child("Dim", true, false); if dm != null: dm.name = "Summary_" + id
-		if not popen:
-			var ss := row.find_child("Status", true, false); if ss != null: ss.name = "InspNote_" + id; (ss as Label).tooltip_text = "Inspection " + str(p.get("inspectionNote", ""))
-			if int(p.turnaroundMonth) >= 0 and ss != null: ss.name = "Booked_" + id
-			return row
+		var ss := row.find_child("Status", true, false) as Label
+		if int(p.turnaroundMonth) >= 0: ss.name = "Booked_" + id
+		elif not popen: ss.name = "InspNote_" + id; row.tooltip_text += "\nInspection " + str(p.get("inspectionNote", ""))
+		if not popen: return row
 	var hh := HBoxContainer.new(); v.add_child(hh)
 	var dl_note := ""
 	var tg := lbl("%s" % str(p.label).to_upper(), 14, col, "mono_bold"); tg.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hh.add_child(tg)

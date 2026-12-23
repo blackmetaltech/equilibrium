@@ -102,16 +102,17 @@ func _cards(sz: Vector2i) -> void:
 		var tg := b.find_child("PlantToggle_" + id, true, false) as Button
 		check(tg != null, "plant card %s has a fold key%s" % [id, tag])
 		var has_cat := b.find_child("Catalyst_" + id, true, false) != null
-		check(has_cat != compact, "%s is %s by default%s" % [id, "folded" if compact else "open", tag])
+		check(not has_cat, "%s is one closed row by default%s" % [id, tag])   # interface pass 12-23: at every size (it was open on a desktop)
 		check(b.find_child("InspNote_" + id, true, false) != null, "the inspection state shows even when folded" + tag)
 	if compact:
 		check(b.find_child("Summary_nh3", true, false) != null, "a folded card carries a one-line summary" + tag)
 		var dd := b.find_child("DecisionDetails", true, false) as Button
 		var ot := b.find_child("OptionText_A", true, false) as Control
 		check(dd != null and ot != null and not ot.visible, "the pending card's option text is behind DETAILS" + tag)
-		check(b.find_child("Effect_A", true, false) != null and (b.find_child("Effect_A", true, false) as Control).visible, "but its effect line, with the terms that add up to the MUSD, stays visible" + tag)
+		var cost := b.find_child("Cost_A", true, false) as Label   # interface pass 12-23: the figure stands on the option's card; the terms that add up to it are behind Why with the rest
+		check(cost != null and cost.is_visible_in_tree() and cost.text.contains("$"), "but its figure stays visible on the card (%s)%s" % [cost.text if cost != null else "none", tag])
 		dd.pressed.emit(); await frames(4); b = board()
-		check((b.find_child("OptionText_A", true, false) as Control).visible, "DETAILS opens the option text" + tag)
+		check((b.find_child("OptionText_A", true, false) as Control).visible and (b.find_child("Effect_A", true, false) as Control).visible, "Why opens the option text and the terms" + tag)
 		var tg2 := b.find_child("PlantToggle_nh3", true, false) as Button
 		tg2.pressed.emit(); await frames(4); b = board()
 		check(b.find_child("Catalyst_nh3", true, false) != null and b.find_child("Catalyst_acid", true, false) == null, "opening one card opens only that one" + tag)
