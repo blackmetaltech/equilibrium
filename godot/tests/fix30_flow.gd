@@ -54,6 +54,7 @@ func _fail_small_pipe() -> void:
 	var dsn = app.world.deco() if app.world.has_method("deco") else null
 	check(dsn != null and dsn.hyd != null and hb.find_child("Curves", true, false) != null, "the job stands in the plant (the pump house) and the board has the H-Q plotter")   # F33: the side-view picture is the 3D pump house now
 	var txt := all_text(hb) + all_text(hb.station)
+	txt = txt.to_upper()   # (the calm panel names them in sentence case)
 	check(txt.contains("SUCTION") and txt.contains("DISCHARGE") and txt.contains("PUMP") and txt.contains("IMPELLER TRIM"), "the selectors are on the board")
 	hb.pick_pipe("suction", "5"); hb = await board()
 	hb.pick_pump("P2"); hb = await board()   # discharge stays at the fitter's 3-inch

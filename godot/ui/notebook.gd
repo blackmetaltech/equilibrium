@@ -422,7 +422,6 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 				cwrap.add_child(gk)
 			cwrap.add_child(cg)
 		if calm and pn != null: cwrap.add_child(pn); cwrap.move_child(pn, 1); pn.visible = not answered   # the rule reads under its question, and goes once the answer is in
-		if calm: cnote.visible = answered
 		cwrap.add_child(cnote); cbox.add_child(cwrap); cbox.move_child(cwrap, pi)
 		var lo_b := float(ci.get("min", 0.0)); var hi_b := float(ci.get("max", 1e9))   # the engine's bounds for this answer (a typed 7000 °C is refused before it is locked in)
 		var is_locked := bool(ci.get("locked", answered)) and ci.get("value") != null
@@ -455,6 +454,21 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var go := EqTheme.key_button(PaperStrings.t("NB_RESUME") if (bool(started.get(str(li.get("id", "")), false)) or str(li.get("phase", "design")) != "design" or int(app.b.g.get("tick", 0)) > 0 or (PaperStrings.q(app, "runs") is Array and not (PaperStrings.q(app, "runs") as Array).is_empty())) else PaperStrings.t("NB_START"), true, 20); go.name = "Start"; go.custom_minimum_size = Vector2(190, 50)
 	go.pressed.connect(func(): host.queue_free()); foot.add_child(go)
+	if calm: _pad_chain.call_deferred(host)
+
+## 1224: the page's few keys stand far apart (one at the left, one at the end of a line, the answer in its box), and the D-pad's own search found nothing below "More": up and down
+## now walk them in reading order.
+static func _pad_chain(host) -> void:
+	if not is_instance_valid(host) or not (host as Node).is_inside_tree(): return
+	var keys: Array = []
+	for c in (host as Node).find_children("*", "Control", true, false):
+		var n := str(c.name)
+		if (n in ["NoteMoreBtn", "BuildGuideKey", "StarKey", "GivenKey", "Start"] or c is Answer) and (c as Control).focus_mode == Control.FOCUS_ALL and not c.is_queued_for_deletion(): keys.append(c)
+	for k in keys:   # a text key stands alone on its line: left and right do not jump back up the page
+		if str((k as Control).name) in ["NoteMoreBtn", "BuildGuideKey", "StarKey", "GivenKey"]: (k as Control).focus_neighbor_left = NodePath("."); (k as Control).focus_neighbor_right = NodePath(".")
+	for i in keys.size() - 1:
+		var a: Control = keys[i]; var b: Control = keys[i + 1]
+		a.focus_neighbor_bottom = a.get_path_to(b); b.focus_neighbor_top = b.get_path_to(a)
 
 ## The call rows take what they need up to a share of the screen, then scroll.
 static func _fit_calls(app, csc: ScrollContainer, cbox: Control) -> void:

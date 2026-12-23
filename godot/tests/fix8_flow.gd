@@ -121,6 +121,8 @@ func _delete() -> void:
 	# a real mouse click on the bin does the same (never closes the panel silently)
 	key(KEY_ESCAPE); await frames(3)
 	if not Faceplate.plates.has(mx): fp = Faceplate.open(app, mx); await frames(6)
+	var dots := fp.find_child("More", true, false) as Button   # the calm plate keeps the bin behind its ... key: a player presses that first
+	if dots != null and not fp._trash.is_visible_in_tree(): await click_at(dots.get_global_rect().get_center()); await frames(4)
 	await click_at(fp._trash.get_global_rect().get_center()); await frames(4)
 	check(app.root.get_node_or_null("DeleteAsk") != null and _has(mx) and Faceplate.plates.has(mx), "a mouse click on the bin shows the confirm and keeps the panel")
 	# Esc drops the confirm and keeps the unit

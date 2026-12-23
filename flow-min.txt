@@ -63,7 +63,8 @@ hall_resize_flow 51
 lib_hall_flow 192
 library_flow 140
 # 12-21 interface pass: lowered from 65 with a reason. The flow adds 3 checks for every notebook page that needs the "more below" tag; with the flask rules and the call data folded, 4 of the 12 page openings no longer overflow (the "at least one page needs the tag" check still passes).
-fix34_flow 53
+# 12-24 round two: 53 -> 47, the same reason. The brief leads with one sentence and the build order is folded, so two more pages fit without the tag.
+fix34_flow 47
 fix35_flow 798
 fix48_flow 390
 fix49_flow 11
