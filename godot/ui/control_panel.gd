@@ -67,13 +67,13 @@ var _hero: HBoxContainer
 func _plain_desk(fp: PanelContainer) -> void:
 	_title.label_settings = EqTheme.settings(20, EqTheme.INK, "semi"); _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # a bar that comes and goes re-wraps the rows
 	_body.add_theme_constant_override("separation", 10)
-	_hero = HBoxContainer.new(); _hero.name = "Hero"; _hero.add_theme_constant_override("separation", 16); _body.add_child(_hero); _body.move_child(_hero, 0)
+	_hero = HBoxContainer.new(); _hero.name = "Hero"; _hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _hero.add_theme_constant_override("separation", 16); _body.add_child(_hero); _body.move_child(_hero, 0)
 	nix.reparent(_hero, false); nix.plain = true; nix.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nix.custom_minimum_size = Vector2(170, 66)
 	bump_key.reparent(_hero, false); EqTheme.as_link(bump_key, 17); bump_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_right.visible = false
-	fp.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); _bar.add_theme_constant_override("h_separation", 10)
+	fp.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); _bar.add_theme_constant_override("h_separation", 6)
 	_scen.add_theme_constant_override("separation", 0)
-	_hint.custom_minimum_size.y = 26; _hint.label_settings = EqTheme.settings(16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.25), "sans")
+	_hint.custom_minimum_size.y = 44; _hint.label_settings = EqTheme.settings(16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.25), "sans")
 
 func _apply_bump() -> void:
 	chart.bump_mode = _bump and view.has("bump")
@@ -174,7 +174,7 @@ func _build_dials(dials: Array) -> void:
 		knobs[key] = w
 		# every dial sits in its own ruled cell, label inside it: with the labels at the foot of the dial a wrapped row read as "this label belongs to the knob under it" (round 7)
 		var cell := PanelContainer.new(); cell.name = "Cell_" + key; var csb := StyleBoxFlat.new(); csb.bg_color = Color(1, 1, 1, 0.18); csb.border_color = Color(EqTheme.INK, 0.35); csb.set_border_width_all(1); csb.set_corner_radius_all(3); csb.set_content_margin_all(2)
-		if plain(): csb.bg_color.a = 0.0; csb.set_border_width_all(0)
+		if plain(): csb.bg_color.a = 0.0; csb.set_border_width_all(0); csb.set_content_margin_all(0)
 		cell.add_theme_stylebox_override("panel", csb); cell.mouse_filter = Control.MOUSE_FILTER_PASS; cell.add_child(w); _bar.add_child(cell)
 
 ## The voting strip: per scenario its sensors (a failed one is a red X), the votes that fired against the votes needed, a TRIP stamp with its time, and the outcome.

@@ -74,7 +74,7 @@ func _build_calm() -> void:
 		var st := "Left out" if ex else ("Flagged" if fl else ("" if m.z == null else ("Suspect" if big else "Fine")))
 		var sl := lbl(st, 14, STAMP_RED if big else (PENCIL if ex or fl else OKGREEN), "semi"); sl.name = "Status"; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sl.custom_minimum_size.x = 74; sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; sl.mouse_filter = Control.MOUSE_FILTER_PASS
 		sl.tooltip_text = "" if m.z == null else "z = %+.2f, limit %s" % [float(m.z), fnum(zl, 2)]; row.add_child(sl)
-		var ks := VBoxContainer.new(); ks.alignment = BoxContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("separation", -4); ks.custom_minimum_size.x = 84; row.add_child(ks)
+		var ks := VBoxContainer.new(); ks.alignment = BoxContainer.ALIGNMENT_CENTER; ks.add_theme_constant_override("separation", 0); ks.custom_minimum_size.x = 84; row.add_child(ks)
 		var kx := quiet("Put back" if ex else "Leave out", func(): emit_act("include" if ex else "exclude", [m.i]), 13); kx.name = "Exclude"; kx.custom_minimum_size.y = 28; ks.add_child(kx)
 		var kf := quiet("Unflag" if fl else "Flag", func(): emit_act("unflag" if fl else "flag", [m.i]), 13); kf.name = "Flag"; kf.custom_minimum_size.y = 28; ks.add_child(kf)
 	fold(body, "nodes", "The three balances", func(box: Control):

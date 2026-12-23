@@ -256,7 +256,7 @@ static func _page(app) -> void:
 	# head: kicker, the counters
 	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 12); body.add_child(head)
 	var kick := ui(app, "kicker.again") if replay else (ui(app, "kicker.basics") if bool(c.get("found", false)) else ui(app, "kicker"))
-	var cm := calm() and not compact
+	var cm := calm() and not compact; var roomy := cm and r.size.y >= 720.0   # the large hand only where a last step with a formula still fits (1280x800 keeps the old sizes)
 	var k := _lbl(kick, 16, HoloTheme.TEAL_HI if not cm else MUTED, "mono" if not cm else "sans"); k.name = "PrimerKicker"; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(k)
 	var cnt := ""
 	var off := 1 if ids[0] == BASICS else 0
@@ -280,11 +280,11 @@ static func _page(app) -> void:
 	for i in n:
 		var p := Pip.new(); p.on = i == step; p.done = i < step; pips.add_child(p)
 	var steps: Array = c.get("steps", [])
-	var st := _lbl(str(steps[step]) if step < steps.size() else "", 19 if compact else (21 if not cm else 25), INK, "sans", true); st.name = "PrimerStep"; right.add_child(st)
+	var st := _lbl(str(steps[step]) if step < steps.size() else "", 19 if compact else (21 if not roomy else 25), INK, "sans", true); st.name = "PrimerStep"; right.add_child(st)
 	var demo_at := int(c.get("demoAt", n - 1))
 	var live := step >= demo_at
 	if str(c.get("formula", "")) != "" and step == n - 1:
-		var f := _lbl(_nobreak(str(c.formula)), (19 if not cm else 24) if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
+		var f := _lbl(_nobreak(str(c.formula)), (19 if not roomy else 24) if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
 	if tight: right.add_child(ctl)
 	var q := str(c.get("question", ""))
 	if live and q != "" and not revealed.has(id): left.add_child(_guess_block(app, id, q))   # under the picture: the picture gives way, the card keeps its size
@@ -418,7 +418,7 @@ static func _guess_block(app, id: String, q: String) -> Control:
 	var g := VBoxContainer.new(); g.name = "PrimerGuess"; g.add_theme_constant_override("separation", 2 if compact else 4)
 	if not compact and not calm(): g.add_child(_lbl(ui(app, "guess"), 16, HoloTheme.TEAL_HI, "mono"))
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); g.add_child(row)   # compact: the question and its key share a line, so the card keeps its size
-	var ql := _lbl(q, 17 if compact else (20 if not calm() else 22), INK, "semi", true); ql.name = "PrimerQuestion"; row.add_child(ql)
+	var ql := _lbl(q, 17 if compact else (20 if not calm() or (_d.get("rect", Rect2()) as Rect2).size.y < 720.0 else 22), INK, "semi", true); ql.name = "PrimerQuestion"; row.add_child(ql)
 	var sh := _key(ui(app, "show"), false, 18 if not phone else 20); sh.name = "PrimerShow"; sh.custom_minimum_size = Vector2(110 if compact else 120, 40 if not phone else EqTheme.PHONE_TAP)
 	sh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sh.pressed.connect(func(): _reveal.call_deferred(app, id))

@@ -212,7 +212,7 @@ func _tags_vs_pipes(lid: String) -> void:
 
 func _stamps(node: Node, text: String) -> int:
 	var n := 0
-	for l in node.find_children("*", "Label", true, false): if (l as Label).text == text: n += 1
+	for l in node.find_children("*", "Label", true, false): if (l as Label).text == text or (text == "DONE" and (l as Label).text == "✓"): n += 1   # (the calm sheet ticks a finished step)
 	return n
 func _gauge_state(panel: Node) -> Dictionary:
 	for g in panel.find_children("*", "Control", true, false): if g is Ch9Cards.Gauges: return g.view.get("state", {})

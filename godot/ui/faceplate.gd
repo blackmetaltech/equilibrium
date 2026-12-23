@@ -157,7 +157,7 @@ func _init() -> void:
 func _ready() -> void:
 	if app != null and app.b != null: app.b.changed.connect(refresh)
 	if calm():   # round two (1224): lab glass like every other panel (the white card was the brightest thing on the screen)
-		var sb := EqTheme.porcelain_sb(8, 16.0); add_theme_stylebox_override("panel", sb); GlassSkin.apply(self, true)
+		var sb := EqTheme.porcelain_sb(8, 14.0); sb.content_margin_top = 10; sb.content_margin_bottom = 8; add_theme_stylebox_override("panel", sb); GlassSkin.apply(self, true)
 
 ## Round two (1224), desktop glass: the unit's name, its dial, one large reading; the other readings and the card's own keys (pin, delete, close all) behind text keys.
 static func calm() -> bool: return GlassSkin.on() and not CbLayout.phone
@@ -248,7 +248,7 @@ func _rebuild() -> void:
 	_scroll = null; _head_box = head; _outer = null; _foot = null
 	# bug 152: a plate taller than the strip above the console (phone and desktop alike): header pinned, the rest scrolls
 	_scroll = ScrollContainer.new(); _scroll.name = "PlateScroll"; _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inner := VBoxContainer.new(); inner.name = "PlateInner"; inner.add_theme_constant_override("separation", 8 if not cm else 5); inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(inner); _body.add_child(_scroll); _outer = _body; _body = inner
 	# body: PV bar + knobs
 	var mid := HBoxContainer.new(); mid.add_theme_constant_override("separation", 6); _body.add_child(mid)
@@ -267,7 +267,7 @@ func _rebuild() -> void:
 		_bank_kg.setup(PaperStrings.t("FP_BANK_KG"), "kg/h", 0.0, 3000.0, 10.0, 0.1, 0.0)
 		_bank_kg.name = "Knob_bank"; _bank_kg.committed.connect(func(v: float) -> void: _commit_bank(v))
 		bv.add_child(_bank_kg); knobs["bank"] = _bank_kg
-		_kmol_lbl = EqTheme.label("", 15, EqTheme.INK, "mono_bold"); _kmol_lbl.name = "Kmol"; bv.add_child(_kmol_lbl)
+		_kmol_lbl = EqTheme.label("", 15, EqTheme.INK, "mono_bold"); _kmol_lbl.name = "Kmol"; bv.add_child(_kmol_lbl); _kmol_lbl.visible = not cm   # calm: the large reading beside the dial is this number
 	_knob_box = GridContainer.new(); _knob_box.columns = 1 if (card.knobs as Array).size() <= 1 else 2
 	_knob_box.add_theme_constant_override("h_separation", 2); _knob_box.add_theme_constant_override("v_separation", 2)
 	if not _bank: mid.add_child(_knob_box)
@@ -286,7 +286,7 @@ func _rebuild() -> void:
 	var more: VBoxContainer = null
 	if cm:   # the flow, large; the rest is one line each behind "More readings"
 		var big := GridContainer.new(); big.columns = 1; _cell(big, "flow", true)
-		if not _bank and _knob_box.columns == 1 and _knob_box.get_child_count() <= 1 and not (card.get("catalyst") is Dictionary): big.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mid.add_theme_constant_override("separation", 22); mid.add_child(big)   # one dial: the reading stands beside it
+		if _bank or (_knob_box.columns == 1 and _knob_box.get_child_count() <= 1 and not (card.get("catalyst") is Dictionary)): big.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mid.add_theme_constant_override("separation", 22); mid.add_child(big)   # one dial: the reading stands beside it
 		else: _body.add_child(big); _body.move_child(big, grid.get_index())
 		more = VBoxContainer.new(); more.name = "MoreReadings"; more.add_theme_constant_override("separation", 2); more.visible = _more_open
 		var mk := EqTheme.link_button("More readings ▴" if _more_open else "More readings ▾", 16); mk.name = "MoreKey"; mk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; mk.set_meta("no_grab", true)
@@ -303,10 +303,12 @@ func _rebuild() -> void:
 		_warn = EqTheme.label("", 15, Color("#FFFFFF"), "semi"); _warn.name = "Warn"; _warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _warn.custom_minimum_size = Vector2(210, 66)
 		_warn.max_lines_visible = 4; _warn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var wp := PanelContainer.new(); wp.name = "WarnBox"; var wsb := StyleBoxFlat.new(); wsb.bg_color = Color("#C4262F"); wsb.set_corner_radius_all(3); wsb.set_content_margin_all(4); wp.add_theme_stylebox_override("panel", wsb); wp.add_child(_warn); _body.add_child(wp); _warn.set_meta("box", wp)
-	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 74 if not cm else 40); _need.max_lines_visible = 4; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _body.add_child(_need)
+	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 74); _need.max_lines_visible = 4; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if not cm: _body.add_child(_need)
 	var bt := HBoxContainer.new(); bt.add_theme_constant_override("separation", 4); (_outer if _outer != null else _body).add_child(bt); _foot = bt   # phone: Why? / Lens / Window stay pinned under the scrolling body
 	_why = _btn(PaperStrings.t("FP_WHY"), _on_why); _lens = _btn(PaperStrings.t("FP_LENS"), func(): _open_extra("open_lens")); _win = _btn(PaperStrings.t("FP_WINDOW"), func(): _open_extra("open_window"))
 	for b in [_why, _lens, _win]: bt.add_child(b)
+	if cm: _need.custom_minimum_size = Vector2(190, 82); _need.clip_text = true; _need.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _need.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bt.add_child(_need)   # what the unit still needs, beside the key that explains it: its room is always there, so it never moves a field
 	if cm: _lens.visible = app != null and app.has_method("open_lens"); _win.visible = app != null and app.has_method("open_window")   # a key that can never be pressed is not shown
 
 ## The pad's focus ring on a chip: a bright border over whatever the chip looks like (the old focus style was the hover tint, which no one could see).
@@ -364,7 +366,7 @@ func _btn(text: String, cb: Callable) -> Button:
 
 func _cell(grid: GridContainer, key: String, big := false) -> void:
 	if calm():
-		var soft := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22); var b: BoxContainer = VBoxContainer.new() if big else HBoxContainer.new(); b.name = "Cell_" + key; b.add_theme_constant_override("separation", -4 if big else 12); grid.add_child(b); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var soft := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22); var b: BoxContainer = VBoxContainer.new() if big else HBoxContainer.new(); b.name = "Cell_" + key; b.add_theme_constant_override("separation", 0 if big else 12); grid.add_child(b); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var c1 := EqTheme.label("", 16, soft, "sans"); var v1 := EqTheme.label("—", 32 if big else 17, EqTheme.INK, "semi"); c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if big: b.add_child(v1); b.add_child(c1)
 		else: b.add_child(c1); b.add_child(v1)
@@ -745,7 +747,7 @@ func _update_feed_info() -> void:
 		var pl = PaperStrings.q(app, "plant")
 		var f = card.get("feed")
 		_carry_lbl.text = EqStrings.carries(pl.get("species", []) if pl is Dictionary else [], f.get("x", []) if f is Dictionary else [])
-	_carry_lbl.visible = _carry_lbl.text != ""
+	_carry_lbl.visible = _carry_lbl.text != "" and not (calm() and _bank)   # (a bank's name already says it)
 	if not _bank: return
 	var be := _bank_entry(li)
 	if be.is_empty(): return
@@ -907,11 +909,11 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:   # the leader line from the plate's edge to the unit
 	if app == null or app.world == null or not app.world.has_method("unit_screen_pos"): return
+	if calm(): return   # 1224: the picked unit carries its own tag in the hall and on the table; the line crossed the whole picture (and in the hall it ended beside the unit)
 	var sp: Vector2 = app.world.unit_screen_pos(unit_id) - global_position
 	if sp.x < -3000.0: return
 	var from := Vector2(0.0 if sp.x < size.x * 0.5 else size.x, clampf(sp.y, 14.0, size.y - 14.0))
-	var lc := EqTheme.INK if not calm() else Color(EqTheme.INK, 0.55)
-	draw_dashed_line(from, sp, lc, 1.0, 5.0, true); draw_circle(sp, 3.0, lc)   # thin, dashed, ink: never mistaken for a pipe
+	draw_dashed_line(from, sp, EqTheme.INK, 1.0, 5.0, true); draw_circle(sp, 3.0, EqTheme.INK)   # thin, dashed, ink: never mistaken for a pipe
 
 # ---- the piping hub ----------------------------------------------------------------------------------------------------------
 class Hub extends Node:

@@ -77,7 +77,7 @@ func _run() -> void:
 func _recorder() -> void:
 	app.start_level("L04", true); await frames(10)
 	var rec: ChartRecorder = app.chrome.recorder
-	_can([{"key": "goal", "legend": "GOAL MET", "state": "off"}])
+	_can([{"key": "goal", "legend": "GOAL MET", "state": "off"}]); await frames(6)   # (the bar is laid out again first: the recorder takes the room the speed cells leave)
 	rec.hero = {"key": "nh3", "label": "NH3", "legend": "NH3", "unit": "kg/h", "value": 2432.0, "lo": 2420.0, "hi": 2444.0}
 	rec.sec = {"key": "h2", "label": "H2 left", "legend": "H2 LEFT", "unit": "kg/h", "value": 281.9, "limit": 300.0}
 	rec.third = {"key": "n2", "label": "N2", "legend": "N2", "unit": "kg/h", "value": 10.0}

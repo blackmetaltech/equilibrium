@@ -314,7 +314,7 @@ static func open(app) -> bool:
 			if c != null and (nm != "Retry" or not won): pri = c; break
 		if pri != null: row.move_child(pri, 0); pri.custom_minimum_size.x = maxf(pri.custom_minimum_size.x, 190.0)
 		for c in row.get_children():
-			if c != pri and c is Button and (c as Button).name == "Retry" and won: EqTheme.as_link(c as Button, 17)   # after a win, starting over is the least likely move
+			if c != pri and c is Button and (c as Button).name == "Retry" and won: EqTheme.as_link(c as Button, 17); (c as Button).custom_minimum_size.x = maxf((c as Button).custom_minimum_size.x, EqTheme.PHONE_TAP if CbLayout.phone else 0.0)   # after a win, starting over is the least likely move
 	else: row.add_child(cp)
 	host.set_meta("stamped", n_stamped); host.set_meta("has_histogram", won and hg is Dictionary)
 	_fit.call_deferred(app, pn, sc, vb, max_h)

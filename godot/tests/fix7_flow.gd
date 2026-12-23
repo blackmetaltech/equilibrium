@@ -87,7 +87,7 @@ func _views() -> void:
 	var view: Dictionary = p.view.duplicate(true)
 	view["scenarios"] = [{"name": "Cooling lost", "id": "x", "sensors": [{"id": "A", "reading": 80.0, "failed": false}, {"id": "B", "reading": 0.0, "failed": true}, {"id": "C", "reading": 81.0, "failed": false}], "votes": 2, "need": 2, "tripped": true, "trippedAt": 42.0, "outcome": "Saved"}, {"name": "Sensor noise", "id": "y", "sensors": [{"id": "A", "reading": 70.0, "failed": false}], "votes": 0, "need": 2, "tripped": false, "trippedAt": -1.0, "outcome": "Fine"}]
 	p.set_view(view); await frames(3)
-	check(p._scen.visible and p._scen.get_child_count() == 3, "the scenario strip has a title and one row per scenario: %d" % p._scen.get_child_count())
+	check(p._scen.visible and p._scen.get_child_count() == (2 if ControlPanel.plain() else 3), "the scenario strip has one row per scenario (and, off the glass, a title): %d" % p._scen.get_child_count())
 	var real = app.b.q("levelView")
 	check(real is Dictionary and real.has("scenarios") and real.has("tripAt"), "the engine's L33 view carries scenarios and tripAt")
 	# Career
