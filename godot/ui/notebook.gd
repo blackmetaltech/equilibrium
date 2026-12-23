@@ -243,7 +243,7 @@ static var _more_open := {}   ## level id -> the "more" lines of its brief are o
 static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void:
 	var fvb: VBoxContainer = vb.get_meta("fvb", vb)
 	var calm := GlassSkin.on()   # interface pass (1219): on the glass page a caption is a quiet word (no tape), secondary keys are text keys, and the rules fold away
-	var cap_col := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.38)
+	var cap_col := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.2)
 	vb.add_theme_constant_override("separation", 10); vb.custom_minimum_size.x = minf(660.0, app.get_viewport().get_visible_rect().size.x - 140.0)   # wrapped labels need a width to size against
 	var idx := int(li.get("index", 0))
 	var title := EqTheme.label("%02d · %s" % [idx, str(li.title)], 32, EqTheme.INK, "title"); title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; title.name = "Title"; vb.add_child(title)
