@@ -269,7 +269,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	var sg := EqTheme.label("— " + str(li.get("setter", "")), 19, EqTheme.PEN_BLUE, "semi"); sg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; note.add_child(sg)
 	note.rotation_degrees = -0.4
 	# goals
-	vb.add_child(EqTheme.label(PaperStrings.t("NB_GOALS"), 16, cap_col, "semi") if calm else EqTheme.dymo(PaperStrings.t("NB_GOALS"), 13))
+	vb.add_child(EqTheme.label(PaperStrings.t("NB_GOALS"), 18, cap_col, "semi") if calm else EqTheme.dymo(PaperStrings.t("NB_GOALS"), 13))
 	var gv := VBoxContainer.new(); gv.name = "Goals"; gv.add_theme_constant_override("separation", 0); vb.add_child(gv)
 	for g in li.get("goals", []):
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.name = "Goal_" + str(g.key)
@@ -279,7 +279,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 			if int(kg.sig) == BuildKeeper.plant_sig(app): kept = true
 			else: BuildKeeper.kept_goals.erase(str(li.get("id", "")))
 		var tb := TickBox.new(); tb.met = bool(g.met) or kept; row.add_child(tb)
-		var gl := EqTheme.label(str(g.text), 18, EqTheme.INK, "sans"); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(gl)
+		var gl := EqTheme.label(str(g.text), 20 if calm else 18, EqTheme.INK, "sans"); gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(gl)
 		if g.get("readout") != null and str(g.readout) != "":
 			row.add_child(EqTheme.label(str(g.readout), 16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.25), "mono"))
 		elif bool(g.get("pending", false)) and not bool(g.met):
@@ -294,7 +294,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	if bg is Array and not (bg as Array).is_empty():
 		var ndone := 0
 		for bl in bg: if bool(bl.get("done", false)): ndone += 1
-		vb.add_child(EqTheme.label("%s  %d / %d" % [PaperStrings.t("BC_TITLE"), ndone, (bg as Array).size()], 16, cap_col, "semi") if calm else EqTheme.dymo("%s  %d / %d" % [PaperStrings.t("BC_TITLE"), ndone, (bg as Array).size()], 13))
+		vb.add_child(EqTheme.label("%s  %d / %d" % [PaperStrings.t("BC_TITLE"), ndone, (bg as Array).size()], 18, cap_col, "semi") if calm else EqTheme.dymo("%s  %d / %d" % [PaperStrings.t("BC_TITLE"), ndone, (bg as Array).size()], 13))
 		var bv := VBoxContainer.new(); bv.name = "BuildGuide"; bv.add_theme_constant_override("separation", 1); vb.add_child(bv)
 		BuildChecklist.fill_rows(app, bv, bg, func(sid: String) -> void:
 			host.queue_free()
@@ -303,7 +303,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 				if bp != null: bp.activate(sid)).call_deferred(), 16)
 	# budget
 	var bud := HBoxContainer.new(); bud.add_theme_constant_override("separation", 12); vb.add_child(bud)
-	var bcap := EqTheme.label(PaperStrings.t("NB_BUDGET"), 16, cap_col, "semi")
+	var bcap := EqTheme.label(PaperStrings.t("NB_BUDGET"), 18, cap_col, "semi")
 	if calm: bud.add_child(bcap)
 	else: bud.add_child(EqTheme.dymo(PaperStrings.t("NB_BUDGET"), 13))
 	var btxt := "$%s   %s $%s" % [CbKit.num(float(li.get("budgetUSD", 0)), 0), PaperStrings.t("NB_SPENT"), CbKit.num(float(li.get("spentUSD", 0)), 0)]
@@ -316,7 +316,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 	# flasks
 	var st: Dictionary = li.get("stars", {"have": 0, "rules": []})
 	var fv := HBoxContainer.new(); fv.name = "Stars"; fv.add_theme_constant_override("separation", 18); vb.add_child(fv)
-	var fl := VBoxContainer.new(); fl.add_child(EqTheme.label(PaperStrings.t("NB_STARS"), 16, cap_col, "semi") if calm else EqTheme.dymo(PaperStrings.t("NB_STARS"), 13)); fv.add_child(fl)
+	var fl := VBoxContainer.new(); fl.add_child(EqTheme.label(PaperStrings.t("NB_STARS"), 18, cap_col, "semi") if calm else EqTheme.dymo(PaperStrings.t("NB_STARS"), 13)); fv.add_child(fl)
 	if calm: fl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; fv.add_theme_constant_override("separation", 12)
 	var srv := VBoxContainer.new(); srv.name = "StarRules"; srv.add_theme_constant_override("separation", 2); srv.visible = bool(_stars_open.get(str(li.get("id", "")), false))   # glass page: what each flask asks, behind one text key
 	var armed_i := 2   # the flask the Call it answer is for: the star rule that says "on paper" / "call it" / "predict" (L20: the second), else the third
@@ -359,7 +359,7 @@ static func _fill(app, host: Control, vb: VBoxContainer, li: Dictionary) -> void
 		var ckey := str(ci.get("key", ""))
 		var cr := HBoxContainer.new(); cr.name = "CallIt" if cis.size() == 1 else "CallIt_" + ckey; cr.add_theme_constant_override("separation", 10); cbox.add_child(cr)
 		if calm:
-			var ccap := EqTheme.label(PaperStrings.t("NB_CALLIT"), 16, cap_col, "semi"); ccap.size_flags_vertical = Control.SIZE_SHRINK_CENTER; cr.add_child(ccap)
+			var ccap := EqTheme.label(PaperStrings.t("NB_CALLIT"), 18, cap_col, "semi"); ccap.size_flags_vertical = Control.SIZE_SHRINK_CENTER; cr.add_child(ccap)
 		else: cr.add_child(EqTheme.dymo(PaperStrings.t("NB_CALLIT"), 13))
 		var pl := EqTheme.label(str(ci.prompt) + ":", 18, EqTheme.INK, "sans"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; cr.add_child(pl)
 		var answered := bool(ci.get("answered", false)) and ci.get("value") != null

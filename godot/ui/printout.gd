@@ -195,8 +195,8 @@ static func open(app) -> bool:
 		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt); note_box = nt
 		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
-	if abort_t != "": _line(vb, abort_t, INKC if (not_met or glass) else EqTheme.RED.darkened(0.15), 19 if glass else 22, "Verdict")   # glass: the headline is already red on an abort; the sentence reads in body ink   # the engine's whole sentence: never "lost: (...)" around a fragment
-	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 19 if glass else 22, "Verdict")
+	if abort_t != "": _line(vb, abort_t, INKC if (not_met or glass) else EqTheme.RED.darkened(0.15), 21 if glass else 22, "Verdict")   # glass: the headline is already red on an abort; the sentence reads in body ink   # the engine's whole sentence: never "lost: (...)" around a fragment
+	elif str(rc.get("verdictText", "")) != "": _line(vb, str(rc.verdictText), INKC, 21 if glass else 22, "Verdict")
 	if won and str(rc.get("cause", "")) != "":   # a win that still broke a stated limit (bug 149): the card says why, in the warning colour
 		_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
 	if not won:
@@ -213,7 +213,7 @@ static func open(app) -> bool:
 		var ok := bool(g.get("met", false))
 		var gr := HBoxContainer.new(); gr.name = "GoalRow_" + str(g.key); gr.add_theme_constant_override("separation", 10); gbox.add_child(gr)
 		gr.add_child(chip(ok, "GoalChip_" + str(g.key)))
-		var gl := _line(gr, str(g.text), INKC if (ok or glass) else EqTheme.RED.darkened(0.15), 19 if glass else 21, "Goal_" + str(g.key))   # glass: the chip carries the colour, the sentence stays in body ink
+		var gl := _line(gr, str(g.text), INKC if (ok or glass) else EqTheme.RED.darkened(0.15), 21 if glass else 21, "Goal_" + str(g.key))   # glass: the chip carries the colour, the sentence stays in body ink
 		gl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if glass:   # interface pass: verdict first. Headline, the call, the goals; then one paragraph; everything else behind a key
 		vb.move_child(gbox, after_call)

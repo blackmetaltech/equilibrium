@@ -52,6 +52,7 @@ func fit_check(tag: String) -> void:
 	await refresh(); await frames(4)
 	var b := board()
 	if b == null: check(false, "the board is up" + tag); return
+	b.open_all(); await frames(4); b = board()   # interface pass 12-23: plants and papers are closed rows; every key is measured with all of them open
 	var vw := float(root.size.x); var vh := float(root.size.y)
 	check(b.size.x <= app.lvbay.size.x + 1.0, "the board is no wider than its bay (%.0f of %.0f)%s" % [b.size.x, app.lvbay.size.x, tag])
 	check(b.get_combined_minimum_size().x <= b.fit_w + 1.0, "no child asks for more than the board's width (%.0f of %.0f)%s" % [b.get_combined_minimum_size().x, b.fit_w, tag])
