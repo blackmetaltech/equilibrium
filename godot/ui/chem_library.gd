@@ -20,6 +20,7 @@ const BLUE := Color("#5FE3D6")   ## kept for callers of the old name
 const PAPER := Color("#EFE9D8")
 const WALL := Color(0.015, 0.06, 0.075, 0.975)
 
+static func calm() -> bool: return GlassSkin.on() and not CbLayout.phone   ## round two (1224): the wall without its scan lines, coloured bricks and doubled captions
 static func is_open(app) -> bool: return app.root.get_node_or_null("library") != null
 
 static func open(app: CbApp) -> void:
@@ -40,17 +41,19 @@ static func open(app: CbApp) -> void:
 	for sd in ["left", "right"]: wall.set("content_margin_" + sd, 16 if compact else 30)
 	for sd in ["top", "bottom"]: wall.set("content_margin_" + sd, 12 if compact else 22)
 	pn.add_theme_stylebox_override("panel", wall)
-	var scan := Scan.new(); scan.name = "Scan"; pn.add_child(scan); pn.move_child(scan, 0)
+	if calm(): wall.border_color = Color(CYAN, 0.25); wall.set_border_width_all(1); wall.shadow_color = Color(0, 0, 0, 0.4)
+	var scan := Scan.new(); scan.name = "Scan"; scan.visible = not calm(); pn.add_child(scan); pn.move_child(scan, 0)
 	if LabHome.is_up() and not app.started: LabHome.map_opened(app, host)   # the title UI steps aside while the wall is up
 	# header: title and Close
 	var hd := HBoxContainer.new(); vb.add_child(hd)
-	var tl := EqTheme.label(T("LIB_TITLE"), EqTheme.fs(34), CYAN, "title"); tl.name = "Title"; tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl)
+	var tl := EqTheme.label(T("LIB_TITLE"), EqTheme.fs(34) if not calm() else 24, CYAN if not calm() else DIM, "title" if not calm() else "semi"); tl.name = "Title"; tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hd.add_child(tl)
 	var close := EqTheme.key_button(T("LIB_CLOSE")); close.name = "Close"; _style_card(close); close.custom_minimum_size = Vector2(110, 44 if not CbLayout.phone else EqTheme.PHONE_TAP); close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var csb := close.get_theme_stylebox("normal").duplicate() as StyleBoxFlat; csb.border_color = Color(CYAN, 0.8); csb.set_border_width_all(2); close.add_theme_stylebox_override("normal", csb); hd.add_child(close)
+	if calm(): EqTheme.as_link(close, 19, INK); close.add_theme_color_override("font_color", INK); close.custom_minimum_size = Vector2(80, 44)
 	close.pressed.connect(func(): host.queue_free())
-	var rule := ColorRect.new(); rule.color = Color(CYAN, 0.45); rule.custom_minimum_size = Vector2(0, 2); vb.add_child(rule)
+	var rule := ColorRect.new(); rule.visible = not calm(); rule.color = Color(CYAN, 0.45); rule.custom_minimum_size = Vector2(0, 2); vb.add_child(rule)
 	# body: list | detail
-	var body := HBoxContainer.new(); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", 22); vb.add_child(body)
+	var body := HBoxContainer.new(); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", 22 if not calm() else 48); vb.add_child(body)
 	var ls := ScrollContainer.new(); ls.name = "List"; ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ls.custom_minimum_size.x = 360.0 if not compact else 250.0; ls.size_flags_vertical = Control.SIZE_EXPAND_FILL; body.add_child(ls)
 	var lv := VBoxContainer.new(); lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lv.add_theme_constant_override("separation", 4); ls.add_child(lv)
@@ -97,29 +100,34 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 	var big := MolGlyph.new(); big.mol = str(cd.id); big.custom_minimum_size = Vector2(240, 150) if not CbLayout.compact else Vector2(150, 100); top.add_child(big)
 	var tv := VBoxContainer.new(); tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tv.add_theme_constant_override("separation", 6); top.add_child(tv)
 	var nm := EqTheme.label("%s  %s" % [str(cd.get("name", "")), str(cd.get("formulaText", ""))], EqTheme.fs(34), INK, "title"); nm.name = "Name"; nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tv.add_child(nm)
-	tv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM, "semi"))
-	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(20), INK); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tv.add_child(uf)
-	dv.add_child(EqTheme.label(T("LIB_ROUTES"), EqTheme.fs(18), CYAN, "semi"))
+	if not calm(): tv.add_child(EqTheme.label(T("LIB_USED"), EqTheme.fs(17), DIM, "semi"))
+	var uf := EqTheme.label(str(cd.get("usedFor", "")), EqTheme.fs(20) if not calm() else 22, INK if not calm() else DIM); uf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tv.add_child(uf)
+	if not calm(): dv.add_child(EqTheme.label(T("LIB_ROUTES"), EqTheme.fs(18), CYAN, "semi"))
+	else: var air := Control.new(); air.custom_minimum_size.y = 14; dv.add_child(air); tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var nth := 0
 	var routes: Array = cd.get("routes", [])
 	for r in routes:
 		var rd := r as Dictionary
 		var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 8); dv.add_child(box)
 		var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 16); box.add_child(head)
 		var hv := VBoxContainer.new(); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(hv)
-		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(22), INK, "semi"); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(rn)
+		var rn := EqTheme.label(str(rd.get("name", "")), EqTheme.fs(22) if not calm() else 24, INK, "semi"); rn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(rn)
 		for rx in rd.get("reactions", []):
-			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(21), CYAN, "sans_sub"); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(eq)   # Barlow has no subscript digits: "sans_sub" falls back to Archivo
+			var eq := EqTheme.label(str((rx as Dictionary).get("equation", "")), EqTheme.fs(21), CYAN if not calm() else DIM, "sans_sub"); eq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(eq)   # Barlow has no subscript digits: "sans_sub" falls back to Archivo
 		var exists := bool(rd.get("stageExists", false))
 		var title := str(rd.get("stageTitle", ""))
 		var same := title.to_lower() == str(cd.get("name", "")).to_lower()   # a library stage is named after its chemical: do not say it twice
 		if not (exists and same):
 			var stl := EqTheme.label(T("LIB_STAGE") % (title if exists else T("LIB_NOSTAGE")), EqTheme.fs(17), DIM); stl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hv.add_child(stl)
 		if exists:
-			var mk := EqTheme.key_button(T("LIB_MAKE"), true); mk.name = "Make_" + str(rd.get("stage", ""))
+			var mk := EqTheme.key_button(T("LIB_MAKE"), true if nth == 0 or not calm() else false); mk.name = "Make_" + str(rd.get("stage", ""))
 			mk.custom_minimum_size = Vector2(240, 64) if not CbLayout.compact else Vector2(160, 48 if not CbLayout.phone else EqTheme.PHONE_TAP); mk.add_theme_font_size_override("font_size", EqTheme.fs(24))
 			mk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var sid := str(rd.get("stage", ""))
 			mk.pressed.connect(func(): make(app, host, sid))
+			if calm():   # one key in colour on the page: the first route's; another route's key is an outline
+				mk.custom_minimum_size = Vector2(190, 54); mk.add_theme_font_size_override("font_size", 22)
+				if nth > 0: _style_card(mk); mk.alignment = HORIZONTAL_ALIGNMENT_CENTER; var osb := mk.get_theme_stylebox("normal").duplicate() as StyleBoxFlat; osb.border_color = Color(INK, 0.35); osb.set_border_width_all(1); mk.add_theme_stylebox_override("normal", osb)
 			head.add_child(mk)
 		# the blocks: the main chain in flow order, the utilities (heat, recycle, safety) under it
 		var tiles: Array = []; var seen := {}
@@ -130,7 +138,13 @@ static func _show(app: CbApp, host: Control, dv: VBoxContainer, lv: VBoxContaine
 			if un == "" or seen.has(tk): continue
 			seen[tk] = true
 			tiles.append({"role": str(bd.get("role", "")), "roleText": str(bd.get("roleText", bd.get("role", ""))), "unit": un, "unitText": str(bd.get("unitText", un)), "hall": bool(bd.get("hall", false))})
-		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(strip)
+		var strip := LibBlocks.new(); strip.name = "Blocks"; strip.tiles = tiles; strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		strip.plain = calm()
+		if calm() and nth > 0:   # a second route is its name and its reaction; its equipment opens on a press
+			var ek := EqTheme.link_button("Equipment ▾", 18, INK); ek.name = "EquipmentKey"; ek.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; ek.add_theme_color_override("font_color", DIM); strip.visible = false
+			ek.pressed.connect(func(): strip.visible = not strip.visible; ek.text = "Equipment ▴" if strip.visible else "Equipment ▾"); box.add_child(ek)
+		nth += 1
+		box.add_child(strip)
 		var sep := ColorRect.new(); sep.color = Color(CYAN, 0.25); sep.custom_minimum_size = Vector2(0, 1); box.add_child(sep)
 	# the provenance line is for the data audit (src/library/catalogue.ts), not for the player: it names oracle files and confidence flags
 
@@ -159,11 +173,13 @@ class LibBlocks extends Control:
 	const GAP := 40.0
 	const VG := 46.0
 	var tiles: Array = []
+	var plain := false   ## the symbols in line on the bare wall: only the reactor, where the chemical is made, carries colour
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _rows() -> Array:   # [main, util]
 		var a: Array = []; var u: Array = []
 		for t in tiles: (u if UTIL.has(str(t.role)) else a).append(t)
 		return [a, u]
+	func _th() -> float: return 178.0 if plain else TH
 	func _tw() -> float: return clampf((size.x - 8.0 - GAP * float(maxi(_rows()[0].size() - 1, 0))) / float(maxi(_rows()[0].size(), 1)), 148.0, TW) if size.x > 1.0 else TW   # pass 3: down to 148 px, so a five-block chain stays on one row at 1280x800
 	func _per_row() -> int: return maxi(1, int((maxf(size.x - 8.0, _tw()) + GAP) / (_tw() + GAP)))   # 8 px kept free at the right edge (the drop shadow)
 	func _layout() -> Array:   # one rect per tile, in tile order; the util tiles under the chain
@@ -171,7 +187,7 @@ class LibBlocks extends Control:
 		var row := 0; var col := 0
 		for t in rs[0]:
 			if col >= n: col = 0; row += 1
-			out[t] = Rect2(col * (tw + GAP), row * (TH + VG) + 10.0, tw, TH); col += 1
+			out[t] = Rect2(col * (tw + GAP), row * (_th() + VG) + 10.0, tw, _th()); col += 1
 		if not rs[1].is_empty():
 			row += 1; col = 0
 			var nu := mini(n, rs[1].size()); var uw := nu * tw + (nu - 1) * GAP
@@ -180,16 +196,33 @@ class LibBlocks extends Control:
 			var off := clampf(rx, 0.0, maxf(0.0, size.x - uw - 8.0))   # but never past the right edge (pass 3: the last tile touched it at 1280x800)
 			for t in rs[1]:
 				if col >= n: col = 0; row += 1
-				out[t] = Rect2(col * (tw + GAP) + off, row * (TH + VG) + 10.0, tw, TH); col += 1
+				out[t] = Rect2(col * (tw + GAP) + off, row * (_th() + VG) + 10.0, tw, _th()); col += 1
 		return [out, row + 1]
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
 			var rows: int = _layout()[1]
-			var h := rows * TH + (rows - 1) * VG + 18.0
+			var h := rows * _th() + (rows - 1) * VG + 18.0
 			if absf(custom_minimum_size.y - h) > 0.5: custom_minimum_size = Vector2(150.0, h)
 			queue_redraw()
-	func _ready() -> void: custom_minimum_size = Vector2(150.0, TH + 18.0)
+	func _ready() -> void: custom_minimum_size = Vector2(150.0, _th() + 18.0)
+	func _draw_plain() -> void:
+		var f := EqTheme.font("sans"); var fb := EqTheme.font("semi"); var ink := Color("#EAF6F4"); var dim := Color(ink, 0.62); var rects: Dictionary = _layout()[0]; var rs := _rows(); var main: Array = rs[0]
+		for i in main.size() - 1:
+			var a: Rect2 = rects[main[i]]; var b: Rect2 = rects[main[i + 1]]
+			if absf(a.position.y - b.position.y) > 1.0: continue
+			var p0 := a.position + Vector2(a.size.x + 4, 62); var p1 := b.position + Vector2(-4, 62)
+			draw_line(p0, p1, dim, 2.0, true); draw_colored_polygon(PackedVector2Array([p1 + Vector2(2, 0), p1 + Vector2(-8, -6), p1 + Vector2(-8, 6)]), dim)
+		for t in tiles:
+			var r: Rect2 = rects[t]; var hot := str(t.role) == "reactor"; var util: bool = UTIL.has(str(t.role))
+			if hot: var sb := StyleBoxFlat.new(); sb.bg_color = Color(EqTheme.TEAL, 0.14); sb.border_color = Color(EqTheme.TEAL, 0.7); sb.set_border_width_all(1); sb.set_corner_radius_all(10); draw_style_box(sb, r)
+			PidSymbols.draw(self, str(t.unit), Rect2(r.position + Vector2(r.size.x * 0.5 - 60, 12), Vector2(120, 98 if not util else 84)), ink if not util else dim, Color("#5fe3d6") if hot else Color(ink, 0.35))
+			var words := str(t.unitText); var fsz := 19
+			while fsz > 14 and fb.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > r.size.x: fsz -= 1
+			EqTheme.ds(self, fb, r.position + Vector2(0, 138), words, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fsz, ink)
+			var under := "already in the hall" if bool(t.get("hall", false)) else ("" if str(t.roleText).to_lower() == words.to_lower() or str(t.role) in ["feed", "reactor", "product"] else str(t.roleText).to_lower())
+			if under != "": EqTheme.ds(self, f, r.position + Vector2(0, 161), under, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, dim)
 	func _draw() -> void:
+		if plain: _draw_plain(); return
 		var f := EqTheme.font("sans"); var fb := EqTheme.font("semi")
 		var lay: Array = _layout(); var rects: Dictionary = lay[0]
 		var rs := _rows(); var main: Array = rs[0]

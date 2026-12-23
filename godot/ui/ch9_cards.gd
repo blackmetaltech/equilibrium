@@ -27,6 +27,8 @@ func _is_sop() -> bool: return str(view.get("kind", "")) == "sop"
 
 func _build() -> void:
 	var sop := _is_sop()
+	_calm_on()
+	if _plain: _build_calm(sop); return
 	if CbLayout.phone:   # phone pass 3 (bug 98): the task cards come first; the status block (gauges, lamps, figures, missing steps: about 310 px) folds into one line that opens on a tap
 		body.add_child(_status_strip(sop))
 		if status_open:
@@ -61,6 +63,83 @@ func _build() -> void:
 		for e in trace: if int(e.i) == i: ev = e
 		var sc := _seq_card(order[i], i, order.size(), ev); seq.add_child(sc)
 		if physical() and skin() == "cork": BoardSkin.pin(sc, Color("#2E7D4F") if str(ev.get("kind", "")) == "done" and ran else Color("#C8323C"))
+
+## Round two (1224): the state of the plan in one word, two figures, three gauges; what is missing behind a text key; then the cards and the order.
+const LIT := {"cool": "cooling", "flare": "flare", "circ": "circulation", "leak": "leak test", "h2": "hydrogen in", "red": "catalyst reduced", "in1": "inlet 1", "in2": "inlet 2", "out1": "outlet 1", "out2": "outlet 2",
+	"bleedIn": "inlet bleed", "bleedOut": "outlet bleed", "blind": "blind", "dep": "depressured", "drained": "drained", "gas": "gas test", "lock": "locks", "open": "opened", "clean": "cleaned", "back": "back in"}
+func _build_calm(sop: bool) -> void:
+	var top := VBoxContainer.new(); top.add_theme_constant_override("separation", 8)
+	var halted := bool(view.get("halted", false)); var safe := bool(view.get("safe", false)); var ok := bool(view.get("ready" if sop else "done", false))
+	var word := "Halted" if halted else (("Ready" if ok else "Not ready") if sop else ("Back in service" if ok else "Out of service"))
+	var mins := float(view.get("mins", 0.0)); var loss := float(view.get("lossUSD", 0.0)); var bud := float(view.get("budgetUSD", 0.0))
+	var figs: Array = [["%s min" % fnum(mins), ("reference to beat: %s" % fnum(view.get("refMins", 0))) if sop else "%s h" % fnum(view.get("hours", 0), 1)], [usd(loss), "lost, of %s" % usd(bud), STAMP_RED if loss > bud else EqTheme.INK]]
+	for f in figs: if f.size() < 3: f.append(EqTheme.INK)
+	top.add_child(hero(word, STAMP_RED if halted else (OKGREEN if ok else AMBER_INK), "Safe" if safe else "Unsafe", figs, OKGREEN if safe else STAMP_RED))
+	(top.find_child("HeroUnder", true, false) as Label).name = "Safety"
+	if not sop:
+		var refv := float(view.get("refLossUSD", -1.0))
+		top.add_child(lbl("ref hidden until you call it" if refv < 0.0 else "ref %s, three flasks at %s or less (ref +%d %%)" % [usd(refv), usd(float(view.get("starLossUSD", refv))), int(view.get("starTolPct", 3))], 13, PENCIL, "sans"))
+	var g := _gauges() as Gauges; g.plain = true; g.custom_minimum_size = Vector2(300, 50); top.add_child(g)
+	var st: Dictionary = g.view.get("state", {}); var lit: Array = []
+	for k in (["cool", "flare", "circ", "leak", "h2", "red"] if sop else ["in1", "in2", "out1", "out2", "bleedIn", "bleedOut", "blind", "dep", "drained", "gas", "lock", "open", "clean", "back"]):
+		if float(st.get(k, 0)) >= 0.5: lit.append(LIT[k])
+	var bad := not sop and float(st.get("passOut", 0)) >= 0.5
+	var ll := lbl("The outlet valve is passing" if bad else ("Done: " + ", ".join(PackedStringArray(lit)) if not lit.is_empty() else ("Nothing done yet" if ran or (view.get("order", []) as Array).is_empty() else "Planned, not run yet")), 13, STAMP_RED if bad else PENCIL, "sans"); ll.name = "Lit"
+	if sop: ll.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; ll.clip_text = true
+	else: ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ll.custom_minimum_size = Vector2(100, 26 if sop else 50); ll.tooltip_text = ", ".join(PackedStringArray(lit)); ll.mouse_filter = Control.MOUSE_FILTER_PASS; top.add_child(ll)
+	var miss: Array = view.get("missing", [])
+	if sop:   # one height, ready or not: the cards below keep their place
+		if not ok and miss.size() > 0: fold(top, "missing", "%d steps missing" % miss.size() if miss.size() > 1 else "1 step missing", func(box: Control):
+			var ml := lbl("Not ready, missing: " + "; ".join(PackedStringArray(miss)), 13, EqTheme.INK, "sans"); ml.name = "MissingList"; ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ml.custom_minimum_size.x = 240; box.add_child(ml), EqTheme.INK)
+		else:
+			var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 32); top.add_child(gap)
+	body.add_child(_note(top) if physical() and skin() == "cork" else top)
+	var cork := physical() and skin() == "cork"
+	var split: BoxContainer = (VBoxContainer.new() if narrow else HBoxContainer.new()); split.add_theme_constant_override("separation", 18); body.add_child(split)
+	var rack := VBoxContainer.new(); rack.add_theme_constant_override("separation", 4); rack.size_flags_horizontal = Control.SIZE_EXPAND_FILL; split.add_child(rack)
+	var cards: Array = view.get("cards", view.get("steps", [])); var order: Array = view.get("order", []); var trace: Array = view.get("trace", [])
+	var used := {}
+	for o in order: used[str(o.id)] = true
+	var rh := HBoxContainer.new(); rh.custom_minimum_size.y = 34; rack.add_child(rh); rh.add_child(lbl("%d cards" % cards.size(), 14, ink(), "semi"))
+	for c in cards:
+		var rc := _rack_card(c, sop) as Button; rack.add_child(rc)
+		for st2 in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new(); sb.bg_color = Color("#F6F1E2") if st2 == "normal" else Color("#FFFCF0"); sb.set_corner_radius_all(4); sb.content_margin_left = 26 if cork else 12; sb.content_margin_right = 10; sb.content_margin_top = 5; sb.content_margin_bottom = 5
+			if not cork: sb.bg_color = Color(EqTheme.INK, 0.05 if st2 == "normal" else 0.1)
+			if st2 == "focus": sb.border_color = EqTheme.TEAL; sb.set_border_width_all(2)
+			rc.add_theme_stylebox_override(st2, sb)
+		rc.add_theme_font_size_override("font_size", EqTheme.fs(17 if _big else 16)); rc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if rc.text.length() > 28 else TextServer.AUTOWRAP_OFF
+		if used.has(str(c.id)):   # already on the plan: it steps back, so what is left to use is what stands out
+			for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: rc.add_theme_color_override(cn, Color(EqTheme.INK, 0.42))
+		elif cork: BoardSkin.pin(rc)
+	var seq := VBoxContainer.new(); seq.add_theme_constant_override("separation", 4); seq.size_flags_horizontal = Control.SIZE_EXPAND_FILL; seq.size_flags_stretch_ratio = 1.2; split.add_child(seq)
+	var sh := HBoxContainer.new(); sh.custom_minimum_size.y = 34; seq.add_child(sh); var sl := lbl("Your order", 14, ink(), "semi"); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sh.add_child(sl)
+	if not order.is_empty(): sh.add_child(quiet("Clear", func(): emit_act("clear")))
+	else:
+		var hint := lbl(EqVerb.adapt("Tap a card to put it on the plan."), 13, ink(), "sans"); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hint.custom_minimum_size.x = 120; seq.add_child(hint)
+	for i in order.size():
+		var ev := {}
+		for e in trace: if int(e.i) == i: ev = e
+		seq.add_child(_seq_calm(order[i], i, order.size(), ev, cork))
+
+## One step of the plan: its number, its name, a tick or one word for what went wrong, and three quiet keys.
+func _seq_calm(o: Dictionary, i: int, n: int, ev: Dictionary, cork: bool) -> Control:
+	var kind := str(ev.get("kind", "")); if kind == "done" and not ran: kind = ""
+	var col: Color = {"done": OKGREEN, "blocked": AMBER_INK, "hazard": STAMP_RED}.get(kind, Color(0, 0, 0, 0))
+	var p := PanelContainer.new(); p.name = "SeqCard_%d" % i; p.mouse_filter = Control.MOUSE_FILTER_PASS
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color("#F6F1E2") if cork else Color(EqTheme.INK, 0.05); sb.set_corner_radius_all(4); sb.border_color = col; sb.border_width_left = 4; sb.content_margin_left = 12; sb.content_margin_right = 4; sb.content_margin_top = 3; sb.content_margin_bottom = 3
+	p.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); p.add_child(v)
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 2); v.add_child(h)
+	var nm := lbl("%d  %s" % [i + 1, str(o.label)], 14, EqTheme.INK, "sans"); nm.label_settings = EqTheme.settings(17 if _big else 16, EqTheme.INK, "sans"); nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER; nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nm.custom_minimum_size = Vector2(60, 0); h.add_child(nm)
+	if kind != "": h.add_child(lbl({"done": "✓", "blocked": "Blocked", "hazard": "Hazard"}[kind], 14, col, "semi"))
+	for k in [["▲", i - 1, i == 0, "Earlier"], ["▼", i + 1, i == n - 1, "Later"], ["×", -9, false, "Take it off the plan"]]:
+		var to := int(k[1]); var b := quiet(str(k[0]), func(): (emit_act("remove", [i]) if to == -9 else emit_act("move", [i, to])), 13, PENCIL)
+		b.disabled = bool(k[2]); b.tooltip_text = str(k[3]); b.custom_minimum_size = Vector2(26, 30); b.modulate.a = 0.0 if b.disabled else 1.0; h.add_child(b)
+	if str(ev.get("text", "")) != "" and kind != "done":
+		var t := lbl(str(ev.text), 13, col, "sans"); t.tooltip_text = "after %d min" % int(ev.t); t.mouse_filter = Control.MOUSE_FILTER_PASS; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(t)
+	return p
 
 ## Look 3: a sheet of paper on the cork, for what is read rather than moved (the gauges and the figures).
 func _note(inner: Control) -> PanelContainer:
@@ -170,26 +249,36 @@ func _gauges() -> Control:
 class Gauges extends Control:
 	var view := {}
 	var sop := true
+	var plain := false   ## the calm sheet: a quiet caption, the figure, a thin bar with its limits; the lamps are a line of words on the sheet
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _bar(x: float, y: float, w: float, cap: String, v: float, lo: float, hi: float, marks: Array, col: Color) -> void:
 		var f := EqTheme.font("mono_bold")
+		if plain:
+			var u := cap.get_slice(" ", 1) if cap.contains(" ") else ""; var nm: String = {"O2": "Oxygen", "P": "Pressure", "T": "Temperature", "RESIDUAL": "Residual gas"}.get(cap.get_slice(" ", 0), cap)
+			EqTheme.ds(self, EqTheme.font("sans"), Vector2(x, y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, w, EqTheme.fs(17), Ch9Board.PENCIL)
+			EqTheme.ds(self, EqTheme.font("semi"), Vector2(x, y + 18), "%s %s" % [Ch9Board.fnum(v, 1 if absf(v) < 10 else 0), u], HORIZONTAL_ALIGNMENT_RIGHT, w, EqTheme.fs(18), EqTheme.INK)
+			var rr := Rect2(x, y + 28, w, 6); draw_rect(rr, Color(EqTheme.INK, 0.14)); draw_rect(Rect2(rr.position, Vector2(w * clampf((v - lo) / (hi - lo), 0, 1), 6)), col)
+			for m in marks:
+				var mx2 := x + w * clampf((float(m[0]) - lo) / (hi - lo), 0, 1); draw_line(Vector2(mx2, y + 24), Vector2(mx2, y + 38), Color(m[1]), 2.0)
+			return
 		EqTheme.ds(self, f, Vector2(x, y + 11), "%s %s" % [cap, Ch9Board.fnum(v, 1 if absf(v) < 10 else 0)], HORIZONTAL_ALIGNMENT_LEFT, w, EqTheme.fs(12), Color("#1E2A2E"))
 		var r := Rect2(x, y + 16, w, 9); draw_rect(r, Color("#3A3020")); draw_rect(Rect2(r.position, Vector2(r.size.x * clampf((v - lo) / (hi - lo), 0, 1), r.size.y)), col)
 		for m in marks:
 			var mx := x + w * clampf((float(m[0]) - lo) / (hi - lo), 0, 1); draw_line(Vector2(mx, y + 13), Vector2(mx, y + 28), Color(m[1]), 2.0)
 	func _draw() -> void:
 		var st: Dictionary = view.get("state", {}); var lim: Dictionary = view.get("limits", {})
-		var bw := (size.x - 20.0) / 3.0
+		var bw := (size.x - (48.0 if plain else 20.0)) / 3.0; var gp := 24.0 if plain else 10.0
 		if sop:
 			var o2 := float(st.get("o2", 0)); var cl := Color("#2E8B57") if o2 < float(lim.get("o2Safe", 1)) else (Color("#E0A020") if o2 < float(lim.get("o2Loc", 5)) else Color("#C8323C"))
 			_bar(0, 0, bw, "O2 %", o2, 0, 21, [[lim.get("o2Safe", 1), "#E0A020"], [lim.get("o2Loc", 5), "#C8323C"]], cl)
-			var pp := float(st.get("p", 0)); _bar(bw + 10, 0, bw, "P bar", pp, 0, 100, [[lim.get("pFlareMax", 60), "#C8323C"]], Color("#2D5DA8") if pp <= float(lim.get("pFlareMax", 60)) else Color("#C8323C"))
-			_bar(2 * (bw + 10), 0, bw, "T K", float(st.get("t", 0)), 280, 700, [[620, "#E0A020"]], Color("#C8793C"))
+			var pp := float(st.get("p", 0)); _bar(bw + gp, 0, bw, "P bar", pp, 0, 100, [[lim.get("pFlareMax", 60), "#C8323C"]], Color("#2D5DA8") if pp <= float(lim.get("pFlareMax", 60)) else Color("#C8323C"))
+			_bar(2 * (bw + gp), 0, bw, "T K", float(st.get("t", 0)), 280, 700, [[620, "#E0A020"]], Color("#C8793C"))
 			_lamps(["cool", "flare", "circ", "leak", "h2", "red"], 36.0, st)
 		else:
-			var rs := float(st.get("resid", 0)); _bar(0, 0, bw * 1.4, "RESIDUAL %", rs, 0, 100, [[view.get("residPass", 10), "#2E8B57"]], Color("#C8793C") if rs > float(view.get("residPass", 10)) else Color("#2E8B57"))
+			var rs := float(st.get("resid", 0)); _bar(0, 0, bw * 1.4 if not plain else size.x, "RESIDUAL %", rs, 0, 100, [[view.get("residPass", 10), "#2E8B57"]], Color("#C8793C") if rs > float(view.get("residPass", 10)) else Color("#2E8B57"))
 			_lamps(["in1", "in2", "out1", "out2", "bleedIn", "bleedOut", "passOut", "blind", "dep", "drained", "gas", "lock", "open", "clean", "back"], 34.0, st)
 	func _lamps(keys: Array, y0: float, st: Dictionary) -> void:
+		if plain: return
 		var f := EqTheme.font("dymo"); var x := 0.0; var y := y0; var fs := EqTheme.fs(11)
 		for k in keys:
 			var on := float(st.get(k, 0)) >= 0.5; var cap: String = Ch9Cards.FLAG_NAMES.get(k, k)

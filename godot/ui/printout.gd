@@ -26,13 +26,20 @@ class Circled extends Control:   # a printed line with the player's number circl
 	var text := ""
 	var circle_last := false
 	var size_px := 22
+	var plain := false          ## the glass card: the calm hand of the page, not the printer's
+	func shown() -> String:   # the large type leaves the pen room on both sides of the number it rings
+		if not plain or not circle_last: return text
+		var rx := RegEx.new(); rx.compile("[-+]?[0-9][0-9,]*\\.?[0-9]*"); var ms := rx.search_all(text)
+		if ms.is_empty(): return text
+		var m: RegExMatch = ms.back(); return (text.left(m.get_start()).strip_edges(false, true) + "   " if m.get_start() > 0 else "") + m.get_string() + "   " + text.substr(m.get_end()).strip_edges(true, false)
+	func face() -> Font: return EqTheme.font("semi" if plain else "print")
 	func _init() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _ready() -> void: custom_minimum_size = Vector2(0, EqTheme.fs(size_px) + 14)
 	## The font size that keeps the whole line inside the card: a long formula shrinks instead of running off the right edge (bug 163).
 	func fit_fs() -> int:
 		var fs := EqTheme.fs(size_px)
 		if size.x < 40.0: return fs
-		var w0 := EqTheme.font("print").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var w0 := face().get_string_size(shown(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		return fs if w0 <= size.x else maxi(9, int(floor(fs * size.x / w0)))
 	## The pen ring around one number (bug 171): clear of the digits' corners by RING_GAP px, never through the "1" of "3.1" or the unit after it.
 	const RING_GAP := 9.0
@@ -45,14 +52,15 @@ class Circled extends Control:   # a printed line with the player's number circl
 			pts.append(c + Vector2(cos(a) * (w * 0.62 + RING_GAP + i * 0.04), sin(a) * (fs * 0.62 + 2.0 - i * 0.03)))
 		return pts
 	func _draw() -> void:
-		var f := EqTheme.font("print"); var fs := fit_fs()
-		EqTheme.ds(self, f, Vector2(0, fs), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, fs, INKC)
+		var f := face(); var fs := fit_fs()
+		var line := shown()
+		EqTheme.ds(self, f, Vector2(0, fs), line, HORIZONTAL_ALIGNMENT_LEFT, size.x, fs, INKC)
 		if not circle_last: return
 		var re := RegEx.new(); re.compile("[-+]?[0-9][0-9,]*\\.?[0-9]*")
 		var last: RegExMatch = null
-		for m in re.search_all(text): last = m
+		for m in re.search_all(line): last = m
 		if last == null: return
-		draw_polyline(ring_points(f, fs, text, last.get_start(), last.get_string()), EqTheme.PEN_RED, 2.5, true)
+		draw_polyline(ring_points(f, fs, line, last.get_start(), last.get_string()), EqTheme.PEN_RED, 2.5, true)
 
 static func card(app) -> Dictionary:
 	var c = PaperStrings.q(app, "resultCard")
@@ -191,7 +199,7 @@ static func open(app) -> bool:
 		var lead := lt.left(cut) if cut > 0 else lt
 		if cut > 0: lesson_rest = lt.substr(cut).strip_edges()
 		var nt := PanelContainer.new(); nt.name = "Margin"; var ns := StyleBoxEmpty.new(); ns.content_margin_top = 8; nt.add_theme_stylebox_override("panel", ns)
-		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))), lead], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
+		var nl := EqTheme.label("%s: %s" % [str(li.get("setter", PaperStrings.t("PR_MARA"))).capitalize(), lead], 19, EqTheme.PEN_BLUE if _k == "print" else INKC, "sans"); nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nt.add_child(nl)
 		nt.rotation_degrees = -0.8 if _k == "print" else 0.0; vb.add_child(nt); note_box = nt
 		if app.chrome != null and app.chrome.intercom != null and float(li.get("shiftLen", 0)) > 0.0: app.chrome.intercom.say(str(li.get("setter", "mara")), str(rc.lesson), "info")   # bug 137: the log line is the card's own, so the two quote one run
 	var abort_t := str(rc.get("abortText", "")) if bool(rc.get("aborted", not won)) and not won else ""
@@ -203,7 +211,7 @@ static func open(app) -> bool:
 		if str(rc.get("cause", "")) != "" and abort_t == "":
 			_line(vb, PaperStrings.t("PR_CAUSE") + ": " + str(rc.cause), EqTheme.RED.darkened(0.15), 22, "Cause")
 		if str(rc.get("equation", "")) != "":
-			var cl := Circled.new(); cl.name = "Equation"; cl.text = str(rc.equation); cl.circle_last = true; cl.size_px = 20; vb.add_child(cl)
+			var cl := Circled.new(); cl.name = "Equation"; cl.text = str(rc.equation); cl.circle_last = true; cl.size_px = 32 if glass else 20; cl.plain = glass; vb.add_child(cl)
 	# goals
 	var gbox := VBoxContainer.new(); gbox.name = "GoalsBox"; gbox.add_theme_constant_override("separation", 4 if glass else 3); vb.add_child(gbox)
 	_line(gbox, "", INKC, 10)

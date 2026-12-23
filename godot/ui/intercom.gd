@@ -22,7 +22,27 @@ var _why: Button
 var _got: Button
 var _log: Button
 var _act: Button           ## an action key on the newest line ("Delete all unconnected"): one press, then it is spent
+var _side: BoxContainer
+var _rest: Control         ## glass bar: the room after the links, so "why?" and "log" stand right after the words and not at the far end of an empty strip
 const CPS := 70.0
+const READ_W := 1000.0     ## the widest line of radio text on the glass bar; a longer one wraps
+
+## Round two (1224): the words take the width they need and no more; the links follow them, the unused room is left over at the end.
+## Stretch shares are used, never a minimum size: a minimum taken from the row's own width would keep the bar from ever getting narrower.
+func _share(full: String) -> void:
+	if _rest == null: return
+	var on := GlassSkin.on() and not CbLayout.phone
+	_side.vertical = not on; _side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if on else Control.SIZE_FILL; _side.add_theme_constant_override("separation", 14 if on else 4)   # on the words' own line
+	if not on: _rest.visible = false; _text.size_flags_stretch_ratio = 1.0; return
+	var row := _text.get_parent() as Control
+	var used := 3.0 + _side.get_combined_minimum_size().x + 18.0
+	var avail := row.size.x - used
+	if avail < 80.0: return
+	var s := _tight(22, Color.WHITE)
+	var nat := s.font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, s.font_size).x + 8.0
+	var want := nat if nat <= READ_W else maxf(READ_W, nat * 0.5 + 80.0)
+	if want >= avail - 12.0: _rest.visible = false; _text.size_flags_stretch_ratio = 1.0; return
+	_text.size_flags_stretch_ratio = maxf(0.02, want / avail); _rest.size_flags_stretch_ratio = 1.0 - _text.size_flags_stretch_ratio; _rest.visible = true
 
 func _init() -> void:
 	EqStrings.load_strings()
@@ -38,11 +58,14 @@ func _init() -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _text.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING; _text.clip_text = true; _text.max_lines_visible = 3; _text.mouse_filter = Control.MOUSE_FILTER_IGNORE; _text.custom_minimum_size = Vector2(60, 0)
 	row.add_child(_text)
-	var side := VBoxContainer.new(); side.alignment = BoxContainer.ALIGNMENT_END; side.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(side)
+	_side = BoxContainer.new(); _side.vertical = true; var side := _side; side.alignment = BoxContainer.ALIGNMENT_END; side.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(side)
 	_why = _link("Why", "IC_WHY", EqTheme.TEAL); _why.pressed.connect(func(): ask_why()); side.add_child(_why)
 	_got = _link("GotIt", "IC_GOT_IT", EqTheme.TEAL); _got.pressed.connect(func(): got_it.emit()); side.add_child(_got)
 	_act = _link("Act", "IC_LOG", EqTheme.AMBER); _act.pressed.connect(_do_act); _act.visible = false; side.add_child(_act)
 	_log = _link("Log", "IC_LOG", EqTheme.BAR_DIM); _log.pressed.connect(open_full); side.add_child(_log)
+	_rest = Control.new(); _rest.name = "Rest"; _rest.mouse_filter = Control.MOUSE_FILTER_IGNORE; _rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _rest.visible = false; row.add_child(_rest)
+	row.resized.connect(func(): _show_last())
+	_text.resized.connect(func(): if _rest.visible: _show_last())
 	_why.visible = false; _got.visible = false
 	say("MARA", EqStrings.T("IC_IDLE"), "info")
 
@@ -149,6 +172,7 @@ func _show_last() -> void:
 	# a long line steps its type down (18 -> 16, the floor) until it fits the box, so no word is cut; only then does it scroll (the log has the whole text)
 	var col := _color(str(l.get("kind", "info")))
 	var full := str(l.get("text", "")) if not l.is_empty() else ""
+	_share(full)
 	_text.visible_characters = -1   # bug 86: the line count is of the characters shown, so a half-typed line counted as fitting and was cut when it finished: count the whole line
 	for fs in ([22, 20] if GlassSkin.on() and not CbLayout.phone else []) + [EqTheme.BAR_PX, EqTheme.BAR_PX - 1, EqTheme.FLOOR]:   # interface pass (1223): a line that has the room is read from further away
 		_text.label_settings = _tight(fs, col); _text.lines_skipped = 0; _text.max_lines_visible = fit_lines(); _text.text = full

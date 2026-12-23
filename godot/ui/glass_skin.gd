@@ -39,7 +39,7 @@ void fragment() {
 	float chroma = length(l.yz);
 	float neutral = 1.0 - smoothstep(0.055, 0.11, chroma);
 	float paper = neutral * smoothstep(0.76, 0.84, l.x);
-	vec3 ink = vec3(1.0 - l.x * 0.92, l.yz);                    // dark ink -> light
+	vec3 ink = vec3(min(1.08 - l.x * 0.68, 0.97), l.yz);        // dark ink -> light (1224: plain ink comes out near white, 0.90; it was 0.75, a mid grey that a phone could not read)
 	vec3 col = vec3(max(l.x, ink_min), l.yz * 1.1);             // coloured ink: same hue, lifted
 	vec3 glass = vec3(glass_l + (l.x - 0.92) * 1.3, tint);      // paper -> glass, lighter paper = lighter glass
 	vec3 o = mix(mix(col, ink, neutral), glass, paper);

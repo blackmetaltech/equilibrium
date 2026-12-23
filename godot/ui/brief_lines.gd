@@ -15,7 +15,7 @@ static func sentences(text: String) -> Array:
 	return out.filter(func(s): return str(s) != "")
 
 ## {first: [sentence], more: [paragraph]}
-static func split(lines: Array, predict_note := "") -> Dictionary:
+static func split(lines: Array, predict_note := "", first_n := FIRST) -> Dictionary:
 	var all: Array = []; var seen := {}
 	for ln in lines:
 		var t := str(ln)
@@ -24,9 +24,12 @@ static func split(lines: Array, predict_note := "") -> Dictionary:
 			var k := str(s).to_lower()
 			if seen.has(k): continue
 			seen[k] = true; all.append(s)
-	var first: Array = all.slice(0, FIRST); var rest: Array = all.slice(FIRST)
+	var first: Array = all.slice(0, first_n); var rest: Array = all.slice(first_n)
+	return {"first": first, "more": paras(rest)}
+
+static func paras(rest: Array) -> Array:
 	var more: Array = []
 	var i := 0
 	while i < rest.size():
 		more.append(" ".join(rest.slice(i, i + PER_PARA))); i += PER_PARA
-	return {"first": first, "more": more}
+	return more

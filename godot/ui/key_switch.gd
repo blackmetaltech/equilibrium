@@ -35,7 +35,7 @@ func set_pos(p: int, animate := true) -> void:
 func set_speed_pos(i: int) -> void: speed.pos = clampi(i, 0, 3); speed.queue_redraw()
 func set_speed_enabled(on: bool) -> void:
 	speed.enabled = on; speed.queue_redraw()
-	if plain(): speed.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	if plain(): speed.visible = on; speed.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 func plain() -> bool: return calm and not CbLayout.phone
 func set_speed_note(t: String) -> void:
 	if speed.note != t: speed.note = t; speed.queue_redraw()

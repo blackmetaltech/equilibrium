@@ -59,7 +59,9 @@ class TrashButton extends Button:
 		name = "Trash"; focus_mode = Control.FOCUS_NONE; custom_minimum_size = Vector2(30, 28); tooltip_text = "Delete (Del)"
 		for st in ["normal", "hover", "pressed", "disabled"]:
 			var sb := EqTheme.key_sb(false, st); sb.content_margin_left = 5; sb.content_margin_right = 5; sb.content_margin_top = 1; sb.content_margin_bottom = 1; add_theme_stylebox_override(st, sb)
+		if Faceplate.calm(): text = "Delete"; EqTheme.as_link(self, 17, EqTheme.RED)
 	func _draw() -> void:
+		if Faceplate.calm(): return
 		var c := size * 0.5 + Vector2(0, -1.0); var col := EqTheme.RED
 		draw_rect(Rect2(c.x - 6.0, c.y - 3.0, 12.0, 11.0), col, false, 2.0)
 		draw_line(Vector2(c.x - 8.0, c.y - 5.0), Vector2(c.x + 8.0, c.y - 5.0), col, 2.0)
@@ -154,6 +156,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	if app != null and app.b != null: app.b.changed.connect(refresh)
+	if calm():   # round two (1224): lab glass like every other panel (the white card was the brightest thing on the screen)
+		var sb := EqTheme.porcelain_sb(8, 16.0); add_theme_stylebox_override("panel", sb); GlassSkin.apply(self, true)
+
+## Round two (1224), desktop glass: the unit's name, its dial, one large reading; the other readings and the card's own keys (pin, delete, close all) behind text keys.
+static func calm() -> bool: return GlassSkin.on() and not CbLayout.phone
+static var _more_open := false     ## "More readings" stays the way the player left it, on every plate
+var _keys_row: HBoxContainer
+func _cap(text: String) -> Control: return EqTheme.label(Knob.say(text), 16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22), "sans") if calm() else EqTheme.dymo(text, 12)
 
 static var li_extra := {}            ## QA / tests: keys merged over the engine's levelInfo (e.g. bankSpecies before the engine reports it)
 func _li() -> Dictionary:
@@ -218,15 +228,23 @@ func _rebuild() -> void:
 	# header: ISA tag on Dymo tape, the unit's name below, pin and close
 	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 6); _body.add_child(head)
 	var tags := VBoxContainer.new(); tags.add_theme_constant_override("separation", 2); tags.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(tags)
-	var tag := EqTheme.dymo(str(card.id), 16); tag.name = "Tag"; tags.add_child(tag)
-	var nm := EqTheme.dymo(str(card.label) if not _bank else EqStrings.formula(str(_bank_sp[0])) + " BANK", 12); nm.name = "Name"; tags.add_child(nm)
-	_name_lbl = nm.get_child(0) as Label
+	var cm := calm(); var tag: Control; var nm: Control; var name_t: String = str(card.label) if not _bank else EqStrings.formula(str(_bank_sp[0])) + " BANK"
+	if cm:
+		tags.add_theme_constant_override("separation", -2)
+		nm = EqTheme.label(name_t if not _bank else EqStrings.formula(str(_bank_sp[0])) + " bank", 22, EqTheme.INK, "semi"); (nm as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; nm.custom_minimum_size.x = 200; tag = EqTheme.label(str(card.id), 16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22), "sans"); tags.add_child(nm); tags.add_child(tag); _name_lbl = nm as Label
+	else:
+		tag = EqTheme.dymo(str(card.id), 16); tags.add_child(tag); nm = EqTheme.dymo(name_t, 12); tags.add_child(nm); _name_lbl = nm.get_child(0) as Label
+	tag.name = "Tag"; nm.name = "Name"
 	if str(card.type) == "feed":   # every feed says what it carries
-		_carry_lbl = EqTheme.label("", 14, EqTheme.INK, "mono_bold"); _carry_lbl.name = "Carries"; _carry_lbl.label_settings = EqStrings.ls(14, EqTheme.INK, "cap"); tags.add_child(_carry_lbl)
-	_pin = _tiny(PaperStrings.t("FP_PIN"), func(): pinned = not pinned; _pin.text = PaperStrings.t("FP_UNPIN") if pinned else PaperStrings.t("FP_PIN")); head.add_child(_pin)
-	_trash = TrashButton.new(); _trash.pressed.connect(func(): _delete_me()); head.add_child(_trash)
-	_all = _tiny(PaperStrings.t("FP_CLOSE_ALL"), func(): Faceplate.close_all()); _all.name = "CloseAll"; _all.visible = true; head.add_child(_all)   # two cards open: one key clears the plot
-	var x := _tiny("×", func(): close()); x.name = "Close"; head.add_child(x)
+		_carry_lbl = EqTheme.label("", 14, EqTheme.INK, "mono_bold"); _carry_lbl.name = "Carries"; _carry_lbl.label_settings = EqStrings.ls(14 if not cm else 16, EqTheme.INK, "cap" if not cm else "sans"); tags.add_child(_carry_lbl)
+	var hk: HBoxContainer = head
+	if cm: hk = HBoxContainer.new(); hk.name = "CardKeys"; hk.add_theme_constant_override("separation", 10); hk.visible = false; _keys_row = hk
+	_pin = _tiny(PaperStrings.t("FP_PIN"), func(): pinned = not pinned; _pin.text = PaperStrings.t("FP_UNPIN") if pinned else PaperStrings.t("FP_PIN")); hk.add_child(_pin)
+	_trash = TrashButton.new(); _trash.pressed.connect(func(): _delete_me()); hk.add_child(_trash)
+	_all = _tiny(PaperStrings.t("FP_CLOSE_ALL"), func(): Faceplate.close_all()); _all.name = "CloseAll"; _all.visible = true; hk.add_child(_all)   # two cards open: one key clears the plot
+	if cm:
+		var dots := _tiny("•••", func(): hk.visible = not hk.visible); dots.name = "More"; dots.tooltip_text = "Pin, delete, close all"; dots.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; head.add_child(dots); _body.add_child(hk)
+	var x := _tiny("×", func(): close()); x.name = "Close"; x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if cm else Control.SIZE_FILL; head.add_child(x)
 	_scroll = null; _head_box = head; _outer = null; _foot = null
 	# bug 152: a plate taller than the strip above the console (phone and desktop alike): header pinned, the rest scrolls
 	_scroll = ScrollContainer.new(); _scroll.name = "PlateScroll"; _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -262,24 +280,34 @@ func _rebuild() -> void:
 		var nl := EqTheme.label("—", 18, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.5), "mono"); nl.custom_minimum_size = Vector2(90, 40); _knob_box.add_child(nl)
 	_pad_hint = EqTheme.label(PaperStrings.t("FP_PADHINT"), 16, EqTheme.INK, "semi"); _pad_hint.name = "PadHint"; _pad_hint.visible = false; _pad_hint.clip_text = true; _pad_hint.custom_minimum_size = Vector2(0, 22)
 	_body.add_child(_pad_hint)   # one line, only while the pad is in hand: which buttons turn the dial
-	_body.add_child(HSeparator.new())
+	if not cm: _body.add_child(HSeparator.new())
 	# readouts, two cells per row (kmol/h beside kg/h)
 	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 2); _body.add_child(grid)
-	for key in ["flow", "mass", "T", "P", "duty"]: _cell(grid, key)
+	var more: VBoxContainer = null
+	if cm:   # the flow, large; the rest is one line each behind "More readings"
+		var big := GridContainer.new(); big.columns = 1; _cell(big, "flow", true)
+		if not _bank and _knob_box.columns == 1 and _knob_box.get_child_count() <= 1 and not (card.get("catalyst") is Dictionary): big.size_flags_vertical = Control.SIZE_SHRINK_CENTER; mid.add_theme_constant_override("separation", 22); mid.add_child(big)   # one dial: the reading stands beside it
+		else: _body.add_child(big); _body.move_child(big, grid.get_index())
+		more = VBoxContainer.new(); more.name = "MoreReadings"; more.add_theme_constant_override("separation", 2); more.visible = _more_open
+		var mk := EqTheme.link_button("More readings ▴" if _more_open else "More readings ▾", 16); mk.name = "MoreKey"; mk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; mk.set_meta("no_grab", true)
+		mk.pressed.connect(func(): _more_open = not more.visible; more.visible = _more_open; mk.text = "More readings ▴" if _more_open else "More readings ▾")
+		_body.add_child(mk); _body.add_child(more); grid.reparent(more, false); grid.columns = 1; grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for key in ["flow", "mass", "T", "P", "duty"]: if not cm or key != "flow": _cell(grid, key)
 	if str(card.type) == "cstr" and str(app.b.g.get("level", "")) == "L24":   # L24: the reactor flow lags the feed by its hold-up: say so right under the readout
 		var lag := EqTheme.label(PaperStrings.t("FP_LAG"), 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.35), "mono"); lag.name = "LagNote"; lag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lag.custom_minimum_size = Vector2(190, 0); _body.add_child(lag)
-	_rc_grid = GridContainer.new(); _rc_grid.name = "ResultsC"; _rc_grid.columns = 2; _rc_grid.add_theme_constant_override("h_separation", 12); _rc_grid.add_theme_constant_override("v_separation", 0); _body.add_child(_rc_grid)   # the unit's own temperatures, in °C
-	_last = EqTheme.label("", 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.35), "dymo"); _last.name = "LastRun"; _body.add_child(_last)   # readings of the last run while the dials are being edited
+	_rc_grid = GridContainer.new(); _rc_grid.name = "ResultsC"; _rc_grid.columns = 2; _rc_grid.add_theme_constant_override("h_separation", 12); _rc_grid.add_theme_constant_override("v_separation", 0); (more if more != null else _body).add_child(_rc_grid); if cm: _rc_grid.columns = 1   # the unit's own temperatures, in °C
+	_last = EqTheme.label("", 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.35), "dymo" if not cm else "sans"); _last.name = "LastRun"; _body.add_child(_last)   # readings of the last run while the dials are being edited
 	# fixed slots: error text never moves the fields above it (a heater also has a loud 0 kW warning slot)
 	_warn = null
 	if str(card.type) in ["heater", "cooler"]:
 		_warn = EqTheme.label("", 15, Color("#FFFFFF"), "semi"); _warn.name = "Warn"; _warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _warn.custom_minimum_size = Vector2(210, 66)
 		_warn.max_lines_visible = 4; _warn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var wp := PanelContainer.new(); wp.name = "WarnBox"; var wsb := StyleBoxFlat.new(); wsb.bg_color = Color("#C4262F"); wsb.set_corner_radius_all(3); wsb.set_content_margin_all(4); wp.add_theme_stylebox_override("panel", wsb); wp.add_child(_warn); _body.add_child(wp); _warn.set_meta("box", wp)
-	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 74); _need.max_lines_visible = 4; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _body.add_child(_need)
+	_need = EqTheme.label("", 14, EqTheme.RED, "semi"); _need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _need.custom_minimum_size = Vector2(210, 74 if not cm else 40); _need.max_lines_visible = 4; _need.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _body.add_child(_need)
 	var bt := HBoxContainer.new(); bt.add_theme_constant_override("separation", 4); (_outer if _outer != null else _body).add_child(bt); _foot = bt   # phone: Why? / Lens / Window stay pinned under the scrolling body
 	_why = _btn(PaperStrings.t("FP_WHY"), _on_why); _lens = _btn(PaperStrings.t("FP_LENS"), func(): _open_extra("open_lens")); _win = _btn(PaperStrings.t("FP_WINDOW"), func(): _open_extra("open_window"))
 	for b in [_why, _lens, _win]: bt.add_child(b)
+	if cm: _lens.visible = app != null and app.has_method("open_lens"); _win.visible = app != null and app.has_method("open_window")   # a key that can never be pressed is not shown
 
 ## The pad's focus ring on a chip: a bright border over whatever the chip looks like (the old focus style was the hover tint, which no one could see).
 func _ring_sb() -> StyleBoxFlat:
@@ -288,6 +316,8 @@ func _ring_sb() -> StyleBoxFlat:
 	return s
 
 func _chip_sb(on: bool, hover := false) -> StyleBoxFlat:
+	if calm():
+		var q := StyleBoxFlat.new(); q.bg_color = Color(EqTheme.TEAL, 0.9) if on else Color(EqTheme.INK, 0.12 if hover else 0.05); q.set_corner_radius_all(6); q.content_margin_left = 10; q.content_margin_right = 10; q.content_margin_top = 3; q.content_margin_bottom = 3; return q
 	var s := EqTheme.key_sb(on)
 	if not on and hover: s.bg_color = EqTheme.PORCELAIN.lightened(0.08)
 	s.content_margin_left = 8; s.content_margin_right = 8
@@ -321,16 +351,24 @@ func _delete_me() -> void:
 	if hub != null: hub.delete_unit(unit_id, false)
 
 func _tiny(text: String, cb: Callable) -> Button:
+	if calm(): var lk := EqTheme.link_button(Knob.say(text), 17); lk.custom_minimum_size = Vector2(30, 30); lk.pressed.connect(cb); return lk
 	var b := EqTheme.key_button(text, false, 13); b.custom_minimum_size = Vector2(0, 28); b.add_theme_stylebox_override("normal", EqTheme.key_sb(false)); b.pressed.connect(cb)
 	for st in ["normal", "hover", "pressed", "disabled"]: var sb := EqTheme.key_sb(false, st); sb.content_margin_left = 7; sb.content_margin_right = 7; sb.content_margin_top = 1; sb.content_margin_bottom = 1; b.add_theme_stylebox_override(st, sb)
 	return b
 
 func _btn(text: String, cb: Callable) -> Button:
+	if calm(): var lk := EqTheme.link_button(text, 17); lk.custom_minimum_size = Vector2(0, 34); lk.pressed.connect(cb); return lk
 	var b := EqTheme.key_button(text, false, 15); b.custom_minimum_size = Vector2(0, 34); b.pressed.connect(cb)
 	for st in ["normal", "hover", "pressed", "disabled"]: var sb := EqTheme.key_sb(false, st); sb.content_margin_left = 8; sb.content_margin_right = 8; b.add_theme_stylebox_override(st, sb)
 	return b
 
-func _cell(grid: GridContainer, key: String) -> void:
+func _cell(grid: GridContainer, key: String, big := false) -> void:
+	if calm():
+		var soft := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22); var b: BoxContainer = VBoxContainer.new() if big else HBoxContainer.new(); b.name = "Cell_" + key; b.add_theme_constant_override("separation", -4 if big else 12); grid.add_child(b); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var c1 := EqTheme.label("", 16, soft, "sans"); var v1 := EqTheme.label("—", 32 if big else 17, EqTheme.INK, "semi"); c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if big: b.add_child(v1); b.add_child(c1)
+		else: b.add_child(c1); b.add_child(v1)
+		_cells[key] = [c1, v1, b]; return
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 0); v.name = "Cell_" + key; grid.add_child(v)
 	var cap := EqTheme.label("", 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.45), "dymo"); var val := EqTheme.label("—", 16, EqTheme.INK, "mono_bold")
 	v.add_child(cap); v.add_child(val); _cells[key] = [cap, val, v]
@@ -370,7 +408,7 @@ var pickers := {}                    # param key -> {option -> Button}
 func _add_picker(k: Dictionary) -> void:
 	var key := str(k.key)
 	var box := VBoxContainer.new(); box.name = "Picker_" + key; box.add_theme_constant_override("separation", 2); box.custom_minimum_size = Vector2(150, 0)
-	box.add_child(EqTheme.dymo(str(k.label), 12))
+	box.add_child(_cap(str(k.label)))
 	var opts: Array = (k.options as Array).duplicate()
 	opts.sort_custom(func(a, b): return (CHOICE_ORDER.find(str(a)) if CHOICE_ORDER.has(str(a)) else 99) < (CHOICE_ORDER.find(str(b)) if CHOICE_ORDER.has(str(b)) else 99))
 	var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 3); fl.add_theme_constant_override("v_separation", 3); box.add_child(fl)
@@ -396,7 +434,7 @@ func _opt_text(k: Dictionary, key: String, o: String) -> String:
 
 func _add_catalyst(cat: Dictionary) -> void:
 	var box := VBoxContainer.new(); box.name = "Picker_catalyst"; box.add_theme_constant_override("separation", 2); box.custom_minimum_size = Vector2(190, 0); _cat_box = box
-	box.add_child(EqTheme.dymo(PaperStrings.t("FP_CATALYST"), 12))
+	box.add_child(_cap(PaperStrings.t("FP_CATALYST")))
 	var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 3); fl.add_theme_constant_override("v_separation", 3); box.add_child(fl)
 	var m := {}
 	for o in cat.options:
@@ -523,8 +561,15 @@ func _set_cell(key: String, caption: String, si: Variant, unit: String, scale_to
 	if si == null: readouts.erase(key); return
 	var d := EqFmt.to_disp(float(si), unit) if scale_to == "" else float(si)
 	var txt := PaperStrings.num(d)
-	(c[0] as Label).text = caption.to_upper(); (c[1] as Label).text = txt
+	(c[0] as Label).text = caption.to_upper() if not calm() else _soft_caption(caption); (c[1] as Label).text = txt
 	readouts[key] = {"text": txt, "si": float(si), "unit": unit, "cap": caption}
+
+## "FLOW kmol/h" -> "Flow, kmol/h"
+static func _soft_caption(c: String) -> String:
+	if c.begins_with("T "): return "Temperature, " + c.substr(2)
+	if c.begins_with("P "): return "Pressure, " + c.substr(2)
+	for w in ["FLOW", "MASS", "DUTY", "SHAFT", "POWER IN"]: if c.begins_with(w + " "): return {"FLOW": "Flow", "MASS": "Mass flow", "DUTY": "Duty", "SHAFT": "Shaft power", "POWER IN": "Power in"}[w] + ", " + c.substr(w.length() + 1)
+	return c
 
 func _update() -> void:
 	var sid := _stream_id(card)
@@ -573,6 +618,7 @@ func _update() -> void:
 		if st.has("T") and key == "T": _pv.pv = EqFmt.to_disp(float(st.T), unit)
 		elif st.has("P") and key == "P": _pv.pv = EqFmt.to_disp(float(st.P), unit)
 		elif key == "flow" and flow != null: _pv.pv = EqFmt.to_disp(float(flow), unit)
+	if calm(): _pv.visible = not _bank and is_finite(_pv.pv)   # a bar with nothing to read is not drawn
 	_pv.queue_redraw()
 	# knobs follow the engine (but never fight a hand on the knob); a commanded shift ramp keeps the knob at its target until the plant arrives
 	var running := _phase() == "shift"
@@ -652,7 +698,8 @@ func _update_results_c() -> void:
 		for k in keys:
 			var v := HBoxContainer.new(); v.name = "RC_" + str(k); v.custom_minimum_size = Vector2(120, 0); v.add_theme_constant_override("separation", 5)   # one line per temperature: the plate stays short
 			var cap := EqTheme.label("", 12, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.45), "dymo"); var val := EqTheme.label("—", 15, EqTheme.INK, "mono_bold")
-			cap.text = (str(RC_CAP.get(str(k).replace("_", ""), str(k))) + " °C").to_upper(); v.add_child(cap); v.add_child(val); _rc_grid.add_child(v)
+			if calm(): cap = EqTheme.label("", 16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22), "sans"); cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; val = EqTheme.label("—", 17, EqTheme.INK, "semi"); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cap.text = (str(RC_CAP.get(str(k).replace("_", ""), str(k))) + " °C").to_upper() if not calm() else str(RC_CAP.get(str(k).replace("_", ""), str(k))) + ", °C"; v.add_child(cap); v.add_child(val); _rc_grid.add_child(v)
 	for k in keys:
 		var node := _rc_grid.get_node_or_null("RC_" + str(k))
 		if node == null: continue
@@ -704,7 +751,7 @@ func _update_feed_info() -> void:
 	if be.is_empty(): return
 	for sp in _chips: (_chips[sp] as Button).set_pressed_no_signal(str(sp) == str(be.species))
 	if _bank_kg != null and not _bank_kg._drag and _bank_kg._timer.is_stopped(): _bank_kg.set_value(float(be.kgPerH))
-	if _name_lbl != null: _name_lbl.text = (EqStrings.formula(str(be.species)) + " BANK").to_upper()   # the tape follows the chip
+	if _name_lbl != null: _name_lbl.text = (EqStrings.formula(str(be.species)) + " BANK").to_upper() if not calm() else EqStrings.formula(str(be.species)) + " bank"   # the tape follows the chip
 	var kt := "%.2f" % float(be.kmolPerH)   # one number, one rounding: the engine's banks[].kmolPerH, everywhere
 	if _kmol_lbl != null: _kmol_lbl.text = "= " + kt + " kmol/h"
 	if _cells.has("flow") and readouts.has("flow"):
@@ -863,7 +910,8 @@ func _draw() -> void:   # the leader line from the plate's edge to the unit
 	var sp: Vector2 = app.world.unit_screen_pos(unit_id) - global_position
 	if sp.x < -3000.0: return
 	var from := Vector2(0.0 if sp.x < size.x * 0.5 else size.x, clampf(sp.y, 14.0, size.y - 14.0))
-	draw_dashed_line(from, sp, EqTheme.INK, 1.0, 5.0, true); draw_circle(sp, 3.0, EqTheme.INK)   # thin, dashed, ink: never mistaken for a pipe
+	var lc := EqTheme.INK if not calm() else Color(EqTheme.INK, 0.55)
+	draw_dashed_line(from, sp, lc, 1.0, 5.0, true); draw_circle(sp, 3.0, lc)   # thin, dashed, ink: never mistaken for a pipe
 
 # ---- the piping hub ----------------------------------------------------------------------------------------------------------
 class Hub extends Node:

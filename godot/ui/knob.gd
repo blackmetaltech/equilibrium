@@ -293,23 +293,43 @@ func _tap_number() -> void:
 	var shown := PaperStrings.num(value, integer)
 	Knob.keypad(app, label, unit, shown, lo, hi, func(v: float) -> void: set_value(_snap(v, 0.0)); changing.emit(value); committed.emit(value), integer)
 
+## Round two (1224): on the glass the knob keeps its dial and loses its frames: no boxes round the signs, the number large, the name in plain words under it.
+static func plain() -> bool: return GlassSkin.on() and not CbLayout.phone
+static func say(t: String) -> String: return t if t.length() < 2 or t.left(2) == t.left(2).to_upper() else t.left(1).to_upper() + t.substr(1)
+static func two_lines(f: Font, t: String, fs: int, w: float) -> Array:
+	var words := t.split(" ", false)
+	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= w or words.size() < 2: return [t]
+	var best := 1; var bd := 1e9
+	for i in range(1, words.size()):
+		var d := absf(f.get_string_size(" ".join(words.slice(0, i)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - f.get_string_size(" ".join(words.slice(i)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if d < bd: bd = d; best = i
+	return [" ".join(words.slice(0, best)), " ".join(words.slice(best))]
+static func plain_caption(ci: Control, t: String) -> void:
+	var f := EqTheme.font("sans"); var fs := EqTheme.fs(16); var col := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22); var lines := two_lines(f, say(t), fs, ci.size.x)
+	for i in lines.size():
+		var s := fs
+		while s > 13 and f.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > ci.size.x: s -= 1
+		EqTheme.ds(ci, f, Vector2(0, ci.size.y - 7.0 - (lines.size() - 1 - i) * 18.0 - (9.0 if lines.size() == 1 else 0.0)), lines[i], HORIZONTAL_ALIGNMENT_CENTER, ci.size.x, s, col)
+
 func _draw() -> void:
-	var c := _center()
+	var c := _center(); var pl := plain()
 	var vf := Vector2(0, 0)
 	# scale ticks
 	for i in range(0, 11):
+		if pl and i % 5 != 0: continue
 		var a := deg_to_rad(-SWEEP * 0.5 + SWEEP * i / 10.0); var dir := Vector2(sin(a), -cos(a))
-		draw_line(c + dir * (R + 4.0), c + dir * (R + (9.0 if i % 5 == 0 else 7.0)), EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.3), 2.0 if i % 5 == 0 else 1.0, true)
+		draw_line(c + dir * (R + 4.0), c + dir * (R + (9.0 if i % 5 == 0 else 7.0)), EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22), 2.0 if i % 5 == 0 else 1.0, true)
 	# body
 	draw_circle(c + Vector2(0, 2.5), R, Color(0, 0, 0, 0.22))
-	draw_circle(c, R, EqTheme.BAKELITE)
-	draw_arc(c, R - 1.0, deg_to_rad(200.0), deg_to_rad(320.0), 18, Color(1, 1, 1, 0.16), 2.0, true)   # moulded highlight
-	draw_circle(c, R * 0.62, EqTheme.BAKELITE.lightened(0.07))
-	for k in range(12):   # knurled skirt
+	var lit := pl and use_parent_material   # under the glass skin near-white comes out dark and ink light: a dark dial with a light pointer
+	draw_circle(c, R, EqTheme.BAKELITE if not lit else Color.WHITE)
+	if lit: draw_arc(c, R - 0.5, 0.0, TAU, 48, Color(EqTheme.INK, 0.45), 1.5, true)
+	if not lit: draw_arc(c, R - 1.0, deg_to_rad(200.0), deg_to_rad(320.0), 18, Color(1, 1, 1, 0.16), 2.0, true); draw_circle(c, R * 0.62, EqTheme.BAKELITE.lightened(0.07))   # moulded highlight
+	for k in range(12 if not pl else 0):   # knurled skirt
 		var ka := TAU * k / 12.0; draw_line(c + Vector2.from_angle(ka) * (R - 4.0), c + Vector2.from_angle(ka) * (R - 1.0), EqTheme.BAKELITE.lightened(0.18), 1.5, true)
 	var a := deg_to_rad(-SWEEP * 0.5 + SWEEP * _f); var pd := Vector2(sin(a), -cos(a))
-	draw_line(c + pd * (R * 0.18), c + pd * (R - 2.0), Color("#F4EEE2"), 3.5, true)
-	draw_circle(c, 3.0, EqTheme.BAKELITE.darkened(0.2))
+	draw_line(c + pd * (R * 0.18), c + pd * (R - 2.0), Color("#F4EEE2") if not lit else EqTheme.INK, 3.5, true)
+	if not lit: draw_circle(c, 3.0, EqTheme.BAKELITE.darkened(0.2))
 	if has_focus():   # a pad ring that reads on the dark dial and the light plate alike: dark under, bright over, and the whole control boxed
 		draw_arc(c, R + 4.0, 0.0, TAU, 48, Color(0, 0, 0, 0.75), 6.0, true)
 		draw_arc(c, R + 4.0, 0.0, TAU, 48, Color(1, 0.9, 0.25), 3.5, true)
@@ -319,7 +339,7 @@ func _draw() -> void:
 	if nudge and choices.is_empty() and editable:
 		for dd in [-1, 1]:
 			var nr2: Rect2 = _nudge_rect(dd); var bc := nr2.get_center(); var br := Rect2(bc - Vector2(11, 14), Vector2(22, 28))
-			draw_rect(br, EqTheme.PORCELAIN.darkened(0.08)); draw_rect(br, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.4), false, 1.0)
+			if not pl: draw_rect(br, EqTheme.PORCELAIN.darkened(0.08)); draw_rect(br, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.4), false, 1.0)
 			draw_line(bc + Vector2(-5, 0), bc + Vector2(5, 0), EqTheme.INK, 2.0)
 			if dd > 0: draw_line(bc + Vector2(0, -5), bc + Vector2(0, 5), EqTheme.INK, 2.0)
 	if _fine_touch:   # the long-press fine mode: an amber ring and a tag, so the player knows the drag is slow now
@@ -331,12 +351,16 @@ func _draw() -> void:
 		if _fine_touch: bt = "FINE  " + bt; bw = bf.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, bs).x + 16.0; brc = Rect2(c.x - bw * 0.5, -26.0, bw, 26.0)
 		draw_rect(brc, EqTheme.INK); EqTheme.ds(self, bf, brc.position + Vector2(8, 19), bt, HORIZONTAL_ALIGNMENT_LEFT, bw, bs, EqTheme.AMBER if _fine_touch else EqTheme.PORCELAIN)
 	# number, then the unit in a smaller hand beside it
-	var nr := _num_rect(); var f := EqTheme.font("mono_bold"); var fs := EqTheme.fs(14)
+	var nr := _num_rect(); var f := EqTheme.font("mono_bold" if not pl else "semi"); var fs := EqTheme.fs(14 if not pl else 21)
 	var num_t := _num_text(); var uf := EqTheme.font("sans"); var us := EqTheme.fs(13)
 	var nw := f.get_string_size(num_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var uw := uf.get_string_size(" " + unit, HORIZONTAL_ALIGNMENT_LEFT, -1, us).x if unit != "" and choices.is_empty() and not is_off and not _zero_on() else 0.0
+	while pl and fs > 14 and nw + uw > size.x: fs -= 1; nw = f.get_string_size(num_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var tx := maxf(0.0, (size.x - nw - uw) * 0.5)
 	EqTheme.ds(self, f, Vector2(tx, nr.position.y + 17.0), num_t, HORIZONTAL_ALIGNMENT_LEFT, size.x, fs, EqTheme.INK)
-	if uw > 0.0: EqTheme.ds(self, uf, Vector2(tx + nw, nr.position.y + 17.0), " " + unit, HORIZONTAL_ALIGNMENT_LEFT, size.x, us, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.3))
+	if uw > 0.0: EqTheme.ds(self, uf, Vector2(tx + nw, nr.position.y + 17.0), " " + unit, HORIZONTAL_ALIGNMENT_LEFT, size.x, us, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22))
+	if pl:
+		if _hover_num: draw_line(Vector2(tx, nr.position.y + 22.0), Vector2(tx + minf(nw + uw, size.x), nr.position.y + 22.0), EqTheme.TEAL, 1.5)
+		plain_caption(self, label); return
 	draw_line(Vector2(tx, nr.position.y + 21.0), Vector2(tx + minf(nw + uw, size.x), nr.position.y + 21.0), EqTheme.TEAL if _hover_num else EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.6), 1.5)
 	# Dymo label: one or two strips of tape
 	var lf := EqTheme.font("dymo"); var ls := EqTheme.fs(13)

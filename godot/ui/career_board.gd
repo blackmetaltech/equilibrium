@@ -34,18 +34,10 @@ var _last_run := "3"          ## the last multi-month key pressed ("3" or "next"
 
 ## THE CALM DESK (interface pass, 12-23): one thing leads at a time. The waiting decision is a pair of cards; under it only the year strip, the cash and one row per plant; every other
 ## paper (offers, ledger, endings, investments, reviews, log) is one closed row that opens on a press. The phone's drawer and the classic look keep the old page.
-func _calm() -> bool: return GlassSkin.on() and not CbLayout.phone and not _short()
-static var _big := false      ## a wide window: 18 px is the smallest text on the board, else 16
-static var _plain := false    ## the calm desk's one typeface (no typewriter rows)
-static func _sz(n: int) -> int: return maxi(n + 3, 18 if _big else 16) if _plain else n
-static func lbl(text: String, size := 14, col := Color("#1E2A2E"), kind := "mono") -> Label:
-	if _plain: kind = {"mono": "sans", "mono_bold": "semi"}.get(kind, kind)
-	return Ch9Board.lbl(text, _sz(size) if size < 20 else size, col, kind)
-static func key(text: String, cb: Callable, primary := false, size := 13) -> Button: return Ch9Board.key(text, cb, primary, _sz(size))
+func _calm() -> bool: return GlassSkin.on() and (CbLayout.phone or not _short())   # 1224: the phone's drawer has the same page, stacked, with thumb-high keys
 
 func head(title: String, right := "") -> HBoxContainer:
-	if not _plain: return super(title, right)
-	var h := HBoxContainer.new(); h.add_child(lbl(title.capitalize(), 13, ink(), "semi")); return h
+	return super(title, right)
 
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -69,6 +61,7 @@ func _row(nm: String, title: String, dim: String, figure: String, status: String
 		var sl := lbl(status, 14, scol, "semi"); sl.name = "Status"; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; sl.custom_minimum_size.x = 128.0 if mark.a > 0.0 else 0.0; sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; h.add_child(sl)
 	var ch := lbl("▴" if open else "▾", 15, PENCIL, "sans"); ch.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(ch)
 	b.custom_minimum_size = Vector2(0, (62.0 if _big else 52.0) if dim != "" else (48.0 if _big else 42.0))
+	if CbLayout.phone: b.custom_minimum_size.y = maxf(66.0 if dim != "" else 0.0, tmin())
 	return b
 
 ## A closed paper: its row, and what `fill` builds under it (built either way: a warning may point at it), shown when the row is open.
@@ -154,27 +147,34 @@ func _decision_hero(dc: Dictionary, over: bool) -> Control:
 		var best := ix == int(dc.best) and bool(dc.get("learner", false))
 		var cv := VBoxContainer.new(); cv.name = "OptionCard_" + lab; cv.add_theme_constant_override("separation", 0 if tight else 2)
 		var nl := lbl(_option_name(o), 17, EqTheme.INK, "semi"); nl.name = "OptionName_" + lab; nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; cv.add_child(nl)
-		var cost := lbl(_usd_m(eff, 2, true) if absf(eff) >= 0.005 else "$0", 28 if tight else 42, STAMP_RED if eff < -0.005 else (OKGREEN if eff > 0.005 else EqTheme.INK), "head"); cost.name = "Cost_" + lab; cost.tooltip_text = "%+.2f MUSD against doing nothing" % eff; cv.add_child(cost)
+		var cost := lbl(_usd_m(eff, 2, true) if absf(eff) >= 0.005 else "$0", 28 if tight else 42, STAMP_RED if eff < -0.005 else (OKGREEN if eff > 0.005 else EqTheme.INK), "head"); cost.name = "Cost_" + lab; cost.tooltip_text = "%+.2f MUSD against doing nothing" % eff
+		if CbLayout.phone:   # the name and its figure share a line: title, cards and keys fit the drawer without a scroll
+			var nr := HBoxContainer.new(); nr.add_theme_constant_override("separation", 8); cv.remove_child(nl); nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nr.add_child(nl); nr.add_child(cost); cv.add_child(nr)
+		else: cv.add_child(cost)
 		var mi := str(o.effectText).find(" over "); var span := str(o.effectText).substr(mi + 6).get_slice(" ", 0) if mi >= 0 else ""
 		var line := cs if (cs != "" and cs.to_lower() != _option_name(o).to_lower()) else ("Expected over %s months" % span if span.is_valid_int() else "Nothing changes")
 		var sub := lbl(line, 14, PENCIL, "sans"); sub.name = "CardNote_" + lab; sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sub.custom_minimum_size = Vector2(120, 0); cv.add_child(sub)
-		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 2 if tight else 8); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; cv.add_child(gap)   # the two keys stand on one line whatever the line above them needs
-		var k := key("Press again to confirm" if carm else "Choose " + lab, func(): _choose_press(ix, true, ckey), best or carm, 15); k.name = "Choose_" + lab; k.disabled = over or _busy; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.custom_minimum_size.y = 36 if tight else 44
+		var gap := Control.new(); gap.custom_minimum_size = Vector2(0, (2 if tight else 8) if not CbLayout.phone else 0); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; cv.add_child(gap)   # the two keys stand on one line whatever the line above them needs
+		var k := key("Press again to confirm" if carm else "Choose " + lab, func(): _choose_press(ix, true, ckey), best or carm, 15); k.name = "Choose_" + lab; k.disabled = over or _busy; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; k.custom_minimum_size.y = maxf(36 if tight else 44, tmin())
 		k.tooltip_text = str(o.effectText) + (("\n" + str(o.get("commitText", ""))) if cs != "" else ""); cv.add_child(k)
-		var pc := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#FFFBEE"); sb.border_color = EqTheme.TEAL if best else Color("#C9B88F"); sb.set_border_width_all(2 if best else 1); sb.set_corner_radius_all(5)
+		var pc := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color("#FFFBEE"); sb.border_color = Color("#C9B88F"); sb.set_border_width_all(1); sb.set_corner_radius_all(5)
 		for sd in ["left", "right"]: sb.set("content_margin_" + sd, 12.0)
 		for sd in ["top", "bottom"]: sb.set("content_margin_" + sd, 6.0 if tight else 10.0)
 		pc.add_theme_stylebox_override("panel", sb); pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pc.custom_minimum_size = Vector2(120, 0); pc.add_child(cv); pair.add_child(pc)
 		var ef := lbl("%s: %s" % [_option_name(o), str(o.effectText)], 14, PENCIL, "sans"); ef.name = "Effect_" + lab; ef.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ef.custom_minimum_size = Vector2(220, 0); ef.visible = det; dv.add_child(ef)
 		var ot := lbl(_option_name(o) + str(o.text).substr(maxi(str(o.text).find(":"), 0)), 14, PENCIL, "sans"); ot.name = "OptionText_" + lab; ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ot.custom_minimum_size = Vector2(220, 0); ot.visible = det; dv.add_child(ot)
 	# one row of one height under the cards, armed or not: Why, and (once a key is armed) the way back
-	var foot := HBoxContainer.new(); foot.name = "DecisionFoot"; foot.add_theme_constant_override("separation", 10); foot.custom_minimum_size = Vector2(0, 34); v.add_child(foot)
-	var kd := EqTheme.link_button("Why ▴" if det else "Why ▾", 18 if _big else 16); kd.name = "DecisionDetails"; kd.custom_minimum_size.y = 32; kd.tooltip_text = "The situation, each option in words and the advice."; kd.pressed.connect(func(): _dec_open = 0 if det else 1; _refresh_keep()); foot.add_child(kd)
-	var fs := Control.new(); fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(fs)
+	var foot := HBoxContainer.new(); foot.name = "DecisionFoot"; foot.add_theme_constant_override("separation", 10); foot.custom_minimum_size = Vector2(0, 34)
+	if CbLayout.phone:   # the drawer is short: Why (or the way back) stands at the end of the title's line, both cards and their keys stay above the fold
+		v.remove_child(t); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(t); v.add_child(foot); v.move_child(foot, 0)
+	else: v.add_child(foot)
+	var kd := EqTheme.link_button("Why ▴" if det else "Why ▾", 18 if _big else 16); kd.name = "DecisionDetails"; kd.custom_minimum_size.y = maxf(32, tmin()); kd.tooltip_text = "The situation, each option in words and the advice."; kd.pressed.connect(func(): _dec_open = 0 if det else 1; _refresh_keep()); foot.add_child(kd)
+	var fs := Control.new(); fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL if not CbLayout.phone else Control.SIZE_FILL; foot.add_child(fs)
 	if armed_lab != "":
-		if not _lapse_warn: var al := lbl("Nothing is chosen yet", 14, AMBER_INK, "semi"); al.name = "DecisionArmed"; al.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(al)
+		if CbLayout.phone: kd.visible = false
+		if not _lapse_warn and not CbLayout.phone: var al := lbl("Nothing is chosen yet", 14, AMBER_INK, "semi"); al.name = "DecisionArmed"; al.size_flags_vertical = Control.SIZE_SHRINK_CENTER; foot.add_child(al)
 		var ax := int(str(_armed.keys()[0]).get_slice(":", 1)) if not _armed.is_empty() else 0
-		var kx := EqTheme.link_button("Cancel", 18 if _big else 16); kx.name = "ChooseCancel_" + armed_lab; kx.custom_minimum_size.y = 32; kx.pressed.connect(func(): _armed.erase("choose:%d" % ax); _refresh_keep()); foot.add_child(kx)
+		var kx := EqTheme.link_button("Cancel", 18 if _big else 16); kx.name = "ChooseCancel_" + armed_lab; kx.custom_minimum_size.y = maxf(32, tmin()); kx.pressed.connect(func(): _armed.erase("choose:%d" % ax); _refresh_keep()); foot.add_child(kx)
 	if _lapse_warn:
 		var aw := lbl("Advance did not run: a decision is waiting. Choose A or B, or press Advance again and it lapses to B." if not _lapse_armed else "Advance did not run: your choice is not confirmed. Press the key again to confirm it, or Advance again and the decision lapses to B.", 14, STAMP_RED, "semi"); aw.name = "DecisionLapseWarn"; aw.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; aw.custom_minimum_size = Vector2(220, 0); v.add_child(aw)
 	if bool(dc.get("learner", false)): var hi := lbl(str(dc.hint), 14, OKGREEN, "sans"); hi.name = "DecisionHint"; hi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hi.custom_minimum_size = Vector2(220, 0); dv.add_child(hi)
@@ -207,7 +207,8 @@ func _cap_pin_late() -> void:
 func _cap_pin() -> void:
 	if pin_scroll == null or pin == null: return
 	var cap := fit_h * (PIN_MAX if fit_h >= 400.0 else 0.45)   # a phone board is under 300 px tall: the pinned strip may take less than half, the cards below keep a window they can scroll in
-	if _short() and _decision_pending(): cap = maxf(cap, fit_h - 140.0)   # bug 125 (the board page below keeps its 120 px): a decision waiting on a short sheet is what the sheet is for: its two cards are inside the strip, not below its fold
+	var below := 120.0 if not (_plain and CbLayout.phone) else 80.0   # the calm drawer: one row of the page under the waiting decision shows that there is more
+	if _short() and _decision_pending(): cap = maxf(cap, fit_h - below - 20.0)   # bug 125 (the board page below keeps its 120 px): a decision waiting on a short sheet is what the sheet is for: its two cards are inside the strip, not below its fold
 	var want := minf(pin.get_combined_minimum_size().y, cap)
 	if pin.get_combined_minimum_size().y > cap:   # bug 72: the strip ends between two of its blocks, never through a line: it shows the whole blocks that fit and scrolls to the rest
 		var y := 0.0; var best := 0.0; var sep := float(pin.get_theme_constant("separation"))
@@ -224,7 +225,7 @@ func _cap_pin() -> void:
 		var kb := kb0 as Control
 		if not kb.is_visible_in_tree(): continue
 		var need := kb.get_global_rect().end.y - pin.get_global_position().y + 8.0
-		if need > want and need <= maxf(want, fit_h - 120.0): want = need
+		if need > want and need <= maxf(want, fit_h - below): want = need
 	if absf(pin_scroll.custom_minimum_size.y - want) > 0.5: pin_scroll.custom_minimum_size.y = want
 
 ## A short sheet (the phone's open Career sheet is under 400 px tall): a pending decision shows A and B as two equal cards with the cost large, first in the pinned strip, so both keys are above the fold.
@@ -307,7 +308,7 @@ func _paper(inner: Control, col := Color("#F4EEDC")) -> PanelContainer:
 func _m(v: float) -> String: return ("%.1f MUSD" % (v / 1e6))
 
 func _build() -> void:
-	_plain = _calm(); _big = _plain and fit_h >= 700.0
+	_plain = _calm(); _big = _plain and fit_h >= 700.0 and not CbLayout.phone
 	var d: Dictionary = view.get("dashboard", {})
 	if d.is_empty(): body.add_child(lbl("The office is closed.", 14, PENCIL)); return
 	var month := int(d.get("monthNow", int(d.month) + 1)); var yr := int(d.year)   # the month now in progress, 1-based (the engine's monthNow)
@@ -323,7 +324,7 @@ func _build() -> void:
 	# pinned: the action row, the strike warning and a pending decision (they are what the manager acts on, so they stay where the thumb is)
 	pin.add_child(_advance_row(d))
 	var dc0: Variant = d.get("decision", null)
-	var dec_first := _short() and dc0 is Dictionary and bool((dc0 as Dictionary).get("pending", false)) and not bool(d.over)
+	var dec_first := _short() and not _plain and dc0 is Dictionary and bool((dc0 as Dictionary).get("pending", false)) and not bool(d.over)
 	if dec_first: pin.add_child(_decision_card(dc0 as Dictionary, false))   # bug 125: on a short sheet the decision comes right under the action row, so Choose A / B are above the fold
 	var sw: Array = d.get("strikeWarn", [])
 	if (not sw.is_empty() or _has_slot("StrikeInspect_")) and not bool(d.over): pin.add_child(_strike_banner(d, sw))
@@ -424,7 +425,7 @@ func _alerts(d: Dictionary) -> Control:
 		for h0 in handled:
 			var hl := lbl("%s: %s" % [str(PLANT_TAG.get(str(h0.plant), str(h0.plant))), str(h0.text).trim_prefix(str(h0.label) + ": ")], 11, OKGREEN, "sans"); hl.name = "Handled_%s" % str(h0.plant); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(200, 0); v.add_child(hl)
 		var r0 := lbl(str(d.get("strikeRule", "")), 11, PENCIL, "sans"); r0.name = "StrikeRule"; r0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; r0.custom_minimum_size = Vector2(200, 0); v.add_child(r0)
-		if GlassSkin.on() and not CbLayout.phone and handled.is_empty() and not bool(d.get("over", false)):   # interface pass (1219): nothing wrong is one quiet line, no card; the strike rule is read when an alert is up
+		if GlassSkin.on() and (not CbLayout.phone or _plain) and handled.is_empty() and not bool(d.get("over", false)):   # interface pass (1219): nothing wrong is one quiet line, no card; the strike rule is read when an alert is up
 			(v.get_child(0) as Label).text = "No alerts."; (v.get_child(0) as Label).label_settings = EqTheme.settings(12, OKGREEN, "semi"); r0.visible = false
 			if _plain: v.visible = false   # nothing wrong needs no line: every plant row says Healthy
 			return v
@@ -761,7 +762,7 @@ func _advance_row(d: Dictionary) -> Control:
 	var over := bool(d.over)
 	if _plain:
 		var mn := int(d.get("monthNow", int(d.month) + 1))
-		var yl := lbl("%s, year %d" % [MONTHS[(mn - 1) % 12], int(d.year)], 20 if _big else 17, ink(), "semi"); yl.name = "Month"; yl.custom_minimum_size = Vector2(218 if _big else 186, 0); h.add_child(yl)   # one width in every month: the keys beside it never move
+		var yl := lbl("%s, year %d" % [str(MONTHS[(mn - 1) % 12]) if not CbLayout.phone else str(MONTHS[(mn - 1) % 12]).left(3), int(d.year)], 20 if _big else (17 if not CbLayout.phone else 22), ink(), "semi"); yl.name = "Month"; yl.custom_minimum_size = Vector2(218 if _big else (186 if not CbLayout.phone else 104), 0); h.add_child(yl)   # one width in every month: the keys beside it never move
 	var k1 := key("Advance 1 month", func(): advance_months(1), true, 15); k1.name = "Advance1"; k1.disabled = over or _busy; h.add_child(k1)
 	k1.tooltip_text = "One month. A waiting yearly decision lapses to option B."
 	var gap := Control.new(); gap.custom_minimum_size = Vector2(28 if not _plain else 0, 1); h.add_child(gap)   # keeps the multi-month keys a thumb away from ADVANCE

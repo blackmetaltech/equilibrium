@@ -66,7 +66,7 @@ func _l33() -> void:
 	var cp: ControlPanel = app.lvbay.panel as ControlPanel
 	var txt := all_text(cp._scen)
 	check(txt.contains("°C ·") and txt.contains(" s"), "L33 strip shows peak and lag per scenario")
-	check(txt.contains("NO RETURN") and txt.contains("Cut feed") and txt.contains("Dump") and txt.contains("none"), "L33 strip footer names the point of no return per element: " + txt.substr(txt.find("NO RETURN"), 90))
+	check(txt.to_upper().contains("NO RETURN") and txt.contains("Cut feed") and txt.contains("Dump") and txt.contains("none"), "L33 strip footer names the point of no return per element: " + txt.substr(txt.find("NO RETURN"), 90))
 
 func _l34() -> void:
 	await level("L34"); app.lvbay.refresh(true); await frames(4)
@@ -76,8 +76,8 @@ func _l34() -> void:
 	for c in hz.view.cells: if bool(c.meaningful): sig = c; break
 	hz._on_cell(sig.param, sig.guide); await frames(3); app.lvbay.refresh(true); await frames(4)
 	hz._on_cell(sig.param, sig.guide); await frames(3)
-	check(all_text(hz._footer).contains("ADD ROW"), "L34 ADD ROW sits in the sticky footer")
-	check(not all_text(hz.body).contains("ADD ROW"), "L34 ADD ROW is not inside the scrolling body")
+	check(all_text(hz._footer).to_upper().contains("ADD ROW"), "L34 ADD ROW sits in the sticky footer")
+	check(not all_text(hz.body).to_upper().contains("ADD ROW"), "L34 ADD ROW is not inside the scrolling body")
 	var ftop: float = hz._footer.global_position.y + hz._footer.size.y
 	check(ftop <= hz.global_position.y + hz.size.y + 1.0, "L34 footer inside the panel at 1280x800")
 	# a wrong-class row is a cross, not a tick; COVERED stays at the engine's count

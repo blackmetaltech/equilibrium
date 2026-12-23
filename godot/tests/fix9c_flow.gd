@@ -62,7 +62,7 @@ func _l35() -> void:
 	var r := lact(["add", "cool_on"])
 	check(not bool(r.get("ok", true)) or str(r.get("message", "")).contains("already"), "duplicate card is refused: " + str(r))
 	var t1 := all_text(p)
-	check(t1.contains("NOT READY, missing:"), "NOT READY names what is missing")
+	check(t1.to_upper().contains("NOT READY, MISSING:"), "NOT READY names what is missing")
 	check(t1.contains("Pressurise to full loop pressure"), "missing list names the full-pressure card")
 
 func _l37() -> void:

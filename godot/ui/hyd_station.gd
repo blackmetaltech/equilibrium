@@ -21,22 +21,38 @@ func _init() -> void:
 	var sb := EqTheme.enamel_sb(6, 8.0); sb.content_margin_top = 6; sb.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", sb)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if ControlPanel.plain():   # round two (1224): dark glass like the bar under it, names in plain words, the choices as quiet keys
+		var gs := StyleBoxFlat.new(); gs.bg_color = Color(0.03, 0.075, 0.09, 0.94); gs.set_corner_radius_all(10); gs.border_color = Color(1, 1, 1, 0.10); gs.set_border_width_all(1); gs.set_content_margin_all(14); gs.content_margin_top = 10; gs.content_margin_bottom = 10; add_theme_stylebox_override("panel", gs)
 	var row := HBoxContainer.new(); row.name = "Row"; row.add_theme_constant_override("separation", 8); add_child(row)
 	for k in ["suction", "discharge", "pump"]:
 		var g := VBoxContainer.new(); g.name = "Group_" + k; g.add_theme_constant_override("separation", 2); row.add_child(g)
-		g.add_child(EqTheme.dymo({"suction": "SUCTION LINE", "discharge": "DISCHARGE LINE", "pump": "PUMP"}[k], 13))
+		g.add_child(_cap({"suction": "SUCTION LINE", "discharge": "DISCHARGE LINE", "pump": "PUMP"}[k]))
 		var rs := RotarySel.new(); rs.name = "Sel_" + k; rs.key = k; rs.station = self; g.add_child(rs); sels[k] = rs
-		var rd := EqTheme.label("", 16, PANEL_TEXT, "mono_bold"); rd.name = "Read_" + k; rd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rd.custom_minimum_size = Vector2(RotarySel.W, 0); g.add_child(rd); reads[k] = rd
+		var rd := EqTheme.label("", 16, PANEL_TEXT, _hand()); rd.name = "Read_" + k; rd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; rd.custom_minimum_size = Vector2(RotarySel.W, 0); g.add_child(rd); reads[k] = rd
 	var col := VBoxContainer.new(); col.name = "Group_trim"; col.add_theme_constant_override("separation", 4); row.add_child(col)
-	col.add_child(EqTheme.dymo("IMPELLER TRIM", 13))
+	col.add_child(_cap("IMPELLER TRIM"))
 	var tr := HBoxContainer.new(); tr.add_theme_constant_override("separation", 4); col.add_child(tr)
 	for kd in [["TrimDown5", "−5", -5, "Trim the impeller 5 % smaller"], ["TrimDown", "◀", -1, "Trim the impeller 1 % smaller"]]: tr.add_child(_trim_key(kd))
-	trim_lbl = EqTheme.label("100 %", 20, Color("#FFB703"), "mono_bold"); trim_lbl.name = "TrimValue"; trim_lbl.custom_minimum_size = Vector2(66, 0); trim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tr.add_child(trim_lbl)
+	trim_lbl = EqTheme.label("100 %", 20, PANEL_TEXT if ControlPanel.plain() else Color("#FFB703"), "semi" if ControlPanel.plain() else "mono_bold"); trim_lbl.name = "TrimValue"; trim_lbl.custom_minimum_size = Vector2(66, 0); trim_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tr.add_child(trim_lbl)
 	for kd in [["TrimUp", "▶", 1, "Back towards the full impeller"], ["TrimUp5", "+5", 5, "5 % back towards the full impeller"]]: tr.add_child(_trim_key(kd))
-	col.add_child(EqTheme.dymo("PUMP POSITION", 13))
+	col.add_child(_cap("PUMP POSITION"))
 	var pc := VBoxContainer.new(); pc.name = "Places"; pc.add_theme_constant_override("separation", 4); col.add_child(pc)
 
+static func _hand() -> String: return "semi" if ControlPanel.plain() else "mono_bold"
+static func _cap(t: String) -> Control:
+	if not ControlPanel.plain(): return EqTheme.dymo(t, 13)
+	var l := EqTheme.label(t.left(1) + t.substr(1).to_lower(), 16, Color(PANEL_TEXT, 0.72), "sans"); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
+static func _soft_key(b: Button, on: bool) -> void:
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color(EqTheme.TEAL, 0.30) if on else Color(1, 1, 1, 0.13 if st == "hover" else 0.06); sb.set_corner_radius_all(6); sb.content_margin_left = 10; sb.content_margin_right = 10
+		if on or st == "focus": sb.border_color = EqTheme.TEAL; sb.set_border_width_all(1 if st != "focus" else 2)
+		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_font_override("font", EqTheme.font("semi")); b.add_theme_font_size_override("font_size", 17)
+	for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(cn, PANEL_TEXT)
+
 func _trim_key(kd: Array) -> Button:
+	if ControlPanel.plain():
+		var q := Button.new(); q.text = str(kd[1]); q.focus_mode = Control.FOCUS_ALL; q.name = str(kd[0]); q.tooltip_text = str(kd[3]); q.custom_minimum_size = Vector2(42, 34); _soft_key(q, false); q.pressed.connect(func(): _trim(int(kd[2]))); return q
 	var b := Ch9Board.key(str(kd[1]), func(): _trim(int(kd[2])), false, 16); b.name = str(kd[0]); b.tooltip_text = str(kd[3]); b.custom_minimum_size = Vector2(40, 34)
 	return b
 
@@ -60,9 +76,9 @@ func set_view(d: Dictionary) -> void:
 		if bool(op.get("ok", false)):
 			var okv := vnow <= hi + 1e-9 and vnow >= lo - 1e-9
 			rd.text = "%s · %s m/s" % [_nps(str(ch.get(leg, ""))), Ch9Board.fnum(vnow, 2)]
-			rd.label_settings = EqTheme.settings(16, INK_OK if okv else (INK_FAST if vnow > hi else INK_SLOW), "mono_bold")
+			rd.label_settings = EqTheme.settings(16, INK_OK if okv else (INK_FAST if vnow > hi else INK_SLOW), _hand())
 		else:
-			rd.text = "%s · no flow" % _nps(str(ch.get(leg, ""))); rd.label_settings = EqTheme.settings(16, PANEL_TEXT, "mono_bold")
+			rd.text = "%s · no flow" % _nps(str(ch.get(leg, ""))); rd.label_settings = EqTheme.settings(16, PANEL_TEXT, _hand())
 	var pp: Array = []
 	var sel_p := {}
 	for p in d.get("pumps", []):
@@ -83,6 +99,7 @@ func set_view(d: Dictionary) -> void:
 	for pid in place_keys:
 		var on: bool = str(ch.get("place", "")) == pid
 		var k: Button = place_keys[pid]
+		if ControlPanel.plain(): _soft_key(k, on); k.text = str(_place_label(pid)); continue
 		for st in ["normal", "hover", "pressed"]: k.add_theme_stylebox_override(st, _switch_sb(on, st))
 		k.text = ("● " if on else "○ ") + str(_place_label(pid)).to_upper()
 	_tint_hand()
@@ -191,7 +208,7 @@ class RotarySel extends Control:
 			b.tooltip_text = str(pos[i].tip)
 			for st in ["normal", "hover", "pressed", "focus"]:
 				var sb := StyleBoxFlat.new(); sb.set_corner_radius_all(4); sb.content_margin_left = 2; sb.content_margin_right = 2; sb.content_margin_top = 0; sb.content_margin_bottom = 0
-				sb.bg_color = Color("#FFB703") if on else (Color(1, 1, 1, 0.10) if st == "hover" else Color(0, 0, 0, 0.0))
+				sb.bg_color = (Color("#FFB703") if not ControlPanel.plain() else EqTheme.TEAL) if on else (Color(1, 1, 1, 0.10) if st == "hover" else Color(0, 0, 0, 0.0))
 				if st == "focus": sb.bg_color = Color(0, 0, 0, 0); sb.border_color = EqTheme.TEAL; sb.set_border_width_all(2); sb.draw_center = false
 				b.add_theme_stylebox_override(st, sb)
 			var ink: Color = Color("#1E2A2E") if on else (pos[i].ink as Color)

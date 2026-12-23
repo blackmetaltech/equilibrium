@@ -112,7 +112,7 @@ static func open(app, list: Array, on_done: Callable = Callable(), again := fals
 	var pn: PanelContainer = d.panel
 	pn.add_theme_stylebox_override("panel", _panel_sb())
 	pn.clip_contents = true
-	var grid := Grid.new(); grid.name = "Grid"; pn.add_child(grid); pn.move_child(grid, 0)
+	var grid := Grid.new(); grid.name = "Grid"; grid.visible = not calm(); pn.add_child(grid); pn.move_child(grid, 0)
 	var keys := Keys.new(); keys.name = "PrimerKeys"; keys.app = app; host.add_child(keys)
 	host.tree_exiting.connect(_gone)
 	_app = app
@@ -208,6 +208,13 @@ static func _panel_sb() -> StyleBoxFlat:
 	s.content_margin_left = pad + 4.0; s.content_margin_right = pad + 4.0; s.content_margin_top = pad; s.content_margin_bottom = pad - 4.0
 	return s
 
+## Round two (1224), desktop: one quiet line says which card and step this is; the step is read first, large; what can be turned and read appears with the step that uses it; one
+## key in colour (Next), Back and Skip as text.
+static func calm() -> bool: return GlassSkin.on() and not CbLayout.phone
+static func _quiet(b: Button, size: int) -> void:
+	EqTheme.as_link(b, size, INK); b.add_theme_color_override("font_color", MUTED); b.add_theme_color_override("font_disabled_color", Color(INK, 0.0))
+	var f := (b.get_theme_stylebox("focus") as StyleBoxFlat).duplicate() as StyleBoxFlat; f.border_color = HoloTheme.TEAL_HI; f.set_border_width_all(3); b.add_theme_stylebox_override("focus", f)
+
 static func _lbl(text: String, size: int, col: Color, kind := "sans", wrap := false) -> Label:
 	var l := EqTheme.label(text, size, col, kind)
 	if wrap: l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -249,12 +256,13 @@ static func _page(app) -> void:
 	# head: kicker, the counters
 	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 12); body.add_child(head)
 	var kick := ui(app, "kicker.again") if replay else (ui(app, "kicker.basics") if bool(c.get("found", false)) else ui(app, "kicker"))
-	var k := _lbl(kick, 16, HoloTheme.TEAL_HI, "mono"); k.name = "PrimerKicker"; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(k)
+	var cm := calm() and not compact
+	var k := _lbl(kick, 16, HoloTheme.TEAL_HI if not cm else MUTED, "mono" if not cm else "sans"); k.name = "PrimerKicker"; k.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(k)
 	var cnt := ""
 	var off := 1 if ids[0] == BASICS else 0
 	if ids.size() - off > 1: cnt = ui(app, "page").replace("{n}", str(page + 1 - off)).replace("{of}", str(ids.size() - off)) + "   "
 	cnt += ui(app, "step").replace("{n}", str(step + 1)).replace("{of}", str(steps_of(app, id)))
-	var cl := _lbl(cnt, 16, MUTED, "mono"); cl.name = "PrimerCount"; head.add_child(cl)
+	var cl := _lbl(cnt, 16, MUTED, "mono" if not cm else "sans"); cl.name = "PrimerCount"; head.add_child(cl)
 	var title := _lbl(str(c.get("title", id)), (22 if tight else 24) if compact else 32, INK, "title", true); title.name = "PrimerTitle"; body.add_child(title)
 	# main: the demo on the left, the step on the right
 	var main := HBoxContainer.new(); main.name = "Main"; main.size_flags_vertical = Control.SIZE_EXPAND_FILL; main.add_theme_constant_override("separation", 14 if compact else 22); body.add_child(main)
@@ -272,11 +280,11 @@ static func _page(app) -> void:
 	for i in n:
 		var p := Pip.new(); p.on = i == step; p.done = i < step; pips.add_child(p)
 	var steps: Array = c.get("steps", [])
-	var st := _lbl(str(steps[step]) if step < steps.size() else "", 19 if compact else 21, INK, "sans", true); st.name = "PrimerStep"; right.add_child(st)
+	var st := _lbl(str(steps[step]) if step < steps.size() else "", 19 if compact else (21 if not cm else 25), INK, "sans", true); st.name = "PrimerStep"; right.add_child(st)
 	var demo_at := int(c.get("demoAt", n - 1))
 	var live := step >= demo_at
 	if str(c.get("formula", "")) != "" and step == n - 1:
-		var f := _lbl(_nobreak(str(c.formula)), 19 if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
+		var f := _lbl(_nobreak(str(c.formula)), (19 if not cm else 24) if not compact else 18, HoloTheme.TEAL_HI, "semi", true); f.name = "PrimerFormula"; right.add_child(f)
 	if tight: right.add_child(ctl)
 	var q := str(c.get("question", ""))
 	if live and q != "" and not revealed.has(id): left.add_child(_guess_block(app, id, q))   # under the picture: the picture gives way, the card keeps its size
@@ -296,6 +304,8 @@ static func _page(app) -> void:
 	_d["pic"] = pic; _d["legend"] = legend; _d["reads"] = reads; _d["ctl"] = ctl; _d["live"] = live; _d["id"] = id; _d["left"] = left
 	_build_controls(app, id, str(c.get("demo", "")), live)
 	_refresh(app)
+	if cm and not live:   # the demo waits for its step: its keys and dashes hold their room, unseen
+		ctl.modulate.a = 0.0; reads.modulate.a = 0.0
 	_foot(app, body, had)
 
 ## Foot: Skip | Back, Next. Fixed widths, so the keys stand still between steps and pages.
@@ -305,9 +315,11 @@ static func _foot(app, body: Control, had: String) -> void:
 	var ks := 19 if not phone else 20
 	var last_key := is_last(app)
 	var skip := _key(ui(app, "close") if replay else ui(app, "skip"), false, ks); skip.name = "PrimerSkip"; skip.custom_minimum_size = Vector2(140, 48); skip.pressed.connect(func(): close(app)); foot.add_child(skip)
+	if calm(): _quiet(skip, ks); skip.custom_minimum_size.x = 0
 	skip.visible = not (replay and last_key)   # reopened, last step: the right key already says Close, so one Close, not two (the spacer keeps Back and Next where they are)
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; foot.add_child(sp)
 	var bk := _key(ui(app, "back"), false, ks); bk.name = "PrimerBack"; bk.custom_minimum_size = Vector2(140, 48); bk.disabled = page == 0 and step == 0; bk.pressed.connect(func(): back(app)); foot.add_child(bk)
+	if calm(): _quiet(bk, ks); bk.custom_minimum_size.x = 110
 	var label := (ui(app, "close") if replay else ui(app, "go")) if last_key else (ui(app, "continue") if str(ids[page]) == BASICS else ui(app, "next"))
 	var nx := _key(label, true, ks + 1); nx.name = "PrimerNext"; nx.custom_minimum_size = Vector2(210, 48)
 	nx.pressed.connect(func(): next(app)); foot.add_child(nx)
@@ -322,7 +334,7 @@ static func _basics_page(app, pn: PanelContainer, had: String) -> void:
 	var compact := phone or r.size.y < 640.0
 	var body := VBoxContainer.new(); body.name = "Body"; body.add_theme_constant_override("separation", 4 if compact else 10); pn.add_child(body)
 	_d["body"] = body; _d["pic"] = null
-	var k := _lbl(ui(app, "kicker"), 16, HoloTheme.TEAL_HI, "mono"); k.name = "PrimerKicker"; body.add_child(k)
+	var k := _lbl(ui(app, "kicker"), 16, HoloTheme.TEAL_HI if not calm() else MUTED, "mono" if not calm() else "sans"); k.name = "PrimerKicker"; body.add_child(k)
 	var inline := compact and not phone   # a short wide card: the title and its note share a line, so nine rows still fit
 	var title := _lbl(ui(app, "basics.title"), 24 if compact else 32, INK, "title", not inline); title.name = "PrimerTitle"
 	var sub := _lbl(ui(app, "basics.sub"), 17 if compact else 19, MUTED, "sans", true); sub.name = "PrimerBasicsSub"; sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -344,6 +356,7 @@ static func _basics_row(app, id: String, compact: bool) -> Control:
 	var pc := PanelContainer.new(); pc.name = "BasicsItem_" + id; pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.06, 0.16, 0.20, 0.92); sb.border_color = Color(HoloTheme.TEAL, 0.45); sb.set_border_width_all(1); sb.set_corner_radius_all(6)
 	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 2 if compact else 4; sb.content_margin_bottom = 2 if compact else 4
+	if calm(): sb.bg_color = Color(1, 1, 1, 0.0); sb.border_color = Color(1, 1, 1, 0.12); sb.set_border_width_all(0); sb.border_width_bottom = 1; sb.set_corner_radius_all(0)   # a list, not a stack of boxes
 	pc.add_theme_stylebox_override("panel", sb)
 	var line := HBoxContainer.new(); line.add_theme_constant_override("separation", 16); pc.add_child(line)
 	var tl := _lbl(str(c.get("title", id)), 18, INK, "semi", true); tl.name = "RowTitle"; tl.size_flags_stretch_ratio = 1.0; tl.custom_minimum_size = Vector2(0, 0); line.add_child(tl)
@@ -386,6 +399,12 @@ static func _build_controls(app, id: String, kind: String, live: bool) -> void:
 			var on := k == int(cdef.get("at", 0))
 			var b := _key(str(stl[k]), on, 16 if not phone else 18); b.name = "PrimerChip_%s_%d" % [str(cdef.id), k]
 			b.custom_minimum_size = Vector2(0, 40); b.toggle_mode = false
+			if calm():   # a row of choices: the one in use lit, the others bare (a filled key is for Next alone)
+				for sn in ["normal", "hover", "pressed", "disabled"]:
+					var cs2 := StyleBoxFlat.new(); cs2.set_corner_radius_all(6); cs2.content_margin_left = 12; cs2.content_margin_right = 12; cs2.bg_color = Color(HoloTheme.TEAL, 0.26) if on else Color(1, 1, 1, 0.12 if sn == "hover" else 0.05)
+					if on: cs2.border_color = HoloTheme.TEAL_HI; cs2.set_border_width_all(1)
+					b.add_theme_stylebox_override(sn, cs2)
+				for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(cn, INK)
 			var cidx := ci; var kk := k
 			b.pressed.connect(func(): _pick(app, id, kind, cidx, kk))
 			row.add_child(b)
@@ -397,9 +416,9 @@ static func _guess_block(app, id: String, q: String) -> Control:
 	var phone := CbLayout.phone
 	var compact := phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
 	var g := VBoxContainer.new(); g.name = "PrimerGuess"; g.add_theme_constant_override("separation", 2 if compact else 4)
-	if not compact: g.add_child(_lbl(ui(app, "guess"), 16, HoloTheme.TEAL_HI, "mono"))
+	if not compact and not calm(): g.add_child(_lbl(ui(app, "guess"), 16, HoloTheme.TEAL_HI, "mono"))
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); g.add_child(row)   # compact: the question and its key share a line, so the card keeps its size
-	var ql := _lbl(q, 17 if compact else 20, INK, "semi", true); ql.name = "PrimerQuestion"; row.add_child(ql)
+	var ql := _lbl(q, 17 if compact else (20 if not calm() else 22), INK, "semi", true); ql.name = "PrimerQuestion"; row.add_child(ql)
 	var sh := _key(ui(app, "show"), false, 18 if not phone else 20); sh.name = "PrimerShow"; sh.custom_minimum_size = Vector2(110 if compact else 120, 40 if not phone else EqTheme.PHONE_TAP)
 	sh.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sh.pressed.connect(func(): _reveal.call_deferred(app, id))
@@ -457,7 +476,7 @@ static func _refresh(app) -> void:
 		var row: BoxContainer = VBoxContainer.new() if cell else HBoxContainer.new()
 		row.name = "PrimerRead%d" % i; row.add_theme_constant_override("separation", 0 if cell else 8); row.size_flags_horizontal = Control.SIZE_EXPAND_FILL; reads.add_child(row)
 		var nl := _lbl(str(rd.label), 16 if compact else 17, MUTED, "sans", true); nl.name = "Name"; row.add_child(nl)   # a long name wraps, it is never cut with "..."
-		var vl := _lbl("–" if hide else value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)) if not hide else MUTED, "mono"); vl.name = "Value"; row.add_child(vl)
+		var vl := _lbl("–" if hide else value_text(rd), 17 if compact else 19, PrimerPic.qcol(str(rd.q)) if not hide else MUTED, "mono" if not calm() else "semi"); vl.name = "Value"; row.add_child(vl)
 	_saw(app, hide)
 	var sc: Dictionary = last.get("scene", {})
 	pic.fsz = 16
@@ -479,7 +498,7 @@ static func _saw(app, hide: bool) -> void:
 	if left == null or not is_instance_valid(left): return
 	var compact := CbLayout.phone or (_d.get("rect", Rect2()) as Rect2).size.y < 640.0
 	var box := VBoxContainer.new(); box.name = "PrimerSaw"; box.add_theme_constant_override("separation", 2)
-	if not compact: box.add_child(_lbl(ui(app, "saw"), 16, HoloTheme.TEAL_HI, "mono"))
+	if not compact: box.add_child(_lbl(ui(app, "saw"), 16, HoloTheme.TEAL_HI, "mono" if not calm() else "semi"))
 	var l := _lbl(text, 16 if compact else 18, INK, "sans", true); l.name = "SawText"; box.add_child(l)
 	left.add_child(box)
 	var reads: Control = _d.get("reads")

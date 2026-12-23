@@ -59,10 +59,29 @@ func _init() -> void:
 	bump_key = EqTheme.key_button(T("BUMP"), false, 14); bump_key.custom_minimum_size = Vector2(0, 38); bump_key.tooltip_text = T("BUMP_HINT"); bump_key.visible = false
 	bump_key.pressed.connect(func(): _bump = not _bump; _apply_bump()); bump_key.mouse_entered.connect(func(): _hint.text = T("BUMP_HINT")); _right.add_child(bump_key)
 
+	if plain(): _plain_desk(fp)
+
+## Round two (1224): the one figure the job is about stands first and large, then the trace, the cases as lines, and the dials without their frames and tapes.
+static func plain() -> bool: return GlassSkin.on() and not CbLayout.phone
+var _hero: HBoxContainer
+func _plain_desk(fp: PanelContainer) -> void:
+	_title.label_settings = EqTheme.settings(20, EqTheme.INK, "semi"); _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER   # a bar that comes and goes re-wraps the rows
+	_body.add_theme_constant_override("separation", 10)
+	_hero = HBoxContainer.new(); _hero.name = "Hero"; _hero.add_theme_constant_override("separation", 16); _body.add_child(_hero); _body.move_child(_hero, 0)
+	nix.reparent(_hero, false); nix.plain = true; nix.size_flags_horizontal = Control.SIZE_EXPAND_FILL; nix.custom_minimum_size = Vector2(170, 66)
+	bump_key.reparent(_hero, false); EqTheme.as_link(bump_key, 17); bump_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_right.visible = false
+	fp.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); _bar.add_theme_constant_override("h_separation", 10)
+	_scen.add_theme_constant_override("separation", 0)
+	_hint.custom_minimum_size.y = 26; _hint.label_settings = EqTheme.settings(16, EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.25), "sans")
+
 func _apply_bump() -> void:
 	chart.bump_mode = _bump and view.has("bump")
 	bump_key.text = T("BACK") if chart.bump_mode else T("BUMP")
 	_title.text = T("BUMP_TITLE") if chart.bump_mode else T("TITLE")
+	if plain():
+		bump_key.text = bump_key.text.capitalize(); _title.text = _title.text.capitalize()
+		_hint.modulate.a = 0.0 if _hint.text == T("HINT") or _hint.text == T("BUMP_HINT") else 1.0   # how a knob turns is learnt once (the coach says it, and each knob's tooltip)
 	chart.queue_redraw()
 
 ## Compact sizing for a phone: smaller chart.
@@ -77,6 +96,7 @@ func _size_chart() -> void:
 	# the chart takes what the dials, the Nixie and (L33) the voting strip leave of the room above the console: measured from the laid-out rows, not guessed
 	var room := avail - _chrome_h()
 	var below := _bottom.get_combined_minimum_size().y + 4.0
+	if _hero != null: below += _hero.get_combined_minimum_size().y + 34.0
 	if _scen.visible: below += _scen.get_combined_minimum_size().y + 4.0
 	chart.custom_minimum_size = Vector2(300, clampf(room - below, 70.0, 230.0))
 func _settle() -> void:
@@ -149,11 +169,12 @@ func _build_dials(dials: Array) -> void:
 			kn.committed.connect(func(v: float): dial_set.emit(key, v))
 			w = kn
 		w.tooltip_text = lab
-		w.mouse_entered.connect(func(): _hint.text = lab)
-		w.focus_entered.connect(func(): _hint.text = lab)
+		w.mouse_entered.connect(func(): if not plain(): _hint.text = lab)
+		w.focus_entered.connect(func(): if not plain(): _hint.text = lab)
 		knobs[key] = w
 		# every dial sits in its own ruled cell, label inside it: with the labels at the foot of the dial a wrapped row read as "this label belongs to the knob under it" (round 7)
 		var cell := PanelContainer.new(); cell.name = "Cell_" + key; var csb := StyleBoxFlat.new(); csb.bg_color = Color(1, 1, 1, 0.18); csb.border_color = Color(EqTheme.INK, 0.35); csb.set_border_width_all(1); csb.set_corner_radius_all(3); csb.set_content_margin_all(2)
+		if plain(): csb.bg_color.a = 0.0; csb.set_border_width_all(0)
 		cell.add_theme_stylebox_override("panel", csb); cell.mouse_filter = Control.MOUSE_FILTER_PASS; cell.add_child(w); _bar.add_child(cell)
 
 ## The voting strip: per scenario its sensors (a failed one is a red X), the votes that fired against the votes needed, a TRIP stamp with its time, and the outcome.
@@ -165,6 +186,7 @@ func _build_scenarios(d: Dictionary) -> void:
 	for c in _scen.get_children(): c.queue_free()
 	if not (sc is Array) or (sc as Array).is_empty(): _scen.visible = false; return
 	_scen.visible = true
+	if plain(): _plain_scenarios(d, sc); return
 	_scen.add_child(EqTheme.label(T("SCN_TITLE"), 11, EqTheme.INK, "semi"))
 	for r in sc:
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 5); _scen.add_child(h)
@@ -186,6 +208,26 @@ func _build_scenarios(d: Dictionary) -> void:
 		var parts: Array = []
 		for r in po: parts.append("%s %s" % [str(r.label), (T("PONR_NONE") if float(r.limitC) < 0.0 else "%d °C" % int(r.limitC))])
 		var pl := EqTheme.label(T("PONR") + " · ".join(parts), 11, EqTheme.INK, "semi"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.tooltip_text = str(d.get("ponrNote", "")); pl.mouse_filter = Control.MOUSE_FILTER_STOP; _scen.add_child(pl)
+
+## A case a line: its name with one dim line under it, the sensors, and one word for how it ended.
+func _plain_scenarios(d: Dictionary, sc: Array) -> void:
+	var soft := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22)
+	for r in sc:
+		var h := HBoxContainer.new(); h.name = "Case"; h.add_theme_constant_override("separation", 12); h.custom_minimum_size.y = 44; h.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _scen.add_child(h)
+		var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -3); h.add_child(v)
+		v.add_child(EqTheme.label(str(r.name), 18, EqTheme.INK, "semi"))
+		var hot := float(r.get("peakC", 0.0)) >= float(d.get("limitC", 1e9)); var lag := int(round(float(r.get("lagS", 0.0))))
+		var dim := EqTheme.label("%.0f °C · %s · %d s lag" % [float(r.get("peakC", 0.0)), ("tripped at %d s" % int(round(float(r.trippedAt)))) if bool(r.tripped) else "no trip", lag], 16, EqTheme.PEN_RED if hot else soft, "sans"); dim.name = "Dim"; v.add_child(dim)
+		var lamps := HBoxContainer.new(); lamps.add_theme_constant_override("separation", 3); h.add_child(lamps); lamps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for sn in r.sensors: var lp := Lamp.new(); lp.failed = bool(sn.failed); lp.reading = float(sn.reading); lp.tooltip_text = "%s %s" % [str(sn.id), "FAILED" if lp.failed else T("SCN_READS") % PaperStrings.num(lp.reading)]; lamps.add_child(lp)
+		lamps.tooltip_text = T("SCN_VOTES") % [int(r.votes), int(r.need)]
+		var bad := str(r.get("outcomeKey", "")) in ["missed", "false_trip"]
+		var oc := EqTheme.label(str(r.outcome).split(":")[0], 17, EqTheme.PEN_RED if bad else EqTheme.PEN_GREEN, "semi"); oc.name = "Status"; oc.tooltip_text = str(r.outcome); oc.mouse_filter = Control.MOUSE_FILTER_STOP; oc.custom_minimum_size.x = 150; oc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; oc.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(oc)
+	var po = d.get("ponr")
+	if po is Array and not (po as Array).is_empty():
+		var parts: Array = []
+		for r in po: parts.append("%s %s" % [str(r.label), (T("PONR_NONE") if float(r.limitC) < 0.0 else "%d °C" % int(r.limitC))])
+		var pl := EqTheme.label("No return above: " + ", ".join(PackedStringArray(parts)), 16, soft, "sans"); pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; pl.tooltip_text = T("PONR") + str(d.get("ponrNote", "")); pl.mouse_filter = Control.MOUSE_FILTER_STOP; _scen.add_child(pl)
 
 class Lamp extends Control:
 	var failed := false
@@ -221,12 +263,13 @@ class Chart extends Control:
 		return ("%.1f" % v) if absf(v) >= 10.0 else ("%.2f" % v)
 
 	func _draw() -> void:
-		var f := EqTheme.font("mono"); var fs := EqTheme.fs(11)
+		var f := EqTheme.font("mono"); var fs := EqTheme.fs(11); var calm := ControlPanel.plain()
 		var pr := Rect2(40, 6, size.x - 40 - 36, size.y - 6 - 20)
-		draw_rect(Rect2(Vector2.ZERO, size), EqTheme.GREENBAR_LIGHT)
+		if calm: f = EqTheme.font("sans"); pr = Rect2(42, 26, size.x - 42 - 38, size.y - 26 - 22)   # the pens are named over the paper, never across the traces
+		draw_rect(Rect2(Vector2.ZERO, size) if not calm else pr, EqTheme.GREENBAR_LIGHT)
 		var nb := 8
 		for i in range(nb):   # green-bar paper
-			if i % 2 == 0: draw_rect(Rect2(pr.position.x, pr.position.y + pr.size.y * i / nb, pr.size.x, pr.size.y / nb), EqTheme.GREENBAR)
+			if i % 2 == 0 and not calm: draw_rect(Rect2(pr.position.x, pr.position.y + pr.size.y * i / nb, pr.size.x, pr.size.y / nb), EqTheme.GREENBAR)
 		var ser: Dictionary = d.get("series", {}); var lab: Dictionary = d.get("seriesLabels", {})
 		var shared_axis := false
 		for x in d.get("dials", []): if str(x.get("key", "")) == "tripC": shared_axis = true
@@ -248,9 +291,10 @@ class Chart extends Control:
 		var t0 := 0.0; var t1 := 1.0
 		if not empty: t0 = float(t[0]); t1 = maxf(float(t[t.size() - 1]), t0 + 1e-6)
 		for i in range(nb + 1):   # grid + left scale
+			if calm and i % 4 != 0: continue
 			var y := pr.position.y + pr.size.y * i / nb
 			draw_line(Vector2(pr.position.x, y), Vector2(pr.end.x, y), Color(EqTheme.INK, 0.12), 1.0)
-		for i in range(0, nb + 1, 2):
+		for i in range(0, nb + 1, 4 if calm else 2):
 			var y2 := pr.position.y + pr.size.y * i / nb
 			if not empty: EqTheme.ds(self, f, Vector2(2, y2 + 4), _tx(yr.y - (yr.y - yr.x) * i / nb), HORIZONTAL_ALIGNMENT_LEFT, 38, fs, EqTheme.PEN_BLUE)
 			if not shared_axis or bump_mode: EqTheme.ds(self, f, Vector2(pr.end.x + 3, y2 + 4), str(100 - int(100.0 * i / nb)), HORIZONTAL_ALIGNMENT_LEFT, 34, fs, EqTheme.PEN_RED)
@@ -259,7 +303,7 @@ class Chart extends Control:
 			var x := pr.position.x + pr.size.x * i / nt
 			draw_line(Vector2(x, pr.position.y), Vector2(x, pr.end.y), Color(EqTheme.INK, 0.12), 1.0)
 			if not empty: EqTheme.ds(self, f, Vector2(x - 20, size.y - 5), str(int(round(t0 + (t1 - t0) * i / nt))), HORIZONTAL_ALIGNMENT_CENTER, 40, fs, EqTheme.INK)
-		draw_rect(pr, Color(EqTheme.INK, 0.5), false, 1.5)
+		if not calm: draw_rect(pr, Color(EqTheme.INK, 0.5), false, 1.5)
 		if empty:
 			var msg := ControlPanel.T("EMPTY")
 			EqTheme.ds(self, EqTheme.font("semi"), Vector2(pr.position.x, pr.position.y + pr.size.y * 0.5 + 5), msg, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, EqTheme.fs(15), Color(EqTheme.INK, 0.55))
@@ -296,6 +340,7 @@ class Chart extends Control:
 		# legend: pen names from seriesLabels (never assumed)
 		var lx := pr.position.x + 6; var ly := pr.position.y + 12
 		var lf := EqTheme.font("semi"); var ls := EqTheme.fs(12)
+		if calm: ly = 17.0; lx = 4.0
 		var legs: Array = []
 		if bump_mode: legs = [["pv", EqTheme.PEN_BLUE], ["op", EqTheme.PEN_RED]]
 		else:
@@ -305,8 +350,8 @@ class Chart extends Control:
 		for g in legs:
 			var txt := str(lab.get(g[0], str(g[0]).to_upper())) if not bump_mode or g[0] != "pv" else str(lab.get("pv", "PV"))
 			var wd := lf.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
-			if lx + wd + 24 > pr.end.x: lx = pr.position.x + 6; ly += 15
-			draw_rect(Rect2(lx - 2, ly - 11, wd + 26, 14), Color(EqTheme.GREENBAR_LIGHT, 0.85))
+			if lx + wd + 24 > pr.end.x + (30.0 if calm else 0.0): lx = pr.position.x + 6; ly += 15
+			if not calm or ly > 18.0: draw_rect(Rect2(lx - 2, ly - 11, wd + 26, 14), Color(EqTheme.GREENBAR_LIGHT, 0.85))
 			draw_line(Vector2(lx, ly - 4), Vector2(lx + 16, ly - 4), g[1], 2.5)
 			EqTheme.ds(self, lf, Vector2(lx + 19, ly), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, EqTheme.INK)
 			lx += wd + 34
@@ -341,7 +386,17 @@ class Nixie extends Control:
 	func _init() -> void: custom_minimum_size = Vector2(170, 96); mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func set_data(v: Dictionary) -> void: m = v; queue_redraw()
 	static func fmt(v: float) -> String: return CbKit.num(v, 0) if absf(v) >= 100.0 else ("%.1f" % v)   # thousands separated: 1,562,000 reads at a glance
+	var plain := false
+	func _draw_plain() -> void:   # the caption, the figure, what three flasks ask
+		if m.is_empty(): return
+		var v := float(m.get("value", 0.0)); var s3 := float(m.get("star3", 0.0)); var met := v <= s3 and v > 0.0 and goals_ok and ran
+		var sans := EqTheme.font("sans"); var semi := EqTheme.font("semi"); var soft := EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.22)
+		var txt := fmt(v) if ran else "not run yet"; var nsz := 38 if ran else 26; var tw := semi.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz).x
+		EqTheme.ds(self, semi, Vector2(0, 36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, nsz, EqTheme.INK if ran else soft)
+		if ran: EqTheme.ds(self, sans, Vector2(tw + 8, 36), str(m.get("unit", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, soft)
+		EqTheme.ds(self, sans, Vector2(0, 60), "%s%s. Three flasks: %s or less" % [Knob.say(str(m.get("label", ""))), ", last run" if stale and ran else "", fmt(s3)], HORIZONTAL_ALIGNMENT_LEFT, size.x, EqTheme.fs(16), EqTheme.PEN_GREEN if met else soft)
 	func _draw() -> void:
+		if plain: _draw_plain(); return
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#14100E")); draw_rect(Rect2(Vector2.ZERO, size), Color("#5A4A3A"), false, 2.0)
 		if m.is_empty(): return
 		var lf := EqTheme.font("dymo"); var lsz := EqTheme.fs(12)
@@ -379,6 +434,7 @@ class Selector extends Control:
 	func set_value(v: float) -> void: value = clampf(roundf(v), 0.0, maxf(choices.size() - 1, 0)); queue_redraw()
 	func _c() -> Vector2: return Vector2(34.0, 60.0)
 	func _tag(i: int) -> Rect2:
+		if ControlPanel.plain(): return Rect2(6.0, 6.0 + i * minf(32.0, 92.0 / maxf(choices.size(), 1)), size.x - 12.0, minf(30.0, 92.0 / maxf(choices.size(), 1) - 2.0))
 		var n := choices.size(); var gap := 22.0
 		var y0 := 60.0 - gap * (n - 1) * 0.5
 		var w := maxf(28.0, EqTheme.font("dymo").get_string_size(str(choices[i]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(12)).x + 10.0)
@@ -403,6 +459,14 @@ class Selector extends Control:
 		elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_down"): _step(-1); accept_event()
 		elif e.is_action_pressed("ui_accept"): _step(1); accept_event()
 	func _draw() -> void:
+		if ControlPanel.plain():   # the choices as lines, the one in use lit
+			var sf := EqTheme.font("semi")
+			for i in choices.size():
+				var tr := _tag(i); var sel := i == int(value)
+				if sel: draw_style_box(HoloTheme.box(Color(EqTheme.TEAL, 0.26), HoloTheme.TEAL_HI, 1, 6, 0), tr)
+				EqTheme.ds(self, sf, Vector2(tr.position.x, tr.get_center().y + 6.0), Knob.say(str(choices[i])), HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, EqTheme.fs(17), EqTheme.INK if sel else EqTheme.INK.lerp(EqTheme.PORCELAIN, 0.35))
+			if has_focus(): draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(1, 0.9, 0.25, 0.9), false, 2.0)
+			Knob.plain_caption(self, label); return
 		var c := _c(); var R := 22.0
 		draw_circle(c + Vector2(0, 2.5), R, Color(0, 0, 0, 0.25)); draw_circle(c, R, EqTheme.BAKELITE); draw_circle(c, R * 0.6, EqTheme.BAKELITE.lightened(0.07))
 		draw_arc(c, R - 1.0, deg_to_rad(200.0), deg_to_rad(320.0), 14, Color(1, 1, 1, 0.16), 2.0, true)

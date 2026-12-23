@@ -117,6 +117,11 @@ const CASE_RIM := 10.0
 var _case: BoardSkin.Case
 var _case_on := false
 func _cased(portrait: bool) -> bool: return kind == "control" and GlassSkin.on() and not portrait and not CbLayout.phone
+## 1224: the loop panel finds its height a frame or two after it was laid out (the dials wrap, the trace takes the rest): the recorder's case follows it, it stood across the dials at its first height.
+func _case_fits() -> void:
+	if not _case_on or not (panel is ControlPanel) or not GlassSkin.on() or CbLayout.phone: return
+	var ph := panel.size.y
+	if ph > 40.0 and absf(size.y - ph) > 1.0: offset_bottom = offset_top + ph; size = Vector2(size.x, ph); _sync_case(CASE_RIM)
 func _sync_case(rim: float) -> void:
 	if rim <= 0.0:
 		_case_on = false
@@ -199,6 +204,7 @@ func refresh(force := false) -> void:
 			"control":
 				var cp := ControlPanel.new(); cp.app_ref = app; panel = cp; add_child(cp)
 				cp.dial_set.connect(_on_dial)
+				cp.resized.connect(func(): _case_fits.call_deferred())
 				layout()
 			"hazop", "sop", "permit", "reconcile", "gantt", "career", "pumps":
 				match k:

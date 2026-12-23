@@ -736,34 +736,53 @@ func end_card() -> bool:
 	if _end != null: _end.queue_free()
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); vb.custom_minimum_size.x = 560; vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(HoloTheme.label("%s, %s" % [str(_li.get("title", ed.get("title", ""))), str(_li.get("place", "")).to_lower()] if _li.has("title") else str(ed.get("title", "")), 16, HoloTheme.TEAL_HI, 600))
-	var verdict := str(rc.get("verdictText", ed.get("reason", "")))
-	var vt := HoloTheme.label(verdict, 21, HoloTheme.INK, 600); vt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(vt)
+	# round two (1224): the verdict's first sentence, large; the goal ticked; the figures side by side; how it came about in short, or behind "Why"; one key in colour
+	var says := BriefLines.sentences(str(rc.get("verdictText", ed.get("reason", ""))))
+	var lead: String = str(says[0]) if not says.is_empty() else ""
+	if says.size() > 1 and lead.length() < 14: lead += " " + str(says[1]); says.remove_at(1)
+	var vt := HoloTheme.label(lead, 32 if lead.length() <= 48 else 24, HoloTheme.INK, 600); vt.name = "Verdict"; vt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(vt)
 	for g in rc.get("goals", []):
-		var gl := HoloTheme.label(("Done: " if g.get("met", false) else "Not met: ") + str(g.get("text", "")), 16, HoloTheme.TEAL_HI if g.get("met", false) else HoloTheme.AMBER, 600); gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(gl)
-	if str(rc.get("lesson", "")) != "":
-		var ls := HoloTheme.label(str(rc.lesson), 17, HoloTheme.INK, 400); ls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(ls)
-	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 24); grid.add_theme_constant_override("v_separation", 4); grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for m in rc.get("metrics", []):
-		var l := HoloTheme.label(str(m.label), 16, HoloTheme.MUTED, 500); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var v := HoloTheme.label(Printout.metric_text(float(m.value), str(m.unit)), 18, HoloTheme.INK, 600); v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(l); grid.add_child(v)
-	vb.add_child(grid)
+		var met := bool(g.get("met", false)); var gr := HBoxContainer.new(); gr.add_theme_constant_override("separation", 10); gr.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(gr)
+		var gm := HoloTheme.label("✓" if met else "✗", 18, HoloTheme.TEAL_HI if met else HoloTheme.AMBER, 600); gm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; gr.add_child(gm)
+		var gl := HoloTheme.label(str(g.get("text", "")), 18, HoloTheme.INK if met else HoloTheme.AMBER, 500); gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_child(gl)
+	var mets: Array = rc.get("metrics", [])
+	if not mets.is_empty():
+		var grid := GridContainer.new(); grid.name = "Metrics"; grid.columns = 3; grid.add_theme_constant_override("h_separation", 28); grid.add_theme_constant_override("v_separation", 10); grid.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(grid)
+		for m in mets:
+			var c := VBoxContainer.new(); c.add_theme_constant_override("separation", -2); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; grid.add_child(c)
+			c.add_child(HoloTheme.label(Printout.metric_text(float(m.value), str(m.unit)), 24, HoloTheme.INK, 600)); c.add_child(HoloTheme.label(str(m.label), 16, HoloTheme.MUTED, 400))
+	var rest: Array = says.slice(1)
+	if str(rc.get("lesson", "")) != "": rest.append(str(rc.lesson))
 	var tc = rc.get("card", {})
-	if tc is Dictionary and str(tc.get("title_card", "")) != "":
-		var cl := HoloTheme.label(str(tc.title_card), 16, HoloTheme.MUTED, 400); cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
+	var closing: String = str(tc.get("title_card", "")) if tc is Dictionary else ""
+	var body := " ".join(PackedStringArray(rest))
+	if body != "":
+		var paras: Array = BriefLines.paras(BriefLines.sentences(body)); var fold := body.length() > 240
+		var bv := VBoxContainer.new(); bv.name = "Lesson"; bv.add_theme_constant_override("separation", 8); bv.visible = not fold; bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for t in paras: var ls := HoloTheme.label(str(t), 17, HoloTheme.INK, 400); ls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; bv.add_child(ls)
+		if fold:
+			var wk := HoloTheme.link("Why ▾", 17); wk.name = "LessonKey"; wk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; vb.add_child(wk)
+			wk.pressed.connect(func():
+				bv.visible = not bv.visible; wk.text = "Why ▴" if bv.visible else "Why ▾"
+				_end.fit(); layout())
+		vb.add_child(bv)
+	if closing != "": var cl := HoloTheme.label(closing, 16, HoloTheme.MUTED, 400); cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var retry := HoloTheme.button("Retry", "" if won else "go", 17); retry.name = "Retry"; retry.pressed.connect(_retry); row.add_child(retry)
-	var nxt := str(ed.get("next_level", ""))
-	if won and nxt != "" and not nxt.begins_with("CAREER_FIX"):
-		var nb := HoloTheme.button("Next", "go", 17); nb.name = "Next"; nb.pressed.connect(func(): _close_end(); app.start_level(nxt, true)); row.add_child(nb)
-	var wm := HoloTheme.button("Works map", "", 17); wm.name = "WorksMap"; wm.pressed.connect(func(): WorksMap.open(app)); row.add_child(wm)
+	var nxt := str(ed.get("next_level", "")); var go_on := won and nxt != "" and not nxt.begins_with("CAREER_FIX")
+	var retry: Button = HoloTheme.link("Retry", 18) if go_on else HoloTheme.button("Retry", "" if won else "go", 18); retry.name = "Retry"; retry.pressed.connect(_retry)
+	var first: Button = retry
+	if go_on:
+		var nb := HoloTheme.button("Next", "go", 18); nb.name = "Next"; nb.custom_minimum_size.x = 150; nb.pressed.connect(func(): _close_end(); app.start_level(nxt, true)); row.add_child(nb); first = nb
+	else: retry.custom_minimum_size.x = 150
+	row.add_child(retry)
+	var wm := HoloTheme.link("Works map", 18); wm.name = "WorksMap"; wm.pressed.connect(func(): WorksMap.open(app)); row.add_child(wm)
 	vb.add_child(row)
 	_end = HoloPanel.new(vb, 24); _end.solid(); _end.name = "EndCard"; add_child(_end)
 	_end.set_edge(HoloTheme.TEAL if (won and key != "tripped") else (HoloTheme.AMBER if won else HoloTheme.RED))
 	_end.fit(); layout(); _end.appear()
 	_dim.visible = true; create_tween().tween_property(_dim, "color:a", 0.16, 0.5)   # round 3: the card is docked right; the apparatus stays lit and in view
 	_pan_for_end(true)
-	(row.get_child(row.get_child_count() - 2) as Button).grab_focus.call_deferred()
+	first.grab_focus.call_deferred()
 	return true
 
 ## Round 3: the card stands at the right, so the camera pans (the eye stays) to put the apparatus in the free left part; closing the card gives the view back.

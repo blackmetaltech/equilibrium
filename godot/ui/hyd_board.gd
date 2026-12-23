@@ -15,6 +15,7 @@ var station: HydStation
 func _init() -> void:
 	super()
 	station = HydStation.new(); station.board = self; station.name = "HydStation"
+	if GlassSkin.on() and not CbLayout.phone: GlassSkin.apply(self, true)   # 1224: the pump house does not show through the curves
 
 func _exit_tree() -> void:
 	if station != null and is_instance_valid(station) and not station.is_queued_for_deletion(): station.queue_free()
@@ -43,6 +44,8 @@ func control(nm: String) -> Control:
 
 func _build() -> void:
 	var sc: Dictionary = view.get("scene", {}); var op: Dictionary = view.get("op", {})
+	_calm_on()
+	if _plain: _build_calm(sc, op); return
 	body.add_child(head("PUMP CURVE · X-Y PLOTTER", "%s m³/h · %d °C" % [fnum(float(view.get("designQ", 0))), int(sc.get("tempC", 0))]))
 	var plot := Curves.new(); plot.view = view; plot.name = "Curves"
 	plot.custom_minimum_size = Vector2(300, clampf(fit_h - 250.0, 240.0, 560.0)); body.add_child(plot)
@@ -52,6 +55,31 @@ func _build() -> void:
 	ml.add_child(lbl("A YEAR %s" % str(mn.get("annual", "")), 16, Color("#1E2A2E"), "mono_bold"))
 	ml.add_child(lbl("capital %s + power %s" % [str(mn.get("capexAnn", "")), str(mn.get("energy", ""))], 16, PENCIL))
 	if str(mn.get("best", "")) != "": ml.add_child(lbl("best line %s · third flask at %s or less" % [str(mn.best), str(mn.get("star", ""))], 16, OKC, "mono_bold"))
+
+## Round two (1224): the flow the line gives, large, against the flow it must give; the pump's safety margin and the yearly cost beside it; the curve; the rest behind a text key.
+func _build_calm(sc: Dictionary, op: Dictionary) -> void:
+	body.add_theme_constant_override("separation", 10)
+	var g: Dictionary = view.get("guide", {}); var mn: Dictionary = view.get("money", {}); var dq := float(view.get("designQ", 60)); var ok := bool(op.get("ok", false))
+	var h: HBoxContainer
+	if ok:
+		var q := float(op.q); var mg := float(op.margin)
+		h = hero("%s m³/h" % fnum(q, 1), OKC if q >= dq else BADC, "needs %s, at %d °C" % [fnum(dq), int(sc.get("tempC", 0))], [["%s m" % fnum(mg, 2), "NPSH margin", OKC if mg >= float(g.get("margin", 1.0)) else BADC], [str(mn.get("annual", "")).trim_suffix(" USD"), "USD a year", EqTheme.INK]])
+	else: h = hero("No flow", BADC, "the pump cannot lift the static head", [[str(mn.get("annual", "")).trim_suffix(" USD"), "USD a year", EqTheme.INK]])
+	(h.find_child("HeroWord", true, false) as Label).name = "Readout_Q"
+	if ok: (h.get_child(1).get_child(0) as Label).name = "Readout_NPSH"
+	body.add_child(h)
+	if str(mn.get("best", "")) != "":
+		var bl := lbl("Best line %s. Third flask at %s or less" % [str(mn.best), str(mn.get("star", ""))], 16, OKC, "sans"); bl.name = "Money"; body.add_child(bl)
+	var plot := Curves.new(); plot.view = view; plot.plain = true; plot.name = "Curves"; plot.custom_minimum_size = Vector2(300, clampf(fit_h - 270.0, 220.0, 460.0)); body.add_child(plot)
+	fold(body, "more", "More readings", func(box: Control):
+		var rows: Array = [["Yearly cost", "capital %s, power %s" % [str(mn.get("capexAnn", "")), str(mn.get("energy", ""))], EqTheme.INK]]
+		if ok:
+			var bep := float(op.bepPct); var bok := bep >= 100.0 * float(g.get("bepLo", 0.7)) and bep <= 100.0 * float(g.get("bepHi", 1.1))
+			rows = [["Head", "%s m" % fnum(float(op.h), 1), EqTheme.INK], ["Efficiency", "%d %%" % int(round(100.0 * float(op.eta))), EqTheme.INK], ["Power", "%s kW" % fnum(float(op.kW), 2), EqTheme.INK], ["Flow against the pump's best point", "%d %%" % int(round(bep)), OKC if bok else WARNC]] + rows
+		for r in rows:
+			var rw := HBoxContainer.new(); box.add_child(rw); var a := lbl(str(r[0]), 14, PENCIL, "sans"); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rw.add_child(a); var b := lbl(str(r[1]), 14, r[2], "semi"); rw.add_child(b)
+			if str(r[0]) == "Head": b.name = "Readout_H")
+	if ok and str(op.get("reason", "")) == "runout": body.add_child(lbl("The pump is off the end of its curve", 15, BADC, "semi"))
 
 func _readouts(op: Dictionary) -> Control:
 	var g: Dictionary = view.get("guide", {})
@@ -74,6 +102,7 @@ func _readouts(op: Dictionary) -> Control:
 ## operating point under the pen carriage, its flow and head flagged on the axes.
 class Curves extends Control:
 	var view := {}
+	var plain := false
 	var op_px := Vector2(-1, -1)      ## where the operating point is drawn (tests)
 	const PAPER := Color("#F3EFD8")
 	const GRID := Color("#8DB89A")
@@ -83,10 +112,12 @@ class Curves extends Control:
 	func _draw() -> void:
 		var cv: Dictionary = view.get("curves", {}); var op: Dictionary = view.get("op", {})
 		var w := size.x; var h := size.y; var f := EqTheme.font("mono"); var fb := EqTheme.font("mono_bold"); var fs := 16
+		if plain: f = EqTheme.font("sans"); fb = EqTheme.font("semi"); fs = 17
 		# the plotter's case and its paper
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#3B3F3A"))
+		if not plain: draw_rect(Rect2(Vector2.ZERO, size), Color("#3B3F3A"))
 		var pp := Rect2(6, 6, w - 12, h - 12)
-		draw_rect(pp, PAPER)
+		if not plain: draw_rect(pp, PAPER)
+		else: pp = Rect2(0, 0, w, h)
 		var L := pp.position.x + 46.0; var R := pp.end.x - 12.0; var T := pp.position.y + 12.0; var B := pp.end.y - 30.0
 		var qTop := maxf(float(cv.get("qTop", 140.0)), 1.0)
 		var hTop := 10.0
@@ -97,9 +128,9 @@ class Curves extends Control:
 		var X := func(q: float) -> float: return L + (R - L) * clampf(q / qTop, 0.0, 1.0)
 		var Y := func(hh: float) -> float: return B - (B - T) * clampf(hh / hTop, 0.0, 1.0)
 		# graph paper: fine lines every 2 m and 5 m³/h, bold every 10 m and 20 m³/h
-		for i in range(0, int(hTop) + 1, 2): draw_line(Vector2(L, Y.call(float(i))), Vector2(R, Y.call(float(i))), Color(GRID, 0.55 if i % 10 == 0 else 0.2), 1.0)
-		for qi in range(0, int(qTop) + 1, 5): draw_line(Vector2(X.call(float(qi)), T), Vector2(X.call(float(qi)), B), Color(GRID, 0.55 if qi % 20 == 0 else 0.2), 1.0)
-		draw_rect(Rect2(L, T, R - L, B - T), Color(GRID.darkened(0.3), 0.9), false, 1.5)
+		for i in range(0, int(hTop) + 1, 2 if not plain else 20): draw_line(Vector2(L, Y.call(float(i))), Vector2(R, Y.call(float(i))), Color(GRID, 0.55 if i % 10 == 0 else 0.2), 1.0)
+		for qi in range(0, int(qTop) + 1, 5 if not plain else 40): draw_line(Vector2(X.call(float(qi)), T), Vector2(X.call(float(qi)), B), Color(GRID, 0.55 if qi % 20 == 0 else 0.2), 1.0)
+		if not plain: draw_rect(Rect2(L, T, R - L, B - T), Color(GRID.darkened(0.3), 0.9), false, 1.5)
 		var ok := bool(op.get("ok", false))
 		var oq := float(op.get("q", 0.0)); var oh := float(op.get("h", 0.0))
 		# the catalogue range and the design flow
@@ -116,22 +147,29 @@ class Curves extends Control:
 		var bp: Array = cv.get("bep", [0, 0]); var bc := Vector2(X.call(float(bp[0])), Y.call(float(bp[1])))
 		draw_colored_polygon(PackedVector2Array([bc + Vector2(0, -8), bc + Vector2(8, 0), bc + Vector2(0, 8), bc + Vector2(-8, 0)]), PUMP)
 		# the pen carriage: a rail across the top of the bed, the arm down to the pen on the operating point
-		draw_rect(Rect2(pp.position.x, pp.position.y, pp.size.x, 6), Color("#5E635C"))
+		if not plain: draw_rect(Rect2(pp.position.x, pp.position.y, pp.size.x, 6), Color("#5E635C"))
 		if ok:
 			var ox: float = X.call(oq); var oy: float = Y.call(oh)
 			op_px = Vector2(ox, oy)
-			draw_rect(Rect2(ox - 4.0, pp.position.y, 8.0, oy - pp.position.y - 8.0), Color("#7C827A", 0.55))
+			if not plain: draw_rect(Rect2(ox - 4.0, pp.position.y, 8.0, oy - pp.position.y - 8.0), Color("#7C827A", 0.55))
 			draw_line(Vector2(L, oy), Vector2(ox, oy), Color("#1E2A2E", 0.55), 1.0); draw_line(Vector2(ox, oy), Vector2(ox, B), Color("#1E2A2E", 0.55), 1.0)
 			draw_circle(Vector2(ox, oy), 11.0, Color("#1E2A2E")); draw_circle(Vector2(ox, oy), 7.0, Color("#FFB703")); draw_circle(Vector2(ox, oy), 2.5, Color("#1E2A2E"))
 		else: op_px = Vector2(-1, -1)
 		# axis numbers (a tick under a flag is left out) and titles
 		var qflag: float = X.call(oq) if ok else -999.0; var hflag: float = Y.call(oh) if ok else -999.0
-		for i in range(0, int(hTop) + 1, 10):
+		for i in range(0, int(hTop) + 1, 10 if not plain else 20):
 			var ty: float = Y.call(float(i))
 			if absf(ty - hflag) > 20.0: EqTheme.ds(self, f, Vector2(pp.position.x + 2.0, ty + 6.0), "%d" % i, HORIZONTAL_ALIGNMENT_RIGHT, L - pp.position.x - 8.0, fs, Ch9Board.PENCIL)
-		for qi in range(0, int(qTop) + 1, 20):
+		for qi in range(0, int(qTop) + 1, 20 if not plain else 40):
 			var tx: float = X.call(float(qi))
 			if absf(tx - qflag) > 34.0 and tx + 20.0 < R - 64.0: EqTheme.ds(self, f, Vector2(tx - 20.0, B + 22.0), "%d" % qi, HORIZONTAL_ALIGNMENT_CENTER, 40.0, fs, Ch9Board.PENCIL)
+		if plain:   # the two lines named in their own colours, the flow and the head of the crossing beside it, nothing on tape
+			EqTheme.ds(self, f, Vector2(R - 90.0, B + 22.0), "flow, m³/h", HORIZONTAL_ALIGNMENT_RIGHT, 90.0, fs, Ch9Board.PENCIL); EqTheme.ds(self, f, Vector2(L + 6.0, T + 16.0), "head, m", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Ch9Board.PENCIL)
+			EqTheme.ds(self, fb, Vector2(L + 8.0, Y.call(float((cv.get("pump", [[0, 0]]) as Array)[0][1])) - 10.0), "pump", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PUMP)
+			EqTheme.ds(self, fb, Vector2(L + 8.0, Y.call(float((cv.get("system", [[0, 0]]) as Array)[0][1])) + 24.0), "pipes", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, SYS)
+			EqTheme.ds(self, f, Vector2(dx + 6.0, T + 16.0), "needed: %s" % Ch9Board.fnum(dq), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#9A6408"))
+			if ok: EqTheme.ds(self, fb, op_px + Vector2(16.0, -14.0), "%s at %s m" % [Ch9Board.fnum(oq, 1), Ch9Board.fnum(oh, 1)], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, EqTheme.INK)
+			return
 		EqTheme.ds(self, f, Vector2(R - 62.0, B + 22.0), "Q m³/h", HORIZONTAL_ALIGNMENT_RIGHT, 62.0, fs, Ch9Board.PENCIL)
 		EqTheme.ds(self, f, Vector2(L + 6.0, T + 18.0), "H m", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Ch9Board.PENCIL)
 		if ok:   # the operating point flagged on both axes, like the plotter's cursor readout

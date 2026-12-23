@@ -51,6 +51,15 @@ func _chips(tag: String) -> void:
 			check(l.size.y <= fh * 1.5, "chip %s is one line, not wrapped (%s: h %.0f of font %.0f)" % [l.text, tag, l.size.y, fh])
 			check(l.size.x >= l.get_minimum_size().x - 1.0, "chip %s is whole (%s)" % [l.text, tag])
 			check(pr.end.x <= par.end.x + 2.0, "chip %s stays inside the card rack (%s: right %.0f of %.0f)" % [l.text, tag, pr.end.x, par.end.x])
+		if seen == 0:   # the calm sheet (1224): the two states are words on the sheet, not chips: the same checks on the labels
+			for nm in ["HeroWord", "Safety"]:
+				var w := cs.find_child(nm, true, false) as Label
+				if w == null: continue
+				seen += 1
+				var wfh := float(w.label_settings.font.get_height(w.label_settings.font_size)); var wr := w.get_global_rect(); var wp := (w.get_parent() as Control).get_global_rect()
+				check(["SAFE", "UNSAFE", "READY", "NOT READY", "HALTED"].has(w.text.to_upper()), "%s says a state (%s: %s)" % [nm, tag, w.text])
+				check(w.size.y <= wfh * 1.5 and w.size.x >= w.get_minimum_size().x - 1.0, "%s is whole and on one line (%s)" % [nm, tag])
+				check(wr.end.x <= wp.end.x + 2.0, "%s stays inside the card rack (%s)" % [nm, tag])
 		check(seen >= 2, "the status chips are on the card (%s: %d seen)" % [tag, seen])
 	# UNSAFE is the widest of the two safety chips and is not lit on L35 at the start: built the way the card builds it, it is one line and fits the row
 	var u := Ch9Board.stamp("UNSAFE", Color.RED); cs.add_child(u); await frames(2)
