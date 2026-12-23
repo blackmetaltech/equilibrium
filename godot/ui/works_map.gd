@@ -420,7 +420,7 @@ class MapView extends RefCounted:
 		var why := WorksMap.Campaign.lock_reason(id)
 		var head := "%s · %s" % [WorksMap.number(id), str(lv.get("title", id))]
 		var brief := str(lv.get("brief", ""))
-		info.text = head + "\n" + (why if why != "" else brief)
+		info.text = (why if why != "" else brief) if site else head + "\n" + (why if why != "" else brief)   # on the site sheet the lit row already names the job
 		start_btn.disabled = why != ""
 		for k in nodes: (nodes[k] as NodeBtn).set_selected(k == id)
 
@@ -710,7 +710,7 @@ class NodeBtn extends Button:
 			draw_colored_polygon(PackedVector2Array([bp + Vector2(6, -4), bp + Vector2(0, -2), bp + Vector2(0, 5), bp + Vector2(6, 3)]), EqTheme.AMBER.lightened(0.3))
 		if row:   # the title of the job beside the lamp
 			var tx := c.x + r + 12.0
-			EqTheme.ds(self, f, Vector2(tx, size.y * 0.5 + 6.0), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 62.0, 18, WorksMap.P_INK if state != "locked" else WorksMap.P_DIM)
+			EqTheme.ds(self, f, Vector2(tx, size.y * 0.5 + 6.0), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 62.0, 21, WorksMap.P_INK if state != "locked" else WorksMap.P_DIM)
 		# the stars: solid gold for Engineer wins, hollow gold for Learner wins, a grey dot when not earned
 		var sy := c.y + r + 11.0 if not row else size.y * 0.5
 		for i in 3:

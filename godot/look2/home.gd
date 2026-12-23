@@ -175,18 +175,23 @@ func _build_card(app, map_host: Control, id: String, li: Dictionary) -> void:
 	vb.add_child(sketch)
 	var parts := BriefLines.split(li.get("note", []) if li.get("note") is Array else [], str(li.get("predictNote", "")) if li.get("predictNote") != null else "")
 	for ln in parts.first:
-		var l := EqTheme.label(EqVerb.adapt(str(ln)), 19, INK, "sans"); l.name = "CardLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_child(l)
+		var l := EqTheme.label(EqVerb.adapt(str(ln)), 23 if vh >= 900.0 else 19, INK, "sans"); l.name = "CardLine"; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_child(l)
 	var ci = li.get("callIt")
 	if ci is Dictionary and str((ci as Dictionary).get("prompt", "")) != "":
 		# bug 138: the call-it block sits at one height in every brief. The sheet has a fixed minimum height (capped to the window) and this spacer takes the slack above the block.
-		var gap := Control.new(); gap.name = "CardCallGap"; gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(gap)
-		if not CbLayout.phone: (d.panel as Control).custom_minimum_size.y = minf(CALL_SHEET_H, vh - 40.0)
-		var cl := EqTheme.label(EqVerb.adapt(str(ci.prompt)), 18, INK_BLUE, "semi"); cl.name = "CardCallIt"; cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
+		var gap := Control.new(); gap.name = "CardCallGap"; gap.custom_minimum_size = Vector2(0, 10); gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb.add_child(gap)
+		if not CbLayout.phone:   # interface pass (1223): the sheet is as tall as its content and hangs from one bottom edge, so the call-it field still stands at one height in every brief (bug 138) without a blank half page above it
+			var pn := d.panel as PanelContainer
+			if pn.has_meta("cb_dlg"): pn.remove_meta("cb_dlg")
+			pn.set_anchors_preset(Control.PRESET_CENTER); pn.grow_vertical = Control.GROW_DIRECTION_BEGIN; pn.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			pn.offset_left = -w * 0.5; pn.offset_right = w * 0.5
+			var foot := minf(CALL_SHEET_H, vh - 40.0) * 0.5; pn.offset_bottom = foot; pn.offset_top = foot
+		var cl := EqTheme.label(EqVerb.adapt(str(ci.prompt)), 21 if vh >= 900.0 else 18, INK_BLUE, "semi"); cl.name = "CardCallIt"; cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(cl)
 		_call_box(app, vb, ci as Dictionary)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
-	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 18); go.name = "CardStart"; row.add_child(go)
+	var go := EqTheme.key_button(WorksMap.T("CARD_START"), true, 21); go.name = "CardStart"; row.add_child(go)
 	var back := EqTheme.link_button(WorksMap.T("CARD_BACK"), 18, INK); back.name = "CardBack"; row.add_child(back)   # interface pass (1219): Start work is the card's one key
-	go.custom_minimum_size.x = 170.0
+	go.custom_minimum_size = Vector2(210.0, 52.0)
 	var own := PrimerCard.own(app, id)
 	if not own.is_empty():   # the job's concept cards, open again over the briefing
 		var pc := EqTheme.link_button(PrimerCard.ui(app, "again"), 18, INK); pc.name = "CardConcepts"; row.add_child(pc)

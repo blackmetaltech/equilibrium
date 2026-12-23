@@ -65,7 +65,9 @@ func _do_act() -> void:
 ## 0.13: over the hall the intercom's inset is black glass with a faint edge, not a dark-teal tray.
 func skin(hall: bool) -> void:
 	var s := _sb()
-	if hall:
+	if _grille != null: _grille.visible = not (GlassSkin.on() and not CbLayout.phone)   # the glass bar: no box in a box, no speaker grille; the lamp says who is speaking
+	if hall and GlassSkin.on() and not CbLayout.phone: s.draw_center = false; s.set_border_width_all(0); s.content_margin_left = 10
+	elif hall:
 		s.bg_color = Color(0.0, 0.0, 0.0, 0.34); s.border_color = Color(1, 1, 1, 0.12); s.set_border_width_all(1); s.set_corner_radius_all(7)
 	add_theme_stylebox_override("panel", s)
 
@@ -148,7 +150,7 @@ func _show_last() -> void:
 	var col := _color(str(l.get("kind", "info")))
 	var full := str(l.get("text", "")) if not l.is_empty() else ""
 	_text.visible_characters = -1   # bug 86: the line count is of the characters shown, so a half-typed line counted as fitting and was cut when it finished: count the whole line
-	for fs in [EqTheme.BAR_PX, EqTheme.BAR_PX - 1, EqTheme.FLOOR]:
+	for fs in ([22, 20] if GlassSkin.on() and not CbLayout.phone else []) + [EqTheme.BAR_PX, EqTheme.BAR_PX - 1, EqTheme.FLOOR]:   # interface pass (1223): a line that has the room is read from further away
 		_text.label_settings = _tight(fs, col); _text.lines_skipped = 0; _text.max_lines_visible = fit_lines(); _text.text = full
 		if _text.get_line_count() <= _text.max_lines_visible or _text.size.x < 40.0: break
 	_text.text = full   # the whole line is laid out from the first letter (no re-wrap while it types) and revealed by visible_characters

@@ -81,6 +81,7 @@ func build() -> void:
 	# the rack: its own enamel strip (second row; on a phone it floats above the console on demand)
 	rack_wrap = PanelContainer.new(); rack_wrap.name = "RackWrap"; rack_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rsb := EqTheme.enamel_sb(4, 6.0).duplicate() as StyleBoxFlat; rsb.bg_color = EqTheme.ENAMEL_LO; rsb.shadow_size = 0; rsb.border_color = Color("#12211F"); rsb.set_border_width_all(2)
+	if GlassSkin.on(): rsb.bg_color = Color(0.039, 0.063, 0.078, 0.88); rsb.border_color = Color(1, 1, 1, 0.10); rsb.set_border_width_all(1); rsb.set_corner_radius_all(10)   # the tray in the bar's own glass
 	rack_wrap.add_theme_stylebox_override("panel", rsb)
 	rack_scroll = ScrollContainer.new(); rack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO; rack_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rack_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rack_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL; rack_wrap.add_child(rack_scroll)
@@ -183,8 +184,9 @@ func bar_parts_shown() -> bool: return _ran
 
 ## 0.13: over the hall the strip is dark smoked glass (the look HoloHud has), not the flat teal slab of the drafting table. Same controls, same places; only the paint changes.
 func _skin() -> void:
-	if panel == null or hall_hold == _hall_skin: return
-	_hall_skin = hall_hold
+	var dark: bool = hall_hold or (GlassSkin.on() and not CbLayout.phone)   # interface pass (1223): one bar in both views: smoked glass (the enamel slab was the loudest thing on the drafting table)
+	if panel == null or dark == _hall_skin: return
+	_hall_skin = dark
 	if _glass_panel == null:
 		var g := StyleBoxFlat.new(); g.bg_color = Color(0.039, 0.063, 0.078, 0.86); g.set_corner_radius_all(0)
 		g.border_color = Color(0.97, 0.93, 0.86, 0.24); g.border_width_top = 1
@@ -454,6 +456,10 @@ func _sync_key() -> void:
 				if not _no_shift(): nx = 2; nt = PaperStrings.t("KH_COMMISSIONED")
 			"shift": nx = 0; nt = PaperStrings.t("KH_RUN")
 	if str(app.b.g.get("status", "playing")) == "lost" and not level_info().is_empty(): nx = 0; nt = PaperStrings.t("KH_BACK")
+	if keys.plain():   # the key is filled when the drawn plant is whole (its checklist done, or, without one, parts on the floor)
+		var bgl = level_info().get("buildGuide"); var whole := not (app.b.g.get("units", []) as Array).is_empty() if app.b.g.get("units") is Array else true
+		if bgl is Array: for bl in bgl: if not bool(bl.get("done", false)): whole = false
+		keys.key.ready_go = whole and nx == 1 and str(level_info().get("id", "")) != "CAREER"   # the Career is worked on its sheet: the key there stays a plain one
 	keys.set_next(nx, nt)
 	keys.set_speed_enabled(phase == "shift" or phase == "firstrun")
 	if phase != "shift" and phase != "firstrun" and app.speed != 0 and str(app.b.g.get("status", "playing")) == "playing" and app.started: app.set_speed(0); keys.set_speed_pos(0)

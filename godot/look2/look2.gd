@@ -305,6 +305,7 @@ func _pad_draw() -> void:
 		for c in w.pad_controls(): if str(c[0]) == hp: hover = hp
 		if hover == "" and w.get("_wdrag") != null and str(w._wdrag) != "": hover = "wheel_v" if str(w._wdrag) == "V" else "wheel_t"
 	var show: bool = w != null and (CbKit.pad_mode or hover != "") and app.modal() == null and not (w.pad_controls() as Array).is_empty()
+	if show and hud != null and is_instance_valid(hud) and hud.has_method("_quiet") and hud._quiet(): show = false   # the brief is up: nothing else asks to be read
 	if show and _padl == null:
 		_padl = CanvasLayer.new(); _padl.layer = 6; app.add_child(_padl)
 		_pad_ring = PadRing.new(); _pad_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE; _padl.add_child(_pad_ring)
@@ -321,6 +322,7 @@ func _pad_draw() -> void:
 	_pad_ring.visible = p.x > -9000.0; _pad_ring.position = p - Vector2(28, 28)
 	var vr: Rect2 = app.get_viewport().get_visible_rect()
 	var val: String = ("now %s  (up/down: speed, A: pause)" % ("paused" if int(app.speed) == 0 else "%dx" % hud.SPEEDS[clampi(int(app.speed), 0, 3)])) if id == "speed" else w.pad_value(id)
+	if not CbKit.pad_mode: val = val.replace("press A to open", "click to open")   # a mouse has no A
 	_pad_lbl.text = "%s: %s" % [ctl[pad_i][1], val]
 	var lp := (p + Vector2(36, -16)) if p.x > -9000.0 else Vector2(vr.size.x * 0.5 - _pad_lbl.size.x * 0.5, 80.0)   # beside the ring, above the HUD
 	var fit := func(q: Vector2) -> Vector2: return Vector2(clampf(q.x, 16.0, maxf(16.0, vr.size.x - _pad_lbl.size.x - 16.0)), clampf(q.y, 16.0, vr.size.y - 40.0))

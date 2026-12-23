@@ -19,7 +19,7 @@ static func clearance(a: int, b: int, dist: float) -> float:
 static func tag_label(n: int, lit: bool, clear: float) -> String:
 	return "%d %s" % [n, SHORT[n]] if (lit or clear >= 0.0) else str(n)
 
-static func width_for(vw: float) -> float: return clampf(vw * 0.30, 400.0, 480.0)
+static func width_for(vw: float) -> float: return clampf(vw * 0.30, 400.0, 540.0)
 
 static func chapter_state(n: int) -> String:
 	var C := WorksMap.Campaign
@@ -51,7 +51,7 @@ static func build(view: WorksMap.MapView, vb: VBoxContainer) -> void:
 	# the chapters' groups, one at a time
 	view.scroll = ScrollContainer.new(); view.scroll.name = "List"; view.scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	view.scroll.follow_focus = true; vb.add_child(view.scroll)
-	view.scroll.custom_minimum_size = Vector2(0, clampf(app.vs_h() - 450.0, 220.0, 350.0))
+	view.scroll.custom_minimum_size = Vector2(0, 60.0)   # interface pass (1223): as tall as the area's own rows (fit_list), so the brief and START stand right under them
 	var col := VBoxContainer.new(); col.name = "Groups"; col.size_flags_horizontal = Control.SIZE_EXPAND_FILL; view.scroll.add_child(col)
 	for ch in WorksMap.CHAPTERS:
 		var g := _group(view, int(ch[0])); g.visible = false; col.add_child(g); view.groups[int(ch[0])] = g
@@ -61,8 +61,8 @@ static func build(view: WorksMap.MapView, vb: VBoxContainer) -> void:
 	ib.add_theme_stylebox_override("panel", ibs)
 	var ibh := VBoxContainer.new(); ibh.add_theme_constant_override("separation", 6); ib.add_child(ibh)
 	view.info = EqTheme.label(WorksMap.T("MAP_PICK"), 17, WorksMap.P_INK, "sans"); view.info.name = "Info"; view.info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	view.info.custom_minimum_size = Vector2(0, 92); view.info.vertical_alignment = VERTICAL_ALIGNMENT_TOP; ibh.add_child(view.info)
-	view.start_btn = EqTheme.key_button(WorksMap.T("MAP_START"), true, 18); view.start_btn.name = "Start"; view.start_btn.disabled = true; view.start_btn.custom_minimum_size = Vector2(0, 48)
+	view.info.label_settings = EqTheme.settings(20, WorksMap.P_INK, "sans"); view.info.custom_minimum_size = Vector2(0, 54); view.info.vertical_alignment = VERTICAL_ALIGNMENT_TOP; ibh.add_child(view.info)
+	view.start_btn = EqTheme.key_button(WorksMap.T("MAP_START").capitalize(), true, 22); view.start_btn.name = "Start"; view.start_btn.disabled = true; view.start_btn.custom_minimum_size = Vector2(0, 58)
 	view.start_btn.pressed.connect(func(): if WorksMap.sel_id != "": WorksMap.start(app, host, WorksMap.sel_id))
 	ibh.add_child(view.start_btn)
 	var lg := EqTheme.label("lit: open   grey: locked   flag: done   book: exam bridge", 16, WorksMap.P_DIM, "sans"); lg.name = "Legend"; lg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(lg)
@@ -108,9 +108,9 @@ static func _group(view: WorksMap.MapView, n: int) -> Control:
 	var state := chapter_state(n)
 	var head := EqTheme.label(("%02d" % n) + " · " + str(ch[1]), 26, WorksMap.P_INK if state != "locked" else WorksMap.P_DIM, "title"); head.name = "SiteTitle"; head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; g.add_child(head)
 	var crit := C.chapter_ids(n)
-	var sub := str(ch[2]) + " · " + ("New look" if n in WorksMap.NEW_LOOK else "classic") + ((" · " + str(WorksMap.PART_LOOK[n])) if WorksMap.PART_LOOK.has(n) else "")
+	var sub := str(ch[2])
 	if crit.is_empty() and n > 0: sub += " · " + WorksMap.T("MAP_SOON")
-	var sl := EqTheme.label(sub, 17, WorksMap.P_BLUE if state != "locked" else WorksMap.P_DIM, "sans"); sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; g.add_child(sl)
+	var sl := EqTheme.label(sub, 19, WorksMap.P_BLUE if state != "locked" else WorksMap.P_DIM, "sans"); sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; g.add_child(sl)
 	if state == "locked":
 		var p: int = int(WorksMap.PREREQ[n])
 		var rl := EqTheme.label(WorksMap.T("MAP_LOCK_CH") % [p, C.chapter_name(p)], 16, WorksMap.P_DIM, "sans"); rl.name = "Rule"; rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; g.add_child(rl)
@@ -129,7 +129,7 @@ static func _row(view: WorksMap.MapView, id: String, bridge: bool) -> WorksMap.N
 	var lv: Dictionary = view.levels_by_id.get(id, {})
 	nb.title = str(lv.get("title", id)); nb.text = "%s · %s" % [WorksMap.number(id), nb.title]
 	nb.tooltip_text = nb.text + ("\n" + WorksMap.T("MAP_BRIDGE") if bridge else "") + ("\n" + C.lock_reason(id) if nb.state == "locked" else "")
-	nb.custom_minimum_size = Vector2(0, maxf(CbLayout.tap(), 50.0)); nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nb.custom_minimum_size = Vector2(0, maxf(CbLayout.tap(), 60.0)); nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nb.pressed.connect(func(): if not view.swiping(): view.pressed(id))
 	nb.focus_entered.connect(func(): view.select(id))
 	nb.mouse_entered.connect(func(): if view.hover_ok(): view.select(id))
@@ -162,10 +162,23 @@ static func _wire_stops(view: WorksMap.MapView) -> void:
 		var n := WorksMap.Campaign.chapter_of(str(id))
 		if view.stops.has(n): nb.focus_neighbor_left = nb.get_path_to(view.stops[n])
 
+## The list takes the height of the shown area's rows, up to what the window leaves for it (a long area scrolls); the sheet follows.
+static func _fit_list(view: WorksMap.MapView, n: int) -> void:
+	for i in 2:
+		if view.scroll == null or not is_instance_valid(view.scroll) or not view.scroll.is_inside_tree() or view.shown != n: return
+		var g = view.groups.get(n)
+		if g == null: return
+		view.scroll.custom_minimum_size.y = clampf((g as Control).get_combined_minimum_size().y + 4.0, 60.0, maxf(220.0, view.app.vs_h() - 430.0))
+		var pn := view.scroll.get_parent()
+		while pn != null and not (pn is PanelContainer): pn = pn.get_parent()
+		if pn != null: (pn as Control).size = Vector2((pn as Control).size.x, 0.0)   # only the height is given back: the sheet keeps its width
+		await view.app.get_tree().process_frame
+
 ## Show one chapter's group on the sheet and light its stop on the model.
 static func show_chapter(view: WorksMap.MapView, n: int) -> void:
 	if n < 0 or view.shown == n: return
 	view.shown = n
+	_fit_list.call_deferred(view, n)
 	for k in view.groups: (view.groups[k] as Control).visible = (k == n)
 	for k in view.stops: (view.stops[k] as StopBtn).set_selected(k == n)
 	if model != null and is_instance_valid(model): model.set_selected(n)

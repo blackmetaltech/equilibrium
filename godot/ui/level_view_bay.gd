@@ -360,7 +360,8 @@ func _sync_sheet_key(card_up: bool) -> void:
 		var d = _query()
 		if d is Dictionary: _feed_obj(d, li0_ran())
 	if _sheet_key == null or not is_instance_valid(_sheet_key):
-		_sheet_key = EqTheme.key_button("", true, 16); _sheet_key.name = "SheetKey"; _sheet_key.set_meta("no_glass", true); add_child(_sheet_key)
+		_sheet_key = HoloTheme.button("", "", 18) if GlassSkin.on() and not CbLayout.phone else EqTheme.key_button("", true, 16); _sheet_key.name = "SheetKey"; _sheet_key.set_meta("no_glass", true); add_child(_sheet_key)
+		if GlassSkin.on() and not CbLayout.phone: _sheet_key.add_theme_stylebox_override("normal", HoloTheme.box(Color(HoloTheme.GLASS, 0.82), Color(1, 1, 1, 0.22), 1, 9, 10))   # putting the sheet away is a side road: dark glass, not a teal key beside the sheet's own
 		_sheet_key.pressed.connect(func(): engage(not engaged))
 	_sheet_key.visible = true
 	var t := "Back to the plant" if engaged else "Open the sheet"

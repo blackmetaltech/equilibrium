@@ -15,6 +15,7 @@ const KEY_HINT := "Keys: 1 to 6 views, X x-ray, Q and E turn, [ ] dial"
 const PAD_HINT := "Pad: left/right pick a control, up/down turn it, A press, LB/RB camera, Y next tick, Start menu"   ## shown instead of KEY_HINT in pad mode (bug 144)
 var _key_hint: Label
 var _hint_key: Button
+var _ann_ok: HBoxContainer
 var _play_plain := false
 var _hint_open := false   ## the player opened the list of keys
 const M_NH3 := 17.0305
@@ -243,9 +244,9 @@ func _build_cmd() -> void:
 	_dial = HoloDial.new(); _dial.name = "Dial"; _dial.custom_minimum_size = Vector2(150, 142); _dial.committed.connect(_commit_dial); _dial.changed.connect(func(k: float): if lab != null: lab.set_control_value("T", k)); h.add_child(_dial)
 	h.add_child(_vsep())
 	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 2); mid.mouse_filter = Control.MOUSE_FILTER_IGNORE; mid.custom_minimum_size.x = 150
-	mid.add_child(HoloTheme.label("Cooler outlet", 16, HoloTheme.MUTED, 500))
+	mid.add_child(HoloTheme.label("Cooler outlet", 18, HoloTheme.MUTED, 500))
 	_out_num = HoloNum.new(30, 600); _out_num.fmt = "%.0f"; _out_num.suffix = " °C"; _out_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; mid.add_child(_out_num)
-	mid.add_child(HoloTheme.label("Shift clock", 16, HoloTheme.MUTED, 500))
+	mid.add_child(HoloTheme.label("Shift clock", 18, HoloTheme.MUTED, 500))
 	var ck := HBoxContainer.new(); ck.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clock_num = HoloTheme.label("0:00", 24, HoloTheme.INK, 600); _clock_tot = HoloTheme.label(" / 1:35", 16, HoloTheme.MUTED, 500); _clock_tot.size_flags_vertical = Control.SIZE_SHRINK_END
 	ck.add_child(_clock_num); ck.add_child(_clock_tot); mid.add_child(ck)
@@ -275,7 +276,7 @@ func _vsep() -> Control:
 func _build_coach() -> void:
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 4); vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coach_name = HoloTheme.label("", 16, HoloTheme.TEAL_HI, 700); vb.add_child(_coach_name)
-	_coach_text = HoloTheme.label("", 18, HoloTheme.INK, 500); _coach_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(_coach_text)
+	_coach_text = HoloTheme.label("", 20, HoloTheme.INK, 500); _coach_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(_coach_text)
 	_coach_why = HoloTheme.label("", 16, HoloTheme.MUTED, 400); _coach_why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _coach_why.visible = false; vb.add_child(_coach_why)
 	_coach_whybtn = HoloTheme.button("Why?", "", 16); _coach_whybtn.custom_minimum_size = Vector2(0, 30); _coach_whybtn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_coach_whybtn.pressed.connect(func(): _coach_why.visible = not _coach_why.visible; _coach_whybtn.text = "Hide" if _coach_why.visible else "Why?"); vb.add_child(_coach_whybtn)
@@ -288,11 +289,12 @@ func _build_alarm() -> void:
 
 func _build_brief() -> void:
 	_dim = ColorRect.new(); _dim.color = Color(0.01, 0.03, 0.04, 0.0); _dim.set_anchors_preset(Control.PRESET_FULL_RECT); _dim.mouse_filter = Control.MOUSE_FILTER_IGNORE; _dim.visible = false; add_child(_dim)
-	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); vb.custom_minimum_size.x = 470; vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); vb.custom_minimum_size.x = 560; vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(HoloTheme.label("", 16, HoloTheme.TEAL_HI, 600)); var ttl := HoloTheme.label("", 36, HoloTheme.INK, 700); ttl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(ttl)
 	for i in 2:
-		var n := HoloTheme.label("", 18, HoloTheme.INK, 400); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(n)
-	var b := HoloTheme.button("Begin", "go", 18); b.name = "Begin"; b.custom_minimum_size = Vector2(150, 44); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.pressed.connect(_begin_shift); vb.add_child(b)
+		var n := HoloTheme.label("", 22, HoloTheme.INK if i == 0 else HoloTheme.MUTED, 400); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(n)
+	if _fl != null: _fl.build_brief(vb)
+	var b := HoloTheme.button("Begin", "go", 22); b.name = "Begin"; b.custom_minimum_size = Vector2(200, 54); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.pressed.connect(_begin_shift); vb.add_child(b)
 	_brief = HoloPanel.new(vb, 22); _brief.solid(); _brief.name = "Brief"; _brief.visible = false; add_child(_brief)
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -318,7 +320,7 @@ func _pos_fixed() -> void:
 	if _dg_panel != null: _dg_panel.pos = Vector2(vp.x - _dg_panel.size.x - m, top_r)
 	_cmd.pos = Vector2(m if _fl != null else (vp.x - _cmd.size.x) * 0.5, vp.y - _cmd.size.y - m)   # owner review: on L14 the panel sits bottom-left, off the rig
 	_brief.pos = Vector2(m, vp.y - _brief.size.y - m)   # lower left: the hero stays in view
-	if _brief.pos.x + _brief.size.x > _cmd.pos.x - 8.0: _brief.pos.y = maxf(m, _cmd.pos.y - _brief.size.y - 12.0)   # narrow screens: sit above the command panel, never on it
+	if not _quiet() and _brief.pos.x + _brief.size.x > _cmd.pos.x - 8.0: _brief.pos.y = maxf(m, _cmd.pos.y - _brief.size.y - 12.0)   # narrow screens: sit above the command panel, never on it
 	if _end != null: _end.pos = Vector2(vp.x - _end.size.x - m, (vp.y - _end.size.y) * 0.5)   # round 3: docked right, the apparatus stays in view
 	for p in [_alarm, _cmd, _brief, _coach, _dg_panel] + ([_end] if _end != null else []): if p != null: p.fit()
 
@@ -409,12 +411,19 @@ func _sync_ann(anns: Array) -> void:
 			var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10); h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var d := Dot.new(); d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var txt: String = ANN_TEXT.get(k, str(a.get("legend", k)).to_lower().capitalize())
-			var l := HoloTheme.label(txt, 16, HoloTheme.MUTED, 500)
+			var l := HoloTheme.label(txt, 20, HoloTheme.MUTED, 600)
 			h.add_child(d); h.add_child(l); _ann_box.add_child(h); _ann_rows[k] = {"dot": d, "label": l}
 			_alarm.fit(); layout()
 		var st := str(a.get("state", "off")); var row: Dictionary = _ann_rows[k]
 		row.dot.state = st; row.label.add_theme_color_override("font_color", HoloTheme.AMBER if st == "high" else (HoloTheme.RED if st == "critical" else (HoloTheme.INK if st == "normal" else HoloTheme.MUTED)))
 		row.dot.queue_redraw()
+		(row.dot as Control).get_parent().visible = st in ["high", "critical"]   # interface pass (1223): only a lamp that is on takes a line; the quiet ones are one word
+	if _ann_ok == null:
+		_ann_ok = HBoxContainer.new(); _ann_ok.name = "AllClear"; _ann_ok.add_theme_constant_override("separation", 10); _ann_ok.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var od := Dot.new(); od.state = "normal"; od.size_flags_vertical = Control.SIZE_SHRINK_CENTER; _ann_ok.add_child(od); _ann_ok.add_child(HoloTheme.label("No alarms", 20, HoloTheme.INK, 500)); _ann_box.add_child(_ann_ok)
+	var lit_n := 0
+	for a in anns: if str(a.get("state", "off")) in ["high", "critical"]: lit_n += 1
+	if _ann_ok.visible != (lit_n == 0): _ann_ok.visible = lit_n == 0
 	var worst := "normal"
 	for a in anns:
 		var st2 := str(a.get("state", "off"))
@@ -482,10 +491,12 @@ func toast(text: String, level: String) -> void:
 
 func _process(dt: float) -> void:
 	if not _built: return
+	if _fl != null and _cmd != null and _cmd.shown and _cmd.visible == _quiet(): _cmd.visible = not _quiet()   # the bench too: Begin is the only key until it is pressed
 	if _key_hint != null:   # a handheld shows the pad's glyphs, not the keyboard's keys; the shell's own pad strip (it sat under this panel, clipped) goes quiet while the console is up
 		var want := PAD_HINT if CbKit.pad_mode else KEY_HINT
 		if _key_hint.text != want: _key_hint.text = want
 		var one_key := _quiet()   # while the brief card is up its Begin is the screen's one teal key: Start waits as a plain key
+		if _cmd != null and _cmd.shown and _cmd.visible == one_key: _cmd.visible = not one_key   # interface pass (1223): one panel at a time: the controls come when the brief is put away
 		if _play != null and one_key != _play_plain: _play_plain = one_key; _last_play = ""; _sync_speed()
 		var show_hint := _hint_open or CbKit.pad_mode
 		if _key_hint.visible != show_hint: _key_hint.visible = show_hint

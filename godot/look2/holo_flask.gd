@@ -24,7 +24,49 @@ var _list: VBoxContainer
 var last := {"has": false, "P": 0.0, "alpha": 0.0, "kp": 0.0}   ## the last run's readings (kept while the player edits the knobs)
 var _answered := false
 
+## Interface pass (1223): the job in one sentence and three steps, the step in hand lit; the setter's two paragraphs wait behind a key.
+const GOAL := "Find the temperature where your flask reads 9.15 bar."
+const STEPS := ["Call Kp from the book", "Turn T until the gauge reads 9.15 bar", "Run one argon test"]
+var _steps := []                  ## the three rows on the control panel: {mark, label}
+var _step := 0
+
 func _init(hud) -> void: h = hud
+
+static func _step_row(i: int, size_px: int) -> Dictionary:
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 12); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := HoloTheme.label(str(i + 1), size_px, HoloTheme.TEAL_HI, 700); m.custom_minimum_size.x = 18; hb.add_child(m)
+	var l := HoloTheme.label(STEPS[i], size_px, HoloTheme.INK, 500); hb.add_child(l)
+	return {"row": hb, "mark": m, "label": l}
+
+func build_brief(vb: VBoxContainer) -> void:
+	var n1 := vb.get_child(2) as Control; var n2 := vb.get_child(3) as Control   # the two paragraphs keep their places in the card; folded at rest
+	n1.visible = false; n2.visible = false
+	for n in [n1, n2]: (n as Label).add_theme_font_size_override("font_size", HoloTheme.fs(18))
+	var g := HoloTheme.label(GOAL, 24, HoloTheme.INK, 500); g.name = "Goal"; g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(g)
+	for i in STEPS.size(): vb.add_child(_step_row(i, 20).row)
+	var mk := HoloTheme.link("The whole story ▾", 18); mk.name = "Story"; mk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	mk.pressed.connect(func(): n1.visible = not n1.visible; n2.visible = n1.visible; mk.text = "The whole story ▴" if n1.visible else "The whole story ▾")
+	vb.add_child(mk)
+
+## Which step is in hand: the call, the book's reading, the argon test (the engine's own lamps say what is done).
+func _sync_steps(li: Dictionary) -> void:
+	var done := [_answered, false, false]
+	for a in li.get("annunciators", []):
+		var on := str(a.get("state", "off")) == "normal"
+		if str(a.get("key", "")) in ["inert_v", "inert_p"] and on: done[2] = true
+	done[1] = bool(last.has) and absf(float(last.P) - 9.15) <= 9.15 * 0.005 and f_A.value <= 0.0 or bool(_found)
+	if done[1]: _found = true
+	_step = 3
+	for i in 3: if not done[i]: _step = i; break
+	for i in _steps.size():
+		var s: Dictionary = _steps[i]; var cur := i == _step
+		(s.mark as Label).text = "✓" if done[i] else str(i + 1)
+		for l in [s.mark, s.label]: (l as Label).add_theme_color_override("font_color", HoloTheme.TEAL_HI if (cur and l == s.mark) else (HoloTheme.INK if cur else HoloTheme.MUTED))
+		(s.label as Label).add_theme_font_override("font", HoloTheme.font(700 if cur else 400))
+	# one filled key: Call it until the call is made, RUN after
+	if _go != _answered: _go = _answered; HoloTheme.style(run_btn, "go" if _answered else ""); HoloTheme.style(call_btn, "" if _answered else "go")
+var _found := false
+var _go := true
 
 func build() -> void:
 	h._add_role("flask", "Flask", [["gauge", "Gauge, last run", "%.2f", " bar"], ["alpha", "Dissociated, last run", "%.0f", " %"], ["T", "Temperature set", "%.2f", " °C"],
@@ -50,9 +92,14 @@ func _build_cmd() -> void:
 	f_P.committed.connect(func(v: float): commit("Pfix", v * 1.0e5))
 	f_A.committed.connect(func(v: float): commit("argon", v))
 	for f in [f_T, f_V, f_P, f_A]: f.visible = false; left.add_child(f)   # kept for the engine sync, not shown
-	left.add_child(HoloTheme.label("Your flask", 16, HoloTheme.TEAL_HI, 700))
+	for i in STEPS.size():
+		var s := _step_row(i, 20); _steps.append(s); left.add_child(s.row)
+	var sg := Control.new(); sg.custom_minimum_size = Vector2(0, 4); sg.mouse_filter = Control.MOUSE_FILTER_IGNORE; left.add_child(sg)
 	for k in ["T", "V", "clamp", "argon"]:
-		var l := HoloTheme.label("", 16, HoloTheme.INK, 500); l.name = "St_" + k; left.add_child(l); _st[k] = l
+		var l := HoloTheme.label("", 18, HoloTheme.MUTED, 500); l.name = "St_" + k; _st[k] = l
+	for pr in [["T", "V"], ["clamp", "argon"]]:   # the flask as it is set, two short lines
+		var sr := HBoxContainer.new(); sr.add_theme_constant_override("separation", 18); sr.mouse_filter = Control.MOUSE_FILTER_IGNORE; left.add_child(sr)
+		for k in pr: sr.add_child(_st[k])
 	var how := HoloTheme.label("Point at a control to see its name. Drag a wheel sideways (or scroll over it). Click the clamp, the argon valve and the RUN lever.", 16, HoloTheme.MUTED, 400)
 	how.name = "How"; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; how.visible = false   # interface pass (1219): the how-to and the key list wait behind one quiet key
 	var keys := HoloTheme.label("Keys: 1 to 6 views, Q and E turn. Pad: D-pad picks a control, up/down turns it, A presses", 16, HoloTheme.MUTED, 400)
@@ -60,22 +107,22 @@ func _build_cmd() -> void:
 	var hk := HoloTheme.link("How to work the bench ▾", 16); hk.name = "HowKey"; hk.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	hk.pressed.connect(func(): how.visible = not how.visible; keys.visible = how.visible; hk.text = "How to work the bench ▴" if how.visible else "How to work the bench ▾")
 	left.add_child(hk); left.add_child(how); left.add_child(keys)
-	var rule := HoloTheme.label("To release the clamp: first run once with no argon at the same T and V.", 16, HoloTheme.AMBER, 500); rule.name = "ClampRule"; rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; left.add_child(rule)   # bug 178: the rule is stated before the first try
-	left.custom_minimum_size.x = 300
+	var rule := HoloTheme.label("To release the clamp: first run once with no argon at the same T and V.", 18, HoloTheme.MUTED, 400); rule.name = "ClampRule"; rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; left.add_child(rule)   # bug 178: the rule is stated before the first try
+	left.custom_minimum_size.x = 400
 	row.add_child(left); row.add_child(h._vsep())
 	var right := VBoxContainer.new(); right.add_theme_constant_override("separation", 8); right.mouse_filter = Control.MOUSE_FILTER_IGNORE; right.custom_minimum_size.x = 220
-	right.add_child(HoloTheme.label("Call Kp, bar", 16, HoloTheme.MUTED, 500))
+	right.add_child(HoloTheme.label("Kp, bar", 18, HoloTheme.MUTED, 500))
 	var cr := HBoxContainer.new(); cr.add_theme_constant_override("separation", 6); cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	call_edit = LineEdit.new(); call_edit.name = "CallKp"; call_edit.custom_minimum_size = Vector2(90, 38); call_edit.placeholder_text = "Kp"; call_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	call_edit = LineEdit.new(); call_edit.name = "CallKp"; call_edit.custom_minimum_size = Vector2(90, 38); call_edit.placeholder_text = ""; call_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	call_edit.add_theme_font_override("font", HoloTheme.font(600)); call_edit.add_theme_font_size_override("font_size", HoloTheme.fs(17))
 	for c in ["font_color", "font_uneditable_color", "font_selected_color"]: call_edit.add_theme_color_override(c, HoloTheme.INK)
 	call_edit.add_theme_stylebox_override("normal", HoloTheme.box(Color(0, 0, 0, 0.28), Color(1, 1, 1, 0.20), 1, 8, 6))
 	call_edit.add_theme_stylebox_override("focus", HoloTheme.box(Color(0, 0, 0, 0.4), HoloTheme.TEAL_HI, 2, 8, 6))
 	call_edit.add_theme_stylebox_override("read_only", HoloTheme.box(Color(0, 0, 0, 0.15), Color(1, 1, 1, 0.1), 1, 8, 6))
 	call_edit.text_submitted.connect(func(_t): call_kp_text())
-	call_btn = HoloTheme.button("Call it", "", 16); call_btn.name = "CallBtn"; call_btn.pressed.connect(call_kp_text)
+	call_btn = HoloTheme.button("Call it", "", 18); call_btn.name = "CallBtn"; call_btn.pressed.connect(call_kp_text)
 	cr.add_child(call_edit); cr.add_child(call_btn); right.add_child(cr)
-	call_note = HoloTheme.label("Call it before the first run.", 16, HoloTheme.MUTED, 400); call_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; call_note.custom_minimum_size.x = 220; right.add_child(call_note)
+	call_note = HoloTheme.label("Call it before the first run.", 18, HoloTheme.MUTED, 400); call_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; call_note.custom_minimum_size.x = 220; right.add_child(call_note)
 	run_btn = HoloTheme.button("RUN", "go", 20); run_btn.name = "Run"; run_btn.custom_minimum_size = Vector2(0, 52); run_btn.pressed.connect(run); right.add_child(run_btn)
 	row.add_child(right)
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 6); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,18 +131,20 @@ func _build_cmd() -> void:
 
 func _build_list() -> void:
 	_list = VBoxContainer.new(); _list.add_theme_constant_override("separation", 5); _list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left_lbl = HoloTheme.label("Runs left: 6 of 6", 16, HoloTheme.TEAL_HI, 700); _list.add_child(_left_lbl)
+	_left_lbl = HoloTheme.label("Runs left: 6 of 6", 24, HoloTheme.INK, 700); _list.add_child(_left_lbl)
+	_list.add_child(HoloTheme.label("Second flask: all three tests", 18, HoloTheme.MUTED, 500))
 	for t in TESTS:
 		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 10); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var d := HoloHud.Dot.new(); d.state = "off"; d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var l := HoloTheme.label(t[1], 16, HoloTheme.MUTED, 500)
+		var l := HoloTheme.label(t[1], 18, HoloTheme.MUTED, 500)
 		hb.add_child(d); hb.add_child(l); _list.add_child(hb); _checks[t[0]] = {"dot": d, "label": l}
+		if t[0] in ["gauge", "called"]: hb.visible = false   # the control panel's steps say these two
 	var sep := ColorRect.new(); sep.color = Color(1, 1, 1, 0.10); sep.custom_minimum_size = Vector2(0, 1); sep.mouse_filter = Control.MOUSE_FILTER_IGNORE; _list.add_child(sep)
-	_runs_lbl = HoloTheme.label("Last run", 16, HoloTheme.TEAL_HI, 700); _list.add_child(_runs_lbl)
+	_runs_lbl = HoloTheme.label("Last run", 18, HoloTheme.MUTED, 500); _list.add_child(_runs_lbl)
 	for r in [["P", "Gauge", "%.2f", " bar"], ["alpha", "Dissociated", "%.1f", " %"], ["kp", "Kp, your flask", "%.2f", " bar"]]:
 		var n := HoloNum.new(17, 600); n.fmt = r[2]; n.suffix = r[3]; n.custom_minimum_size.x = 90
 		var hb2 := HBoxContainer.new(); hb2.add_theme_constant_override("separation", 10); hb2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l2 := HoloTheme.label(r[1], 16, HoloTheme.MUTED, 500); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var l2 := HoloTheme.label(r[1], 18, HoloTheme.MUTED, 500); l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb2.add_child(l2); hb2.add_child(n); _list.add_child(hb2); _run_nums[r[0]] = n
 	h._dg_panel = HoloPanel.new(_list, 12); h._dg_panel.name = "Checklist"; h._dg_panel.visible = false; h.add_child(h._dg_panel)
 
@@ -200,10 +249,10 @@ func refresh(li: Dictionary, g: Dictionary) -> void:
 		for k in ["P", "alpha", "kp"]: (_run_nums[k] as HoloNum).set_value(float(last[k]))
 		h._put("flask", "gauge", float(last.P)); h._put("flask", "alpha", float(last.alpha))
 		h._put_txt("flask", "%.2f bar" % float(last.P)); h._put_state("flask", "normal")
-	(_st.T as Label).text = "T wheel  %.2f °C" % f_T.value
-	(_st.V as Label).text = "V wheel  %.2f L" % f_V.value
-	(_st.clamp as Label).text = "Clamp on: the volume is fixed" if f_P.value <= 0.0 else "Clamp released: the piston holds %.2f bar(a)" % f_P.value
-	(_st.argon as Label).text = "Argon valve shut" if aflow <= 0.0 else "Argon valve open"
+	(_st.T as Label).text = "T %.2f °C" % f_T.value
+	(_st.V as Label).text = "V %.2f L" % f_V.value
+	(_st.clamp as Label).text = "Clamp on" if f_P.value <= 0.0 else "Clamp free, %.2f bar(a)" % f_P.value
+	(_st.argon as Label).text = "Argon shut" if aflow <= 0.0 else "Argon open"
 	h._put("flask", "T", f_T.value); h._put("flask", "V", f_V.value); h._put("flask", "Pfix", f_P.value)
 	h._put("argon", "flow", aflow); h._put_txt("argon", "off" if aflow <= 0.0 else "%.2f mol/s" % aflow); h._put_state("argon", "off" if aflow <= 0.0 else "normal")
 	var vs: Dictionary = {}
@@ -220,11 +269,13 @@ func refresh(li: Dictionary, g: Dictionary) -> void:
 		call_edit.editable = live; call_btn.disabled = not live
 		call_note.text = "Call it before the first run."
 	run_btn.disabled = not live
+	if int(li.get("burns", 0)) == 0: _found = false
+	_sync_steps(li)
 	var gl = li.get("goals", [])
 	if _left_lbl != null and gl is Array and gl.size() > 0 and gl[0] is Dictionary:   # phase C: lab time
 		var used := int(li.get("burns", gl[0].get("value", 0))); var mx := int(gl[0].get("target", 10))   # the job's runs, carried across a stop-and-edit
 		_left_lbl.text = "Runs left: %d of %d" % [maxi(0, mx - used), mx]
-		_left_lbl.add_theme_color_override("font_color", HoloTheme.AMBER if mx - used <= 3 else HoloTheme.TEAL_HI)
+		_left_lbl.add_theme_color_override("font_color", HoloTheme.AMBER if mx - used <= 3 else HoloTheme.INK)
 	var fr = li.get("firstRun", null)
 	if fr is Dictionary and live and call_note != null:   # playtest: say the level is done and the printout is coming
 		call_note.text = "Book flask found. The flask settles; your printout in %d s." % maxi(0, int(ceil(float(fr.get("len", 30)) - float(fr.get("t", 0)))))
@@ -239,3 +290,4 @@ func refresh(li: Dictionary, g: Dictionary) -> void:
 		for t in TESTS: if t[0] == k: base = t[1]
 		(_checks[k].label as Label).text = ("✓ " + base) if on else base   # playtest: the done state must be visible
 	_runs_lbl.text = "Last run" if bool(last.has) else "Last run: none yet"
+	for k in _run_nums: ((_run_nums[k] as Control).get_parent() as Control).visible = bool(last.has)   # no empty rows before the first run

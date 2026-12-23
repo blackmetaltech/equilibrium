@@ -13,13 +13,16 @@ var pos: int:
 	get: return key.pos
 var speed_pos: int:
 	get: return speed.pos
+var calm := false     ## interface pass (1223): the desktop bar shows the phase in one word, one key that says what comes next, and the clock's four speeds only while a clock can run
 var clunks := 0       ## times the key clunked (tests)
 
 func _init() -> void:
 	EqStrings.load_strings()
 	add_theme_constant_override("separation", 6); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	calm = GlassSkin.on()
 	key = KeyDial.new(); key.sw = self; add_child(key)
 	speed = SpeedDial.new(); speed.sw = self; add_child(speed)
+	if calm: move_child(speed, 0)   # the key stands at the far right, whatever the clock shows
 
 func set_pos(p: int, animate := true) -> void:
 	p = clampi(p, 0, 2)
@@ -30,16 +33,21 @@ func set_pos(p: int, animate := true) -> void:
 	key.queue_redraw()
 
 func set_speed_pos(i: int) -> void: speed.pos = clampi(i, 0, 3); speed.queue_redraw()
-func set_speed_enabled(on: bool) -> void: speed.enabled = on; speed.queue_redraw()
+func set_speed_enabled(on: bool) -> void:
+	speed.enabled = on; speed.queue_redraw()
+	if plain(): speed.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+func plain() -> bool: return calm and not CbLayout.phone
 func set_speed_note(t: String) -> void:
 	if speed.note != t: speed.note = t; speed.queue_redraw()
 func set_next(i: int, text: String) -> void:
 	if key.next != i or key.next_text != text: key.next = i; key.next_text = text; key.queue_redraw()
+	key.sync_go()
 ## Distance from the bottom edge to the dial centre. The phone's text floor is 19 px (14.5 dp), so its captions need two more lines of room under the labels beside the key.
 static func _cy(compact: bool) -> float: return 50.0 if CbLayout.phone else (24.0 if compact else 30.0)
 func set_compact(c: bool) -> void:
 	var ph := CbLayout.phone
 	key.custom_minimum_size = (Vector2(300, 118) if ph else Vector2(220, 76)) if c else Vector2(290, 96); speed.custom_minimum_size = (Vector2(116, 118) if ph else Vector2(100, 76)) if c else Vector2(124, 96)
+	if plain(): key.custom_minimum_size = Vector2(180, 90) if c else Vector2(230, 96); speed.custom_minimum_size = Vector2(176, 90) if c else Vector2(212, 96)
 	key.compact = c; speed.compact = c; key.queue_redraw(); speed.queue_redraw()
 
 ## The chunky key.
@@ -69,14 +77,44 @@ class KeyDial extends Control:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _click(e.position); accept_event()
 		elif e is InputEventScreenTouch and e.pressed: _click(e.position); accept_event()
 		elif e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER): sw.step_requested.emit(); accept_event()
+	var go: Button            ## the next step, a real key
+	var ready_go := false     ## the plant can take the step: the key is filled
+	const LAMP_X := [12.0, 34.0, 56.0]
+	func sync_go() -> void:
+		if not sw.plain():
+			if go != null: go.visible = false
+			return
+		if go == null:
+			go = HoloTheme.button("", "", 22); go.name = "Go"; go.focus_mode = Control.FOCUS_NONE; go.pressed.connect(func(): sw.step_requested.emit()); add_child(go)
+		go.visible = next >= 0 and next_text != ""
+		if go.text != next_text: go.text = next_text
+		var kind := "go" if ready_go or next == 2 else ""
+		if str(go.get_meta("kind", "-")) != kind: go.set_meta("kind", kind); HoloTheme.style(go, kind)
+		go.position = Vector2(0, size.y - 54.0); go.size = Vector2(size.x, 52.0)
+	func _notification(w: int) -> void:
+		if w == NOTIFICATION_RESIZED and go != null: sync_go()
 	func _click(p: Vector2) -> void:
+		if sw.plain():   # a lamp turns the key straight there; the word and the key itself take one step
+			if p.y < size.y - 56.0 and p.x < 70.0: sw.goto_requested.emit(clampi(int(p.x / 23.0), 0, 2))
+			else: sw.step_requested.emit()
+			return
 		var c := Vector2(size.x * 0.5, size.y - KeySwitch._cy(compact)); var d := p - c
 		if d.length() <= 26.0: sw.step_requested.emit(); return
 		if d.x < -22.0: sw.goto_requested.emit(0)
 		elif d.x > 22.0: sw.goto_requested.emit(2)
 		elif d.y < -22.0: sw.goto_requested.emit(1)
 		else: sw.step_requested.emit()
+	func _draw_plain() -> void:
+		var names := [EqStrings.T("KEY_DESIGN"), EqStrings.T("KEY_COMMISSION"), EqStrings.T("KEY_RUN")]
+		var y := (size.y - 54.0) * 0.5 - 1.0
+		for i in 3:
+			draw_circle(Vector2(LAMP_X[i], y), 6.0, EqTheme.TEAL if i == pos else Color(1, 1, 1, 0.16))
+		EqTheme.ds(self, HoloTheme.font(600), Vector2(76, y + 7.0), "Commissioned" if pos == 1 else str(names[pos]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 78.0, 20, EqTheme.TEXT)
+		if coach: draw_style_box(HoloTheme.box(Color(0, 0, 0, 0), Color(EqTheme.TEAL, 0.45 + 0.45 * sin(Time.get_ticks_msec() * 0.006)), 3, 11, 0), Rect2(-4, size.y - 58.0, size.x + 8, 60)); queue_redraw()
+		if has_focus(): draw_style_box(HoloTheme.box(Color(0, 0, 0, 0), HoloTheme.TEAL_HI, 2, 11, 0), Rect2(-3, size.y - 57.0, size.x + 6, 58))
 	func _draw() -> void:
+		if sw.plain(): sync_go(); _draw_plain(); return
+		if go != null: go.visible = false
 		var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 		var cy := size.y - KeySwitch._cy(compact); var c := Vector2(size.x * 0.5, cy)
 		var rr := 38.0
@@ -133,6 +171,9 @@ class SpeedDial extends Control:
 			angle = move_toward(angle, ANG[pos], 8.0 * dt) if not CbSettings.reduced_motion else ANG[pos]
 			queue_redraw()
 	func _pick(p: Vector2) -> void:
+		if sw.plain():
+			if enabled: sw.speed_chosen.emit(clampi(int(p.x / (size.x / 4.0)), 0, 3))
+			return
 		var d := p - _centre()
 		if d.length() < 20.0: sw.speed_chosen.emit((pos + 1) % 4); return
 		var a := atan2(d.x, -d.y); var best := 0; var bd := 99.0
@@ -150,7 +191,19 @@ class SpeedDial extends Control:
 		elif e is InputEventKey and e.pressed and not e.echo:
 			if e.keycode == KEY_RIGHT: sw.speed_chosen.emit(mini(pos + 1, 3)); accept_event()
 			elif e.keycode == KEY_LEFT: sw.speed_chosen.emit(maxi(pos - 1, 0)); accept_event()
+	func _draw_plain() -> void:   # four cells in a row, the one in use lit; the note over them; nothing at all while no clock can run
+		if not enabled: return
+		var w := size.x / 4.0; var y := size.y - 54.0; var f := HoloTheme.font(600)
+		for i in 4:
+			var r := Rect2(i * w + 2, y, w - 4, 52); var on := i == pos
+			draw_style_box(HoloTheme.box(Color(EqTheme.TEAL, 0.28) if on else Color(1, 1, 1, 0.06), HoloTheme.TEAL_HI if on else Color(1, 1, 1, 0.0), 1, 8, 0), r)
+			var tc := EqTheme.TEXT if on else EqTheme.BAR_DIM; var m := r.get_center()
+			if i == 0: draw_rect(Rect2(m.x - 6, m.y - 8, 4, 16), tc); draw_rect(Rect2(m.x + 2, m.y - 8, 4, 16), tc)
+			else: EqTheme.ds(self, f, Vector2(r.position.x, m.y + 7), EqStrings.T("SPEED_%d" % i), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 20, tc)
+		if note != "": EqTheme.ds(self, EqStrings.font("cap"), Vector2(0, y * 0.5 + 6.0), note, HORIZONTAL_ALIGNMENT_CENTER, size.x, EqTheme.fs(EqTheme.BAR_PX), EqTheme.AMBER)
+		if has_focus(): draw_style_box(HoloTheme.box(Color(0, 0, 0, 0), HoloTheme.TEAL_HI, 2, 10, 0), Rect2(0, y - 2, size.x, 56))
 	func _draw() -> void:
+		if sw.plain(): _draw_plain(); return
 		var f := EqStrings.font("cap"); var sz := EqTheme.fs(EqTheme.BAR_PX)
 		var msz := EqTheme.fs(22)   # 0.13: the 1x 4x 16x marks read about 12 px at 1600x900 (scale 0.83); Look 3 type pass: 22 (the condensed caps read small)
 		var c := _centre()

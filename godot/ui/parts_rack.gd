@@ -56,14 +56,17 @@ class Tile extends Control:
 	func frame_style() -> Array:
 		if selected: return [EqTheme.TEAL, 3.0]
 		if has_focus() or focused: return [Color("#E8F1EC"), 2.0]
-		return [EqTheme.ENAMEL_LO, 1.5]
+		return [EqTheme.ENAMEL_LO, 1.5] if not calm() else [Color(1, 1, 1, 0.0), 1.0]
+	func calm() -> bool: return GlassSkin.on() and not CbLayout.phone   ## interface pass (1223): a tile is its symbol, its name and its price on the dark tray: no slab, no tape, no pip for a single part
 	## True when the player would read this tile as the armed one.
 	func looks_selected() -> bool: return frame_style() == [EqTheme.TEAL, 3.0]
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var bg := EqTheme.ENAMEL_HI if not _hover else EqTheme.ENAMEL_HI.lightened(0.1)
+		if calm(): bg = Color(1, 1, 1, 0.10 if _hover else 0.0)
 		if selected: bg = EqTheme.ENAMEL_HI.lerp(EqTheme.TEAL, 0.25)
-		draw_rect(r.grow(-1), bg); draw_rect(Rect2(1, 1, size.x - 2, 2), Color(1, 1, 1, 0.18))
+		draw_rect(r.grow(-1), bg)
+		if not calm(): draw_rect(Rect2(1, 1, size.x - 2, 2), Color(1, 1, 1, 0.18))
 		var fr := frame_style(); draw_rect(r.grow(-1), fr[0], false, fr[1])
 		if coach:
 			var a := 0.45 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
@@ -80,7 +83,7 @@ class Tile extends Control:
 			queue_redraw()
 		var col := EqTheme.TEXT if available else EqTheme.DIM.darkened(0.2)
 		# Dymo name (16 px: a name too wide for the tape goes on two strips, never smaller type), price and pips along the foot
-		var lf := EqTheme.font("dymo"); var ls := EqTheme.fs(13); var lt := label
+		var lf := EqTheme.font("dymo"); var ls := EqTheme.fs(13 if not calm() else 18); var lt := label
 		var lines: Array = [lt]
 		if lf.get_string_size(lt, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 10.0 > size.x - 8.0 and lt.find(" ") >= 0:
 			var best := 1e9; var cut := 0
@@ -97,11 +100,13 @@ class Tile extends Control:
 			var tx: String = lines[li]
 			var lw := minf(lf.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x + 10.0, size.x - 8.0)
 			var lr := Rect2((size.x - lw) * 0.5, size.y - foot - tape_h * float(lines.size() - li), lw, tape_h - 1.0)
+			if calm(): EqTheme.ds(self, lf, Vector2(2, lr.position.y + 16), tx, HORIZONTAL_ALIGNMENT_CENTER, size.x - 4.0, ls, EqTheme.TEXT if available else EqTheme.DIM); continue
 			draw_rect(lr, EqTheme.DYMO_TAPE); EqTheme.ds(self, lf, lr.position + Vector2(5, 16), tx, HORIZONTAL_ALIGNMENT_LEFT, lw - 6.0, ls, EqTheme.DYMO_TEXT)
 		var mf := EqTheme.font("semi"); var ms := EqTheme.fs(13)
 		var ptxt := ("$" + CbKit.num(float(price), 0)) if price != null else ""
-		EqTheme.ds(self, mf, Vector2(6, size.y - 7), ptxt, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, ms, EqTheme.TEXT if available else EqTheme.DIM)
-		if limit != null:
+		if calm(): EqTheme.ds(self, EqTheme.font("sans"), Vector2(2, size.y - 7), ptxt + ("  ×%d" % (int(limit) - count) if limit != null and int(limit) - count > 1 else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x - 4.0, 18, EqTheme.BAR_DIM if available else EqTheme.DIM)
+		else: EqTheme.ds(self, mf, Vector2(6, size.y - 7), ptxt, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62, ms, EqTheme.TEXT if available else EqTheme.DIM)
+		if limit != null and not calm():
 			var n := mini(int(limit), 6)
 			for i in range(n):
 				var c := Vector2(size.x - 8.0 - (n - 1 - i) * 9.0, size.y - 13.0)
@@ -112,7 +117,7 @@ class Tile extends Control:
 			draw_rect(Rect2(3, size.y * 0.30, size.x - 6, 23), Color(0, 0, 0, 0.62))
 			EqTheme.ds(self, lf, Vector2(3, size.y * 0.30 + 17.0), cap, HORIZONTAL_ALIGNMENT_CENTER, size.x - 6.0, cs, EqTheme.TEXT.darkened(0.15))
 		if hint != "":
-			EqTheme.ds(self, mf, Vector2(6, 19), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(18), EqTheme.TEXT.darkened(0.1))
+			EqTheme.ds(self, mf, Vector2(6, 19), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, EqTheme.fs(18), EqTheme.TEXT.darkened(0.1) if not calm() else Color(EqTheme.BAR_DIM, 0.75))
 
 static func build(app) -> Control:
 	var rack := PartsRack.new(); rack.app = app
