@@ -208,26 +208,33 @@ func _seg(a: Vector3, b: Vector3, r: float, mat: Material, parent: Node = self, 
 	return n
 ## A flange pair with a bolt ring at p along direction d.
 func _flange(p: Vector3, d: Vector3, r: float, parent: Node = self) -> void:
-	var f := _seg(p - d * 0.04, p + d * 0.04, r * 1.75, M.steel_dull, parent, 24)
-	var n := 8 if r < 0.12 else 12
-	var up := Vector3.UP if absf(d.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
-	var x := up.cross(d).normalized(); var y := d.cross(x).normalized()
-	for i in n:
-		var a := TAU * i / n
-		var q := p + (x * cos(a) + y * sin(a)) * r * 1.45
-		_seg(q - d * 0.07, q + d * 0.07, r * 0.09 + 0.006, M.black, parent, 6)
+	var y := d.normalized(); var up := Vector3.UP if absf(y.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	var x := up.cross(y).normalized(); var z := x.cross(y).normalized()
+	var f := Kit.part("flange", parent, Transform3D(Basis(x * r, y * r, z * r), p), M.steel_dull)
 	f.name = "flange"
 ## A pipe run through points: straight cylinders, elbow spheres, flanges at the ends and every ~6 m; `clad` jackets it as insulated.
 func _pipe(pts: Array, r: float, mat: Material = null, parent: Node = self, flanges := true) -> void:
 	var m: Material = mat if mat != null else M.clad
+	var cut := []   # how far each corner's bend reaches along its two legs
+	for i in pts.size(): cut.append(0.0)
+	for i in range(1, pts.size() - 1):
+		var u: Vector3 = ((pts[i] as Vector3) - (pts[i - 1] as Vector3)); var v: Vector3 = ((pts[i + 1] as Vector3) - (pts[i] as Vector3)); var ang := u.angle_to(v) if u.length() > 1e-4 and v.length() > 1e-4 else 0.0
+		if ang < 0.05 or ang > 3.0: continue
+		var room := minf(u.length() * (1.0 if i == 1 else 0.5), v.length() * (1.0 if i == pts.size() - 2 else 0.5)) * 0.96
+		var R := minf(r * 3.0, room / tan(ang * 0.5))
+		if R < r * 1.05: continue   # no room to bend: the ball joint below
+		cut[i] = R * tan(ang * 0.5); _mi(Kit.bend(pts[i], u.normalized(), v.normalized(), R, r), Vector3.ZERO, m, parent)
+		if r >= 0.06:   # the weld beads where the bend meets the straights
+			for w in [(pts[i] as Vector3) - u.normalized() * cut[i], (pts[i] as Vector3) + v.normalized() * cut[i]]: _seg(w - (u if w == (pts[i] as Vector3) - u.normalized() * cut[i] else v).normalized() * 0.006, w + (u if w == (pts[i] as Vector3) - u.normalized() * cut[i] else v).normalized() * 0.006, r * 1.035, M.steel_dull, parent, 20)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
-		_seg(a, b, r, m, parent)
+		var dd := (b - a).normalized()
+		_seg(a + dd * cut[i], b - dd * cut[i + 1], r, m, parent, 24)
 		if flanges:
 			var L := a.distance_to(b); var d := (b - a).normalized()
 			var k := int(L / 6.0)
 			for j in range(1, k + 1): _flange(a + d * (L * j / (k + 1)), d, r, parent)
-		if i > 0: _sph(r * 1.02, a, m, parent)
+		if i > 0 and cut[i] == 0.0: _sph(r * 1.02, a, m, parent)
 	if flanges and pts.size() > 1:
 		_flange((pts[0] as Vector3).lerp(pts[1], 0.0) + ((pts[1] as Vector3) - (pts[0] as Vector3)).normalized() * 0.15, ((pts[1] as Vector3) - (pts[0] as Vector3)).normalized(), r, parent)
 		var e: Vector3 = pts[pts.size() - 1]; var e2: Vector3 = pts[pts.size() - 2]
@@ -286,9 +293,9 @@ func _build_env() -> void:
 	_mats()
 	env = Environment.new()
 	var dusk: bool = get_script() != LabWorld and OS.get_environment("CB_HALL_NIGHT") != "1"   # 11-29: the build hall at dusk (Poly Haven industrial_sunset_02, CC0): the old night made the glass wall a black void; L00 keeps its night shift
-	var sky := Sky.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://look2/assets/industrial_sunset_02_2k.hdr" if dusk else "res://look2/assets/dikhololo_night_1k.hdr"); pano.energy_multiplier = 0.12 if get_script() == LabWorld else (0.3 if dusk else 0.22); sky.sky_material = pano   # round 3: a darker night outside the L00 hall
+	var sky := Sky.new(); var pano := PanoramaSkyMaterial.new(); pano.panorama = load("res://look2/assets/industrial_sunset_02_2k.hdr" if dusk else "res://look2/assets/dikhololo_night_1k.hdr"); pano.energy_multiplier = 0.20 if get_script() == LabWorld else (0.3 if dusk else 0.22); sky.sky_material = pano   # round 3: a darker night outside the L00 hall
 	env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.26 if get_script() == LabWorld else 0.35; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.42 if get_script() == LabWorld else 0.35; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 1.1; env.tonemap_white = 6.0
 	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_bloom = 0.06; env.glow_hdr_threshold = 1.1; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.ssao_enabled = true; env.ssao_radius = 1.4; env.ssao_intensity = 2.2
@@ -449,16 +456,13 @@ func _hall_walls() -> void:
 
 func _build_loop() -> void:
 	# plinth slab under the equipment
-	_box(Vector3(46, 0.18, 9), Vector3(0, 0.09, -3.0), _pbr("concrete_floor_worn_02", 0.2, Color(0.6, 0.6, 0.6)))
+	_box(Vector3(46, 0.18, 9), Vector3(0, 0.09, -3.0), _shader("floor", {"diff": _tex("concrete_floor_02_diff"), "rgh": _tex("concrete_floor_02_rough"), "nor": _tex("concrete_floor_02_nor"), "wet": 0.25, "contrast": 0.5, "tint": Color(0.60, 0.68, 0.66)}))
 	var Y := 1.4   ## pipe rack height across the loop
 	# --- feed: a bank of six gas bottles in a cage, a manifold ---
 	var fx := -22.0; var fz := -4.0
-	for i in 6:
-		var p := Vector3(fx - 1.0 + (i % 3) * 0.55, 0.18, fz - 0.3 + (i / 3) * 0.6)
-		_cyl(0.23, 1.6, p + Vector3(0, 0.98, 0), M.paint_blue)
-		_sph(0.23, p + Vector3(0, 1.78, 0), M.paint_blue, self, true)
-		_cyl(0.05, 0.2, p + Vector3(0, 2.0, 0), M.brass)
-	_box(Vector3(2.1, 0.06, 1.7), Vector3(fx - 0.45, 2.4, fz), M.paint_grey)
+	var fk := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.2), Vector3(fx - 0.45, 0.18, fz)); var fb := _coat(Color(0.16, 0.27, 0.46), 0.3, 0.3, 0.42, 0.05)   # the kit's cylinder pack (tools/forge/plant_kit.py)
+	for i in 6: Kit.part("gas_cylinder", self, fk * Transform3D(Basis(Vector3.UP, 0.8 * i), Vector3((i % 3 - 1) * 0.34, 0.065, (i / 3) * 0.36 - 0.18)), fb)
+	Kit.part("cylinder_rack", self, fk, M.steel_dull)
 	_pipe([Vector3(fx - 1.3, 2.15, fz), Vector3(fx + 0.6, 2.15, fz), Vector3(fx + 0.6, Y, fz), Vector3(-18.0, Y, fz)], 0.05, M.steel)
 	anchors["feed"] = Vector3(fx - 0.4, 2.8, fz); radius["feed"] = 1.6
 	# --- mixer: a tee with a static-mixer housing ---
@@ -468,26 +472,33 @@ func _build_loop() -> void:
 	anchors["mixer"] = Vector3(-17.5, Y + 0.6, fz); radius["mixer"] = 1.0
 	# --- recycle compressor: skid, motor, coupling guard, casing with suction/discharge ---
 	var cx := -13.0
-	_box(Vector3(5.2, 0.25, 2.0), Vector3(cx, 0.3, fz), M.paint_grey)
-	comp_body = Node3D.new(); comp_body.position = Vector3(cx, 0.42, fz); add_child(comp_body)
-	_cyl(0.55, 1.8, Vector3(-1.4, 0.6, 0), M.paint_green, comp_body).rotation_degrees.z = 90   # motor
-	for i in 10: _torus(0.56, 0.02, Vector3(-2.15 + i * 0.16, 0.6, 0), M.paint_green, comp_body).rotation_degrees.z = 90   # cooling fins
-	_box(Vector3(0.7, 0.5, 0.5), Vector3(-0.15, 0.6, 0), M.yellow, comp_body)   # coupling guard
-	comp_shaft = _cyl(0.06, 0.5, Vector3(-0.15, 0.6, 0), M.steel, comp_body); comp_shaft.rotation_degrees.z = 90
-	_cyl(0.62, 1.6, Vector3(1.2, 0.75, 0), M.paint_blue, comp_body).rotation_degrees.z = 90   # barrel casing
-	_cyl(0.7, 0.12, Vector3(0.45, 0.75, 0), M.steel_dull, comp_body).rotation_degrees.z = 90
-	_cyl(0.7, 0.12, Vector3(1.95, 0.75, 0), M.steel_dull, comp_body).rotation_degrees.z = 90
-	_pipe([Vector3(-16.5, Y, fz), Vector3(cx + 0.9, Y, fz), Vector3(cx + 0.9, 1.75, fz)], 0.12, M.steel)
-	_pipe([Vector3(cx + 1.6, 1.75, fz), Vector3(cx + 1.6, 3.4, fz), Vector3(-7.0, 3.4, fz)], 0.1, M.steel)
-	_gauge(Vector3(cx + 1.6, 2.6, fz + 0.18), Vector3(0, 0, 1), self, 0.72)
+	comp_body = Node3D.new(); comp_body.position = Vector3(cx, 0.18, fz); add_child(comp_body)
+	Kit.part("compressor", comp_body, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 0.85), Vector3.ZERO), _coat(Color(0.17, 0.31, 0.46), 0.15, 0.25, 0.4, 0.15))
+	comp_shaft = _cyl(0.05, 0.3, Vector3(-0.38, 1.23, 0), M.steel, comp_body); comp_shaft.rotation_degrees.z = 90   # turns inside its guard
+	_pipe([Vector3(-16.5, Y, fz), Vector3(-15.9, Y, fz), Vector3(-15.9, 2.95, fz), Vector3(cx + 0.38, 2.95, fz), Vector3(cx + 0.38, 2.22, fz)], 0.12, M.steel)
+	_pipe([Vector3(cx + 1.23, 2.22, fz), Vector3(cx + 1.23, 3.4, fz), Vector3(-7.0, 3.4, fz)], 0.1, M.steel)
+	_gauge(Vector3(cx + 1.23, 2.75, fz + 0.18), Vector3(0, 0, 1), self, 0.72)
 	anchors["compressor"] = Vector3(cx, 2.3, fz); radius["compressor"] = 2.0
-	_stencil("compressor", Vector3(cx + 1.2, 1.17, fz + 0.635), Vector3(0, 0, 1), 0.003)
+	_stencil("compressor", Vector3(cx + 0.81, 0.88, fz + 0.78), Vector3(0, 0, 1), 0.003)
 	# --- fired preheater: refractory box, peep ports with flame, burner, stack to the roof ---
 	var hx := -7.0
-	_box(Vector3(3.0, 4.2, 2.6), Vector3(hx, 2.28, fz), M.heat_paint)
-	for i in 4: _box(Vector3(3.08, 0.08, 2.68), Vector3(hx, 0.6 + i * 1.2, fz), M.black)
-	_box(Vector3(2.0, 1.6, 1.8), Vector3(hx + 0.3, 5.2, fz - 0.2), M.heat_paint)      # convection section on top of the radiant box
-	for i in 3: _box(Vector3(2.06, 0.06, 1.86), Vector3(hx + 0.3, 4.6 + i * 0.6, fz - 0.2), M.black)
+	var panel := _shader("panel", {"soot_y0": 3.4, "soot_y1": 6.2})
+	_box(Vector3(3.0, 4.2, 2.6), Vector3(hx, 2.28, fz), panel)
+	for i in 5:   # angle-iron ribs and corner buckstays: a boxed furnace, not stacked blocks
+		var ry := 0.5 + i * 0.95
+		for sz in [-1.0, 1.0]: _box(Vector3(3.04, 0.07, 0.014), Vector3(hx, ry, fz + sz * 1.307), M.steel_dull); _box(Vector3(3.04, 0.012, 0.08), Vector3(hx, ry - 0.03, fz + sz * 1.34), M.steel_dull)
+		for bx in [-1.0, 1.0]: _box(Vector3(0.014, 0.07, 2.64), Vector3(hx + bx * 1.507, ry, fz), M.steel_dull); _box(Vector3(0.08, 0.012, 2.64), Vector3(hx + bx * 1.54, ry - 0.03, fz), M.steel_dull)
+	for bx in [-1.5, 1.5]: for bz in [-1.3, 1.3]: _box(Vector3(0.09, 4.25, 0.09), Vector3(hx + bx, 2.28, fz + bz), M.steel_dull)
+	_box(Vector3(2.0, 1.2, 1.8), Vector3(hx + 0.3, 4.98, fz - 0.2), panel)      # convection section on top of the radiant box
+	for i in 2:
+		for sz in [-1.0, 1.0]: _box(Vector3(2.04, 0.07, 0.014), Vector3(hx + 0.3, 4.66 + i * 0.6, fz - 0.2 + sz * 0.907), M.steel_dull)
+	_box(Vector3(2.1, 0.32, 0.3), Vector3(hx + 0.3, 5.0, fz + 0.85), M.steel_dull)   # header box
+	_cyl(0.95, 0.7, Vector3(hx + 0.6, 5.93, fz - 0.4), panel, self, 0.4, 32)   # the breeching into the stack
+	_box(Vector3(3.5, 0.05, 0.9), Vector3(hx, 4.42, fz + 1.75), M.plate)   # a walkway at the convection level with its rail, a ladder up to it
+	for i in 5: _seg(Vector3(hx - 1.7 + i * 0.85, 4.42, fz + 2.18), Vector3(hx - 1.7 + i * 0.85, 5.47, fz + 2.18), 0.02, M.yellow)
+	for yy in [4.95, 5.47]: _seg(Vector3(hx - 1.7, yy, fz + 2.18), Vector3(hx + 1.7, yy, fz + 2.18), 0.02, M.yellow)
+	for sx in [-0.2, 0.2]: _seg(Vector3(hx + 1.45 + sx, 0.18, fz + 2.28), Vector3(hx + 1.45 + sx, 5.4, fz + 2.28), 0.022, M.yellow)
+	for i in 14: _seg(Vector3(hx + 1.25, 0.5 + i * 0.3, fz + 2.28), Vector3(hx + 1.65, 0.5 + i * 0.3, fz + 2.28), 0.013, M.yellow)
 	for i in 3:   # burner row under the floor: tile throats with a flame in each
 		var bp := Vector3(hx - 0.9 + i * 0.9, 0.16, fz + 0.6)
 		_cyl(0.2, 0.12, bp, M.refractory)
@@ -515,10 +526,8 @@ func _build_loop() -> void:
 	# cooling water: supply from the pump, return to the wall (outside to the towers)
 	var pz := fz - 3.2
 	pump_body = Node3D.new(); pump_body.position = Vector3(kx - 0.5, 0.18, pz); add_child(pump_body)
-	_box(Vector3(2.2, 0.2, 0.8), Vector3(0, 0.1, 0), M.paint_grey, pump_body)
-	_cyl(0.3, 0.9, Vector3(-0.5, 0.5, 0), M.paint_blue, pump_body).rotation_degrees.z = 90
-	pump_shaft = _box(Vector3(0.3, 0.25, 0.25), Vector3(0.1, 0.5, 0), M.yellow, pump_body)
-	_sph(0.32, Vector3(0.6, 0.5, 0), M.paint_green, pump_body)
+	Kit.part("pump", pump_body, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.25), Vector3(-0.1, 0, 0)), _coat(Color(0.14, 0.40, 0.33), 0.15, 0.25, 0.4, 0.1))
+	pump_shaft = _box(Vector3(0.1, 0.06, 0.06), Vector3(-0.45, 0.69, 0), M.yellow, pump_body)
 	_pipe([Vector3(kx + 0.1, 0.68, pz), Vector3(kx + 0.1, 0.68, fz - 0.9), Vector3(kx + 1.2, 0.68, fz - 0.9), Vector3(kx + 1.2, 1.15, fz - 0.4)], 0.09, M.paint_green, self, false)
 	_pipe([Vector3(kx + 1.6, 0.68, pz), Vector3(-6.0, 0.68, pz), Vector3(-6.0, 0.68, -14.9)], 0.1, M.paint_green)   # supply from the wall
 	var ret := [Vector3(kx - 1.2, 2.15, fz - 0.4), Vector3(kx - 1.2, 2.9, fz - 0.4), Vector3(kx - 1.2, 2.9, -12.0), Vector3(2.0, 2.9, -12.0), Vector3(2.0, 2.9, -14.9)]
@@ -554,6 +563,9 @@ func _build_loop() -> void:
 	m_beds = _shader("beds", {"heat": 0.15, "emit_gain": 1.3})
 	for i in 3: _cyl(vr * 0.9, 1.6, Vector3(vx, vb + 1.4 + i * 2.5, vz), m_beds, self, -1.0, 32)
 	var hero := SpotLight3D.new(); hero.light_color = Color(0.82, 0.9, 1.0); hero.light_energy = 16.0; hero.spot_range = 30.0; hero.spot_angle = 16.0; hero.shadow_enabled = true
+	for it in [["dial_gauge", 0.5, 3.4], ["transmitter", -0.9, 2.2], ["transmitter", 1.0, 6.4]]:   # field instruments on the converter's shell
+		var idr := Vector3(sin(float(it[1])), 0, cos(float(it[1]))); var ip := Vector3(vx, vb + float(it[2]), vz) + idr * vr
+		_seg(ip, ip + idr * 0.14, 0.024, M.steel_dull, self, 12); Kit.part(str(it[0]), self, Transform3D(Basis(Vector3.UP.cross(idr).normalized() * 1.6, Vector3.UP * 1.6, idr * 1.6), ip + idr * 0.13), _coat(Color(0.12, 0.32, 0.46)))
 	hero.light_volumetric_fog_energy = 5.0; hero.position = Vector3(vx + 9.0, 15.5, vz + 6.0); add_child(hero); hero.look_at(Vector3(vx, vb + 3.5, vz))   # cool key on the hero vessel through the haze
 	conv_light = OmniLight3D.new(); conv_light.light_color = Color(1.0, 0.35, 0.1); conv_light.light_energy = 0.0; conv_light.omni_range = 6.0; conv_light.position = Vector3(vx, vb + 5.0, vz + 1.6); add_child(conv_light)
 	# heat shimmer above the head
@@ -621,10 +633,7 @@ func _build_loop() -> void:
 	_pipe([Vector3(tx, 1.3, tz), Vector3(tx, 0.9, tz), Vector3(tx, 0.9, 3.5), Vector3(-18.0, 0.9, 3.5), Vector3(-18.0, 0.9, fz + 0.2), Vector3(-17.5, Y - 0.12, fz + 0.2)], 0.08, M.steel)
 	# recycle valve with handwheel and actuator
 	var vp := Vector3(4.0, 0.9, 3.5)
-	_box(Vector3(0.5, 0.4, 0.4), vp, M.paint_blue)
-	_cyl(0.18, 0.5, vp + Vector3(0, 0.45, 0), M.steel)
-	_cyl(0.3, 0.25, vp + Vector3(0, 0.8, 0), M.paint_blue)
-	_torus(0.22, 0.015, vp + Vector3(0.0, 0.3, 0.35), M.red).rotation_degrees.x = 90
+	Kit.part("control_valve", self, Kit.along(vp, Vector3.RIGHT, 0.085), _coat(Color(0.16, 0.30, 0.50), 0.15, 0.2, 0.4, 0.1))
 	anchors["valve"] = vp + Vector3(0, 1.2, 0); radius["valve"] = 0.8
 	# product: liquid ammonia to a small tank
 	_pipe([Vector3(sx, 0.4, vz + 0.6), Vector3(sx, 0.4, 5.5), Vector3(19.5, 0.4, 5.5)], 0.05, M.steel, self, false)
@@ -633,7 +642,7 @@ func _build_loop() -> void:
 	_box(Vector3(0.9, 0.5, 0.02), Vector3(20.5, 1.7, 6.41), _flat(Color(0.95, 0.95, 0.9), 0, 0.6))
 	anchors["product"] = Vector3(20.5, 3.4, 5.5); radius["product"] = 1.3
 	# pipe supports under the low rack
-	for x in range(-20, 18, 4): _box(Vector3(0.12, 1.25, 0.12), Vector3(float(x), 0.8, fz + 0.0) if absf(float(x) - (-13.0)) > 2.5 else Vector3(float(x), -5, 0), M.paint_grey)
+	for x in [-20.4, -19.2]: _box(Vector3(0.12, 1.25, 0.12), Vector3(x, 0.8, fz), M.paint_grey)   # only where the rack is at this height (posts stood alone in front of the vessels)
 var gauge_pos := Vector3.ZERO
 var conv_top := Vector3.ZERO
 
@@ -1114,6 +1123,7 @@ func _dished(r: float, pos: Vector3, mat: Material, parent: Node, up := true) ->
 		var a := PI * 0.5 * float(i) / 12.0
 		prof.append(Vector2(r * cos(a), (r * 0.5) * sin(a) * (1.0 if up else -1.0)))
 	prof.append(Vector2(0.0, (r * 0.5) * (1.0 if up else -1.0)))
+	if up: prof.reverse()   # the lathe's front is on the left of the profile's direction: an upper head drawn from its rim was inside out (every vessel's top was a hole with a flat lid in it)
 	_lathe(prof, 40, mat, pos, parent, true)
 
 ## A vertical pressure vessel: shell, two dished heads, insulation cladding with seams, nozzles with flanges, a manway with its davit,
@@ -1155,10 +1165,14 @@ func _vessel(c: Vector3, r: float, h: float, shell: Material, parent: Node, opts
 	# manway: a round cover with a bolt ring and a davit arm
 	var ma := float(opts.get("manway_ang", PI * 0.5))
 	var md := Vector3(cos(ma), 0, sin(ma)); var mp := Vector3(c.x, y0 + 1.0, c.z) + md * r
-	var dv := Vector3(-md.z, 0, md.x) * float(opts.get("davit_side", 1.0)) * 0.32   # the davit swings sideways, away from the ladder
-	_seg(mp, mp + md * 0.22, 0.28, sm if not clad else M.steel_dull, parent); _flange(mp + md * 0.22, md, 0.2, parent)
-	_seg(mp + md * 0.3 + dv, mp + md * 0.3 + dv + Vector3(0, 0.55, 0), 0.025, M.steel_dull, parent)
-	_seg(mp + md * 0.3 + dv + Vector3(0, 0.55, 0), mp + md * 0.3 + Vector3(0.0, 0.55, 0), 0.02, M.steel_dull, parent)
+	var mk := clampf(r * 0.95, 0.55, 0.95); var mx := Kit.along(mp - md * 0.03, md, mk)
+	if float(opts.get("davit_side", 1.0)) < 0.0: mx.basis.z = -mx.basis.z; mx.basis.y = -mx.basis.y; mx = Transform3D(Basis(mx.basis.x, -mx.basis.y, mx.basis.z), mx.origin) if mx.basis.determinant() < 0.0 else mx
+	Kit.part("manway", parent, mx, sm if not clad else M.steel_dull)
+	if h > 1.4 and tier != "compat":   # field instruments: a dial gauge and a transmitter on the shell, their impulse lines out of a boss
+		for it in [["dial_gauge", 0.62, 0.62], ["transmitter", -0.55, 0.72]]:
+			var ia: float = ma + float(it[1]); var idr := Vector3(cos(ia), 0, sin(ia)); var ip := Vector3(c.x, y0 + h * float(it[2]), c.z) + idr * r
+			_seg(ip, ip + idr * 0.13, 0.022, M.steel_dull, parent, 12); var fw := idr; var sd := Vector3.UP.cross(fw).normalized()
+			Kit.part(str(it[0]), parent, Transform3D(Basis(sd * 1.5, Vector3.UP * 1.5, fw * 1.5), ip + idr * 0.12), _paint(Color(0.12, 0.32, 0.46)))
 	if bool(opts.get("ladder", false)):   # caged ladder up the side and a ring platform under the top head
 		var la := float(opts.get("ladder_ang", -PI * 0.5))
 		var ld := Vector3(cos(la), 0, sin(la)); var lb := Vector3(c.x, 0, c.z) + ld * (r + 0.35)
@@ -1223,11 +1237,7 @@ func _drum(c: Vector3, r: float, length: float, mat: Material, parent: Node, cla
 
 ## A gate valve with a handwheel on a horizontal line at p, axis d.
 func _valve(p: Vector3, d: Vector3, r: float, parent: Node, col := Color(0.62, 0.12, 0.08)) -> void:
-	var body := _paint(col)
-	_seg(p - d * r * 1.6, p + d * r * 1.6, r * 1.5, body, parent, 12)
-	_flange(p - d * r * 1.7, d, r, parent); _flange(p + d * r * 1.7, d, r, parent)
-	_seg(p, p + Vector3(0, r * 4.0, 0), r * 0.35, M.steel_dull, parent, 8)
-	_torus(r * 1.6, r * 0.18, p + Vector3(0, r * 4.0, 0), body, parent)
+	Kit.part("gate_valve", parent, Kit.along(p, d, r), _paint(col))
 
 ## A wide-flange (H) beam from a to b: a web and two flanges as boxes. `up` says which way the beam's depth runs (it must not be along the beam).
 func _ibeam(a: Vector3, b: Vector3, depth: float, fw: float, t: float, mat: Material, parent: Node, up := Vector3.UP) -> void:

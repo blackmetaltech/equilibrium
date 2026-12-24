@@ -39,4 +39,10 @@ void fragment() {
 	METALLIC = mix(metallic, 0.9, strap);
 	ROUGHNESS = clamp(mix(mix(rough + (emb - 0.5) * 0.14, 0.32, strap), 0.7, band) + g * 0.3, 0.1, 1.0);
 	METALLIC = mix(METALLIC, 0.05, band);
+	// thin sheet is never flat: dents and an oil-canned panel between the straps bend every reflection; rivets sit along the lap
+	vec3 q = lp * vec3(3.1, 2.3, 3.1) + floor(y) * 3.7; float e = 0.05;
+	vec3 dn = vec3(vnoise(q + vec3(e, 0, 0)) - vnoise(q - vec3(e, 0, 0)), vnoise(q + vec3(0, e, 0)) - vnoise(q - vec3(0, e, 0)), vnoise(q + vec3(0, 0, e)) - vnoise(q - vec3(0, 0, e))) / (2.0 * e);
+	vec3 dl = dn * 0.045 + vec3(0.0, sign(fy - 0.5) * seam * 0.5, 0.0);
+	float rv = 1.0 - smoothstep(0.010, 0.016, length(vec2((ang - 2.13) * length(lp.xz), (fract(lp.y / 0.12) - 0.5) * 0.12))); ALBEDO = mix(ALBEDO, vec3(0.42), rv);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(dl, 0.0)).xyz);
 }

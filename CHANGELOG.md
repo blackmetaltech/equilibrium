@@ -3,6 +3,13 @@
 All notable changes to EQUILIBRIUM. The release workflow publishes the section whose heading contains `[x.y.z]`.
 Each version is one themed layer (the GIGAWATT pattern). A release is made with the owner's go-ahead.
 
+## [Unreleased]
+### Changed
+- **The plant's hardware is modelled.** Flanges with studs and nuts, gate valves with yoke and handwheel, control valves, a split-casing compressor train, process pumps, gas cylinder packs, manways on davits, dial gauges and transmitters. Pipes bend through elbows with weld beads instead of ball joints.
+- **The hall is lit for work.** More daylight through the glass, brighter high bays, a sealed slab floor with joints, cladding that dents and reflects. The fired heater of Night Shift is a boxed furnace with a walkway.
+### Fixed
+- The top head of every vessel was drawn inside out, so tanks looked open with a flat lid inside.
+
 ## [0.15.0] - 2026-12-19 · "Pocket Works" (saves, mobile port, onboarding)
 Mobile is a preview-quality port: debug-signed Android APK, tested only by the owner on one phone. Desktop gains the new saves, the introduction and the touch-aware cards.
 - **Launch options and splash:** the BLACKMETAL studio launch screen and launch options.

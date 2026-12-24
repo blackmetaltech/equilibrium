@@ -60,18 +60,18 @@ func setup(role_ids: Dictionary) -> void: ids = role_ids; rebuild()
 ## Hall look pass (12-05): the build hall after hours, like the L14 lab. Little ambient light, the dusk low through the glass, haze, and each unit a lit
 ## island under its own lamp (_unit_keys). The storage shelving along the glass wall goes: drums and gas bottles were the backdrop of every hero frame.
 func _hall_mood() -> void:
-	env.ambient_light_energy = 0.14
-	if env.sky != null and env.sky.sky_material is PanoramaSkyMaterial: (env.sky.sky_material as PanoramaSkyMaterial).energy_multiplier = 0.1   # late dusk: the glass glows, it does not light the hall
+	env.ambient_light_energy = 0.30   # 12-24 (3D pass): the hall is lit for work, not found by torchlight; the units' own lamps still lead the eye
+	if env.sky != null and env.sky.sky_material is PanoramaSkyMaterial: (env.sky.sky_material as PanoramaSkyMaterial).energy_multiplier = 0.26   # late dusk: the glass glows, it does not light the hall
 	for g in get_children():   # the LED strip on the glass wall's head beam: at eye level it was a white line across the top of every frame
 		if g is MeshInstance3D and absf((g as MeshInstance3D).position.y - 14.9) < 0.01 and absf((g as MeshInstance3D).position.z + 14.9) < 0.01 and (g as MeshInstance3D).material_override is StandardMaterial3D:
 			var lm := ((g as MeshInstance3D).material_override as StandardMaterial3D).duplicate() as StandardMaterial3D; lm.emission_energy_multiplier = 0.06; (g as MeshInstance3D).material_override = lm
 	for g in get_children():   # smoked glazing on the glass wall only (M.glass is also every gauge's cover): the plant outside is a dim shape, the lamps mirror in it
 		if g is MeshInstance3D and (g as MeshInstance3D).material_override == M.glass and absf((g as MeshInstance3D).position.z + 15.2) < 0.05:
 			var sg := (M.glass as ShaderMaterial).duplicate() as ShaderMaterial; sg.set_shader_parameter("tint", Color(0.07, 0.1, 0.16, 0.55)); (g as MeshInstance3D).material_override = sg
-	env.tonemap_exposure = 1.45
-	M.clad.set_shader_parameter("metallic", 0.3); M.clad.set_shader_parameter("rough", 0.5)   # jacketing reads as dull aluminium, not a mirror of the dark roof
-	env.sdfgi_energy = 0.55
-	env.volumetric_fog_density = 0.018; env.volumetric_fog_albedo = Color(0.74, 0.77, 0.82); env.volumetric_fog_anisotropy = 0.65
+	env.tonemap_exposure = 1.32
+	M.clad.set_shader_parameter("metallic", 0.62); M.clad.set_shader_parameter("rough", 0.38)   # jacketing reads as dull aluminium, not a mirror of the dark roof
+	env.sdfgi_energy = 0.95
+	env.volumetric_fog_density = 0.009; env.volumetric_fog_albedo = Color(0.74, 0.77, 0.82); env.volumetric_fog_anisotropy = 0.65
 	env.volumetric_fog_ambient_inject = 0.0; env.volumetric_fog_emission = Color(0.045, 0.036, 0.028); env.volumetric_fog_emission_energy = 1.0   # a faint warm haze: the dark is air, not void
 	env.ssao_radius = 0.9; env.ssao_intensity = 2.8; env.ssao_detail = 0.6
 	env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.08
@@ -81,7 +81,7 @@ func _hall_mood() -> void:
 	for l in get_children():
 		if l is DirectionalLight3D: (l as DirectionalLight3D).light_energy = 0.42; (l as DirectionalLight3D).light_volumetric_fog_energy = 2.6   # the low dusk sun: shafts through the glazing bars
 		elif l is Light3D and l.has_meta("fill"): (l as Light3D).light_energy *= 0.22
-		elif l is SpotLight3D and (l as SpotLight3D).position.y > 16.0: (l as SpotLight3D).light_energy = 0.9; (l as SpotLight3D).light_volumetric_fog_energy = 0.7   # the roof high-bays: faint shafts, not the light the plant is seen by
+		elif l is SpotLight3D and (l as SpotLight3D).position.y > 16.0: (l as SpotLight3D).light_energy = 3.4; (l as SpotLight3D).light_volumetric_fog_energy = 0.35; (l as SpotLight3D).light_specular = 0.35   # the roof high-bays: faint shafts, not the light the plant is seen by
 	for x in [-18.0, -6.0, 6.0, 18.0]:   # the cold counter-light: blue-grey dusk spilling in through the glazing, rimming the units' backs. Roll-out fix: no specular (at 0.5 it glinted toward the lens on the damp floor, the hard white-blue blobs of the board and library-result views)
 		var cw := SpotLight3D.new(); cw.light_color = Color(0.55, 0.68, 0.92); cw.light_energy = 2.4; cw.spot_range = 22.0; cw.spot_angle = 55.0; cw.spot_attenuation = 0.6
 		cw.light_specular = 0.04; cw.light_volumetric_fog_energy = 1.2; cw.shadow_enabled = false; cw.set_meta("fill", true); cw.set_meta("cold", true); cw.position = Vector3(x, 9.0, -14.6); add_child(cw); cw.look_at(Vector3(x, 0.0, -2.0), Vector3.UP)
@@ -794,12 +794,9 @@ func _feed(c: Vector3, i: int, col := Color(0, 0, 0, 0)) -> void:   # col: the c
 	var cols := [Color(0.25, 0.45, 0.32), Color(0.62, 0.62, 0.6), Color(0.6, 0.2, 0.15), Color(0.2, 0.3, 0.55)]
 	var pc: Color = col if col.a > 0.0 else cols[i % cols.size()]
 	_feed_cols.append(pc)
-	var m := _paint(pc)
-	for k in 6:
-		var p := c + Vector3((k % 3) * 0.32 - 0.32, 0, (k / 3) * 0.32 - 0.16)
-		_cyl(0.13, 1.5, p + Vector3(0, 0.75, 0), m, plant); _sph(0.13, p + Vector3(0, 1.5, 0), m, plant, true); _cyl(0.04, 0.12, p + Vector3(0, 1.68, 0), M.brass, plant)
-	_seg(c + Vector3(-0.5, 1.8, 0), c + Vector3(0.6, 1.8, 0), 0.04, M.brass, plant)
-	_box(Vector3(1.3, 0.1, 0.9), c + Vector3(0, 0.05, 0), M.plate, plant)
+	var m := _coat(pc, 0.35, 0.35, 0.42, 0.05)
+	for k in 6: Kit.part("gas_cylinder", plant, Transform3D(Basis(Vector3.UP, 0.7 * float(k)), c + Vector3((k % 3 - 1) * 0.34, 0.065, (k / 3) * 0.36 - 0.18)), m)
+	Kit.part("cylinder_rack", plant, Transform3D(Basis.IDENTITY, c), M.steel_dull)   # frame, pigtails, manifold, regulator
 
 func _mixer(c: Vector3) -> void:
 	var pm := _paint(Color(0.55, 0.56, 0.56))
@@ -813,37 +810,9 @@ func _compressor(c: Vector3) -> void: _skid(c, 0.72, false)
 ## baseplate of two channel rails with cross members and bolt heads, a horizontally split barrel casing on pedestals with its split-flange bolts, a coupling
 ## guard, and a finned TEFC motor with a fan cowl and a terminal box. k scales it (the chapter 5 recycle machine is the big one, k = 1).
 func _skid(c: Vector3, k: float, loop: bool) -> void:
-	var base := _coat(Color(0.16, 0.17, 0.18), 0.25, 0.35, 0.6, 0.2)
-	var grout := _flat(Color(0.42, 0.41, 0.39), 0.0, 0.92)
-	_box(Vector3(4.9, 0.18, 2.1) * Vector3(k, 1, k), c + Vector3(0, 0.09, 0), grout, plant)   # grout pad
-	for sz in [-0.85, 0.85]:   # channel rails (web and flanges)
-		_box(Vector3(4.6 * k, 0.32, 0.05), c + Vector3(0, 0.34, sz * k), base, plant)
-		for fy in [0.19, 0.49]: _box(Vector3(4.6 * k, 0.03, 0.2 * k), c + Vector3(0, fy, sz * k - signf(sz) * 0.08 * k), base, plant)
-	for xi in 5: _box(Vector3(0.12, 0.26, 1.7 * k), c + Vector3((-2.1 + 1.05 * xi) * k, 0.33, 0), base, plant)   # cross members
-	var bolt := _flat(Color(0.3, 0.3, 0.31), 0.85, 0.45)
-	for xi in 10: for sz in [-0.95, 0.95]: _cyl(0.025, 0.05, c + Vector3((-2.2 + 0.49 * xi) * k, 0.52, sz * k), bolt, plant, -1.0, 8)
-	_box(Vector3(4.6 * k, 0.04, 1.8 * k), c + Vector3(0, 0.505, 0), _flat(Color(0.2, 0.21, 0.22), 0.5, 0.7), plant)   # deck plate
-	var casing := _coat(Color(0.27, 0.34, 0.41), 0.2, 0.25, 0.5, 0.25)
-	var r := 0.7 * k; var cy := 0.52 + r + 0.28 * k
-	for px in [-1.75, -0.05]: _box(Vector3(0.3 * k, cy - 0.52, 0.9 * k), c + Vector3(px * k, (cy + 0.52) * 0.5 - 0.1, 0), base, plant)   # pedestals
-	var cs := _cyl(r, 1.8 * k, c + Vector3(-0.9 * k, cy, 0), casing, plant, -1.0, 40); cs.rotation_degrees.z = 90
-	_box(Vector3(1.8 * k, 0.06, r * 2.08), c + Vector3(-0.9 * k, cy, 0), casing, plant)   # the horizontal split flange
-	for xi in 9: for sz in [-1.0, 1.0]: _cyl(0.022, 0.07, c + Vector3((-1.7 + 0.2 * xi) * k, cy + 0.04, sz * r * 1.0), bolt, plant, -1.0, 8)
-	for sx in [-1.8, 0.0]: var fl := _cyl(r * 1.12, 0.1, c + Vector3(sx * k, cy, 0), M.steel_dull, plant, -1.0, 40); fl.rotation_degrees.z = 90   # end covers
-	for nx in [-1.4, -0.4]:   # suction and discharge nozzles up
-		_seg(c + Vector3(nx * k, cy + r * 0.8, 0), c + Vector3(nx * k, cy + r + 0.55 * k, 0), 0.19 * k, _loop_paint() if loop else M.steel_dull, plant); _flange(c + Vector3(nx * k, cy + r + 0.55 * k, 0), Vector3.UP, 0.19 * k, plant)
-	var guard := _coat(Color(0.74, 0.58, 0.14), 0.15, 0.2, 0.55, 0.1)
-	var gd := _cyl(0.3 * k, 0.75 * k, c + Vector3(0.45 * k, cy - 0.05 * k, 0), guard, plant, -1.0, 24); gd.rotation_degrees.z = 90   # coupling guard
-	_box(Vector3(0.75 * k, 0.03, 0.64 * k), c + Vector3(0.45 * k, cy - 0.33 * k, 0), guard, plant)
-	var motor := _coat(Color(0.2, 0.3, 0.27), 0.18, 0.2, 0.5, 0.2)
-	var mr := 0.58 * k; var mx := 1.55 * k
-	var mo := _cyl(mr, 1.3 * k, c + Vector3(mx, cy - 0.05 * k, 0), motor, plant, -1.0, 36); mo.rotation_degrees.z = 90
-	for f in 16:   # cooling fins along the frame
-		var a := TAU * float(f) / 16.0
-		var fin := _box(Vector3(1.2 * k, 0.03, 0.08 * k), c + Vector3(mx, cy - 0.05 * k + sin(a) * (mr + 0.03 * k), cos(a) * (mr + 0.03 * k)), motor, plant); fin.rotation.x = -a
-	var cowl := _cyl(mr * 1.02, 0.3 * k, c + Vector3(mx + 0.78 * k, cy - 0.05 * k, 0), _flat(Color(0.12, 0.13, 0.13), 0.6, 0.55), plant, -1.0, 36); cowl.rotation_degrees.z = 90   # fan cowl
-	_box(Vector3(0.36 * k, 0.26 * k, 0.32 * k), c + Vector3(mx - 0.1 * k, cy + mr + 0.1 * k, 0), motor, plant)   # terminal box
-	for sz in [-0.5, 0.5]: _box(Vector3(1.0 * k, cy - mr - 0.5, 0.16 * k), c + Vector3(mx, (cy - mr + 0.52) * 0.5 - 0.02, sz * k), base, plant)   # motor feet
+	Kit.part("compressor", plant, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), c), _coat(Color(0.20, 0.33, 0.43), 0.15, 0.25, 0.42, 0.15))   # tools/forge/plant_kit.py: split casing, gearbox, guards, finned motor, lube console
+	if loop:   # the loop's own colour on the two nozzles
+		for nx in [-1.45, -0.45]: _seg(c + Vector3(nx, 1.95, 0) * k, c + Vector3(nx, 2.33, 0) * k, 0.206 * k, _loop_paint(), plant, 24)
 
 ## The band you read the unit's temperature on. Cold it is bare steel (it was near-black: a hole in the shell), hot it is a blackbody (see _blackbody).
 func _glowmat(window := false) -> StandardMaterial3D:
@@ -899,7 +868,7 @@ func _separator(c: Vector3) -> void:
 	_vessel(c, 0.6, 3.0, _shader("steel", {"rough_base": 0.4, "frost": 0.3, "frost_h": 1.2, "metallic": 0.6}), plant, {"base": 0.8})
 
 func _tank(c: Vector3) -> void:
-	_vessel(c, 1.2, 2.4, _coat(Color(0.4, 0.45, 0.43), 0.5, 0.75, 0.5, 0.2), plant, {"legs": true, "base": 0.6})   # pass 2: a painted grey-green tank, not a white toy
+	_vessel(c, 1.2, 2.4, _coat(Color(0.56, 0.61, 0.58), 0.3, 0.55, 0.40, 0.1), plant, {"legs": true, "base": 0.6})   # pass 2: a painted grey-green tank, not a white toy
 
 func _vent(id: String, c: Vector3) -> void:
 	_cyl(0.25, 6.0, c + Vector3(0, 3.0, 0), M.rust, plant)

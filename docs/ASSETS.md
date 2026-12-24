@@ -60,3 +60,6 @@ Not CC0 files, made in code for this repo: the pallets, IBC totes, pallet jack, 
 
 ## 11-29 (Sigrid round 2)
 No new files. Made in code for this repo, not CC0 downloads: the L22 open-view ghost is now a drafting-table drawing (an ink outline shader, centre lines and dimension lines; it replaces the hologram outline named above); the L22 port lamp (caged bulb, junction box, cable); roof ducts with flashing collars for hall vents and stacks; T-posts under long pipe runs; the lab chalkboard picture is drawn glyph by glyph with the Archivo font (OFL, already in `ui/fonts/`) jittered like a hand, so no handwriting font is added.
+
+## The plant kit (12-24, 3D pass)
+`godot/look2/assets/kit/*.glb` (flange, gate valve, control valve, pump, compressor, gas cylinder and its rack, transmitter, dial gauge, manway, pipe shoe) were modelled for EQUILIBRIUM in Blender by `tools/forge/plant_kit.py` (`pip install bpy`). Nothing was downloaded. `Kit.part()` in `godot/look2/kit.gd` places them.

@@ -25,8 +25,8 @@ void fragment() {
 	float m = metallic;
 	// chips: bare steel where a high-frequency noise passes a threshold; more of it low down where kicks and trolleys land
 	float low = 1.0 - smoothstep(0.0, 1.6, wp.y);
-	float chip = smoothstep(0.70, 0.74, n + wear * 0.12 + low * 0.08 * wear) * wear;
-	a = mix(a, vec3(0.46, 0.46, 0.47), chip);
+	float chip = smoothstep(0.74, 0.77, n + wear * 0.10 + low * 0.10 * wear) * wear;
+	a = mix(a, mix(vec3(0.24, 0.17, 0.13), vec3(0.36, 0.36, 0.37), step(0.5, f)), chip);
 	m = mix(m, 0.85, chip); r = mix(r, 0.42, chip);
 	// drip streaks, then contact grime: dark, slightly rusty, rough
 	float streak = vnoise(vec3(wp.x * 28.0 + wp.z * 28.0, wp.y * 1.5, 0.0));

@@ -30,6 +30,12 @@ void fragment() {
 	float rgn = clamp(rr * base_rough, 0.0, 1.0);
 	rgn = mix(rgn, rgn * 0.45, damp);
 	rgn = mix(rgn, 0.15, pud);   // 0.12: not a mirror: a light over a 0.035 puddle shows as a white star (Sigrid)
+	// a sealed industrial floor: power-floated slabs with saw-cut joints, a thin clear coat that is worn dull along the walkways, tyre arcs
+	vec2 jq = abs(fract(wp.xz / 6.0 + 0.5) - 0.5) * 6.0; float jw = length(fwidth(wp.xz)) * 0.5; float joint = 1.0 - smoothstep(0.006, 0.012 + jw, min(jq.x, jq.y));
+	vec2 slab = floor(wp.xz / 6.0 + 0.5); float st = fract(sin(dot(slab, vec2(12.99, 78.23))) * 43758.5); c *= 0.90 + 0.16 * st;
+	float worn = smoothstep(0.42, 0.62, fbm3(vec3(wp.xz * vec2(0.35, 0.9), 9.0))); rgn = mix(min(rgn, 0.34 + 0.16 * rr), rgn, worn * 0.75);
+	float ty = abs(length(wp.xz - vec2(-6.0, 14.0)) - 9.5); float tyre = (1.0 - smoothstep(0.08, 0.13, min(ty, abs(ty - 1.3)))) * smoothstep(0.45, 0.65, vnoise(vec3(wp.xz * 1.7, 2.0))); c *= 1.0 - 0.30 * tyre;
+	c = mix(c, vec3(0.03), joint * 0.85); rgn = mix(rgn, 0.9, joint);
 	ALBEDO = c;
 	ROUGHNESS = rgn;
 	SPECULAR = 0.55;
