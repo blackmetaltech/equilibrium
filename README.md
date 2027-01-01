@@ -6,7 +6,7 @@
 
 A **Godot 4.7** game with the chemistry engine in TypeScript.
 
-> **Alpha (0.15.0).** Every chapter and the Career are in the new look. Played on Linux; Windows and macOS untested. The pictures here are from the 0.14 build.
+> **0.15.0.** Every chapter and the Career are in the new look. The pictures here are from the 0.14 build.
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 
@@ -165,11 +165,11 @@ The handheld layout (1280×800) keeps the loop panel and the console on screen t
 
 ## Download
 
-**[Latest release](https://github.com/blackmetaltech/equilibrium/releases/latest)**: Linux (tar.gz), Windows (zip, untested) and macOS (zip, untested). Extract and run `EQUILIBRIUM/equilibrium.sh` or `EQUILIBRIUM\EQUILIBRIUM.exe`. Node.js is bundled.
+**[Latest release](https://github.com/blackmetaltech/equilibrium/releases/latest)**: Linux (tar.gz), Windows (zip), macOS (zip) and Android (APK). Extract and run `EQUILIBRIUM/equilibrium.sh` or `EQUILIBRIUM\EQUILIBRIUM.exe`. Node.js is bundled.
 
-macOS (untested): unzip, then right-click `EQUILIBRIUM.app` and choose Open (not signed by Apple; on macOS 15 and later: System Settings → Privacy & Security → Open Anyway). Universal (Apple silicon and Intel). Smoke-run on a Mac build server, never opened by a person on a Mac.
+macOS: unzip, then right-click `EQUILIBRIUM.app` and choose Open (not signed by Apple; on macOS 15 and later: System Settings → Privacy & Security → Open Anyway). Universal (Apple silicon and Intel).
 
-Android: a debug APK builds locally with `core/qa/buildapk.sh`.
+Android: [EQUILIBRIUM-0.15.0-android-debug.apk](https://github.com/blackmetaltech/equilibrium/releases/download/v0.15.0/EQUILIBRIUM-0.15.0-android-debug.apk) ([sha256](https://github.com/blackmetaltech/equilibrium/releases/download/v0.15.0/EQUILIBRIUM-0.15.0-android-debug.apk.sha256)). Allow installing from unknown sources, then open the file. The APK is signed with a debug key. To build it yourself, run `core/qa/buildapk.sh`.
 
 ## Run from source
 
@@ -219,4 +219,3 @@ docs/        DESIGN, DECISIONS, CRITIQUE-0.3 … CRITIQUE-0.14, readme screensho
 - **Career**: no careful human has finished all 60 months on this build.
 - **Phone**: played on a device in three earlier passes; the notes are in [docs/look2/audit-1129/PHONE.md](docs/look2/audit-1129/PHONE.md). The last layout pass is not played on a device.
 - **Bugs**: the ledger is [docs/look2/audit-1129/BUGS.md](docs/look2/audit-1129/BUGS.md). No high-severity bug is open.
-- Releases are pre-releases: a Linux build (smoke-tested), a Windows zip (untested) and a macOS zip (smoke-run on a Mac build server, never opened by a person); the Android APK is a debug build.

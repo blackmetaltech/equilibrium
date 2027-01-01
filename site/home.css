@@ -69,7 +69,6 @@
 .honest li{padding:12px 0;border-top:1px solid var(--line);color:#d9d4c6}
 .honest li b{color:var(--sodium);font-weight:600}
 
-.alpha{max-width:70ch;padding:12px 16px;border-left:3px solid var(--sodium);background:rgba(255,197,107,.06)}
 .dl-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0 14px;max-width:900px}
 .dl{display:grid;gap:2px;padding:18px 20px;border:1.5px solid var(--sodium-dim);border-radius:var(--r);text-decoration:none;color:var(--text);background:rgba(255,197,107,.04)}
 .dl:hover,.dl.mine{border-color:var(--sodium);background:rgba(255,197,107,.1)}
@@ -94,4 +93,3 @@
   .steps,.chapters,.gallery,.districts,.dl-row{grid-template-columns:1fr}
   .hero-shot,.taped{transform:none}
 }
-.dl em .untested{color:var(--sodium);font-weight:600}

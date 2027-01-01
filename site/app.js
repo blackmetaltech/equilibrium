@@ -10,14 +10,16 @@
     .then((rel) => {
       const find = (re) => (rel.assets || []).find((a) => re.test(a.name));
       const mb = (a) => `${Math.round(a.size / 1e6)} MB`;
-      const linux = find(/linux.*\.(zip|tar\.gz)$/i), win = find(/windows.*\.zip$/i), mac = find(/macos.*\.zip$/i), sums = find(/SHA256SUMS/i);
+      const linux = find(/linux.*\.(zip|tar\.gz)$/i), win = find(/windows.*\.zip$/i), mac = find(/macos.*\.zip$/i), sums = find(/SHA256SUMS/i), apk = find(/android.*\.apk$/i), apksum = find(/android.*\.apk\.sha256$/i);
       if (linux) { $("dl-linux").href = linux.browser_download_url; $("dl-linux").querySelector("span").textContent = `x86_64 · ${linux.name.endsWith(".zip") ? "zip" : "tar.gz"} · ${mb(linux)}`; }
       if (win) { $("dl-windows").href = win.browser_download_url; $("dl-windows").querySelector("span").textContent = `x64 · zip · ${mb(win)}`; }
       if (mac) { $("dl-macos").href = mac.browser_download_url; $("dl-macos").querySelector("span").textContent = `universal · zip · ${mb(mac)}`; }
+      if (apk) { $("dl-android").href = apk.browser_download_url; $("dl-android").querySelector("span").textContent = `${rel.tag_name} · apk · ${mb(apk)}`; }
+      if (apksum) $("dl-apk-sum").href = apksum.browser_download_url;
       if (sums) $("dl-sums").href = sums.browser_download_url;
       $("dl-ver").textContent = `${rel.tag_name}${rel.name && rel.name !== rel.tag_name ? " · " + rel.name.replace(/^EQUILIBRIUM\s*/i, "") : ""}`;
       const mine = os === "windows" ? win : os === "linux" ? linux : os === "macos" ? mac : null;
-      if (mine) { $("dl-main").href = mine.browser_download_url; $("dl-main-sub").textContent = `${rel.tag_name} · ${os === "windows" ? "Windows" : os === "macos" ? "macOS (untested)" : "Linux"}`; }
+      if (mine) { $("dl-main").href = mine.browser_download_url; $("dl-main-sub").textContent = `${rel.tag_name} · ${os === "windows" ? "Windows" : os === "macos" ? "macOS" : "Linux"}`; }
       else { $("dl-main").href = "#download"; $("dl-main-sub").textContent = rel.tag_name; }
     })
     .catch(() => {});
