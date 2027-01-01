@@ -1,12 +1,12 @@
-# ⚗️ EQUILIBRIUM — build a chemical plant, turn the key, read what it makes
+# ⚗️ EQUILIBRIUM — Chemical Plant Simulation Game
 
 **[Releases](https://github.com/blackmetaltech/equilibrium/releases)** · **[Changelog](CHANGELOG.md)** · **[Critique](docs/CRITIQUE-0.14.md)** · **[Site](https://equilibrium.blackmetal.tech)** · **[Issues](https://github.com/blackmetaltech/equilibrium/issues)**
 
-**Build a chemical plant and turn the key. Equilibrium, kinetics and heat decide if it works.**
+**Design a chemical plant, fire it up, and see if it holds together.** Thermodynamics, kinetics, and heat balances decide whether your flowsheet makes spec or trips to flare.
 
-A **Godot 4.7** game with the chemistry engine in TypeScript.
+Built in **Godot 4.7** with a deterministic TypeScript chemistry and flowsheet engine.
 
-> **0.15.0.** Every chapter and the Career are in the new look. The pictures here are from the 0.14 build.
+> **v0.15.0.** All ten campaign chapters, the Chemical Library, and Career mode run in the 3D process hall. (Screenshots below are from v0.14.)
 
 ![The title: your private lab, the flask rig on its dais, the tank bay behind the glass](docs/readme/title-lab.jpg)
 

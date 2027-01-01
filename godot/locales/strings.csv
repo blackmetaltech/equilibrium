@@ -1,12 +1,12 @@
 keys,en
-EQ_TAGLINE,Real thermodynamics · real kinetics · one plant
-EQ_BLURB,"Build a chemical plant where equilibrium, kinetics and energy balances are the rules. Turn a knob and watch the curve move."
+EQ_TAGLINE,Chemical plant engineering · real thermodynamics & kinetics
+EQ_BLURB,"Design a chemical plant where real thermodynamics, kinetics, and heat balances decide what comes out. Turn a knob and watch the plant react."
 MODE_LEARNER,LEARNER
-MODE_LEARNER_DESC,"New to chemistry or process design · the plant explains itself, costs never fail a goal"
+MODE_LEARNER_DESC,"New to chemical engineering · guided hints, budgets won't fail a job"
 MODE_ENGINEER,ENGINEER
-MODE_ENGINEER_DESC,"I know the basics · rigorous thermodynamics, costs and emissions count"
+MODE_ENGINEER_DESC,"Know the basics · rigorous thermodynamics, budgets and emissions count"
 MODE_SANDBOX,SANDBOX
-MODE_SANDBOX_DESC,"All units, any feed, no goals"
+MODE_SANDBOX_DESC,"Every unit unlocked, any feed, no goals"
 DOCK_PLANT,PLANT
 DOCK_CODEX,CODEX
 TICK_BUTTON,NEXT ▶
